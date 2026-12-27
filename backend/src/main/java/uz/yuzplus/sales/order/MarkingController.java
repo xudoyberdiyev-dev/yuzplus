@@ -40,6 +40,7 @@ import uz.yuzplus.sales.order.MarkingModels.ScanRequest;
 import uz.yuzplus.sales.order.MarkingModels.ScanResult;
 import uz.yuzplus.sales.order.OrderModels.OrderReasonRequest;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
@@ -333,6 +334,7 @@ class MarkingController {
                 row.createCell(i++).setCellValue(m.scannedBy());
                 row.createCell(i++).setCellValue(TIME.format(m.scannedAt()));
                 row.createCell(i).setCellValue(nz(m.closeReason()));
+                ExcelCells.protect(row);
             }
             int[] widths = {16, 40, 60, 16, 20, 14, 7, 14, 24, 20, 30};
             for (int i = 0; i < titles.size(); i++) {

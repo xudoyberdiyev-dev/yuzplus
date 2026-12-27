@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
@@ -170,6 +171,7 @@ class ProductSalesReportController {
             c.setCellValue(r.margin() == null ? "—" : r.margin().replace('.', ','));
             c.setCellStyle(money);
         }
+        ExcelCells.protect(x);
     }
 
     /** KS5: Excel katagida haqiqiy miqdor (kichik birlik / 10^aniqlik). */

@@ -29,10 +29,12 @@ import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.pdf.PrintSettings;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * FT6 (egasi 26.11.2026): mijoz hujjatlari toʻplami — hisob varaq-faktura, tijorat taklifi, spetsifikatsiya. Shablon — egasi namunasi
@@ -76,7 +78,7 @@ class ClientDocs {
     record Doc(long orderId, String orderNumber, String contractNumber, LocalDate contractDate, LocalDate docDate, Party seller, Party buyer,
             String director, String accountant, List<DocLine> lines, ClientDocMath.Totals totals, String words) {}
 
-    private record Head(long id, String number, long branchId, String status, LocalDate orderDate, long customerId, long warehouseId,
+    private record Head(long id, String number, long branchId, String status, LocalDate orderDate, long customerId, long createdBy, long warehouseId,
             Long saleId, LocalDate saleDate, Long contractId, String contractNumber, LocalDate contractDate) {}
 
     private static final String[] MONTHS = {"yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr",
@@ -95,9 +97,11 @@ class ClientDocs {
     private final java.time.Clock clock;
     private final PdfRenderer pdfRenderer;
     private final QtyScales qtyScales;
+    private final ClientZoneScope zoneScope;
 
     ClientDocs(JdbcClient jdbc, AuditLog audit, StockReservations reservations, PrintSettings printSettings, java.time.Clock clock,
-            PdfRenderer pdfRenderer, QtyScales qtyScales) {
+            PdfRenderer pdfRenderer, QtyScales qtyScales, ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.pdfRenderer = pdfRenderer;
         this.qtyScales = qtyScales;
         this.jdbc = jdbc;
@@ -111,7 +115,7 @@ class ClientDocs {
 
     private Head head(Actor actor, long id) {
         return jdbc.sql("""
-                SELECT o.id, o.number, o.branch_id, o.status, o.order_date, o.customer_id, o.warehouse_id, s.id AS sale_id, s.sale_date,
+                SELECT o.id, o.number, o.branch_id, o.status, o.order_date, o.customer_id, o.created_by, o.warehouse_id, s.id AS sale_id, s.sale_date,
                        k.id AS contract_id, k.number AS contract_number, k.signed_on AS contract_date
                 FROM sales_order o
                 LEFT JOIN sale s ON s.order_id = o.id AND s.status = 'POSTED'
@@ -120,11 +124,12 @@ class ClientDocs {
                 WHERE o.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getString("status"),
-                        rs.getObject("order_date", LocalDate.class), rs.getLong("customer_id"), rs.getLong("warehouse_id"),
+                        rs.getObject("order_date", LocalDate.class), rs.getLong("customer_id"), rs.getLong("created_by"), rs.getLong("warehouse_id"),
                         (Long) rs.getObject("sale_id"), rs.getObject("sale_date", LocalDate.class), (Long) rs.getObject("contract_id"),
                         rs.getString("contract_number"), rs.getObject("contract_date", LocalDate.class)))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdBy())) // OK2: buyurtma kartasi bilan bir xil koʻrinish
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -415,6 +420,7 @@ class ClientDocs {
                 case OFFER -> offer(wb, sheet, d);
                 case SPECIFICATION -> specification(wb, sheet, d);
             }
+            ExcelCells.protect(wb);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {

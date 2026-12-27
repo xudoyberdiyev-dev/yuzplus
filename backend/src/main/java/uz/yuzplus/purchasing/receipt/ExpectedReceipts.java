@@ -38,6 +38,7 @@ import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.KkReceiveResult;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.file.FileSignatures;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -55,6 +56,9 @@ class ExpectedReceipts {
 
     static final String DOC_TYPE = "KK";
     static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+    /** Bitta hujjatga biriktiriladigan fayllar soni. */
+    static final int MAX_FILES = 20;
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final Set<String> FILE_TYPES = Set.of("application/pdf", "image/jpeg", "image/png");
 
@@ -631,7 +635,7 @@ class ExpectedReceipts {
     @Transactional
     long upload(Actor actor, long id, String fileName, String contentType, byte[] data) {
         String type = normalizeType(contentType, fileName);
-        if (type == null || !FILE_TYPES.contains(type) || !magicMatches(type, data)) {
+        if (type == null || !FILE_TYPES.contains(type) || !FileSignatures.matches(type, data)) {
             throw YuzplusException.badRequest("kk.fileType");
         }
         if (data.length == 0 || data.length > MAX_FILE_BYTES) {
@@ -640,6 +644,11 @@ class ExpectedReceipts {
         Head h = lock(id, actor);
         if (h.status() == KkStatus.CANCELLED) {
             throw YuzplusException.conflict("kk.badStatus", h.status().name());
+        }
+        // lock() dan keyin — parallel yuklashda ham chegaradan oshmaydi
+        int files = jdbc.sql("SELECT count(*) FROM expected_receipt_file WHERE expected_receipt_id = :k").param("k", id).query(Integer.class).single();
+        if (files >= MAX_FILES) {
+            throw YuzplusException.conflict("kk.fileLimit", MAX_FILES);
         }
         String name = fileName == null || fileName.isBlank() ? "yuk-xati" : fileName.strip();
         name = name.replaceAll("[\\r\\n\"\\\\/]", "_");
@@ -688,15 +697,6 @@ class ExpectedReceipts {
             return "image/jpeg";
         }
         return n.endsWith(".png") ? "image/png" : null;
-    }
-
-    private static boolean magicMatches(String type, byte[] d) {
-        return switch (type) {
-            case "application/pdf" -> d.length > 4 && d[0] == '%' && d[1] == 'P' && d[2] == 'D' && d[3] == 'F';
-            case "image/jpeg" -> d.length > 3 && (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8;
-            case "image/png" -> d.length > 8 && (d[0] & 0xFF) == 0x89 && d[1] == 'P' && d[2] == 'N' && d[3] == 'G';
-            default -> false;
-        };
     }
 
     // ===== Ichki =====
