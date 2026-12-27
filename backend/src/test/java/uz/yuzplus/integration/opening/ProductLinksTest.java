@@ -50,4 +50,15 @@ class ProductLinksTest {
         assertThat(l.barcode("b1").id()).isEqualTo(10L);
         assertThat(l.code("2").failed()).isNotNull();
     }
+
+    /** Nom bazadagi dublikat qoidasi bilan (product_norm_name): «500 mg» = «500mg», kirill «а/о» = lotin. */
+    @Test
+    void skippedRowIsRecognisedByDatabaseNameRule() {
+        List<Card> cards = List.of(new Card(7, "Analgin 500 mg", "A"), new Card(8, "Paracetamol", "A"));
+        ProductLinks l = ProductLinks.of(List.of(row(2, "1", "Analgin 500mg", "A", "", null), row(3, "2", "Pаrаcеtаmоl", "A", "", null)),
+                Map.of(), cards);
+        assertThat(l.code("1").id()).isEqualTo(7L);
+        assertThat(l.code("2").id()).isEqualTo(8L);
+        assertThat(OpeningImportSheets.normName("Цитрамон №10")).isEqualTo(OpeningImportSheets.normName("Цитрамон N 10"));
+    }
 }
