@@ -55,9 +55,9 @@ public class NotificationController {
     @PreAuthorize("isAuthenticated()")
     @Transactional(readOnly = true)
     @Operation(summary = "Oxirgi 50 ta bildirishnoma va o'qilmaganlar soni")
-    public NotificationList list(HttpServletRequest request) {
-        if (AuditLog.inSupportSession(request)) {
-            // SA5-2: yordam seansida ruxsat bergan xodimning shaxsiy bildirishnomalari koʻrsatilmaydi
+    public NotificationList list() {
+        if (AuditLog.inSupportSession()) {
+            // SA5-2: yordam seansida ruxsat bergan xodimning shaxsiy bildirishnomalari koʻrsatilmaydi (/api/shell ham shu metod orqali)
             return new NotificationList(List.of(), 0);
         }
         long e = me();

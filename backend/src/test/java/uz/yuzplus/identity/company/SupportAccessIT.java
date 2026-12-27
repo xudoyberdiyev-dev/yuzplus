@@ -349,6 +349,7 @@ class SupportAccessIT {
         mvc.perform(get("/api/notifications").cookie(director)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isNotEmpty());
         mvc.perform(get("/api/notifications").cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0))
                 .andExpect(jsonPath("$.unread").value(0));
+        mvc.perform(get("/api/shell").cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$.notifications.items.length()").value(0));
         mvc.perform(get("/api/profile/sessions").cookie(director)).andExpect(status().isOk());
         mvc.perform(get("/api/profile/sessions").cookie(imp)).andExpect(status().isForbidden());
         // eksport — har safar auditda (yoʻli bilan), guruh allaqachon koʻrilgan boʻlsa ham

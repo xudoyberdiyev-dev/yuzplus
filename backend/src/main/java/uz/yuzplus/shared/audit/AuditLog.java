@@ -27,6 +27,11 @@ public class AuditLog {
     public static final String SUPPORT_SESSION_ATTR = "yuzplus.supportSession";
 
     /** SA5-2: soʻrov «kompaniya nomidan kirish» seansidami (shaxsiy maʼlumot — bildirishnomalar, sessiyalar — berilmaydi). */
+    public static boolean inSupportSession() {
+        return currentRequest().map(AuditLog::inSupportSession).orElse(false);
+    }
+
+    /** {@link #inSupportSession()} — berilgan soʻrov uchun. */
     public static boolean inSupportSession(HttpServletRequest request) {
         jakarta.servlet.http.HttpSession s = request == null ? null : request.getSession(false);
         if (s == null) {
