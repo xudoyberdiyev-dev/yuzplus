@@ -236,6 +236,7 @@
   "actBlock": "Bloklash",
   "actUnblock": "Qayta yoqish",
   "actTotpReset": "2FA’ni qayta oʻrnatish",
+  "resetLockedNote": "Tiklash faqat texnik yordam orqali",
   "actPasswordReset": "Parolni tiklash havolasi",
   "actSessions": "Seanslar va harakatlar",
   "actResend": "Qayta yuborish",

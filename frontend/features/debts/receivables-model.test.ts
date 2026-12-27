@@ -45,6 +45,31 @@ describe("mijozlar qarzi modeli", () => {
     expect(shareText("25.00", "200.00")).toBe("12,5%");
     expect(shareText("1.00", "0.00")).toBe("0%");
   });
+
+  it("limitLeft boʻlsa holat va foiz ochiq buyurtmalarni ham hisobga oladi", () => {
+    // qarz limitdan kam, lekin joʻnatilmagan buyurtmalar bilan oshgan
+    const viaOrders = { ...row({ debt: "100.00", notDue: "100.00" }, "150.00"), limitLeft: "-30.00" };
+    expect(statusOf(viaOrders)).toBe("limit");
+    expect(inTab(viaOrders, "limit")).toBe(true);
+    expect(usedPct(viaOrders)).toBe(120);
+    // qarz + buyurtmalar limit ichida — oshmagan
+    const okLeft = { ...row({ debt: "120.00", notDue: "120.00" }, "150.00"), limitLeft: "15.00" };
+    expect(statusOf(okLeft)).toBe("ok");
+    expect(inTab(okLeft, "limit")).toBe(false);
+    expect(usedPct(okLeft)).toBe(90);
+    // limitLeft null — eski mantiq
+    const legacy = { ...row({ debt: "200.00", notDue: "200.00" }, "150.00"), limitLeft: null };
+    expect(statusOf(legacy)).toBe("limit");
+    expect(usedPct(legacy)).toBe(133.3);
+  });
+
+  it("avans > buyurtmalar: limitLeft limitdan katta — foydalanish 0%, manfiy emas", () => {
+    // limit 100, qarz 0, avans 30, ochiq buyurtma 20 → limitLeft = 100 − (0 − 30) − 20 = 110
+    const adv = { ...row({ advance: "30.00" }, "100.00"), limitLeft: "110.00" };
+    expect(usedPct(adv)).toBe(0);
+    expect(statusOf(adv)).toBe("adv");
+    expect(inTab(adv, "limit")).toBe(false);
+  });
 });
 
 describe("qarz kartochkasi", () => {
