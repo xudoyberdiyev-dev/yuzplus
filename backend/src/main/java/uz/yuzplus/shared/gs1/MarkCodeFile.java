@@ -1,11 +1,9 @@
 package uz.yuzplus.shared.gs1;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -16,6 +14,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.CsvReader;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 
@@ -33,6 +32,9 @@ import uz.yuzplus.shared.excel.ExcelUploadGuard;
 public final class MarkCodeFile {
 
     public static final int MAX_CODES = 5000;
+
+    /** Fayldan oʻqiladigan ustunlar. */
+    private static final int MAX_COLS = 30;
 
     /** Fayldagi bitta kod: Excel/CSV qator raqami (1 dan), matni va (boʻlsa) GTIN ustuni. */
     public record FileCode(int row, String code, String gtin) {
@@ -137,7 +139,7 @@ public final class MarkCodeFile {
                 Row row = sheet.getRow(i);
                 List<String> cells = new ArrayList<>();
                 if (row != null) {
-                    for (int j = 0; j < Math.min(row.getLastCellNum(), 30); j++) {
+                    for (int j = 0; j < Math.min(row.getLastCellNum(), MAX_COLS); j++) {
                         Cell c = row.getCell(j);
                         // Raqam bo'lib qolgan SSCC/GTIN: ilmiy ko'rinishsiz (oldingi nollar parse'da tiklanadi)
                         cells.add(c == null ? "" : c.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
@@ -156,13 +158,11 @@ public final class MarkCodeFile {
         }
     }
 
+    /** Hajm va qator uzunligi chegaralari — {@link CsvReader} (oshsa {@code import.tooLarge} / {@code import.textTooLong}). */
     private static List<List<String>> readText(InputStream in) {
-        List<String> lines = new ArrayList<>();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-            String l;
-            while ((l = r.readLine()) != null && lines.size() <= MAX_CODES + 10) {
-                lines.add(lines.isEmpty() && l.startsWith("﻿") ? l.substring(1) : l);
-            }
+        List<String> lines;
+        try {
+            lines = CsvReader.lines(in, MAX_CODES + 11);
         } catch (IOException e) {
             throw YuzplusException.badRequest("marking.import.unreadable");
         }
@@ -171,7 +171,8 @@ public final class MarkCodeFile {
         String sep = head.contains("\t") ? "\t" : looksLikeCode(head) ? null : head.contains(";") ? ";" : head.contains(",") ? "," : null;
         List<List<String>> rows = new ArrayList<>();
         for (String l : lines) {
-            rows.add(sep == null ? List.of(l) : List.of(l.split(Pattern.quote(sep), -1)));
+            // oxirgi boʻlak — MAX_COLS dan keyingi ustunlar, tashlab yuboriladi (Excel’dagi kabi)
+            rows.add(sep == null ? List.of(l) : Arrays.stream(l.split(Pattern.quote(sep), MAX_COLS + 1)).limit(MAX_COLS).toList());
         }
         return rows;
     }

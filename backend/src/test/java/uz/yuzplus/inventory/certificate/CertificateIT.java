@@ -296,6 +296,48 @@ class CertificateIT {
         card(wm, main).andExpect(jsonPath("$.row.certificate.id").value((int) c2));
     }
 
+    /** Bonus oldin kirib oʻz sertifikatini olgan, asl partiya keyin kirgan: yangisi yuklanganda bonusniki ham tarixga oʻtadi. */
+    @Test
+    void bonusOwnCertificateGoesToHistoryWhenOriginalArrivesLater() throws Exception {
+        Place w = place(branch());
+        long p = product(rnd("Sert Keyin "));
+        long bonus = batch(w, p, "LT-1-B", true, "BQ", null, 3);
+        long otherBonus = batch(w, p, "LT-2-B", true, "BQ", null, 3);
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", w.branch());
+        String own = rnd("L1-");
+        long c1 = upload(wm, p, own, today().plusYears(1), bonus, otherBonus);
+
+        long main = batch(w, p, "LT-1", false, "BQ", null, 10);
+        card(wm, bonus).andExpect(jsonPath("$.row.certificate.id").value((int) c1));
+        long c2 = upload(wm, p, rnd("L2-"), today().plusYears(2), main);
+        card(wm, bonus).andExpect(jsonPath("$.row.certificate.id").value((int) c2))
+                .andExpect(jsonPath("$.history[*].certificate.number", contains(own)));
+        assertThat(jdbc.sql("SELECT count(*) FROM batch_certificate WHERE batch_id = :b AND replaced_at IS NULL").param("b", bonus)
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT old_value::text FROM audit_log WHERE action = 'certificate.upload' AND entity_id = :id")
+                .param("id", String.valueOf(c2)).query(String.class).single()).contains(own);
+        // Boshqa seriyaning bonusi tegilmaydi
+        card(wm, otherBonus).andExpect(jsonPath("$.row.certificate.id").value((int) c1)).andExpect(jsonPath("$.batches", contains("LT-2-B")));
+    }
+
+    @Test
+    void historyIsLimitedAndControlCharactersInSearchAreSafe() throws Exception {
+        Place w = place(branch());
+        long p = product(rnd("Sert Chegara "));
+        long b = batch(w, p, "LM-1", false, "BQ", null, 5);
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", w.branch());
+        for (int i = 0; i <= Certificates.MAX_HISTORY; i++) {
+            upload(wm, p, "LM-N" + i, today().plusYears(1), b);
+        }
+        send(wm, p, "LM-ortiq", LocalDate.of(2025, 1, 10), today().plusYears(1), pdf("a.pdf"), b).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("certificate.historyLimit"));
+        card(wm, b).andExpect(jsonPath("$.row.certificate.number").value("LM-N" + Certificates.MAX_HISTORY))
+                .andExpect(jsonPath("$.history", hasSize(Certificates.MAX_HISTORY)));
+
+        list(wm, "q", "LM-1\u0000").andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get(URL + "/products").param("q", "\u0000").cookie(wm)).andExpect(status().isOk());
+    }
+
     @Test
     void replacementKeepsHistoryAndAudit() throws Exception {
         Place w = place(branch());
@@ -417,6 +459,7 @@ class CertificateIT {
         code(send(wm, p, "9".repeat(65), from, to, pdf("a.pdf"), b), "certificate.numberTooLong");
         code(send(wm, p, "N1", today().plusDays(1), to, pdf("a.pdf"), b), "certificate.issuedInFuture");
         code(send(wm, p, "N1", from, from.minusDays(1), pdf("a.pdf"), b), "certificate.validBeforeIssued");
+        code(send(wm, p, "N1", from, LocalDate.of(2101, 1, 1), pdf("a.pdf"), b), "certificate.validTooFar");
         code(send(wm, p, "N1", from, to, pdf("a.pdf")), "certificate.batchesRequired");
         code(send(wm, p, "N1", from, to, pdf("a.pdf"), b, foreign), "certificate.batchProductMismatch");
         assertThat(jdbc.sql("SELECT count(*) FROM batch_certificate WHERE batch_id IN (:b, :f)").param("b", b).param("f", foreign)

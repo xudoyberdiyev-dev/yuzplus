@@ -217,6 +217,33 @@ class ExpectedReceiptIT {
         assertThat(kkTitles(id, p.branchId())).hasSize(2);
     }
 
+    /** Bitta hujjatga fayllar soni cheklangan — bir vaqtda yuklashda ham; mazmuni boshqa fayl rad etiladi. */
+    @Test
+    void fileCountIsLimitedAlsoInParallel() throws Exception {
+        Place p = place();
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long id = id(send(post("/api/expected-receipts"), manager,
+                doc(p, supplier(p.branchId(), 10), "PREPAID", null, ln(product("KK Fayl", false), 10, "100.00")))
+                .andExpect(status().isCreated()).andReturn());
+        String url = "/api/expected-receipts/" + id + "/files";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url)
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "f.jpg", "image/jpeg", new byte[] {1, 2, 3, 4}))
+                        .with(csrf()).cookie(manager))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("kk.fileType"));
+        jdbc.sql("""
+                INSERT INTO expected_receipt_file (expected_receipt_id, file_name, content_type, size_bytes, data, created_by)
+                SELECT h.id, 'f' || n || '.pdf', 'application/pdf', 4, '\\x25504446'::bytea, h.created_by
+                FROM expected_receipt h, generate_series(1, 18) n WHERE h.id = :k""")
+                .param("k", id).update();
+        assertThat(uz.yuzplus.TestUploads.parallel(mvc, url, manager, 6)).containsExactly(200, 200, 409, 409, 409, 409);
+        assertThat(jdbc.sql("SELECT count(*) FROM expected_receipt_file WHERE expected_receipt_id = :k").param("k", id).query(Integer.class).single())
+                .isEqualTo(20);
+        mvc.perform(uz.yuzplus.TestUploads.pdf(url, manager))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("kk.fileLimit"));
+    }
+
     @Test
     void importLinesFromSupplierFile() throws Exception {
         Place p = place();

@@ -155,15 +155,15 @@ function AnnouncementsTable({ data }: { data: AnnouncementList }) {
 
   const heads = ["annColTitle", "annColChannels", "annColTo", "annColPeriod", "annColStatus", "annColAuthor"] as const;
   return (
-    <section className="overflow-x-auto rounded-card border border-border bg-surface">
-      <table className="w-full min-w-[960px] table-fixed border-separate border-spacing-0 text-table">
+    <section className="relative overflow-x-auto rounded-card border border-border bg-surface">
+      <table className="w-full min-w-[900px] table-fixed border-separate border-spacing-0 text-table">
         <colgroup>
           <col />
-          <col className="w-[168px]" />
-          <col className="w-[120px]" />
-          <col className="w-[176px]" />
+          <col className="w-[128px]" />
+          <col className="w-[112px]" />
+          <col className="w-[212px]" />
           <col className="w-[148px]" />
-          <col className="w-[136px]" />
+          <col className="w-[128px]" />
           <col className="w-[40px]" />
         </colgroup>
         <thead>

@@ -277,7 +277,7 @@ export function CertificatesPage() {
             ]}
           />
         </div>
-        <div className="w-full sm:w-64">
+        <div className="w-full sm:w-[260px]">
           <Select
             label={t("fSupplier")}
             searchable
@@ -311,13 +311,16 @@ export function CertificatesPage() {
           activeKey={openBatch === null ? undefined : String(openBatch)}
           rowActions={rowAction}
           emptyState={
-            filtered ? (
-              <EmptyState icon={FileBadge} title={t("noResultsTitle")} description={t("noResultsText")} />
-            ) : f.tab !== "ALL" ? (
-              <EmptyState icon={FileBadge} title={t("tabEmptyTitle")} description={t("tabEmptyText")} />
-            ) : (
-              <EmptyState icon={FileBadge} title={t("emptyTitle")} description={t("emptyText")} />
-            )
+            // Telefonda jadval ekrandan keng — izoh koʻrinadigan qismga sigʻsin (sahifa cheti 2×24 px + ramka)
+            <div className="sticky left-0 max-sm:w-[calc(100vw-50px)] sm:static">
+              {filtered ? (
+                <EmptyState icon={FileBadge} title={t("noResultsTitle")} description={t("noResultsText")} />
+              ) : f.tab !== "ALL" ? (
+                <EmptyState icon={FileBadge} title={t("tabEmptyTitle")} description={t("tabEmptyText")} />
+              ) : (
+                <EmptyState icon={FileBadge} title={t("emptyTitle")} description={t("emptyText")} />
+              )}
+            </div>
           }
           pagination={
             list.data && list.data.total > 0

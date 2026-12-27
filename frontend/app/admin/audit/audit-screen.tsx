@@ -19,9 +19,8 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DayField } from "@/components/ui/day-field";
-import { Select } from "@/components/ui/select";
 import { ErrorState, ForbiddenState, NoResultsState, Skeleton } from "@/components/ui/system-states";
-import { TextField } from "@/components/ui/text-field";
+import { formatIsoDate } from "@/features/counterparties/api";
 import {
   AUDIT_GROUP_KEYS,
   AUDIT_QUICK_FILTERS,
@@ -33,7 +32,6 @@ import {
   auditQuickRange,
   hasPlatformPermission,
   isAuditFilterEmpty,
-  isAuditResult,
   useAuditIntegrity,
   useCompanies,
   usePlatformAuditPage,
@@ -49,6 +47,7 @@ import { AuditExportModal } from "@/features/platform/audit-export";
 import { AuditTable } from "@/features/platform/audit-table";
 import { rangeLabel } from "@/components/ui/pagination";
 import { cn } from "@/lib/cn";
+import { AppliedFilters, FilterMenu, FilterPopover, FilterSearch, type AppliedFilter } from "@/features/platform/filter-menu";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { formatDateTime, formatQuantity } from "@/lib/format";
@@ -130,6 +129,47 @@ export function AuditScreen() {
   ];
   const companyOptions = (companies.data?.companies ?? []).map((c) => ({ value: String(c.id), label: c.name }));
 
+  const labelOf = (options: { value: string; label: string }[], id: number) =>
+    options.find((o) => o.value === String(id))?.label ?? `#${id}`;
+  const appliedFilters: AppliedFilter[] = [];
+  if (filter.from !== null || filter.to !== null) {
+    const dates = `${filter.from ? formatIsoDate(filter.from) : "…"} – ${filter.to ? formatIsoDate(filter.to) : "…"}`;
+    appliedFilters.push({
+      key: "date",
+      label: t("filterDate"),
+      value: quick ? `${t(`auditQuick_${quick}`)} · ${dates}` : dates,
+      onClear: () => setQuick(null),
+    });
+  }
+  if (filter.accountId !== null)
+    appliedFilters.push({
+      key: "actor",
+      label: t("auditActor"),
+      value: labelOf(actorOptions, filter.accountId),
+      onClear: () => setFilter((f) => ({ ...f, accountId: null })),
+    });
+  if (filter.companyId !== null)
+    appliedFilters.push({
+      key: "company",
+      label: t("auditCompany"),
+      value: labelOf(companyOptions, filter.companyId),
+      onClear: () => setFilter((f) => ({ ...f, companyId: null })),
+    });
+  if (filter.group !== null)
+    appliedFilters.push({
+      key: "group",
+      label: t("auditGroup"),
+      value: t(`auditGroup_${filter.group}`),
+      onClear: () => setFilter((f) => ({ ...f, group: null })),
+    });
+  if (filter.results.length > 0)
+    appliedFilters.push({
+      key: "results",
+      label: t("auditResultFilter"),
+      value: filter.results.map((r) => t(`auditResult_${r}`)).join(", "),
+      onClear: () => setFilter((f) => ({ ...f, results: [] })),
+    });
+
   return (
     <PlatformPage login={me.data?.login} active="audit">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
@@ -202,107 +242,93 @@ export function AuditScreen() {
                 );
               })}
             </div>
-            <div className="flex flex-wrap items-end gap-[12px]">
-              <div className="min-w-[260px] flex-1">
-                <TextField
+            <div className="flex flex-col gap-[12px]">
+              <div className="flex flex-wrap items-center gap-[8px]">
+                <FilterSearch
+                  className="sm:w-[320px]"
                   label={t("auditSearch")}
-                  variant="search"
+                  placeholder={t("auditSearchPh")}
                   value={filter.q}
                   onChange={(v) => setFilter((f) => ({ ...f, q: v }))}
-                  placeholder={t("auditSearchPh")}
                 />
-              </div>
-              <div className="w-[220px]">
-                <Select
-                  label={t("auditGroup")}
-                  size="sm"
-                  placeholder={t("auditGroupAll")}
-                  value={filter.group}
-                  onChange={(v) => setFilter((f) => ({ ...f, quick: null, group: (v as AuditGroup | null) ?? null }))}
-                  options={AUDIT_GROUP_KEYS.map((g) => ({ value: g, label: t(`auditGroup_${g}`) }))}
-                />
-              </div>
-              <div className="w-[220px]">
-                <Select
+                <FilterMenu
                   label={t("auditActor")}
-                  size="sm"
-                  searchable
-                  loading={staff.isLoading}
-                  placeholder={t("auditActorAll")}
-                  value={filter.accountId === null ? null : String(filter.accountId)}
-                  onChange={(v) => setFilter((f) => ({ ...f, accountId: v === null ? null : Number(v) }))}
                   options={actorOptions}
+                  loading={staff.isLoading}
+                  value={filter.accountId === null ? [] : [String(filter.accountId)]}
+                  onChange={(v) => setFilter((f) => ({ ...f, accountId: v.length > 0 ? Number(v[0]) : null }))}
                 />
-              </div>
-              <div className="w-[220px]">
-                <Select
+                <FilterMenu
                   label={t("auditCompany")}
-                  size="sm"
-                  searchable
-                  loading={companies.isLoading}
-                  placeholder={t("auditCompanyAll")}
-                  value={filter.companyId === null ? null : String(filter.companyId)}
-                  onChange={(v) => setFilter((f) => ({ ...f, companyId: v === null ? null : Number(v) }))}
                   options={companyOptions}
+                  loading={companies.isLoading}
+                  value={filter.companyId === null ? [] : [String(filter.companyId)]}
+                  onChange={(v) => setFilter((f) => ({ ...f, companyId: v.length > 0 ? Number(v[0]) : null }))}
                 />
-              </div>
-              <div className="w-[200px]">
-                <Select
+                <FilterMenu
+                  label={t("auditGroup")}
+                  options={AUDIT_GROUP_KEYS.map((g) => ({ value: g, label: t(`auditGroup_${g}`) }))}
+                  value={filter.group === null ? [] : [filter.group]}
+                  onChange={(v) => setFilter((f) => ({ ...f, quick: null, group: (v[0] as AuditGroup | undefined) ?? null }))}
+                />
+                <FilterPopover label={t("filterDateRange")} active={filter.from !== null || filter.to !== null}>
+                  {() => (
+                    <div className="flex flex-col gap-[12px] p-[12px]">
+                      <div className="flex gap-[8px]">
+                        <DayField
+                          label={t("auditFrom")}
+                          value={filter.from}
+                          invalid={t("auditDateInvalid")}
+                          onApply={(iso) => {
+                            setQuickSel(null);
+                            setFilter((f) => ({ ...f, from: iso, to: iso && f.to && f.to < iso ? iso : f.to }));
+                          }}
+                        />
+                        <DayField
+                          label={t("auditTo")}
+                          value={filter.to}
+                          invalid={t("auditDateInvalid")}
+                          onApply={(iso) => {
+                            setQuickSel(null);
+                            setFilter((f) => ({ ...f, to: iso, from: iso && f.from && f.from > iso ? iso : f.from }));
+                          }}
+                        />
+                      </div>
+                      <div
+                        role="group"
+                        aria-label={t("auditQuickLabel")}
+                        className="flex h-[32px] w-fit overflow-hidden rounded-control border border-border"
+                      >
+                        {([null, "today", "d7", "d30"] as const).map((k) => {
+                          const on = k === null ? filter.from === null && filter.to === null : quick === k && filter.from !== null;
+                          return (
+                            <button
+                              key={k ?? "all"}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => setQuick(k)}
+                              className={cn(
+                                "px-[10px] text-table transition-colors duration-150 ease-out",
+                                on ? "bg-primary-soft font-semibold text-link" : "bg-surface text-text-primary hover:bg-background",
+                              )}
+                            >
+                              {t(`auditQuick_${k ?? "all"}`)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </FilterPopover>
+                <FilterMenu
                   multiple
                   label={t("auditResultFilter")}
-                  size="sm"
-                  placeholder={t("auditGroupAll")}
-                  value={filter.results}
-                  onChange={(v) => setFilter((f) => ({ ...f, results: v.filter(isAuditResult) }))}
                   options={AUDIT_RESULTS.map((r) => ({ value: r, label: t(`auditResult_${r}`) }))}
+                  value={filter.results}
+                  onChange={(v) => setFilter((f) => ({ ...f, results: AUDIT_RESULTS.filter((r) => v.includes(r)) }))}
                 />
               </div>
-              <DayField
-                label={t("auditFrom")}
-                value={filter.from}
-                invalid={t("auditDateInvalid")}
-                onApply={(iso) => {
-                  setQuickSel(null);
-                  setFilter((f) => ({ ...f, from: iso, to: iso && f.to && f.to < iso ? iso : f.to }));
-                }}
-              />
-              <DayField
-                label={t("auditTo")}
-                value={filter.to}
-                invalid={t("auditDateInvalid")}
-                onApply={(iso) => {
-                  setQuickSel(null);
-                  setFilter((f) => ({ ...f, to: iso, from: iso && f.from && f.from > iso ? iso : f.from }));
-                }}
-              />
-              <div
-                role="group"
-                aria-label={t("auditQuickLabel")}
-                className="flex h-[32px] overflow-hidden rounded-control border border-border"
-              >
-                {([null, "today", "d7", "d30"] as const).map((k) => {
-                  const on = k === null ? filter.from === null && filter.to === null : quick === k && filter.from !== null;
-                  return (
-                    <button
-                      key={k ?? "all"}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setQuick(k)}
-                      className={cn(
-                        "px-[10px] text-table transition-colors duration-150 ease-out",
-                        on ? "bg-primary-soft font-semibold text-link" : "bg-surface text-text-primary hover:bg-background",
-                      )}
-                    >
-                      {t(`auditQuick_${k ?? "all"}`)}
-                    </button>
-                  );
-                })}
-              </div>
-              {!isAuditFilterEmpty(filter) ? (
-                <Button variant="tertiary" size="sm" onClick={() => clearFilters()}>
-                  {t("auditClear")}
-                </Button>
-              ) : null}
+              <AppliedFilters items={appliedFilters} onClearAll={clearFilters} />
             </div>
             <div className="overflow-x-auto rounded-card border border-border bg-surface">
               {me.isError && !unauthorized ? (

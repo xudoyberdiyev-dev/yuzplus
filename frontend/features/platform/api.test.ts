@@ -7,7 +7,9 @@ import {
   ROLE_MATRIX,
   absoluteLink,
   hasPlatformPermission,
+  auditDetailsText,
   initials,
+  staffName,
   isBackupCode,
   normalizeBackupCode,
   MODULE_KEYS,
@@ -114,6 +116,19 @@ describe("SA1-4: platforma xodimlari yordamchilari", () => {
     expect(initials("Madina Ergasheva")).toBe("ME");
     expect(initials("  dilshod ")).toBe("D");
     expect(initials("Ali Vali Soli")).toBe("AV");
+  });
+
+  it("audit: murojaat amallari tarjima qilinadi, `rows` — tanlangan tilda", () => {
+    for (const a of AUDIT_GROUPS.companies.filter((x) => x.startsWith("platform.support"))) expect(auditActionKey(a), a).not.toBeNull();
+    expect(auditDetailsText("rows: 13", "Yozuvlar")).toBe("Yozuvlar: 13");
+    expect(auditDetailsText("q: a, rows: 13", "Yozuvlar")).toBe("q: a, Yozuvlar: 13");
+    expect(auditDetailsText("reason: rows: eski", "Yozuvlar")).toBe("reason: rows: eski");
+  });
+
+  it("ekrandagi nom: toʻliq ism, boʻlmasa — login", () => {
+    expect(staffName({ login: "dilshod", fullName: "Dilshod Karimov" })).toBe("Dilshod Karimov");
+    expect(staffName({ login: "dilshod" })).toBe("dilshod");
+    expect(staffName({ login: "dilshod", fullName: " " })).toBe("dilshod");
   });
 
   it("zaxira kod formati", () => {

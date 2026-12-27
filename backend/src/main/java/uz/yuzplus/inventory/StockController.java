@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
@@ -226,6 +227,7 @@ class StockController {
                     c2.setCellValue(s.costSum() == null ? cost.times(s.qty()).format() : Money.ofStored(s.costSum()).format());
                     c2.setCellStyle(money);
                 }
+                ExcelCells.protect(row);
             }
             int[] widths = {11, 45, 24, 16, 8, 12, 10, 20, 16, 12, 10, 16, 18};
             for (int i = 0; i < titles.size(); i++) {
