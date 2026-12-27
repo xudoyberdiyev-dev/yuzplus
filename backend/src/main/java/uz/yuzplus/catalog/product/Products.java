@@ -326,17 +326,34 @@ public class Products {
      */
     @Transactional
     ProductDetail createImported(ProductRequest r, String presetCode) {
-        return create(r, presetCode, true);
+        return create(r, presetCode, true, true);
+    }
+
+    /**
+     * Eski Excel importi ({@link ProductExcel}): chaqiruvchi tranzaksiyada {@link #lockNamesForImport} (eksklyuziv) olingan — qatorga
+     * alohida nomlar maydoni / nom qulfi olinmaydi, lekin barcha tekshiruvlar (maʼlumotnomalar, shtrix-kod egasi, nom dublikati) yakka
+     * yaratishdagidek har qatorda bajariladi. Eksklyuziv qulf ostida dublikat tekshiruvi parallel yaratish bilan poygaga kirmaydi.
+     * <p><b>Faqat {@link #lockNamesForImport} ostida chaqiriladi</b> (shu tranzaksiyada oldin olingan) — aks holda nom dublikati
+     * tekshiruvi parallel yaratish bilan poygaga kiradi.
+     */
+    @Transactional
+    ProductDetail createUnderImportLock(ProductRequest r, String presetCode) {
+        return create(r, presetCode, false, true);
     }
 
     private ProductDetail create(ProductRequest r, String presetCode, boolean imported) {
-        if (!imported) {
+        return create(r, presetCode, imported, imported);
+    }
+
+    /** {@code importLockHeld} — {@link #lockNamesForImport} shu tranzaksiyada olingan: qatorga qulf olinmaydi. */
+    private ProductDetail create(ProductRequest r, String presetCode, boolean imported, boolean importLockHeld) {
+        if (!importLockHeld) {
             // Qulf tartibi: nomlar maydoni (umumiy) — har qanday qator qulfidan OLDIN (import bilan deadlock boʻlmasin)
             lockNameSpaceShared();
         }
         Normalized n = validate(r, null, imported);
         if (!imported) {
-            checkDuplicateName(r.name(), r.manufacturerId(), null);
+            findDuplicateName(r.name(), r.manufacturerId(), null, !importLockHeld);
         }
         // DP1.2: yangi mahsulotda kamida bitta shtrix-kod; istisno — products.noBarcode + sabab (audit)
         String noBarcodeReason = null;
@@ -780,9 +797,15 @@ public class Products {
      */
     private static final String NAME_SPACE_KEY = "hashtext('product-name-space')::bigint # yuzplus_lock_salt()";
 
-    /** Ommaviy import: bitta eksklyuziv qulf (har qatorga emas) — fayl tekshiruvidan oldin, qoʻllash tranzaksiyasida. */
+    /**
+     * Ommaviy import (katalog importi, koʻchirish ustasi, eski Excel importi): bitta eksklyuziv qulf (har qatorga emas) — fayl
+     * tekshiruvidan oldin, import tranzaksiyasida. Cheksiz kutmaydi: boshqa import qulfni ushlab tursa ≤ 5 s qayta urinib
+     * ({@code pg_try_advisory_xact_lock}) 409 {@code product.importInProgress}. Tranzaksiya sozlamalari ({@code lock_timeout},
+     * {@code statement_timeout}) oʻzgartirilmaydi: koʻchirish ustasida shu tranzaksiya keyin ombor / qoldiq / qarz yozadi va
+     * {@code FOR UPDATE} bilan kutishi mumkin — chegara ularga tarqalmasin.
+     */
     void lockNamesForImport() {
-        jdbc.sql("SELECT pg_advisory_xact_lock(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
+        awaitNameSpace("pg_try_advisory_xact_lock");
     }
 
     /** Yakka yaratish / tahrirda nomlar maydonini kutish chegarasi: import ketayotganda soʻrov cheksiz osilib qolmasin. */
@@ -795,10 +818,15 @@ public class Products {
      * qulf allaqachon olingan boʻlsa (eksklyuziv yoki umumiy) — darhol oʻtadi.
      */
     void lockNameSpaceShared() {
+        awaitNameSpace("pg_try_advisory_xact_lock_shared");
+    }
+
+    /** Nomlar maydoni qulfini {@code tryFn} bilan {@link #NAME_SPACE_WAIT_MS} gacha qayta urinib oladi; olmasa — 409. */
+    private void awaitNameSpace(String tryFn) {
         long deadline = System.nanoTime() + NAME_SPACE_WAIT_MS * 1_000_000L;
         long pause = 25;
         while (true) {
-            Boolean got = jdbc.sql("SELECT pg_try_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query(Boolean.class).single();
+            Boolean got = jdbc.sql("SELECT " + tryFn + "(" + NAME_SPACE_KEY + ")").query(Boolean.class).single();
             if (Boolean.TRUE.equals(got)) {
                 return;
             }
@@ -821,13 +849,20 @@ public class Products {
      * (mavjud kartaga havola bilan). Parallel yaratishda — tranzaksiya qulfi (+ bazada UNIQUE indeks).
      */
     void checkDuplicateName(String name, Long manufacturerId, Long selfId) {
+        findDuplicateName(name, manufacturerId, selfId, true);
+    }
+
+    /** {@code lock=false} — faqat {@link #lockNamesForImport} (eksklyuziv) ostida: u nomlar maydonidagi barcha yozuvchilarni toʻxtatadi. */
+    private void findDuplicateName(String name, Long manufacturerId, Long selfId, boolean lock) {
         if (name == null || name.isBlank()) {
             return;
         }
         String norm = jdbc.sql("SELECT product_norm_name(:n)").param("n", name.strip()).query(String.class).single();
-        jdbc.sql("SELECT pg_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n)::bigint # yuzplus_lock_salt())")
-                .param("m", manufacturerId == null ? 0L : manufacturerId).param("n", norm).query((rs, i) -> 1).list();
+        if (lock) {
+            jdbc.sql("SELECT pg_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
+            jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n)::bigint # yuzplus_lock_salt())")
+                    .param("m", manufacturerId == null ? 0L : manufacturerId).param("n", norm).query((rs, i) -> 1).list();
+        }
         jdbc.sql("""
                 SELECT id, code, name FROM product
                 WHERE coalesce(manufacturer_id, 0) = :m AND norm_name = :n AND id <> :self
