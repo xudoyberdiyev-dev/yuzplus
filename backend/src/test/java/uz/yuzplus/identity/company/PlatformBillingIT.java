@@ -373,6 +373,18 @@ class PlatformBillingIT {
         summary(owner, e, "-500.00", "0.00", "500.00");
     }
 
+    /** Kompaniyalar eksporti: nomi va toʻlov holati boʻyicha — sarlavhasiz qatorlar soni. */
+    private int exportRows(Cookie who, String q, String payment) throws Exception {
+        var req = get("/api/platform/companies/export").param("q", q).cookie(who);
+        if (payment != null) {
+            req = req.param("payment", payment);
+        }
+        MvcResult res = mvc.perform(req).andExpect(status().isOk()).andReturn();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(res.getResponse().getContentAsByteArray()))) {
+            return wb.getSheetAt(0).getLastRowNum();
+        }
+    }
+
     /** Limitdan oshish: faol filiallar (kompaniya «xona»sidan) va faol aʼzoliklar tarif limitidan koʻp — alohida qatorlar. */
     @Test
     void extraBranchAndUserLines() throws Exception {
@@ -550,6 +562,12 @@ class PlatformBillingIT {
                 .getContentAsString();
         assertThat(JsonPath.<List<Object>>read(supportList, "$.companies[?(@.id == " + f + ")].paymentOverdueDays"))
                 .containsExactly((Object) null);
+        // SA-KARKAS: Excel eksport tablar bilan bir xil — payment=OVERDUE («Toʻlov kutilmoqda») / CURRENT («Faol»: kechikmaganlar)
+        assertThat(exportRows(owner, "Qarzdor F", "OVERDUE")).isEqualTo(1);
+        assertThat(exportRows(owner, "Qarzdor F", "CURRENT")).isZero();
+        assertThat(exportRows(owner, "Qarzdor E", "OVERDUE")).isZero();
+        assertThat(exportRows(owner, "Qarzdor E", "CURRENT")).isEqualTo(1);
+        assertThat(exportRows(owner, "Qarzdor F", null)).isEqualTo(1);
         // rejali vazifa standart oʻchiq (yuzplus.billing.auto-suspend.enabled=false): daily() hech narsa qilmaydi
         debtors.daily();
         assertThat(companyStatus(f)).isEqualTo("TRIAL");

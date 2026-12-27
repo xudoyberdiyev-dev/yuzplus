@@ -47,8 +47,13 @@ export function filterCompanies<T extends FilterRow>(rows: readonly T[], f: Comp
 export function companiesExportHref(f: CompanyFilter): string {
   const p = new URLSearchParams();
   if (f.query.trim()) p.set("q", f.query.trim());
-  // «Toʻlov kutilmoqda» — server holati emas; eksport shu tabda holat boʻyicha cheklanmaydi
-  if (f.status && f.status !== PAYMENT_AWAITED) p.set("status", f.status);
+  // Tablar bilan bir xil: «Toʻlov kutilmoqda» — payment=OVERDUE; «Faol» — kechikmaganlar (payment=CURRENT). Server toʻlov filtrini
+  // faqat billing.view bilan hisobga oladi — ruxsatsiz ekranda ham kechikish koʻrinmaydi.
+  if (f.status === PAYMENT_AWAITED) p.set("payment", "OVERDUE");
+  else if (f.status) {
+    p.set("status", f.status);
+    if (f.status === "ACTIVE") p.set("payment", "CURRENT");
+  }
   if (f.tariff) p.set("tariff", f.tariff);
   if (f.industry) p.set("industry", f.industry);
   const q = p.toString();

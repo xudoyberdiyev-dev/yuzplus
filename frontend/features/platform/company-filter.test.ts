@@ -36,8 +36,14 @@ describe("holat tablari (SA-KARKAS 3)", () => {
     expect(filterCompanies(withDebt, { ...EMPTY_COMPANY_FILTER, status: "ACTIVE" }).map((r) => r.name)).toEqual(["Shifo Dori"]);
     expect(filterCompanies(withDebt, { ...EMPTY_COMPANY_FILTER, status: "SUSPENDED" })).toHaveLength(2);
   });
-  it("eksport «Toʻlov kutilmoqda» tabida holat parametrini yubormaydi", () => {
-    expect(companiesExportHref({ ...EMPTY_COMPANY_FILTER, status: PAYMENT_AWAITED })).toBe("/api/platform/companies/export");
+  it("eksport tablarga mos toʻlov filtrini yuboradi", () => {
+    expect(companiesExportHref({ ...EMPTY_COMPANY_FILTER, status: PAYMENT_AWAITED })).toBe(
+      "/api/platform/companies/export?payment=OVERDUE",
+    );
+    expect(companiesExportHref({ ...EMPTY_COMPANY_FILTER, status: "ACTIVE" })).toBe(
+      "/api/platform/companies/export?status=ACTIVE&payment=CURRENT",
+    );
+    expect(companiesExportHref({ ...EMPTY_COMPANY_FILTER, status: "TRIAL" })).toBe("/api/platform/companies/export?status=TRIAL");
   });
 });
 
