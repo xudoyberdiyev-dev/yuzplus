@@ -213,7 +213,10 @@ class CatalogDictionariesIT {
         long own = branch();
         long other = branch();
         Cookie manager = loginAs("BRANCH_MANAGER", own);
-        String plate = "01 a " + ThreadLocalRandom.current().nextInt(100, 999) + " bc";
+        var rnd = ThreadLocalRandom.current();
+        // Umumiy test bazasida 900 ta raqam tez toʻqnashardi (409) — harflar ham tasodifiy
+        String plate = "01 " + (char) ('a' + rnd.nextInt(26)) + " " + rnd.nextInt(100, 999) + " " + (char) ('a' + rnd.nextInt(26))
+                + (char) ('a' + rnd.nextInt(26));
         long vid = id(mvc.perform(json(post("/api/vehicles"), manager,
                         "{\"branchId\":" + own + ",\"plateNumber\":\"" + plate + "\",\"model\":\"Damas\",\"hasRefrigerator\":true}"))
                 .andExpect(status().isCreated())
