@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -175,6 +176,9 @@ class ProductExcel {
         Map<String, Long> manufacturers = lookup("manufacturer", false);
         Map<String, Long> categories = lookup("category", false);
         Map<String, Long> countries = lookup("country", true);
+        // Nofaol yozuv nomi bilan yangi yozuv yaratilmaydi (nom UNIQUE) — qator xatosi, koʻchirish ustasidagi bilan bir xil matn
+        Set<String> inactiveManufacturers = inactiveKeys("manufacturer");
+        Set<String> inactiveCategories = inactiveKeys("category");
         List<String> newManufacturers = new ArrayList<>();
         List<String> newCategories = new ArrayList<>();
         List<ImportRowError> errors = new ArrayList<>();
@@ -206,8 +210,10 @@ class ProductExcel {
                 if (unit == null) {
                     throw new RowError("Birlik topilmadi: «" + r.getOrDefault("Birlik", "") + "». Maʼlumotnomadagi nom yoki qisqa yozuvni yozing.");
                 }
-                Long manufacturer = resolveOrCreate("manufacturer", r.get("Ishlab chiqaruvchi"), manufacturers, newManufacturers);
-                Long category = resolveOrCreate("category", r.get("Kategoriya"), categories, newCategories);
+                Long manufacturer = resolveOrCreate("manufacturer", r.get("Ishlab chiqaruvchi"), manufacturers, inactiveManufacturers,
+                        "migration.product.pMakerInactive", newManufacturers);
+                Long category = resolveOrCreate("category", r.get("Kategoriya"), categories, inactiveCategories,
+                        "migration.product.pCatInactive", newCategories);
                 Long country = null;
                 String countryName = r.getOrDefault("Davlat", "");
                 if (!countryName.isEmpty()) {
@@ -273,13 +279,17 @@ class ProductExcel {
         }
     }
 
-    private Long resolveOrCreate(String table, String name, Map<String, Long> known, List<String> createdNames) {
+    private Long resolveOrCreate(String table, String name, Map<String, Long> known, Set<String> inactive, String inactiveKey,
+            List<String> createdNames) {
         if (name == null || name.isBlank()) {
             return null;
         }
         Long id = known.get(key(name));
         if (id != null) {
             return id;
+        }
+        if (inactive.contains(key(name))) {
+            throw new RowError(text(inactiveKey, name.strip()));
         }
         long newId = jdbc.sql("INSERT INTO " + table + " (name) VALUES (:n) RETURNING id").param("n", name.strip()).query(Long.class).single();
         known.put(key(name), newId);

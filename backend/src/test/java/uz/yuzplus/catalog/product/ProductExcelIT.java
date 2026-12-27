@@ -14,7 +14,11 @@ import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.UUID;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -32,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import uz.yuzplus.TestTenants;
 import uz.yuzplus.TestcontainersConfig;
 
 /** Mahsulotlar .xlsx: import (tekshiruv → yozish, hammasi yoki hech narsa) va eksport. */
@@ -56,6 +61,9 @@ class ProductExcelIT {
 
     @Autowired
     PlatformTransactionManager txManager;
+
+    @Autowired
+    Products products;
 
     private Cookie loginAs(String role) throws Exception {
         String login = "xls" + UUID.randomUUID().toString().substring(0, 8);
@@ -256,5 +264,85 @@ class ProductExcelIT {
         mvc.perform(multipart("/api/products/import").file(again).param("apply", "true").with(csrf()).cookie(purchaser))
                 .andExpect(jsonPath("$.applied").value(false))
                 .andExpect(jsonPath("$.errors[0].message").value("product.duplicateName"));
+    }
+
+    /** Boshqa import qulfni ushlab tursa — qoʻllash ham, koʻrib chiqish ham cheksiz kutmaydi: ≈5 s da 409; u tugagach — oʻtadi. */
+    @Test
+    void concurrentImportFailsFastWithImportInProgress() throws Exception {
+        Cookie purchaser = loginAs("PURCHASER");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        MockMultipartFile file = xlsx(new String[][] {{"Nomi", "Birlik"}, {"Band A " + tag, "dona"}, {"Band B " + tag, "dona"}});
+        ExecutorService pool = TestTenants.pool(1);
+        try {
+            CountDownLatch acquired = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            TransactionTemplate tx = new TransactionTemplate(txManager);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(st -> {
+                products.lockNamesForImport();
+                acquired.countDown();
+                try {
+                    assertThat(release.await(60, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(acquired.await(10, TimeUnit.SECONDS)).isTrue();
+
+            for (String apply : new String[] {"true", "false"}) {
+                long t0 = System.nanoTime();
+                MvcResult r = mvc.perform(multipart("/api/products/import").file(file).param("apply", apply).with(csrf()).cookie(purchaser))
+                        .andReturn();
+                long ms = (System.nanoTime() - t0) / 1_000_000L;
+                assertThat(r.getResponse().getStatus()).as("apply=" + apply).isEqualTo(409);
+                assertThat(r.getResponse().getContentAsString()).contains("product.importInProgress");
+                assertThat(ms).as("apply=" + apply).isLessThanOrEqualTo(6_000L);
+            }
+            assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name LIKE :n").param("n", "Band % " + tag).query(Long.class).single()).isZero();
+
+            release.countDown();
+            holder.get(30, TimeUnit.SECONDS);
+            mvc.perform(multipart("/api/products/import").file(file).param("apply", "true").with(csrf()).cookie(purchaser))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.applied").value(true))
+                    .andExpect(jsonPath("$.created").value(2));
+            // Import tranzaksiyasidagi chegaralar shu tranzaksiyadan tashqariga chiqmaydi
+            assertThat(jdbc.sql("SHOW lock_timeout").query(String.class).single()).isNotEqualTo(Products.IMPORT_LOCK_TIMEOUT);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Nofaol ishlab chiqaruvchi / kategoriya nomi — qator xatosi (UNIQUE bilan 500 emas), qolgan qatorlar tekshiriladi. */
+    @Test
+    void inactiveMakerOrCategoryNameIsRowError() throws Exception {
+        Cookie purchaser = loginAs("PURCHASER");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String maker = "Nofaol Zavod " + tag;
+        String cat = "Nofaol Kat " + tag;
+        jdbc.sql("INSERT INTO manufacturer (name, active) VALUES (:n, false)").param("n", maker.toUpperCase(Locale.ROOT)).update();
+        jdbc.sql("INSERT INTO category (name, active) VALUES (:n, false)").param("n", cat.toUpperCase(Locale.ROOT)).update();
+        MockMultipartFile file = xlsx(new String[][] {
+            {"Nomi", "Ishlab chiqaruvchi", "Kategoriya", "Birlik"},
+            {"Nofaol A " + tag, maker, "", "dona"},
+            {"Nofaol B " + tag, "", cat, "dona"},
+            {"Nofaol C " + tag, "Faol Zavod " + tag, "", "dona"},
+        });
+        mvc.perform(multipart("/api/products/import").file(file).param("apply", "true").with(csrf()).cookie(purchaser))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(false))
+                .andExpect(jsonPath("$.created").value(1))
+                .andExpect(jsonPath("$.errors", hasSize(2)))
+                .andExpect(jsonPath("$.errors[0].row").value(2))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString(maker)))
+                .andExpect(jsonPath("$.errors[1].row").value(3))
+                .andExpect(jsonPath("$.errors[1].message").value(containsString(cat)));
+        assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name LIKE :n").param("n", "Nofaol % " + tag).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM manufacturer WHERE lower(name) = lower(:n) AND NOT active").param("n", maker)
+                .query(Long.class).single()).isEqualTo(1);
+        // Nofaol nomli qatorlarsiz — qoʻllanadi
+        MockMultipartFile ok = xlsx(new String[][] {{"Nomi", "Ishlab chiqaruvchi", "Birlik"}, {"Nofaol C " + tag, "Faol Zavod " + tag, "dona"}});
+        mvc.perform(multipart("/api/products/import").file(ok).param("apply", "true").with(csrf()).cookie(purchaser))
+                .andExpect(jsonPath("$.applied").value(true))
+                .andExpect(jsonPath("$.created").value(1));
     }
 }

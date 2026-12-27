@@ -333,6 +333,8 @@ public class Products {
      * Eski Excel importi ({@link ProductExcel}): chaqiruvchi tranzaksiyada {@link #lockNamesForImport} (eksklyuziv) olingan — qatorga
      * alohida nomlar maydoni / nom qulfi olinmaydi, lekin barcha tekshiruvlar (maʼlumotnomalar, shtrix-kod egasi, nom dublikati) yakka
      * yaratishdagidek har qatorda bajariladi. Eksklyuziv qulf ostida dublikat tekshiruvi parallel yaratish bilan poygaga kirmaydi.
+     * <p><b>Faqat {@link #lockNamesForImport} ostida chaqiriladi</b> (shu tranzaksiyada oldin olingan) — aks holda nom dublikati
+     * tekshiruvi parallel yaratish bilan poygaga kiradi.
      */
     @Transactional
     ProductDetail createUnderImportLock(ProductRequest r, String presetCode) {
@@ -795,9 +797,22 @@ public class Products {
      */
     private static final String NAME_SPACE_KEY = "hashtext('product-name-space')::bigint # yuzplus_lock_salt()";
 
-    /** Ommaviy import: bitta eksklyuziv qulf (har qatorga emas) — fayl tekshiruvidan oldin, qoʻllash tranzaksiyasida. */
+    /** Import tranzaksiyasida bitta qulfni kutish chegarasi ({@code SET LOCAL lock_timeout}). */
+    static final String IMPORT_LOCK_TIMEOUT = "5s";
+
+    /** Import tranzaksiyasida bitta soʻrov chegarasi ({@code SET LOCAL statement_timeout}). */
+    static final String IMPORT_STATEMENT_TIMEOUT = "120s";
+
+    /**
+     * Ommaviy import (katalog importi, koʻchirish ustasi, eski Excel importi): bitta eksklyuziv qulf (har qatorga emas) — fayl
+     * tekshiruvidan oldin, import tranzaksiyasida. Cheksiz kutmaydi: boshqa import qulfni ushlab tursa ≤ 5 s qayta urinib 409
+     * {@code product.importInProgress}. Tranzaksiyaga {@code SET LOCAL} bilan qulf va soʻrov chegaralari qoʻyiladi (faqat shu
+     * tranzaksiyada amal qiladi — ulanish hovuziga qaytgan ulanishga oʻtmaydi).
+     */
     void lockNamesForImport() {
-        jdbc.sql("SELECT pg_advisory_xact_lock(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
+        jdbc.sql("SELECT set_config('lock_timeout', :v, true)").param("v", IMPORT_LOCK_TIMEOUT).query(String.class).single();
+        jdbc.sql("SELECT set_config('statement_timeout', :v, true)").param("v", IMPORT_STATEMENT_TIMEOUT).query(String.class).single();
+        awaitNameSpace("pg_try_advisory_xact_lock");
     }
 
     /** Yakka yaratish / tahrirda nomlar maydonini kutish chegarasi: import ketayotganda soʻrov cheksiz osilib qolmasin. */
@@ -810,10 +825,15 @@ public class Products {
      * qulf allaqachon olingan boʻlsa (eksklyuziv yoki umumiy) — darhol oʻtadi.
      */
     void lockNameSpaceShared() {
+        awaitNameSpace("pg_try_advisory_xact_lock_shared");
+    }
+
+    /** Nomlar maydoni qulfini {@code tryFn} bilan {@link #NAME_SPACE_WAIT_MS} gacha qayta urinib oladi; olmasa — 409. */
+    private void awaitNameSpace(String tryFn) {
         long deadline = System.nanoTime() + NAME_SPACE_WAIT_MS * 1_000_000L;
         long pause = 25;
         while (true) {
-            Boolean got = jdbc.sql("SELECT pg_try_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query(Boolean.class).single();
+            Boolean got = jdbc.sql("SELECT " + tryFn + "(" + NAME_SPACE_KEY + ")").query(Boolean.class).single();
             if (Boolean.TRUE.equals(got)) {
                 return;
             }
