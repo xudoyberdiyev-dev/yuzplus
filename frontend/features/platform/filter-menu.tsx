@@ -50,26 +50,24 @@ export function FilterPopover({
   const open = shift !== null;
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    setShift(null);
-    button.current?.focus();
-  };
+  const close = () => setShift(null);
 
   useEffect(() => {
     if (!open) return;
+    const trigger = button.current;
     const onDown = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setShift(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setShift(null);
-      button.current?.focus();
+      if (e.key === "Escape") setShift(null);
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      // Oyna ichidagi fokus oyna bilan birga yoʻqolgan boʻlsa — chipga qaytadi
+      if (document.activeElement === null || document.activeElement === document.body) trigger?.focus();
     };
   }, [open]);
 

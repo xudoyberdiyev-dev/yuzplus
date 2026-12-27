@@ -32,7 +32,6 @@ import {
   auditQuickRange,
   hasPlatformPermission,
   isAuditFilterEmpty,
-  isAuditResult,
   useAuditIntegrity,
   useCompanies,
   usePlatformAuditPage,
