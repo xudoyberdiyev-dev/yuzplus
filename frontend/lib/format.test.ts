@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { NO_EXPIRY, formatDate, hasExpiry, formatDateTime, formatMoney, formatQuantity, parseQuantity } from "./format";
+import {
+  NO_EXPIRY,
+  formatDate,
+  hasExpiry,
+  formatDateTime,
+  formatDateTimeSeconds,
+  formatMoney,
+  formatQuantity,
+  parseQuantity,
+} from "./format";
 
 describe("formatMoney", () => {
   it.each([
@@ -94,5 +103,11 @@ describe("KS4 hasExpiry", () => {
     expect(hasExpiry(null)).toBe(false);
     expect(hasExpiry(undefined)).toBe(false);
     expect(hasExpiry("2028-06-30")).toBe(true);
+  });
+});
+
+describe("formatDateTimeSeconds", () => {
+  it("Toshkent vaqtida sekund bilan", () => {
+    expect(formatDateTimeSeconds(new Date("2026-11-25T11:32:10Z"))).toBe("25.11.2026, 16:32:10");
   });
 });

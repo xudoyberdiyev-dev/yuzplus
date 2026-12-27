@@ -194,8 +194,8 @@ export function StaffScreen() {
                     <tbody>
                       {list.staff.map((s) => (
                         <tr key={`s${s.accountId}`} className="border-t border-border">
-                          <td className="px-[16px] py-[10px]">
-                            <Person name={s.fullName ?? s.login} sub={s.login} me={s.me ? t("you") : null} />
+                          <td className="max-w-[240px] px-[16px] py-[10px]">
+                            <Person name={s.fullName ?? s.login} sub={s.me ? t("you") : s.login} />
                           </td>
                           <td className="px-[16px] py-[10px]">
                             <RoleBadge role={s.role} />
@@ -242,8 +242,8 @@ export function StaffScreen() {
                       ))}
                       {list.invites.map((i) => (
                         <tr key={`i${i.id}`} className="border-t border-border">
-                          <td className="px-[16px] py-[10px]">
-                            <Person name={i.fullName} sub={i.email} me={null} />
+                          <td className="max-w-[240px] px-[16px] py-[10px]">
+                            <Person name={i.fullName} sub={i.email} />
                           </td>
                           <td className="px-[16px] py-[10px]">
                             <RoleBadge role={i.role} />
@@ -346,16 +346,16 @@ function ContactCells({ email, phone }: { email: string | null | undefined; phon
   );
 }
 
-function Person({ name, sub, me }: { name: string; sub: string; me: string | null }) {
+/** Dizayn: ism bir qatorda; ostida — oʻz qatorida «Siz», boshqalarda login (taklifda e-pochta). */
+function Person({ name, sub }: { name: string; sub: string }) {
   return (
     <div className="flex items-center gap-[10px]">
       <span className="inline-flex size-[32px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-caption font-medium text-link">
         {initials(name)}
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="font-medium text-text-primary">
+        <span className="truncate whitespace-nowrap font-medium text-text-primary" title={name}>
           {name}
-          {me ? <span className="ml-[6px] text-caption font-normal text-text-secondary">· {me}</span> : null}
         </span>
         <span className="truncate text-caption text-text-secondary">{sub}</span>
       </span>

@@ -427,7 +427,12 @@ export function HomeScreen() {
                             </tr>
                             {g.rows.map((r) => (
                               <tr key={r.key} className="border-b border-border">
-                                <td className="px-[20px] py-[10px]">{r.company}</td>
+                                <td className="max-w-[240px] px-[20px] py-[10px]">
+                                  {/* Dizayn: nom bir qatorda, sigʻmasa qisqartiriladi */}
+                                  <span className="block truncate whitespace-nowrap" title={r.company}>
+                                    {r.company}
+                                  </span>
+                                </td>
                                 <td className="px-[12px] py-[10px]">
                                   <Badge tone={r.badge.tone} icon={r.badge.icon}>
                                     {r.badge.text}

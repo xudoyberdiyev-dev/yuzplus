@@ -120,4 +120,10 @@ describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
     expect(screen.getByRole("tab", { name: /Barchasi/ })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Toʻlov kutilmoqda/ })).not.toBeInTheDocument();
   });
+
+  it("nom bir qatorda: sigʻmasa qisqartiriladi, toʻliq nomi title’da", () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    expect(screen.getByRole("link", { name: "Shifo-Nur Farm" })).toHaveAttribute("title", "Shifo-Nur Farm");
+  });
 });

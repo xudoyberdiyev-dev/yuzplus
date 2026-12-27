@@ -35,6 +35,7 @@ import {
   asEvent,
   asPriority,
   asStatus,
+  shortStamp,
   type SupportPriority,
   type SupportChannel,
   type SupportSegment,
@@ -53,7 +54,7 @@ import {
 } from "@/features/platform/support-api";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 /**
  * SA5-1: «Qoʻllab-quvvatlash» (dizayn `design/superadmin/Qoʻllab-quvvatlash.dc.html`): chapda murojaatlar (segment, qidiruv, holat va
@@ -73,6 +74,8 @@ export function SupportScreen() {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
+  // «bugun» — bir marta (sof render); roʻyxatdagi qisqa vaqt uchun
+  const [today] = useState(() => formatDate(new Date()));
   const list = useSupportTickets(
     { segment, status: status ?? undefined, priority: priority ?? undefined, q: q.trim() || undefined },
     me.isSuccess && canWork,
@@ -89,14 +92,8 @@ export function SupportScreen() {
   return (
     <PlatformPage login={me.data?.login} active="support">
       <div className="flex flex-col gap-[16px] p-[16px] md:p-[24px]">
-        <div className="flex flex-wrap items-center justify-between gap-[12px]">
-          <h1 className="text-page-title text-text-primary">{t("supTitle")}</h1>
-          {canWork ? (
-            <Button icon={Plus} onClick={() => setCreating(true)}>
-              {t("supCreate")}
-            </Button>
-          ) : null}
-        </div>
+        {/* Dizayn: «Murojaatlar» sarlavhasi chap ustun ichida; ustun koʻrinmaganda (xato, ruxsat yoʻq) — sahifa tepasida */}
+        {(me.isError && !unauthorized) || forbidden ? <h1 className="text-page-title text-text-primary">{t("supTitle")}</h1> : null}
         {creating ? (
           <CreateTicketModal
             onClose={() => setCreating(false)}
@@ -116,10 +113,18 @@ export function SupportScreen() {
               className="flex min-w-0 flex-col gap-[12px] rounded-card border border-border bg-surface p-[12px]"
               aria-label={t("supListLabel")}
             >
-              <Tabs
-                aria-label={t("supSegments")}
+              <div className="flex items-center justify-between gap-[8px]">
+                <h1 className="text-section-title text-text-primary">{t("supTitle")}</h1>
+                {canWork ? (
+                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => setCreating(true)}>
+                    {t("supCreate")}
+                  </Button>
+                ) : null}
+              </div>
+              <Segments
+                label={t("supSegments")}
                 value={segment}
-                onChange={(k) => setSegment(k as SupportSegment)}
+                onChange={setSegment}
                 items={SUPPORT_SEGMENTS.map((s) => ({
                   key: s,
                   label: t(`sup_seg_${s}`),
@@ -180,7 +185,7 @@ export function SupportScreen() {
                           {title} · {rows.length}
                         </p>
                         {rows.map((r) => (
-                          <TicketItem key={r.id} row={r} active={r.id === selected} onSelect={() => setSelected(r.id)} />
+                          <TicketItem key={r.id} row={r} today={today} active={r.id === selected} onSelect={() => setSelected(r.id)} />
                         ))}
                       </div>
                     ),
@@ -215,7 +220,44 @@ function SlaBadge({ row }: { row: Pick<SupportTicketRow, "sla" | "slaMinutes"> }
   );
 }
 
-function TicketItem({ row, active, onSelect }: { row: SupportTicketRow; active: boolean; onSelect: () => void }) {
+/** Dizayn: ixcham segment tugmalari (360 px ustunga sigʻadi); semantika — tablar. */
+function Segments({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  items: { key: SupportSegment; label: string; count: number | undefined }[];
+  value: SupportSegment;
+  onChange: (k: SupportSegment) => void;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-[2px] rounded-control bg-background p-[2px]">
+      {items.map((it) => {
+        const on = it.key === value;
+        return (
+          <button
+            key={it.key}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(it.key)}
+            className={cn(
+              "flex flex-auto items-center justify-center gap-[4px] whitespace-nowrap rounded-control px-[6px] py-[6px] text-caption",
+              on ? "border border-border bg-surface font-semibold text-text-primary" : "text-text-secondary hover:text-text-primary",
+            )}
+          >
+            {it.label}
+            {it.count !== undefined ? <span className={cn("tabular-nums", on && "text-link")}>{it.count}</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TicketItem({ row, today, active, onSelect }: { row: SupportTicketRow; today: string; active: boolean; onSelect: () => void }) {
   const t = useTranslations("platform");
   const st = STATUS_LOOK[row.status];
   const pri = PRIORITY_LOOK[row.priority];
@@ -232,7 +274,9 @@ function TicketItem({ row, active, onSelect }: { row: SupportTicketRow; active: 
       <span className="flex items-center gap-[8px] text-caption text-text-secondary">
         <span className="font-medium text-text-primary">#{row.id}</span>
         <Icon icon={CHANNEL_ICON[row.channel]} size={14} />
-        <span className="ml-auto">{formatDateTime(new Date(row.lastMessageAt))}</span>
+        <span className="ml-auto tabular-nums" title={formatDateTime(new Date(row.lastMessageAt))}>
+          {shortStamp(row.lastMessageAt, today)}
+        </span>
       </span>
       <span className="truncate text-body font-medium text-text-primary">{row.subject}</span>
       <span className="truncate text-caption text-text-secondary">{row.companyName}</span>

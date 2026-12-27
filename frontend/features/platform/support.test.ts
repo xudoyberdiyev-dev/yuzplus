@@ -10,6 +10,7 @@ import {
   STATUS_LOOK,
   PRIORITY_LOOK,
 } from "./support";
+import { shortStamp } from "./support";
 import uz from "@/messages/uz-Latn/platform.json";
 import ru from "@/messages/ru/platform.json";
 
@@ -50,5 +51,14 @@ describe("SA5-1 qoʻllab-quvvatlash modeli", () => {
       expect(uz).toHaveProperty(look.key);
       expect(ru).toHaveProperty(look.key);
     }
+  });
+});
+
+describe("shortStamp — roʻyxatdagi qisqa vaqt", () => {
+  it("bugun — soat, boshqa kun — kun.oy (Toshkent vaqti)", () => {
+    expect(shortStamp("2026-12-27T10:15:00Z", "27.12.2026")).toBe("15:15");
+    expect(shortStamp("2026-11-24T10:15:00Z", "27.12.2026")).toBe("24.11");
+    // UTC 20:00 — Toshkentda ertasi kun
+    expect(shortStamp("2026-12-26T20:00:00Z", "27.12.2026")).toBe("01:00");
   });
 });

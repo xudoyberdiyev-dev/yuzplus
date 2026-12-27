@@ -225,7 +225,7 @@ function Header({
           <h1 className="text-page-title">{c.name}</h1>
           {c.paymentOverdueDays != null && !suspended && canBilling ? (
             <Badge tone="danger" icon={CircleAlert}>
-              <span data-testid="badge-payment-awaited">{t("statusPaymentAwaited", { n: c.paymentOverdueDays })}</span>
+              <span data-testid="badge-payment-awaited">{t("statusPaymentAwaitedShort")}</span>
             </Badge>
           ) : c.status === "TRIAL" ? (
             <Badge tone="info" icon={Timer}>

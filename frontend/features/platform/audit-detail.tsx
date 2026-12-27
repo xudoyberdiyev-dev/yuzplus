@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTimeSeconds } from "@/lib/format";
 import { auditActionKey, splitAuditFields, useAuditDetail } from "./api";
 import { AuditResultBadge } from "./audit-table";
 
@@ -46,7 +46,7 @@ export function AuditDetailDrawer({ id, onClose }: { id: number | null; onClose:
         row ? (
           <>
             <AuditResultBadge result={row.result} />
-            <span className="text-caption text-text-secondary tabular-nums">{formatDateTime(new Date(row.occurredAt))}</span>
+            <span className="text-caption text-text-secondary tabular-nums">{formatDateTimeSeconds(new Date(row.occurredAt))}</span>
           </>
         ) : undefined
       }

@@ -35,7 +35,15 @@ import { formatQuantity } from "@/lib/format";
 import { LocaleMenu } from "@/features/auth/login-layout";
 import { LOCALE_NAMES, LOCALES, writeLocaleCookie } from "@/i18n/config";
 import { BACKUP_LOW, hasPlatformPermission, initials, usePlatformLogout, usePlatformMe, type PlatformMe } from "./api";
-import { navItemOf, platformNav, readCollapsed, subscribeCollapsed, writeCollapsed, type PlatformSection } from "./platform-nav";
+import {
+  navGroupOf,
+  navItemOf,
+  platformNav,
+  readCollapsed,
+  subscribeCollapsed,
+  writeCollapsed,
+  type PlatformSection,
+} from "./platform-nav";
 import { PlatformSessionGuard } from "./session-guard";
 import { useSupportTickets } from "./support-api";
 
@@ -486,6 +494,8 @@ function SignedInPage({ active, title, children }: { active?: PlatformSection; t
   const toggle = () => writeCollapsed(!collapsed);
   const section = active ? navItemOf(active) : undefined;
   const crumbs: { label: string; href?: string }[] = [{ label: t("brand"), href: "/admin" }];
+  const group = active ? navGroupOf(active) : null;
+  if (group) crumbs.push({ label: t(group) });
   if (section) crumbs.push({ label: t(section.label), href: title ? section.href : undefined });
   if (title) crumbs.push({ label: title });
   const canSearch = hasPlatformPermission(me.data, "companies.view");

@@ -53,4 +53,14 @@ describe("SA-KARKAS 3: xodimlar jadvali", () => {
     expect(screen.getByText("+998 90 111 22 33")).toBeInTheDocument();
     expect(screen.getByText("Egasi")).toBeInTheDocument();
   });
+
+  it("oʻz qatorida «Siz» (ism ostida)", () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}>
+        <StaffScreen />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Siz")).toBeInTheDocument();
+    expect(screen.getByTitle("Dilshod Karimov")).toBeInTheDocument();
+  });
 });

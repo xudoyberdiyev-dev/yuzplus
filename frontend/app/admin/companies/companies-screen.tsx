@@ -327,34 +327,35 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
             <NoResultsState onClearFilters={() => setFilter(EMPTY_COMPANY_FILTER)} />
           ) : (
             <>
-              <table className="w-full min-w-[1040px] text-table">
+              <table className="w-full min-w-[960px] text-table">
                 <thead className="bg-table-header text-left text-text-secondary">
                   <tr>
-                    <th className="px-[16px] py-[10px] font-medium">{t("colName")}</th>
+                    <th className="px-[12px] py-[10px] font-medium">{t("colName")}</th>
                     {visibleCols.map((k) => (
-                      <th key={k} className={cn("px-[16px] py-[10px] font-medium", RIGHT_COLS.has(k) && "text-right")}>
+                      <th key={k} className={cn("whitespace-nowrap px-[12px] py-[10px] font-medium", RIGHT_COLS.has(k) && "text-right")}>
                         {colLabels[k]}
                       </th>
                     ))}
-                    <th className="px-[16px] py-[10px] text-right font-medium">{t("rowActions")}</th>
+                    <th className="px-[12px] py-[10px] text-right font-medium">{t("rowActions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pageRows.map((c) => (
                     <tr key={c.id} className="border-t border-border">
-                      <td className="px-[16px] py-[10px]">
-                        <div className="font-medium text-text-primary">
-                          <Link className="hover:text-link hover:underline" href={`/admin/companies/${c.id}`}>
+                      <td className="max-w-[280px] px-[12px] py-[10px]">
+                        {/* Dizayn: nom bir qatorda; sigʻmasa — qisqartiriladi, toʻliq nomi title’da */}
+                        <div className="flex min-w-0 items-center gap-[8px] whitespace-nowrap font-medium text-text-primary">
+                          <Link className="truncate hover:text-link hover:underline" href={`/admin/companies/${c.id}`} title={c.name}>
                             {c.name}
                           </Link>
-                          {c.id === MAIN_COMPANY_ID ? <span className="ml-[8px] text-caption text-text-secondary">{t("main")}</span> : null}
+                          {c.id === MAIN_COMPANY_ID ? <span className="shrink-0 text-caption text-text-secondary">{t("main")}</span> : null}
                         </div>
                       </td>
                       {visibleCols.map((k) => (
                         <td
                           key={k}
                           className={cn(
-                            "px-[16px] py-[10px]",
+                            "whitespace-nowrap px-[12px] py-[10px]",
                             RIGHT_COLS.has(k) && "text-right",
                             NUM_COLS.has(k) && "whitespace-nowrap tabular-nums",
                             k === "tin" && "font-mono",
@@ -363,7 +364,7 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                           {cell(k, c)}
                         </td>
                       ))}
-                      <td className="px-[16px] py-[10px] text-right">
+                      <td className="px-[12px] py-[10px] text-right">
                         {canSuspend && c.id !== MAIN_COMPANY_ID ? (
                           <Button variant="secondary" size="sm" onClick={() => setTarget(c)}>
                             {c.status === "SUSPENDED" ? t("activate") : t("suspend")}

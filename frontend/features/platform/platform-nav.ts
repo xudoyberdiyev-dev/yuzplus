@@ -57,6 +57,15 @@ export function navItemOf(section: PlatformSection): PlatformNavItem | undefined
   return NAV.flatMap((g) => g.items).find((i) => i.key === section);
 }
 
+/**
+ * Breadcrumb’dagi guruh nomi (dizayn: «Platforma › Moliya › Toʻlovlar…»). Bosh sahifa va «Kompaniyalar» — guruhsiz
+ * (dizaynda «Platforma › Kompaniyalar»).
+ */
+export function navGroupOf(section: PlatformSection): PlatformNavGroup["title"] {
+  if (section === "companies") return null;
+  return NAV.find((g) => g.items.some((i) => i.key === section))?.title ?? null;
+}
+
 export const SIDEBAR_STORAGE = "yuzplus.platform.sidebarCollapsed";
 
 const listeners = new Set<() => void>();
