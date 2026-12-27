@@ -231,6 +231,15 @@ public class SupportAccess {
 
     /** Tokenni almashtirish (bir marta). Yaroqsiz / ishlatilgan / muddati oʻtgan / ruxsat tugagan — 401 (sabab oshkor qilinmaydi). */
     public Redeemed redeem(String token, String ip) {
+        // kompaniya sxemasidagi tekshiruvlar (kalit, ruxsat beruvchi) — platforma tranzaksiyasidan oldin: tranzaksiya ichida ulanish platformaniki
+        record Pre(long companyId, long grantedBy) {}
+        String refusedBefore = TenantContext.callPlatform(() -> jdbc.sql("""
+                        SELECT s.company_id, g.granted_by FROM platform.support_session s JOIN platform.support_access_grant g ON g.id = s.grant_id
+                        WHERE s.token_hash = :h AND s.started_at IS NULL AND s.ended_at IS NULL""")
+                .param("h", hash(token)).query((rs, n) -> new Pre(rs.getLong(1), rs.getLong(2))).optional())
+                .flatMap(pre -> directory.activeById(pre.companyId())
+                        .map(t -> !featureOn(t) ? "FEATURE_OFF" : !TenantContext.callAs(t, () -> granterAllowed(pre.grantedBy())) ? "GRANTER" : null))
+                .orElse(null);
         Redeemed r = TenantContext.callPlatform(() -> tx.execute(st -> {
             record Row(long id, long companyId, long accountId, String name, boolean tokenAlive, long grantedBy, Instant expiresAt,
                     boolean grantAlive) {}
@@ -249,8 +258,7 @@ public class SupportAccess {
                 return null;
             }
             Tenant tenant = directory.activeById(row.companyId()).orElse(null);
-            String refused = tenant == null ? "COMPANY" : !featureOn(tenant) ? "FEATURE_OFF"
-                    : !TenantContext.callAs(tenant, () -> granterAllowed(row.grantedBy())) ? "GRANTER" : null;
+            String refused = tenant == null ? "COMPANY" : refusedBefore;
             if (refused != null) {
                 jdbc.sql("UPDATE platform.support_session SET ended_at = now(), end_reason = :r, token_hash = NULL WHERE id = :i")
                         .param("i", row.id()).param("r", refused).update();
