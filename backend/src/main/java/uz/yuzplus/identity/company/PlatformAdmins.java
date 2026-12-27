@@ -176,7 +176,13 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
         }
     }
 
-    /** Platformaga kirishda: shu sessiyadagi kompaniya (ERP) kirishi va uning atributlari olib tashlanadi. */
+    /**
+     * Platformaga kirishda: shu sessiyadagi kompaniya (ERP) kirishi va uning atributlari olib tashlanadi — {@link #ATTR_PREFIX}
+     * bilan boshlanmagan <b>hamma</b> atribut: Spring Security konteksti ({@code SPRING_SECURITY_CONTEXT}), tanlangan kompaniya
+     * ({@code YUZPLUS_COMPANY}), meros seans yoshi ({@code yuzplus.inheritedAgeMs}), ruxsatlar shtampi ({@code yuzplus.permStamp})
+     * va boshqa ERP atributlari (CSRF tokeni cookie’da — sessiyada emas). Platforma atributlari ({@code YUZPLUS_PLATFORM_*}: kirish, kalit, kutilayotgan 2FA) qoladi.
+     * Yangi platforma atributi qoʻshilsa — u albatta shu prefiks bilan nomlanishi shart, aks holda bu yerda oʻchib ketadi.
+     */
     static void dropCompanyLogin(HttpSession session) {
         for (String name : java.util.Collections.list(session.getAttributeNames())) {
             if (!name.startsWith(ATTR_PREFIX)) {

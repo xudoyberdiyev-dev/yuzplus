@@ -46,8 +46,6 @@ class PlatformStaffController {
 
     static final Duration INVITE_TTL = Duration.ofHours(48);
     static final Duration RESET_TTL = Duration.ofHours(1);
-    /** «Egasi» rolidan tushirilgan xodim shuncha kun Egasi hisobi kabi himoyalanadi (2FA/parolni boshqa xodim tiklay olmaydi). */
-    static final int OWNER_GUARD_DAYS = 7;
     /** Seans faol hisoblanadi: tugatilmagan va oxirgi faollik harakatsizlik chegarasidan (30 daqiqa) yangi. */
     static final String SESSION_ALIVE = PlatformAdmins.SESSION_ALIVE;
 
@@ -58,7 +56,9 @@ class PlatformStaffController {
             @Schema(description = "Telefon ilovasi (2FA) ulanganmi") boolean totpEnabled,
             @Schema(nullable = true) Instant lastLoginAt, @Schema(nullable = true) Instant blockedAt,
             @Schema(nullable = true) String blockedReason, long activeSessions,
-            @Schema(description = "Shu roʻyxatni koʻrayotgan xodimning oʻzi") boolean me) {}
+            @Schema(description = "Shu roʻyxatni koʻrayotgan xodimning oʻzi") boolean me,
+            @Schema(description = "2FA/parolni bu yerdan tiklab boʻlmaydi (Egasi hisobi — hozir yoki ilgari; faqat texnik yordam)")
+            boolean resetLocked) {}
 
     record InviteRow(long id, String email, String fullName, @Schema(nullable = true) String phone, PlatformRole role,
             @Schema(nullable = true) String invitedBy, Instant createdAt, Instant expiresAt,
@@ -102,12 +102,14 @@ class PlatformStaffController {
                         SELECT a.id, a.login, p.full_name, p.email, p.phone, p.role, p.status, a.totp_secret IS NOT NULL,
                                (SELECT max(x.created_at) FROM platform.platform_admin_session x WHERE x.account_id = a.id),
                                p.blocked_at, p.blocked_reason,
-                               (SELECT count(*) FROM platform.platform_admin_session x WHERE x.account_id = a.id AND %s)
+                               (SELECT count(*) FROM platform.platform_admin_session x WHERE x.account_id = a.id AND %s),
+                               %s
                         FROM platform.platform_admin p JOIN platform.account a ON a.id = p.account_id
-                        ORDER BY p.status, p.role, coalesce(p.full_name, a.login)""".formatted(SESSION_ALIVE))
+                        ORDER BY p.status, p.role, coalesce(p.full_name, a.login)""".formatted(SESSION_ALIVE, RESET_LOCKED_SQL))
+                .param("owner", admins.ownerLogin())
                 .query((rs, n) -> new StaffRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         PlatformRole.valueOf(rs.getString(6)), StaffStatus.valueOf(rs.getString(7)), rs.getBoolean(8), instant(rs, 9),
-                        instant(rs, 10), rs.getString(11), rs.getLong(12), rs.getLong(1) == me))
+                        instant(rs, 10), rs.getString(11), rs.getLong(12), rs.getLong(1) == me, rs.getBoolean(13)))
                 .list(), jdbc.sql("""
                         SELECT i.id, i.email, i.full_name, i.phone, i.role, a.login, i.created_at, i.expires_at, i.expires_at <= now()
                         FROM platform.platform_invite i LEFT JOIN platform.account a ON a.id = i.invited_by
@@ -205,7 +207,10 @@ class PlatformStaffController {
             if (isActiveOwner(target) && activeOwners(all) <= 1) {
                 throw YuzplusException.conflict("platform.staff.lastOwner");
             }
-            jdbc.sql("UPDATE platform.platform_admin SET updated_at = now(), role = :r WHERE account_id = :a")
+            // «Egasi» berilsa — doimiy belgi shu UPDATE’da (P26 trigger ham kafolatlaydi va ochiq tiklash havolalarini bekor qiladi)
+            jdbc.sql("""
+                    UPDATE platform.platform_admin SET updated_at = now(), role = :r, ever_owner = ever_owner OR :r = 'OWNER'
+                    WHERE account_id = :a""")
                     .param("r", body.role().name()).param("a", accountId).update();
             return target[0];
         }));
@@ -420,17 +425,17 @@ class PlatformStaffController {
     }
 
     /**
-     * Egasi hisobi (muhitdagi asosiy Egasi, «Egasi» rolidagi yoki yaqinda shu roldan tushirilgan xodim) — 2FA va parolni
+     * Egasi hisobi (muhitdagi asosiy Egasi yoki qachondir «Egasi» boʻlgan xodim — {@code ever_owner}, doimiy) — 2FA va parolni
      * boshqa xodim tiklay olmaydi: tiklash havolasi soʻrovchiga qaytadi, parol esa shu odamning ERP hisobi bilan umumiy.
+     * Bunday hisob faqat texnik yordam orqali tiklanadi. Chaqiruvchi {@link #lockAll} bilan qatorlarni qulflagan boʻlishi shart —
+     * parallel rol oʻzgarishi qulf ostida koʻrinadi. {@code p}/{@code a} taxalluslari va {@code :owner} parametri kerak.
      */
+    static final String RESET_LOCKED_SQL = "(p.ever_owner OR p.role = 'OWNER' OR a.login = :owner)";
+
     private void guardOwnerAccount(long accountId) {
-        boolean owner = jdbc.sql("""
-                SELECT (a.login = :owner) OR p.role = 'OWNER' OR EXISTS (
-                    SELECT 1 FROM platform.platform_audit x WHERE x.action = 'platform.staffRole'
-                      AND x.details ->> 'account' = CAST(:a AS text) AND x.details ->> 'from' = 'OWNER'
-                      AND x.occurred_at > now() - CAST(:w AS interval))
-                FROM platform.account a JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a""")
-                .param("owner", admins.ownerLogin()).param("a", accountId).param("w", OWNER_GUARD_DAYS + " days")
+        boolean owner = jdbc.sql("SELECT " + RESET_LOCKED_SQL
+                        + " FROM platform.account a JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a")
+                .param("owner", admins.ownerLogin()).param("a", accountId)
                 .query(Boolean.class).optional().orElse(false);
         if (owner) {
             throw YuzplusException.forbidden("platform.staff.ownerReset");

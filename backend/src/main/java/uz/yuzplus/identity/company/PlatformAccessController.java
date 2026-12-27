@@ -167,13 +167,16 @@ class PlatformAccessController {
         admins.throttle("reset", request.getRemoteAddr(), null, 30, 0);
         long accountId = TenantContext.callPlatform(() -> tx.execute(st -> {
             record Rst(long id, long accountId, boolean expired, String login, String email) {}
-            // faqat faol xodim va faol hisob (bloklangan xodimning havolasi ishlamaydi)
+            // faqat faol xodim va faol hisob (bloklangan xodimning havolasi ishlamaydi); havola berilgandan keyin Egasi boʻlgan
+            // hisob uchun ham ishlamaydi (Egasi hisobini boshqa xodim tiklay olmaydi; shart ishlatilishda qayta tekshiriladi, Egasi berilganda P26 trigger havolani bekor qiladi)
             Rst r = jdbc.sql("""
                             SELECT r.id, r.account_id, r.expires_at <= now(), a.login, p.email FROM platform.platform_password_reset r
                             JOIN platform.account a ON a.id = r.account_id
                             JOIN platform.platform_admin p ON p.account_id = r.account_id
                             WHERE r.token_hash = :h AND r.used_at IS NULL AND r.revoked_at IS NULL
-                              AND a.status = 'ACTIVE' AND p.status = 'ACTIVE' FOR UPDATE OF r""").param("h", hash(token))
+                              AND a.status = 'ACTIVE' AND p.status = 'ACTIVE' AND NOT %s FOR UPDATE OF r"""
+                            .formatted(PlatformStaffController.RESET_LOCKED_SQL))
+                    .param("h", hash(token)).param("owner", admins.ownerLogin())
                     .query((rs, n) -> new Rst(rs.getLong(1), rs.getLong(2), rs.getBoolean(3), rs.getString(4), rs.getString(5)))
                     .optional().orElseThrow(() -> YuzplusException.notFound("platform.reset.invalid"));
             if (r.expired()) {

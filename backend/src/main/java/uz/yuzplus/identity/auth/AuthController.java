@@ -122,6 +122,7 @@ class AuthController {
             // XV-4: mutlaq muddat dastlabki kirishdan — yangi seansga oldingi seans yoshi oʻtadi
             long age = old == null ? 0L : SessionAge.ageMs(old, clock.millis());
             if (old != null) {
+                platformAdmins.detach(old); // platforma seansi qatori ham yopilsin (sessiya bekor qilinishidan oldin)
                 old.invalidate();
             }
             SecurityContextHolder.clearContext();
