@@ -74,7 +74,7 @@ class TelegramController {
 
     /**
      * Bot webhook: faqat X-Telegram-Bot-Api-Secret-Token mos kelsa (sir berilmagan boʻlsa — oʻchiq, 404). Tana sir tekshirilgandan keyin
-     * va cheklangan hajmda oʻqiladi (katta — 413).
+     * va cheklangan hajmda oʻqiladi (katta — eʼtiborsiz, 200).
      */
     @Hidden
     @PostMapping("/api/telegram/webhook")
@@ -86,12 +86,15 @@ class TelegramController {
         if (token == null || !MessageDigest.isEqual(secret.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        // Katta tana — eʼtiborsiz, lekin 200 (aks holda Telegram yangilanishni qayta-qayta yuboradi).
         if (request.getContentLengthLong() > MAX_BODY_BYTES) {
-            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
+            log.warn("Telegram webhook: tana chegaradan katta ({} bayt) — eʼtiborsiz", request.getContentLengthLong());
+            return ResponseEntity.ok().build();
         }
         byte[] body = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
         if (body.length > MAX_BODY_BYTES) {
-            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
+            log.warn("Telegram webhook: tana chegaradan katta — eʼtiborsiz");
+            return ResponseEntity.ok().build();
         }
         try {
             telegram.handle(json.readTree(new String(body, StandardCharsets.UTF_8)));

@@ -46,10 +46,20 @@ class TelegramWebhookBodyTest {
     }
 
     @Test
-    void chunkedBodyOverLimitIsRejected() throws Exception {
+    void chunkedBodyOverLimitIsIgnoredWith200() throws Exception {
         byte[] big = new byte[TelegramController.MAX_BODY_BYTES + 1];
         java.util.Arrays.fill(big, (byte) ' ');
-        assertThat(controller.telegramWebhook(SECRET, chunked(big)).getStatusCode().value()).isEqualTo(413);
+        assertThat(controller.telegramWebhook(SECRET, chunked(big)).getStatusCode().value()).isEqualTo(200);
+        verify(approvals, never()).handle(any());
+    }
+
+    @Test
+    void declaredLengthOverLimitIsIgnoredWith200() throws Exception {
+        byte[] big = new byte[TelegramController.MAX_BODY_BYTES + 1];
+        java.util.Arrays.fill(big, (byte) ' ');
+        MockHttpServletRequest r = new MockHttpServletRequest("POST", "/api/telegram/webhook");
+        r.setContent(big);
+        assertThat(controller.telegramWebhook(SECRET, r).getStatusCode().value()).isEqualTo(200);
         verify(approvals, never()).handle(any());
     }
 

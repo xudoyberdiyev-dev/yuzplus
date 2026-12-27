@@ -91,7 +91,7 @@ class TelegramCompanyLinkIT {
             assertThat(code).startsWith("c" + id + "-");
 
             long chat = 7_500_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
-            // Guruh chatidan yoki boshqa yuboruvchidan — ulanmaydi, kod amalda qoladi
+            // Guruh chatidan (javobsiz) yoki boshqa yuboruvchidan — ulanmaydi, kod amalda qoladi
             long group = -1_000_000_000_000L - chat;
             mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
                     .contentType(MediaType.APPLICATION_JSON)
@@ -103,7 +103,7 @@ class TelegramCompanyLinkIT {
                     .content("{\"update_id\":2,\"message\":{\"message_id\":2,\"chat\":{\"id\":" + (chat + 1) + ",\"type\":\"private\"},\"from\":{\"id\":"
                             + chat + ",\"username\":\"g" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
                     .andExpect(status().isOk());
-            verify(bot).send(eq(group), contains("shaxsiy chat"), any());
+            verify(bot, org.mockito.Mockito.never()).send(eq(group), any(), any());
             verify(bot).send(eq(chat + 1), contains("shaxsiy chat"), any());
             mvc.perform(get("/api/me/telegram").cookie(s)).andExpect(jsonPath("$.linked").value(false));
             TenantContext.runAs(b, () -> assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram").query(Long.class).single()).isZero());
@@ -128,7 +128,7 @@ class TelegramCompanyLinkIT {
         }
     }
 
-    /** Webhook: sir tekshirilmaguncha tana oʻqilmaydi; katta tana — 413; oddiy yangilanish — 200. */
+    /** Webhook: sir tekshirilmaguncha tana oʻqilmaydi; katta tana — eʼtiborsiz (200); oddiy yangilanish — 200. */
     @Test
     void webhookChecksSecretBeforeReadingAndLimitsBody() throws Exception {
         byte[] big = new byte[2 * 1024 * 1024];
@@ -143,7 +143,7 @@ class TelegramCompanyLinkIT {
 
         mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET).contentType(MediaType.APPLICATION_JSON)
                         .content(big))
-                .andExpect(status().isContentTooLarge());
+                .andExpect(status().isOk());
         mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"update_id\":5}"))
                 .andExpect(status().isOk());
