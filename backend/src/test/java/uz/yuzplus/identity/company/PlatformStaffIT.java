@@ -376,19 +376,19 @@ class PlatformStaffIT {
 
     @Test
     void platformLoginInSameBrowserEndsCompanyLogin() throws Exception {
-        employee("sa-st-olti");
-        long id = accountId("sa-st-olti");
+        employee("sa-st-ikki-brauzer");
+        long id = accountId("sa-st-ikki-brauzer");
         jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT') ON CONFLICT DO NOTHING").param("a", id).update();
-        Session first = enroll("sa-st-olti");
+        Session first = enroll("sa-st-ikki-brauzer");
         mvc.perform(post("/api/platform/logout").with(csrf()).cookie(first.cookie)).andExpect(status().isNoContent());
         MvcResult erp = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"login\":\"sa-st-olti\",\"password\":\"" + PASSWORD + "\"}"))
+                        .content("{\"login\":\"sa-st-ikki-brauzer\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isOk()).andReturn();
         Cookie company = cookie(erp);
         mvc.perform(get("/api/auth/me").cookie(company)).andExpect(status().isOk());
         // shu brauzerda super adminga kirish — kompaniya kirishi sessiyadan olinadi
         MvcResult ok = mvc.perform(post("/api/platform/login").with(csrf()).cookie(company).contentType(MediaType.APPLICATION_JSON)
-                        .content(body("sa-st-olti", now(first.secret))))
+                        .content(body("sa-st-ikki-brauzer", now(first.secret))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OK")).andReturn();
         Cookie platform = cookie(ok);
         mvc.perform(get("/api/platform/me").cookie(platform)).andExpect(status().isOk());
