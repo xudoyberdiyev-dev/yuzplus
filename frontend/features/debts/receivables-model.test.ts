@@ -62,6 +62,14 @@ describe("mijozlar qarzi modeli", () => {
     expect(statusOf(legacy)).toBe("limit");
     expect(usedPct(legacy)).toBe(133.3);
   });
+
+  it("avans > buyurtmalar: limitLeft limitdan katta — foydalanish 0%, manfiy emas", () => {
+    // limit 100, qarz 0, avans 30, ochiq buyurtma 20 → limitLeft = 100 − (0 − 30) − 20 = 110
+    const adv = { ...row({ advance: "30.00" }, "100.00"), limitLeft: "110.00" };
+    expect(usedPct(adv)).toBe(0);
+    expect(statusOf(adv)).toBe("adv");
+    expect(inTab(adv, "limit")).toBe(false);
+  });
 });
 
 describe("qarz kartochkasi", () => {

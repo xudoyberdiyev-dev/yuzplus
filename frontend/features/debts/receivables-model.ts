@@ -47,11 +47,14 @@ export function statusOf(r: DebtLike): DebtStatus {
   return "ok";
 }
 
-/** Limitdan foydalanish, % (bir xona aniqlik); limit yoʻq — null. `limitLeft` boʻlsa — (limit − limitLeft) / limit. */
+/**
+ * Limitdan foydalanish, % (bir xona aniqlik, ≥ 0); limit yoʻq — null. `limitLeft` boʻlsa — (limit − limitLeft) / limit.
+ * Avans ochiq buyurtmalardan katta boʻlsa server `limitLeft` > limit qaytaradi — foydalanish 0% deb olinadi.
+ */
 export function usedPct(r: DebtLike): number | null {
   if (!r.creditLimit || toTiyin(r.creditLimit) <= 0) return null;
   const lim = toTiyin(r.creditLimit);
-  const used = hasLeft(r) ? lim - toTiyin(r.limitLeft) : toTiyin(r.buckets.debt);
+  const used = Math.max(0, hasLeft(r) ? lim - toTiyin(r.limitLeft) : toTiyin(r.buckets.debt));
   return Math.round((used / lim) * 1000) / 10;
 }
 

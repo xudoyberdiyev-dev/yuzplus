@@ -2,9 +2,15 @@ package uz.yuzplus.identity.telegram;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -631,7 +637,7 @@ class TelegramMorningSummaryIT {
 
         // «Yangi imkoniyatlar» oʻchiq — boʻlim hech kimga chiqmaydi
         assertThat(morning.moneySection(a.branchId())).isNull();
-        org.mockito.Mockito.clearInvocations(bot);
+        clearInvocations(bot);
         assertThat(morning.sendIfDue(dayOff.plusDays(1).atTime(23, 59))).isEqualTo(3);
         assertThat(onlyOne(morningTexts(director.id()))).doesNotContain("Pul nazorati");
         assertThat(onlyOne(morningTexts(own.id()))).doesNotContain("Pul nazorati");
@@ -655,18 +661,18 @@ class TelegramMorningSummaryIT {
         setting("telegramMorningOn", 1);
         LocalDate day = LocalDate.of(2142 + ThreadLocalRandom.current().nextInt(50), 6, 10);
         jdbc.sql("DELETE FROM telegram_morning_sent WHERE report_date = :d").param("d", java.sql.Date.valueOf(day)).update();
-        org.mockito.Mockito.doThrow(new IllegalStateException("baza xatosi")).when(moneyAlerts)
-                .newSummary(any(), org.mockito.ArgumentMatchers.anyInt());
+        doThrow(new IllegalStateException("baza xatosi")).when(moneyAlerts)
+                .newSummary(any(), anyInt());
         newFeatures(true);
         try {
-            org.mockito.Mockito.clearInvocations(bot);
+            clearInvocations(bot);
             assertThat(morning.sendIfDue(day.plusDays(1).atTime(23, 59))).isEqualTo(1);
             assertThat(sentRows(day)).isEqualTo(1);
             String text = onlyOne(morningTexts(own.id()));
             assertThat(text).contains("Filial: " + a.name()).contains("Tasdiq").doesNotContain("Pul nazorati");
-            verify(approvals, org.mockito.Mockito.never()).personalPaths(anyLong(), anyString(), any());
-            verify(approvals).personal(org.mockito.ArgumentMatchers.eq(own.id()), anyString(),
-                    org.mockito.ArgumentMatchers.eq("/reports/director"), org.mockito.ArgumentMatchers.isNull());
+            verify(approvals, never()).personalPaths(anyLong(), anyString(), any());
+            verify(approvals).personal(eq(own.id()), anyString(),
+                    eq("/reports/director"), isNull());
         } finally {
             newFeatures(false);
         }
