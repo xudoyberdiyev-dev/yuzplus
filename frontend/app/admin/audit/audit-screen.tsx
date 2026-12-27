@@ -274,30 +274,34 @@ export function AuditScreen() {
                 <FilterPopover label={t("filterDateRange")} active={filter.from !== null || filter.to !== null}>
                   {() => (
                     <div className="flex flex-col gap-[12px] p-[12px]">
-                      <div className="flex gap-[8px]">
-                        <DayField
-                          label={t("auditFrom")}
-                          value={filter.from}
-                          invalid={t("auditDateInvalid")}
-                          onApply={(iso) => {
-                            setQuickSel(null);
-                            setFilter((f) => ({ ...f, from: iso, to: iso && f.to && f.to < iso ? iso : f.to }));
-                          }}
-                        />
-                        <DayField
-                          label={t("auditTo")}
-                          value={filter.to}
-                          invalid={t("auditDateInvalid")}
-                          onApply={(iso) => {
-                            setQuickSel(null);
-                            setFilter((f) => ({ ...f, to: iso, from: iso && f.from && f.from > iso ? iso : f.from }));
-                          }}
-                        />
+                      <div className="flex flex-wrap gap-[8px]">
+                        <div className="w-[132px]">
+                          <DayField
+                            label={t("auditFrom")}
+                            value={filter.from}
+                            invalid={t("auditDateInvalid")}
+                            onApply={(iso) => {
+                              setQuickSel(null);
+                              setFilter((f) => ({ ...f, from: iso, to: iso && f.to && f.to < iso ? iso : f.to }));
+                            }}
+                          />
+                        </div>
+                        <div className="w-[132px]">
+                          <DayField
+                            label={t("auditTo")}
+                            value={filter.to}
+                            invalid={t("auditDateInvalid")}
+                            onApply={(iso) => {
+                              setQuickSel(null);
+                              setFilter((f) => ({ ...f, to: iso, from: iso && f.from && f.from > iso ? iso : f.from }));
+                            }}
+                          />
+                        </div>
                       </div>
                       <div
                         role="group"
                         aria-label={t("auditQuickLabel")}
-                        className="flex h-[32px] w-fit overflow-hidden rounded-control border border-border"
+                        className="flex w-fit max-w-[272px] flex-wrap overflow-hidden rounded-control border border-border"
                       >
                         {([null, "today", "d7", "d30"] as const).map((k) => {
                           const on = k === null ? filter.from === null && filter.to === null : quick === k && filter.from !== null;
@@ -308,7 +312,7 @@ export function AuditScreen() {
                               aria-pressed={on}
                               onClick={() => setQuick(k)}
                               className={cn(
-                                "px-[10px] text-table transition-colors duration-150 ease-out",
+                                "h-[32px] px-[10px] text-table transition-colors duration-150 ease-out",
                                 on ? "bg-primary-soft font-semibold text-link" : "bg-surface text-text-primary hover:bg-background",
                               )}
                             >

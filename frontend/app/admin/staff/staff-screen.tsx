@@ -82,8 +82,8 @@ export function StaffScreen() {
       icon: <Icon icon={UserCog} size={16} />,
       onSelect: () => setAction({ kind: "role", row }),
     });
-    // Egasi hisobining 2FA va parolini boshqa xodim tiklay olmaydi (server ham rad etadi)
-    if (row.status === "ACTIVE" && row.role !== "OWNER") {
+    // Egasi (hozirgi yoki sobiq) hisobining 2FA va parolini boshqa xodim tiklay olmaydi — belgi serverdan (server ham rad etadi)
+    if (row.status === "ACTIVE" && !row.resetLocked) {
       items.push(
         {
           key: "reset",

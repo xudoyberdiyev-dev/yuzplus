@@ -59603,6 +59603,10 @@
           "phone" : {
             "type" : "string"
           },
+          "resetLocked" : {
+            "type" : "boolean",
+            "description" : "2FA/parolni bu yerdan tiklab boʻlmaydi (Egasi hisobi — hozir yoki ilgari; faqat texnik yordam)"
+          },
           "role" : {
             "type" : "string",
             "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
@@ -59616,7 +59620,7 @@
             "description" : "Telefon ilovasi (2FA) ulanganmi"
           }
         },
-        "required" : [ "accountId", "activeSessions", "login", "me", "role", "status", "totpEnabled" ]
+        "required" : [ "accountId", "activeSessions", "login", "me", "resetLocked", "role", "status", "totpEnabled" ]
       },
       "StartResult" : {
         "type" : "object",
