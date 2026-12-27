@@ -7,7 +7,8 @@ import { Delete, Fingerprint } from "lucide-react-native";
 import { useT } from "../i18n";
 import { isComplete, PIN_LENGTH, popDigit, pushDigit } from "../lib/pin";
 import { logout } from "../lib/auth";
-import { checkPin, hasPin, resetPinFailures, savePin } from "../lib/pin-store";
+import { checkPin, hasPin, resetPinFailures } from "../lib/pin-store";
+import { finishUnlock } from "../lib/lock";
 import { getMe } from "../lib/session";
 import { authenticateBiometric, biometricAvailable } from "../lib/biometric";
 import { canOfferBiometric } from "../lib/biometric-core";
@@ -15,6 +16,7 @@ import { font } from "./theme";
 import { useTheme } from "./theme-context";
 import { BrandLarge, Btn, v2text } from "./v2";
 import { firstName } from "./trip-parts";
+import { usePinSetFlow } from "./use-pin-set";
 
 // HV-8 «PIN» v2 (dizayn: design/haydovchi-v2/gen.py → «# 02 PIN»). Mantiq eski ekranlar bilan AYNAN bir xil
 // (src/app/pin.tsx, pin-set.tsx → …V1); faqat koʻrinish va barmoq izi tugmasi qoʻshilgan.
@@ -101,7 +103,7 @@ export function PinEnterV2() {
     if (!isComplete(next)) return;
     void checkPin(next).then((r) => {
       setPin("");
-      if (r.ok) return router.replace("/home");
+      if (r.ok) return finishUnlock();
       if (r.locked) {
         setError(t("pin.locked"));
         void logout().then(() => router.replace("/login"));
@@ -124,7 +126,7 @@ export function PinEnterV2() {
         if (!(await hasPin())) return;
         // Toʻgʻri PIN kabi: xato urinishlar hisoblagichi nolga tushadi (checkPin bilan bir xil), keyin oʻsha yoʻl
         await resetPinFailures();
-        router.replace("/home");
+        finishUnlock();
         return;
       }
       if (r === "fail") setError(t("hv.pin.biometricFailed"));
@@ -155,54 +157,35 @@ export function PinEnterV2() {
   );
 }
 
-/** PIN oʻrnatish (v2): 1/2 yangi PIN, 2/2 tasdiqlash. */
+/** PIN oʻrnatish (v2): PIN boʻlsa — avval joriy PIN, keyin 1/2 yangi PIN, 2/2 tasdiqlash (mantiq: usePinSetFlow). */
 export function PinSetV2() {
   const { t } = useT();
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
-  const [first, setFirst] = useState<string | null>(null);
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const confirming = first !== null;
+  const { stage, pin, error, digit, remove, titles } = usePinSetFlow();
   useSchemeStatusBar();
-
-  function digit(d: string) {
-    const next = pushDigit(pin, d);
-    setPin(next);
-    setError(null);
-    if (!isComplete(next)) return;
-    if (!confirming) {
-      setFirst(next);
-      setPin("");
-    } else if (next === first) {
-      void savePin(next).then(() => router.replace("/home"));
-    } else {
-      setFirst(null);
-      setPin("");
-      setError(t("pin.mismatch"));
-    }
-  }
+  if (!stage || !titles) return null;
 
   return (
     <View style={[s.root, { backgroundColor: p.bg, paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>
       <View style={s.head}>
         <BrandLarge size="md" />
-        <Text style={[v2text.section, { color: p.softText, marginTop: 18 }]}>{t(confirming ? "pin.confirmStep" : "pin.setStep")}</Text>
+        <Text style={[v2text.section, { color: p.softText, marginTop: 18 }]}>{t(titles.step)}</Text>
         <Text accessibilityRole="header" style={[s.title, { color: p.text, marginTop: 4 }]}>
-          {t(confirming ? "pin.confirmTitle" : "pin.setTitle")}
+          {t(titles.title)}
         </Text>
-        <Text style={[v2text.body, { color: p.text2, textAlign: "center" }]}>{t(confirming ? "pin.confirmIntro" : "pin.setIntro")}</Text>
+        <Text style={[v2text.body, { color: p.text2, textAlign: "center" }]}>{t(titles.intro)}</Text>
         <View style={{ marginTop: 22, marginBottom: 6 }}>
           <Dots count={pin.length} label={t("pin.progress", { count: pin.length })} />
         </View>
-        {error ? (
-          <Text accessibilityLiveRegion="polite" style={[v2text.lab, s.msg, { color: p.danger }]}>
-            {error}
+        {error || stage === "current" ? (
+          <Text accessibilityLiveRegion="polite" style={[v2text.lab, s.msg, { color: error ? p.danger : p.text2 }]}>
+            {error ?? t("pin.limit")}
           </Text>
         ) : null}
       </View>
       <View style={{ flex: 1 }} />
-      <KeypadV2 onDigit={digit} onDelete={() => setPin(popDigit(pin))} />
+      <KeypadV2 onDigit={digit} onDelete={remove} />
     </View>
   );
 }

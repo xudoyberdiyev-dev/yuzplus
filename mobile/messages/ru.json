@@ -46,7 +46,10 @@
     "locked": "PIN введён неверно 5 раз. Войдите по логину и паролю.",
     "forgot": "Забыл PIN-код",
     "delete": "Удалить",
-    "progress": "PIN: введено цифр — {count}"
+    "progress": "PIN: введено цифр — {count}",
+    "currentStep": "Текущий PIN",
+    "currentTitle": "Введите текущий PIN-код",
+    "currentIntro": "Чтобы сменить PIN-код, сначала введите действующий."
   },
   "lang": {
     "uz-Latn": "Oʻzbekcha",

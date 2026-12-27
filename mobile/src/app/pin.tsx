@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { isComplete, popDigit, pushDigit } from "../lib/pin";
 import { logout } from "../lib/auth";
 import { checkPin } from "../lib/pin-store";
+import { finishUnlock } from "../lib/lock";
 import { Keypad, PinDots } from "../ui/parts";
 import { useFrozenNewUi } from "../ui/theme-context";
 import { PinEnterV2 } from "../ui/pin-v2";
@@ -31,7 +32,7 @@ function PinEnterV1() {
     if (!isComplete(next)) return;
     void checkPin(next).then((r) => {
       setPin("");
-      if (r.ok) return router.replace("/home");
+      if (r.ok) return finishUnlock();
       if (r.locked) {
         setError(t("pin.locked"));
         void logout().then(() => router.replace("/login"));
