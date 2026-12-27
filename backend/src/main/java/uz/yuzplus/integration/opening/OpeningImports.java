@@ -74,18 +74,18 @@ class OpeningImports {
 
     private record PartyRef(long id, boolean customer, boolean supplier) {}
 
-    /** KOʻCH: shu koʻchirishda yaratiladigan (hali bazada yoʻq) mahsulotlar va kontragentlar — tekshirishda «topildi» deb sanaladi. */
-    record Pending(Set<String> productCodes, Set<String> productNames, Set<String> customerTins, Set<String> supplierTins) {
+    /** KOʻCH: shu koʻchirishda yaratiladigan (hali bazada yoʻq) kontragentlar — tekshirishda «topildi» deb sanaladi. */
+    record Pending(Set<String> customerTins, Set<String> supplierTins) {
 
-        static final Pending NONE = new Pending(Set.of(), Set.of(), Set.of(), Set.of());
+        static final Pending NONE = new Pending(Set.of(), Set.of());
     }
 
     /**
-     * KOʻCH: koʻchirish ustasidan chaqirish. {@code pending} — tekshirishda hali yaratilmaganlar; {@code codes} — qoʻllashda fayldagi
-     * eski kod → shu koʻchirishda yaratilgan mahsulotning 100+ kodi (boʻsh qiymat — fayldagi kod ikki mahsulotda, bogʻlanmaydi);
-     * {@code catalogSheets} — katalog varaqlari («sarlavha topilmadi» deb ogohlantirilmaydi).
+     * KOʻCH: koʻchirish ustasidan chaqirish. {@code pending} — tekshirishda hali yaratilmagan kontragentlar; {@code products} — fayldagi
+     * mahsulot qatorlari qaysi mahsulot (yoki nega oʻtkazib yuborilgan); {@code catalogSheets} — katalog varaqlari («sarlavha topilmadi»
+     * deb ogohlantirilmaydi).
      */
-    record Context(Pending pending, Map<String, String> codes, Set<String> catalogSheets) {}
+    record Context(Pending pending, ProductLinks products, Set<String> catalogSheets) {}
 
     /** KOʻCH-4: qoldiq faylida boʻlib katalogda yoʻq mahsulot (fayldagi kod, shtrix-kod, nom) — «Yetishmayotgan mahsulotlar» fayli uchun. */
     record MissingProduct(String code, String barcode, String name) {}
@@ -154,8 +154,7 @@ class OpeningImports {
         final List<AccountRef> accounts = new ArrayList<>();
 
         Pending pending = Pending.NONE;
-        Map<String, String> codes = Map.of();
-        final Map<String, Long> ownCodes = new HashMap<>();
+        ProductLinks links = ProductLinks.NONE;
         final Map<String, MissingProduct> missing = new LinkedHashMap<>();
 
         Plan(Actor actor, Rights rights, LocalDate cutoff) {
@@ -183,13 +182,7 @@ class OpeningImports {
 
     @Transactional(readOnly = true)
     OpeningFilePreview preview(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff) {
-        return preview(actor, rights, in, fileName, cutoff, Pending.NONE);
-    }
-
-    /** KOʻCH: {@code pending} — shu koʻchirishning mahsulot / mijoz / taʼminotchi varaqlarida yaratiladiganlar. */
-    @Transactional(readOnly = true)
-    OpeningFilePreview preview(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, Pending pending) {
-        return toPreview(plan(actor, rights, in, cutoff, pending, null), fileName);
+        return toPreview(plan(actor, rights, in, cutoff, Pending.NONE, null), fileName);
     }
 
     /** KOʻCH: tekshiruv + katalogda yoʻq mahsulotlar roʻyxati (hech narsa yozilmaydi). */
@@ -249,7 +242,7 @@ class OpeningImports {
         Plan p = new Plan(actor, rights, cutoff);
         p.pending = pending;
         if (ctx != null) {
-            p.codes = ctx.codes();
+            p.links = ctx.products();
         }
         OpeningImportSheets.Parsed parsed = OpeningImportSheets.read(in);
         if (cutoff.isAfter(LocalDate.now(clock.withZone(TASHKENT)))) {
@@ -289,11 +282,11 @@ class OpeningImports {
                         String.valueOf(OpeningGoodsImport.MAX_LINES));
                 continue;
             }
-            // KOʻCH: shu koʻchirishda yaratiladigan mahsulot qatorlari (PENDING_ID) — hali bazada yoʻq, tekshiruvdan chetda
+            // KOʻCH: shu koʻchirishda yaratiladigan mahsulot qatorlari (manfiy id) — hali bazada yoʻq, tekshiruvdan chetda
             List<Integer> idx = new ArrayList<>();
             List<OpeningGoodsImport.Line> real = new ArrayList<>();
             for (int i = 0; i < g.lines.size(); i++) {
-                if (g.lines.get(i).productId() != PENDING_ID) {
+                if (g.lines.get(i).productId() > 0) {
                     idx.add(i);
                     real.add(g.lines.get(i));
                 }
@@ -362,24 +355,7 @@ class OpeningImports {
                 .stream()
                 .filter(a -> p.actor.canAccessBranch(a.branchId()))
                 .forEach(p.accounts::add);
-        // KOʻCH: fayldagi eski kod (SmartUp «1045») → hozirgina yaratilgan mahsulot; bazadagi tasodifan bir xil koddan ustun
-        p.codes.forEach((old, code) -> {
-            Long id = code.isEmpty() ? null : p.productByCode.get(code);
-            if (id == null) {
-                p.productByCode.remove(old);
-            } else {
-                p.ownCodes.put(old, id);
-            }
-        });
-        p.productByCode.putAll(p.ownCodes);
         // KOʻCH: shu koʻchirishda yaratiladiganlar (bazada borlari ustidan yozilmaydi)
-        for (String c : p.pending.productCodes()) {
-            p.productByCode.putIfAbsent(c, PENDING_ID);
-            p.productByBarcode.putIfAbsent(c, PENDING_ID);
-        }
-        for (String n : p.pending.productNames()) {
-            p.productByName.putIfAbsent(OpeningImportSheets.key(n), PENDING_ID);
-        }
         for (String t : p.pending.customerTins()) {
             p.partyByTin.merge(t, new PartyRef(PENDING_ID, true, false), (a, b) -> a.id() == PENDING_ID ? new PartyRef(PENDING_ID, true,
                     a.supplier()) : a);
@@ -440,13 +416,8 @@ class OpeningImports {
             p.error(sheet, row, "openingImport.warehouseUnknown", wText);
             return;
         }
-        Long product = product(p, r);
+        Long product = product(p, sheet, r);
         if (product == null) {
-            String shown = firstNonEmpty(r.text(Field.PRODUCT_CODE), r.text(Field.BARCODE), r.text(Field.PRODUCT_NAME));
-            p.error(sheet, row, shown.isEmpty() ? "openingImport.productRequired" : "openingImport.productUnknown", shown);
-            if (!shown.isEmpty()) {
-                p.missing.putIfAbsent(shown, new MissingProduct(r.text(Field.PRODUCT_CODE), r.text(Field.BARCODE), r.text(Field.PRODUCT_NAME)));
-            }
             return;
         }
         Long zone = goods.zone(w.id(), r.text(Field.ZONE)).orElse(null);
@@ -513,29 +484,73 @@ class OpeningImports {
         }
     }
 
-    private static Long product(Plan p, SheetRow r) {
+    /**
+     * Qator mahsuloti. Kod yoki shtrix-kod yozilgan boʻlsa — faqat shular boʻyicha (topilmasa nomga oʻtilmaydi: qoldiq oʻxshash nomli begona
+     * mahsulotga tushmasin); ikkalasi ham boʻlmasa — nomi boʻyicha. Topilmasa — xato yoziladi, {@code null}.
+     */
+    private static Long product(Plan p, String sheet, SheetRow r) {
         String code = r.text(Field.PRODUCT_CODE);
         String barcode = r.text(Field.BARCODE);
-        if (!code.isEmpty()) {
-            Long id = p.productByCode.get(code);
-            if (id == null) {
-                id = p.productByBarcode.get(code);
-            }
-            if (id != null) {
-                return id;
-            }
-        }
-        if (!barcode.isEmpty() && p.productByBarcode.containsKey(barcode)) {
-            return p.productByBarcode.get(barcode);
-        }
         String name = r.text(Field.PRODUCT_NAME);
-        if (!name.isEmpty()) {
-            Long id = p.productByName.get(OpeningImportSheets.key(name));
-            if (id != null && (id > 0 || id == PENDING_ID)) {
-                return id;
-            }
+        String shown = firstNonEmpty(code, barcode, name);
+        int row = r.rowNo();
+        if (shown.isEmpty()) {
+            p.error(sheet, row, "openingImport.productRequired");
+            return null;
         }
-        return null;
+        ProductLinks.Target found;
+        if (code.isEmpty() && barcode.isEmpty()) {
+            found = byName(p, name);
+        } else {
+            ProductLinks.Target byCode = code.isEmpty() ? null : p.links.code(code);
+            if (byCode == null && !code.isEmpty()) {
+                byCode = target(p.productByCode.get(code));
+                byCode = byCode != null ? byCode : byBarcode(p, code);
+            }
+            ProductLinks.Target byBarcode = barcode.isEmpty() ? null : byBarcode(p, barcode);
+            if (byCode != null && byBarcode != null && byCode.id() != null && byBarcode.id() != null && !byCode.id().equals(byBarcode.id())) {
+                p.error(sheet, row, "openingImport.productConflict", code, barcode);
+                return null;
+            }
+            boolean codeUnclear = byCode == null || byCode.ambiguous();
+            boolean barcodeUnclear = byBarcode == null || byBarcode.id() == null;
+            // Kod noaniq (yoʻq yoki ikki mahsulotda) boʻlsa — shtrix-kod hal qiladi; shtrix-kod xatoli mahsulotniki boʻlsa — xato
+            found = codeUnclear && byBarcode != null || byBarcode != null && barcodeUnclear ? byBarcode : byCode;
+        }
+        if (found == null) {
+            p.error(sheet, row, "openingImport.productUnknown", shown);
+            p.missing.putIfAbsent(shown, new MissingProduct(code, barcode, name));
+            return null;
+        }
+        if (found.failed() != null) {
+            ProductLinks.Source f = found.failed();
+            p.error(sheet, row, "openingImport.productSkipped", shown, f.sheet(), String.valueOf(f.row()), f.reason());
+            return null;
+        }
+        if (found.ambiguous()) {
+            p.error(sheet, row, "openingImport.productAmbiguous", shown);
+            return null;
+        }
+        return found.id();
+    }
+
+    private static ProductLinks.Target target(Long id) {
+        return id == null ? null : new ProductLinks.Target(id, null);
+    }
+
+    private static ProductLinks.Target byBarcode(Plan p, String barcode) {
+        ProductLinks.Target t = p.links.barcode(barcode);
+        return t != null ? t : target(p.productByBarcode.get(barcode));
+    }
+
+    /** Nom: fayldagi va bazadagi mahsulot boshqa-boshqa boʻlsa yoki bazada shu nomli bir nechta boʻlsa — noaniq. */
+    private static ProductLinks.Target byName(Plan p, String name) {
+        ProductLinks.Target t = p.links.name(name);
+        Long db = p.productByName.get(OpeningImportSheets.key(name));
+        if (t != null) {
+            return t.id() == null || db == null || db.equals(t.id()) ? t : new ProductLinks.Target(null, null);
+        }
+        return db == null ? null : db > 0 ? target(db) : new ProductLinks.Target(null, null);
     }
 
     private void financeRow(Plan p, ParsedSheet sheet, SheetRow r) {

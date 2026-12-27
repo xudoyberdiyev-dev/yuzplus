@@ -101,4 +101,26 @@ class ExcelTextTest {
         s.setDataFormat(wb.createDataFormat().getFormat(format));
         return s;
     }
+
+    @Test
+    void literalPercentAndTooLongNumbers() throws Exception {
+        assertThat(ExcelText.percent("0%")).isTrue();
+        assertThat(ExcelText.percent("0.00%")).isTrue();
+        assertThat(ExcelText.percent("0\"%\"")).isFalse();
+        assertThat(ExcelText.percent("0\\%")).isFalse();
+        assertThat(ExcelText.percent("General")).isFalse();
+        assertThat(ExcelText.percent(null)).isFalse();
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
+            var row = wb.createSheet("A").createRow(0);
+            var fmt = new org.apache.poi.ss.usermodel.DataFormatter(java.util.Locale.ROOT);
+            row.createCell(0).setCellValue(12);
+            row.getCell(0).setCellStyle(style(wb, "0\"%\""));
+            assertThat(ExcelText.cell(row.getCell(0), fmt)).isEqualTo("12");
+            // 17 xonali MXIK son boʻlsa Excel oxirgi raqamlarini yoʻqotadi — kod oʻrniga oʻtib ketmasin
+            row.createCell(1).setCellValue(13004001001000101d);
+            assertThat(ExcelText.cell(row.getCell(1), fmt)).doesNotMatch("\\d+").doesNotMatch("[0-9A-Za-z-]+");
+            row.createCell(2).setCellValue(31234567890123d);
+            assertThat(ExcelText.cell(row.getCell(2), fmt)).isEqualTo("31234567890123");
+        }
+    }
 }

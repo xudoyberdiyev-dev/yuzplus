@@ -89,6 +89,8 @@ class MigrationExcelTest {
             }
             Row r = s.createRow(1);
             r.createCell(0).setCellValue(4780091100014d);
+            r.createCell(1).setCellValue("=1+1");
+            r.createCell(3).setCellValue(850.125);
             r.createCell(2).setCellValue(java.time.LocalDate.of(2029, 9, 10));
             var date = wb.createCellStyle();
             date.setDataFormat((short) 14);
@@ -100,7 +102,13 @@ class MigrationExcelTest {
         MigrationExcel.errors(List.of(file), List.of("a.xlsx"), List.of(new ErrorRow(0, "Tovar", 2, "Soni yoʻq")), LABELS, out);
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
             Row r = wb.getSheet("Tovar").getRow(1);
-            assertThat(r.getCell(0).getStringCellValue()).isEqualTo("4780091100014");
+            // Son — son boʻlib qoladi: qayta yuklashda 850,125 ming marta kattalashmaydi, shtrix-kod toʻliq
+            assertThat(OpeningImportSheets.amount(java.math.BigDecimal.valueOf(r.getCell(3).getNumericCellValue()))).isEqualByComparingTo("850.13");
+            assertThat(uz.yuzplus.shared.excel.ExcelText.cell(r.getCell(0), new org.apache.poi.ss.usermodel.DataFormatter())).isEqualTo("4780091100014");
+            assertThat(r.getCell(0).getCellStyle().getDataFormatString()).isEqualTo("0");
+            // Foydalanuvchi matni formula boʻlib ishlamaydi
+            assertThat(r.getCell(1).getStringCellValue()).isEqualTo("=1+1");
+            assertThat(r.getCell(1).getCellStyle().getQuotePrefixed()).isTrue();
             assertThat(r.getCell(2).getStringCellValue()).isEqualTo("10.09.2029");
         }
     }

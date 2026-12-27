@@ -592,4 +592,106 @@ class MigrationApplyIT {
         byte[] file = book(List.of(card("", tag, "KOCH-" + tag)), List.of(stock(p, "", "KOCH-" + tag, "O-1", "1000", "1", "")), false);
         startWithPlan(loginAs("DIRECTOR"), file, CODES_PLAN).andExpect(status().isCreated()).andExpect(jsonPath("$.opening[0].warnings").isEmpty());
     }
+
+    // ===== Oʻtkazib yuborilgan mahsulot qoldigʻi begona mahsulotga tushmaydi =====
+
+    private static List<String> stockNamed(Place p, String code, String barcode, String name, String batch) {
+        return List.of(p.code(), p.warehouse(), code, barcode, name, batch, "30.09.2028", "1000", "10");
+    }
+
+    private static byte[] named(List<List<String>> products, List<List<String>> goods) throws Exception {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            sheet(wb, "Mahsulotlar", List.of("Kod", "Mahsulot nomi", "Klassifikator", "Ishlab chiqaruvchi", "Toifa", "MXIK", "Farm ID", "Shtrix kod"),
+                    products);
+            sheet(wb, "Tovar", List.of("Filial", "Ombor", "Mahsulot kodi", "Shtrix kod", "Mahsulot nomi", "Partiya", "Yaroqlilik", "Tannarx", "Soni"),
+                    goods);
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static List<String> badIkpu(String code, String tag, String barcode) {
+        return List.of(code, "KOʻCH dori " + tag, "Paracetamol", "KOʻCH zavod " + tag, "KOʻCH toifa " + tag, "123", "F" + tag, barcode);
+    }
+
+    /** Tekshirishda xato, chetlab oʻtib qoʻllansa ham — 400 va hech narsa yozilmaydi. */
+    private void blocked(Cookie s, Place p, byte[] file, String plan, String message) throws Exception {
+        long run = id(startWithPlan(s, file, plan).andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.opening[0].errors.length()").value(1)).andExpect(jsonPath("$.opening[0].errors[0].row").value(2))
+                .andExpect(jsonPath("$.opening[0].errors[0].message").value(org.hamcrest.Matchers.containsString(message))));
+        apply(s, run, file, plan, "DRAFT").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("openingImport.hasErrors"));
+        assertThat(count("SELECT count(*) FROM opening_balance WHERE warehouse_id = :x", p.warehouseId())).isZero();
+    }
+
+    private String seedProduct(Cookie s, String tag) throws Exception {
+        byte[] seed = book(List.of(card("", tag, "KOCH-" + tag)), List.of(), false);
+        apply(s, id(startWithPlan(s, seed, CODES_PLAN)), seed, CODES_PLAN, "DRAFT").andExpect(status().isOk());
+        return jdbc.sql("SELECT code FROM product WHERE name = :n").param("n", "KOʻCH dori " + tag).query(String.class).single();
+    }
+
+    @Test
+    void unknownCodeOrBarcodeDoesNotFallBackToName() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        seedProduct(director, tag);
+        String name = "KOʻCH dori " + tag;
+        blocked(director, p, named(List.of(), List.of(stockNamed(p, "999" + tag, "", name, "N-1"))), NO_PLAN, "topilmadi");
+        blocked(director, p, named(List.of(), List.of(stockNamed(p, "", "YOQ-" + tag, name, "N-1"))), NO_PLAN, "topilmadi");
+        // Kod ham, shtrix-kod ham yoʻq — nomi boʻyicha avvalgidek
+        startWithPlan(director, named(List.of(), List.of(stockNamed(p, "", "", name, "N-1"))), NO_PLAN)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(true));
+    }
+
+    @Test
+    void skippedProductStockIsErrorWithReasonAlreadyAtCheck() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        for (List<String> goods : List.of(stock(p, "77" + tag, "", "N-1", "1000", "10", ""), stock(p, "", "KOCH-" + tag, "N-1", "1000", "10", ""))) {
+            blocked(director, p, book(List.of(badIkpu("77" + tag, tag, "KOCH-" + tag)), List.of(goods), false), CODES_PLAN, "IKPU 17");
+        }
+        // Boshqa ishlab chiqaruvchining shu nomli mahsuloti bazada bor — nom boʻyicha ham unga tushmaydi
+        seedProduct(director, tag);
+        List<String> twin = new ArrayList<>(badIkpu("", tag, "KOCHX-" + tag));
+        twin.set(3, "Boshqa zavod " + tag);
+        MvcResult r = startWithPlan(director, named(List.of(twin), List.of(stockNamed(p, "", "", "KOʻCH dori " + tag, "N-1"))), CODES_PLAN)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(false)).andReturn();
+        assertThat(r.getResponse().getContentAsString()).contains("KOʻCH dori " + tag);
+    }
+
+    @Test
+    void sameOldCodeWithOneSkippedRowIsNotLinkedToTheOther() throws Exception {
+        Place p = place();
+        String a = tag();
+        String b = tag();
+        blocked(loginAs("DIRECTOR"), p, book(List.of(card("88" + a, a, "KOCH-" + a), badIkpu("88" + a, b, "KOCH-" + b)),
+                List.of(stock(p, "88" + a, "", "N-1", "1000", "10", "")), false), CODES_PLAN, "bir necha mahsulotga");
+    }
+
+    @Test
+    void skippedRowCodeEqualToForeignCatalogCodeIsError() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String foreign = seedProduct(director, tag());
+        String tag = tag();
+        blocked(director, p, book(List.of(badIkpu(foreign, tag, "KOCH-" + tag)), List.of(stock(p, foreign, "", "N-1", "1000", "10", "")), false),
+                CODES_PLAN, "koʻchirilmaydi");
+    }
+
+    @Test
+    void codeAndBarcodeOfDifferentProductsIsError() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String a = tag();
+        String b = tag();
+        String code = seedProduct(director, a);
+        seedProduct(director, b);
+        blocked(director, p, book(List.of(), List.of(stock(p, code, "KOCH-" + b, "N-1", "1000", "10", "")), false), NO_PLAN, "ikki xil mahsulotniki");
+        // Hali yaratilmagan ikki mahsulot orasida ham
+        String c = tag();
+        String d = tag();
+        blocked(director, p, book(List.of(card("55" + c, c, "KOCH-" + c), card("66" + d, d, "KOCH-" + d)),
+                List.of(stock(p, "55" + c, "KOCH-" + d, "N-1", "1000", "10", "")), false), CODES_PLAN, "ikki xil mahsulotniki");
+    }
 }

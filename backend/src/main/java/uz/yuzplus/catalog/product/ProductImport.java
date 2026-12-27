@@ -515,10 +515,19 @@ public class ProductImport {
      * ishlab chiqaruvchi) — xato qator sifatida oʻtkazib yuboriladi: mavjud kartaga tegilmaydi (egasi 18.12.2026).
      */
     public Outcome applyRows(List<ImportRowInput> rows) {
-        if (rows.size() > MAX_ROWS) {
+        return rows(rows, true);
+    }
+
+    /** KOʻCH: faqat tekshirish (hech narsa yozilmaydi) — qaysi qatorlar qoʻllashda oʻtkazib yuborilishi oldindan maʼlum boʻlsin. */
+    public Outcome checkRows(List<ImportRowInput> rows) {
+        return rows(rows, false);
+    }
+
+    private Outcome rows(List<ImportRowInput> rows, boolean apply) {
+        if (apply && rows.size() > MAX_ROWS) {
             throw YuzplusException.badRequest("import.tooManyRows", MAX_ROWS);
         }
-        ImportCheckResult r = check(new ImportCheckRequest(rows), true);
+        ImportCheckResult r = check(new ImportCheckRequest(rows), apply);
         List<RowMessage> msgs = r.rows().stream().flatMap(x -> x.messages().stream().map(m -> new RowMessage(x.row(), m))).toList();
         Map<Integer, String> codes = new HashMap<>();
         r.rows().stream().filter(x -> x.createdCode() != null).forEach(x -> codes.put(x.row(), x.createdCode()));

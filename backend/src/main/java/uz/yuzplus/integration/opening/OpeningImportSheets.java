@@ -111,7 +111,8 @@ final class OpeningImportSheets {
 
         String text(Field f) {
             Object v = values.get(f);
-            return v == null ? "" : v instanceof BigDecimal d ? d.stripTrailingZeros().toPlainString() : v.toString().strip();
+            return v == null ? "" : v instanceof BigDecimal d
+                    ? ExcelText.tooLong(d) ? String.format(Locale.ROOT, "%.14E", d) : d.stripTrailingZeros().toPlainString() : v.toString().strip();
         }
 
         Object raw(Field f) {

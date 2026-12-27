@@ -43,8 +43,11 @@ public final class ExcelText {
             }
             BigDecimal n = BigDecimal.valueOf(c.getNumericCellValue());
             String format = c.getCellStyle() == null ? null : c.getCellStyle().getDataFormatString();
-            if (format != null && format.contains("%")) {
+            if (percent(format)) {
                 n = n.movePointRight(2).setScale(10, RoundingMode.HALF_UP);
+            }
+            if (tooLong(n)) {
+                return String.format(java.util.Locale.ROOT, "%.14E", n); // «3.004001001000101E+15» — hech bir kod / MXIK qoidasidan oʻtmaydi
             }
             String plain = n.stripTrailingZeros().toPlainString();
             return zeroPadded(c, plain).orElse(plain);
@@ -53,6 +56,19 @@ public final class ExcelText {
             return trim(unquote(trim(c.getStringCellValue())));
         }
         return type == CellType.ERROR ? "" : trim(unquote(trim(fmt.formatCellValue(c))));
+    }
+
+    /** Foiz formati: «0%», «0.00%»; qoʻshtirnoq yoki «\\» bilan yozilgan % — shunchaki belgi (qiymat 100 ga koʻpaytirilmagan). */
+    public static boolean percent(String format) {
+        return format != null && format.replaceAll("\"[^\"]*\"|\\\\.|_.|\\*.", "").contains("%");
+    }
+
+    /**
+     * 15 xonadan uzun SON katak: Excel oxirgi raqamlarini yoʻqotgan (17 xonali MXIK son boʻlib yozilsa) — kod sifatida ishonib boʻlmaydi,
+     * matn boʻlishi kerak.
+     */
+    public static boolean tooLong(BigDecimal n) {
+        return n.abs().compareTo(BigDecimal.TEN.pow(15)) >= 0;
     }
 
     /** «0000000000000» formatli kod katagi (Excel boshidagi nollarni shunday koʻrsatadi) — koʻringanidek, nollari bilan. */

@@ -45,6 +45,15 @@ public class CatalogImport {
         return outcome(counterparties.applyRows(supplier, inputs(rows)));
     }
 
+    /** Yaratmasdan tekshirish: ERROR qatorlar — qoʻllashda oʻtkazib yuboriladiganlar. */
+    public Outcome checkProducts(List<Row> rows) {
+        return outcome(products.checkRows(inputs(rows)));
+    }
+
+    public Outcome checkCounterparties(boolean supplier, List<Row> rows) {
+        return outcome(counterparties.checkRows(supplier, inputs(rows)));
+    }
+
     private static List<ImportRowInput> inputs(List<Row> rows) {
         return rows.stream().map(r -> new ImportRowInput(r.row(), r.values())).toList();
     }

@@ -12,7 +12,9 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -59,6 +61,7 @@ final class MigrationExcel {
         try (XSSFWorkbook wb = new XSSFWorkbook()) {
             CellStyle bold = boldStyle(wb);
             Set<String> used = new HashSet<>();
+            Map<String, CellStyle> styles = new java.util.HashMap<>();
             // (fayl, varaq) → qator → xatolar
             Map<String, Map<Integer, List<String>>> bySheet = new LinkedHashMap<>();
             List<ErrorRow> general = new ArrayList<>();
@@ -92,14 +95,14 @@ final class MigrationExcel {
                 }
                 int header = Math.max(MigrationSheets.guess(from, fmt).headerRow(), 1) - 1;
                 Sheet to = wb.createSheet(unique(used, sheetName));
-                int width = copyRow(from.getRow(header), to.createRow(0), fmt, bold);
+                int width = copyRow(from.getRow(header), to.createRow(0), fmt, bold, styles);
                 Cell h = to.getRow(0).createCell(width);
                 h.setCellValue(labels.error());
                 h.setCellStyle(bold);
                 int r = 1;
                 for (Map.Entry<Integer, List<String>> row : new java.util.TreeMap<>(en.getValue()).entrySet()) {
                     Row target = to.createRow(r++);
-                    copyRow(from.getRow(row.getKey() - 1), target, fmt, null);
+                    copyRow(from.getRow(row.getKey() - 1), target, fmt, null, styles);
                     target.createCell(width).setCellValue(String.join("; ", row.getValue()));
                 }
                 to.setColumnWidth(width, 60 * 256);
@@ -125,6 +128,7 @@ final class MigrationExcel {
                 g.setColumnWidth(1, 30 * 256);
                 g.setColumnWidth(2, 80 * 256);
             }
+            protect(wb);
             wb.write(out);
         } finally {
             if (src != null) {
@@ -146,6 +150,7 @@ final class MigrationExcel {
         }
         try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); XSSFWorkbook wb = new XSSFWorkbook()) {
             OpeningImportTemplate.sheets(wb, List.of(new OpeningImportTemplate.SheetSpec(spec.name(), spec.headers(), List.of(), rows)));
+            protect(wb);
             wb.write(out);
         }
     }
@@ -162,7 +167,7 @@ final class MigrationExcel {
     }
 
     /** Qator qiymatlarini matn sifatida koʻchiradi; ustunlar soni (oxirgi katakdan keyingi indeks) qaytadi. */
-    private static int copyRow(Row from, Row to, DataFormatter fmt, CellStyle style) {
+    private static int copyRow(Row from, Row to, DataFormatter fmt, CellStyle style, Map<String, CellStyle> styles) {
         if (from == null) {
             return 0;
         }
@@ -173,13 +178,57 @@ final class MigrationExcel {
                 continue;
             }
             Cell t = to.createCell(i);
-            // Tuzatib qayta yuklanadigan fayl: shtrix-kod «4.78E+12», sana «9/30/28» boʻlib qolmasin
-            t.setCellValue(ExcelText.cell(c, fmt));
+            copyValue(c, t, fmt, styles);
             if (style != null) {
                 t.setCellStyle(style);
             }
         }
         return last;
+    }
+
+    /**
+     * Son — son katagi boʻlib qoladi (850,125 matn «850.125» boʻlsa qayta yuklashda 850125 deb oʻqilardi); foiz va «0000» formati saqlanadi,
+     * uzun kod «4.78E+12» koʻrinmaydi. Sana — «30.09.2028» matni, qolgani — matn.
+     */
+    private static void copyValue(Cell from, Cell to, DataFormatter fmt, Map<String, CellStyle> styles) {
+        CellType type = from.getCellType() == CellType.FORMULA ? from.getCachedFormulaResultType() : from.getCellType();
+        if (type != CellType.NUMERIC || DateUtil.isCellDateFormatted(from)) {
+            to.setCellValue(ExcelText.cell(from, fmt));
+            return;
+        }
+        double v = from.getNumericCellValue();
+        to.setCellValue(v);
+        String format = from.getCellStyle().getDataFormatString();
+        String keep = ExcelText.percent(format) || format != null && format.matches("0{2,}") ? format
+                : Math.abs(v) >= 1e11 && v == Math.rint(v) ? "0" : null;
+        if (keep != null) {
+            Workbook wb = to.getSheet().getWorkbook();
+            to.setCellStyle(styles.computeIfAbsent(keep, k -> {
+                CellStyle s = wb.createCellStyle();
+                s.setDataFormat(wb.createDataFormat().getFormat(k));
+                return s;
+            }));
+        }
+    }
+
+    /** Formula himoyasi: «=», «+», «-», «@» bilan boshlanadigan matn kataklari Excel’da matn boʻlib qoladi (qiymati oʻzgarmaydi). */
+    private static void protect(XSSFWorkbook wb) {
+        Map<Integer, CellStyle> quoted = new java.util.HashMap<>();
+        for (Sheet sheet : wb) {
+            for (Row row : sheet) {
+                for (Cell c : row) {
+                    if (c.getCellType() == CellType.STRING && ExcelText.dangerous(c.getStringCellValue())) {
+                        CellStyle own = c.getCellStyle();
+                        c.setCellStyle(quoted.computeIfAbsent((int) own.getIndex(), k -> {
+                            CellStyle s = wb.createCellStyle();
+                            s.cloneStyleFrom(own);
+                            s.setQuotePrefixed(true);
+                            return s;
+                        }));
+                    }
+                }
+            }
+        }
     }
 
     private static String unique(Set<String> used, String name) {
