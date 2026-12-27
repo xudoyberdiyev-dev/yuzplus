@@ -275,7 +275,8 @@ class SettingsController {
     record UiThresholds(int expiryWarnDays, String priceWarnPct, String limitBranchPct, int overdueDirDays,
             @Schema(description = "Amaldagi QQS stavkasi (%) — yangi mahsulot standarti") String vatRate,
             @Schema(description = "HQ3: kirimda yaroqlilik muddati shuncha kundan kam — ogohlantirish") int receiptMinShelfDays,
-            @Schema(description = "OK3: savdo rejasida KPI foizining standarti (%)") String kpiDefaultPct) {}
+            @Schema(description = "OK3: savdo rejasida KPI foizining standarti (%)") String kpiDefaultPct,
+            @Schema(description = "Kassa chiqimi/koʻchirma tasdigʻi chegarasi (cashBranchApprove), soʻm, masalan «2000000.00»") String cashApproveLimit) {}
 
     @GetMapping("/thresholds")
     @PreAuthorize("isAuthenticated()")
@@ -286,7 +287,8 @@ class SettingsController {
                 settings.value(SettingKey.priceWarnPct).stripTrailingZeros().toPlainString(),
                 settings.value(SettingKey.limitBranchPct).stripTrailingZeros().toPlainString(), settings.intValue(SettingKey.overdueDirDays),
                 settings.vatRate(today()).stripTrailingZeros().toPlainString(), settings.intValue(SettingKey.receiptMinShelfDays),
-                settings.value(SettingKey.kpiDefaultPct).stripTrailingZeros().toPlainString());
+                settings.value(SettingKey.kpiDefaultPct).stripTrailingZeros().toPlainString(),
+                settings.money(SettingKey.cashBranchApprove).toString());
     }
 
     @PutMapping

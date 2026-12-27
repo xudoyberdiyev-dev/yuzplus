@@ -14,6 +14,8 @@ export interface Thresholds {
   receiptMinShelfDays: number;
   /** OK3: savdo rejasida KPI foizining standarti, masalan «7.5». */
   kpiDefaultPct: string;
+  /** Kassa chiqimi va koʻchirma tasdigʻi chegarasi (Sozlamalar → cashBranchApprove), masalan «2000000.00». */
+  cashApproveLimit: string;
 }
 
 /** Standart qiymatlar (V72) — server javobi kelguncha. */
@@ -25,6 +27,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   vatRate: "12",
   receiptMinShelfDays: 90,
   kpiDefaultPct: "7.5",
+  cashApproveLimit: "2000000.00",
 };
 
 /** Sozlamalardagi interfeys chegaralari (Muddat ogohlantirishi, Narx oʻzgarishi ogohlantirishi, tasdiq chegaralari). */
@@ -48,6 +51,7 @@ export function useThresholdsState(): { value: Thresholds; ready: boolean } {
     vatRate: q.data.vatRate,
     receiptMinShelfDays: q.data.receiptMinShelfDays,
     kpiDefaultPct: q.data.kpiDefaultPct,
+    cashApproveLimit: q.data.cashApproveLimit,
   };
   return { value, ready: true };
 }

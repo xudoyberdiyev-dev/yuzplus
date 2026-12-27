@@ -27762,6 +27762,8 @@ export interface components {
         };
         /** @description Interfeys uchun chegaralar (barcha kirgan xodimlarga) */
         UiThresholds: {
+            /** @description Kassa chiqimi/koʻchirma tasdigʻi chegarasi (cashBranchApprove), soʻm, masalan «2000000.00» */
+            cashApproveLimit: string;
             /** Format: int32 */
             expiryWarnDays: number;
             /** @description OK3: savdo rejasida KPI foizining standarti (%) */
