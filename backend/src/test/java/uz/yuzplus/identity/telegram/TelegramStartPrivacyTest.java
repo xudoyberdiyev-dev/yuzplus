@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,27 @@ class TelegramStartPrivacyTest {
     void privateChatWithOtherSenderIsWarned() {
         when(maintenance.active()).thenReturn(Optional.empty());
         start("private", 42L, 43L);
+        verify(bot).send(eq(42L), any(), any());
+    }
+
+    private void maintenanceOn() {
+        Instant now = Instant.now();
+        when(maintenance.active()).thenReturn(Optional.of(new MaintenanceGate.Window(1L, now.minusSeconds(60), now.plusSeconds(3600), "", "")));
+    }
+
+    @Test
+    void maintenanceNoticeIsNotSentToGroups() {
+        maintenanceOn();
+        start("group", -100L, 7L);
+        start("supergroup", -1001L, 7L);
+        start("channel", -1002L, 7L);
+        verify(bot, never()).send(anyLong(), any(), any());
+    }
+
+    @Test
+    void maintenanceNoticeIsSentInPrivateChat() {
+        maintenanceOn();
+        start("private", 42L, 42L);
         verify(bot).send(eq(42L), any(), any());
     }
 }

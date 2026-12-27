@@ -13,6 +13,13 @@
 		-Server
 	}
 
+	# Bir martalik havola sahifalari (taklif, parolni tiklash): Referer orqali yoʻl tashqariga chiqmaydi.
+	@oneTimeLink path /admin/invite/* /admin/reset/* /api/platform/invite/* /api/platform/password/reset/*
+	header @oneTimeLink {
+		Referrer-Policy "no-referrer"
+		defer
+	}
+
 	handle /api/* {
 		reverse_proxy backend:8080 {
 			# SSE (real vaqt) uchun buferlamaslik
@@ -36,6 +43,9 @@
 				request>headers>X-Telegram-Bot-Api-Secret-Token delete
 				request>headers>X-Screen-Key delete
 				request>headers>X-Yuzplus-Signature delete
+				request>headers>Referer delete
+				# Bir martalik havola yoʻllari jurnalga toʻliq yozilmaydi.
+				request>uri regexp /(invite|reset)/[^/?]+ /$1/REDACTED
 			}
 		}
 	}

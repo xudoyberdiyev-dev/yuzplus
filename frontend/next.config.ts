@@ -57,7 +57,13 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Bir martalik havola sahifalari: Referer yuborilmaydi (oxirgi mos qoida ustun).
+    const noReferrer = [{ key: "Referrer-Policy", value: "no-referrer" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/admin/invite/:token*", headers: noReferrer },
+      { source: "/admin/reset/:token*", headers: noReferrer },
+    ];
   },
   async rewrites() {
     return backendUrl ? [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }] : [];

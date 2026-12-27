@@ -337,8 +337,10 @@ public class TelegramApprovals implements TelegramNotifier {
             if (!cb.isMissingNode() && !cb.isNull()) {
                 bot.answer(cb.path("id").asString(""), text);
             } else {
-                long chat = update.path("message").path("chat").path("id").asLong(0);
-                if (chat != 0) {
+                // Guruh/kanalga javob yozilmaydi — faqat bot bilan shaxsiy chatda.
+                JsonNode m = update.path("message");
+                long chat = m.path("chat").path("id").asLong(0);
+                if (chat != 0 && "private".equals(m.path("chat").path("type").asString(""))) {
                     bot.send(chat, text, null);
                 }
             }
