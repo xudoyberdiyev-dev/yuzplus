@@ -227,7 +227,7 @@ function VersionsTable({
   const draft = item.draft ?? null;
   const heads = ["lgColVersion", "lgColStatus", "lgColEffective", "lgColPublished", "lgColAccepted", "lgColChanges"] as const;
   return (
-    <section className="overflow-x-auto rounded-card border border-border bg-surface">
+    <section className="relative overflow-x-auto rounded-card border border-border bg-surface">
       {item.versions.length === 0 && !draft ? (
         <div className="flex flex-col items-center gap-[8px] px-[16px] py-[32px] text-center">
           <Icon icon={FileText} size={20} className="text-text-secondary" />

@@ -276,7 +276,7 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
     <PlatformPage login={me.data?.login} active="companies">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
         <div className="flex flex-wrap items-center gap-[12px]">
-          <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
+          <div className="flex min-w-0 flex-auto flex-col gap-[4px]">
             <h1 className="flex items-baseline gap-[8px] text-page-title">
               {t("companiesTitle")}
               {companies.data ? (
@@ -348,7 +348,7 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
           </div>
         ) : null}
 
-        <div className="overflow-x-auto rounded-card border border-border bg-surface">
+        <div className="relative overflow-x-auto rounded-card border border-border bg-surface">
           {me.isError && !unauthorized ? (
             <ErrorState error={me.error} onRetry={() => void me.refetch()} />
           ) : companies.isError ? (
