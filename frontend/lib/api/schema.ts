@@ -14527,6 +14527,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["certificates"];
+        put?: never;
+        post: operations["certificateUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["certificateOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["certificateProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/products/{productId}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["certificateBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["certificateBatchCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -28583,6 +28663,115 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
+        };
+        CertificateInfo: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            issuer: string;
+            /** Format: date */
+            issuedOn: string;
+            /** Format: date */
+            validUntil: string;
+            /** Format: int64 */
+            daysLeft: number;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            uploadedBy: string;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        CertificateRow: {
+            /** Format: int64 */
+            batchId: number;
+            /** Format: int64 */
+            productId: number;
+            productCode: string;
+            productName: string;
+            batchNumber: string;
+            bonus: boolean;
+            /** Format: date */
+            expiryDate: string;
+            /** @enum {string} */
+            docType: "KR" | "BQ";
+            /** Format: int64 */
+            docId?: number;
+            docNumber?: string;
+            /** Format: date */
+            docDate?: string;
+            supplier?: string;
+            /** Format: int64 */
+            qty: number;
+            /** @enum {string} */
+            status: "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+            certificate?: components["schemas"]["CertificateInfo"];
+        };
+        CertificateCounts: {
+            /** Format: int64 */
+            all: number;
+            /** Format: int64 */
+            none: number;
+            /** Format: int64 */
+            expiring: number;
+            /** Format: int64 */
+            expired: number;
+            /** Format: int64 */
+            ok: number;
+        };
+        CertificatePage: {
+            items: components["schemas"]["CertificateRow"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            counts: components["schemas"]["CertificateCounts"];
+        };
+        CertificateOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        CertificateOptions: {
+            warehouses: components["schemas"]["CertificateOption"][];
+            suppliers: components["schemas"]["CertificateOption"][];
+        };
+        CertificateProduct: {
+            /** Format: int64 */
+            id: number;
+            code: string;
+            name: string;
+        };
+        CertificateBatch: {
+            /** Format: int64 */
+            batchId: number;
+            number: string;
+            bonus: boolean;
+            /** Format: date */
+            expiryDate: string;
+            /** Format: int64 */
+            qty: number;
+            /** @enum {string} */
+            status: "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+            certificateNumber?: string;
+        };
+        CertificateHistory: {
+            certificate: components["schemas"]["CertificateInfo"];
+            /** Format: date-time */
+            replacedAt: string;
+            replacedBy: string;
+        };
+        CertificateBatchCard: {
+            row: components["schemas"]["CertificateRow"];
+            batches: string[];
+            history: components["schemas"]["CertificateHistory"][];
+        };
+        CertificateCreated: {
+            /** Format: int64 */
+            id: number;
         };
     };
     responses: never;
@@ -48738,6 +48927,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
+                };
+            };
+        };
+    };
+    certificates: {
+        parameters: {
+            query?: {
+                tab?: "ALL" | "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+                inStock?: boolean;
+                branchId?: number;
+                warehouseId?: number[];
+                supplierId?: number[];
+                q?: string;
+                nearDays?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificatePage"];
+                };
+            };
+        };
+    };
+    certificateUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: int64 */
+                    productId?: number;
+                    batchId?: number[];
+                    number?: string;
+                    issuer?: string;
+                    /** Format: date */
+                    issuedOn?: string;
+                    /** Format: date */
+                    validUntil?: string;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateCreated"];
+                };
+            };
+        };
+    };
+    certificateOptions: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateOptions"];
+                };
+            };
+        };
+    };
+    certificateProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateProduct"][];
+                };
+            };
+        };
+    };
+    certificateBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBatch"][];
+                };
+            };
+        };
+    };
+    certificateBatchCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBatchCard"];
                 };
             };
         };

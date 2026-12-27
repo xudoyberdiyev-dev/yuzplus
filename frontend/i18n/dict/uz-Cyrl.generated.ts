@@ -9,6 +9,7 @@ import m_bonuses from "@/messages/uz-Cyrl/bonuses.json";
 import m_branchPanel from "@/messages/uz-Cyrl/branchPanel.json";
 import m_branchSales from "@/messages/uz-Cyrl/branchSales.json";
 import m_cash from "@/messages/uz-Cyrl/cash.json";
+import m_certificates from "@/messages/uz-Cyrl/certificates.json";
 import m_chat from "@/messages/uz-Cyrl/chat.json";
 import m_common from "@/messages/uz-Cyrl/common.json";
 import m_company from "@/messages/uz-Cyrl/company.json";
@@ -82,6 +83,7 @@ export const uzCyrl = {
   "branchPanel": m_branchPanel,
   "branchSales": m_branchSales,
   "cash": m_cash,
+  "certificates": m_certificates,
   "chat": m_chat,
   "common": m_common,
   "company": m_company,

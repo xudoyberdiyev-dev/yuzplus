@@ -16,6 +16,7 @@ import {
   Database,
   Eye,
   Factory,
+  FileBadge,
   FileCheck2,
   FileText,
   HandCoins,
@@ -525,6 +526,8 @@ export const navigationV2: NavGroup[] = [
       },
       { key: "stock", label: "Qoldiqlar", href: "/stock", icon: Boxes, anyOf: ["stock.view"] },
       { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"], module: "mod_batch_expiry" },
+      // SERT (egasi 27.12.2026): dori partiyalarining sertifikatlari — faqat farmatsevtika va «Yangi imkoniyatlar»
+      { key: "certificates", label: "Sertifikatlar", href: "/certificates", icon: FileBadge, anyOf: ["stock.view"], module: "mod_pharma" },
       // TK-5 (egasi 21.12.2026): harorat jurnali (GDP) — sovutkich va xonalar, kuniga 2 marta (faqat «Yangi imkoniyatlar»)
       { key: "temperature", label: "Harorat jurnali", href: "/temperature", icon: Thermometer, anyOf: ["temp.log", "temp.manage"] },
       {

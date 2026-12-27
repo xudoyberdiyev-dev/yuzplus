@@ -12,6 +12,7 @@
   "expectedReceipts": "Ожидаемый приход",
   "stock": "Остатки",
   "expiry": "Контроль сроков",
+  "certificates": "Сертификаты",
   "transfers": "Перемещение",
   "inventory-counts": "Инвентаризация",
   "returns": "Возвраты и списание",
