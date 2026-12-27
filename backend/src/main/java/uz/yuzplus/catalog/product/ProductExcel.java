@@ -267,6 +267,13 @@ class ProductExcel {
     }
 
     /** Faol yozuvlar: nom (va qisqa nom) → id, katta-kichik harf farqsiz. */
+    /** Nofaol yozuvlar nomi kaliti ({@link #key}) — import yangi yozuvni shu nom bilan yarata olmaydi (nom UNIQUE). */
+    java.util.Set<String> inactiveKeys(String table) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        jdbc.sql("SELECT name FROM " + table + " WHERE NOT active").query((rs, n) -> out.add(key(rs.getString("name")))).list();
+        return out;
+    }
+
     Map<String, Long> lookup(String table, boolean withShortName) {
         Map<String, Long> m = new HashMap<>();
         jdbc.sql("SELECT id, name, short_name FROM " + table + " WHERE active").query((rs, n) -> {

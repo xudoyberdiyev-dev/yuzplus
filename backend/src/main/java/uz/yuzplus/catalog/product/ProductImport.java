@@ -166,6 +166,9 @@ public class ProductImport {
         Map<String, Long> manufacturers = excel.lookup("manufacturer", false);
         Map<String, Long> categories = excel.lookup("category", false);
         Map<String, Long> countries = excel.lookup("country", true);
+        // Nofaol yozuv nomi bilan yangi ishlab chiqaruvchi / kategoriya yaratilmaydi (nom UNIQUE) — qator xatosi; avtomatik faollashtirilmaydi
+        java.util.Set<String> inactiveMakers = excel.inactiveKeys("manufacturer");
+        java.util.Set<String> inactiveCats = excel.inactiveKeys("category");
         Map<String, Integer> seenCodes = new HashMap<>();
         Map<String, Integer> seenBarcodes = new HashMap<>();
         Map<String, Integer> seenNames = new HashMap<>();
@@ -279,6 +282,13 @@ public class ProductImport {
             // Dublikat: nom + ishlab chiqaruvchi (katalogda yoki faylda)
             String makerKey = ProductExcel.key(v.get("maker"));
             Long makerId = manufacturers.get(makerKey);
+            if (makerId == null && !makerKey.isEmpty() && inactiveMakers.contains(makerKey)) {
+                msgs.add(err("pMakerInactive", "n", v.get("maker")));
+            }
+            String catLookup = ProductExcel.key(v.get("cat"));
+            if (!catLookup.isEmpty() && !categories.containsKey(catLookup) && inactiveCats.contains(catLookup)) {
+                msgs.add(err("pCatInactive", "n", v.get("cat")));
+            }
             if (!v.get("name").isEmpty()) {
                 // Bazadagi qoida bilan aynan bir xil normallashtirish (product_norm_name: «500 mg» = «500mg», «Аспирин» = «Aspirin»)
                 String norm = known.norms().getOrDefault(v.get("name"), v.get("name"));
