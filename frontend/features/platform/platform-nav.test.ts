@@ -6,22 +6,40 @@ describe("SA-KARKAS chap menyu: rol ruxsatlari boʻyicha", () => {
     expect(platformNav(undefined)).toEqual([]);
   });
   it("Egasi — barcha guruhlar tartibda", () => {
-    const all = ["home.view", "companies.view", "support.work", "billing.view", "audit.view", "staff.manage", "settings.manage"];
+    const all = [
+      "home.view",
+      "companies.view",
+      "support.work",
+      "tariffs.view",
+      "billing.view",
+      "system.health",
+      "audit.view",
+      "staff.manage",
+      "settings.manage",
+    ];
     const groups = platformNav({ permissions: all });
     expect(groups.map((g) => g.title)).toEqual([null, "navGroupClients", "navGroupFinance", "navGroupSystem", "navGroupAdmin"]);
     expect(groups.flatMap((g) => g.items.map((i) => i.href))).toEqual([
       "/admin",
       "/admin/companies",
       "/admin/support",
+      "/admin/tariffs",
       "/admin/billing",
+      "/admin/health",
       "/admin/audit",
       "/admin/staff",
       "/admin/settings/announcements",
     ]);
   });
-  it("Qoʻllab-quvvatlash — Moliya, Tizim va Boshqaruv guruhlari yoʻq", () => {
+  it("Qoʻllab-quvvatlash — Moliya va Boshqaruv yoʻq, Tizimda faqat «Platforma holati»", () => {
     const groups = platformNav({ permissions: ["home.view", "companies.view", "support.work", "system.health"] });
-    expect(groups.map((g) => g.title)).toEqual([null, "navGroupClients"]);
+    expect(groups.map((g) => g.title)).toEqual([null, "navGroupClients", "navGroupSystem"]);
+    expect(groups[2]?.items.map((i) => i.key)).toEqual(["health"]);
+  });
+  it("Sotuv — Moliyada «Tariflar va modullar», Tizim yoʻq", () => {
+    const groups = platformNav({ permissions: ["home.view", "companies.view", "tariffs.view", "billing.view", "support.work"] });
+    expect(groups.map((g) => g.title)).toEqual([null, "navGroupClients", "navGroupFinance"]);
+    expect(groups[2]?.items.map((i) => i.key)).toEqual(["tariffs", "billing"]);
   });
   it("breadcrumb uchun boʻlim bandi", () => {
     expect(navItemOf("billing")?.label).toBe("navBilling");
@@ -30,6 +48,8 @@ describe("SA-KARKAS chap menyu: rol ruxsatlari boʻyicha", () => {
     expect(navGroupOf("billing")).toBe("navGroupFinance");
     expect(navGroupOf("support")).toBe("navGroupClients");
     expect(navGroupOf("audit")).toBe("navGroupSystem");
+    expect(navGroupOf("tariffs")).toBe("navGroupFinance");
+    expect(navGroupOf("health")).toBe("navGroupSystem");
     expect(navGroupOf("staff")).toBe("navGroupAdmin");
     expect(navGroupOf("settings")).toBeNull();
     expect(navGroupOf("companies")).toBeNull();
