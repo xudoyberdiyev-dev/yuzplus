@@ -99,3 +99,53 @@ describe("Kirish formasi: «Loginni eslab qolish»", () => {
     expect(document.activeElement).toBe(passwordInput());
   });
 });
+
+describe("Kirish formasi: «Loginni eslab qolish» standarti", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mutate.mockReset();
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.localStorage.clear();
+  });
+
+  function rememberBox() {
+    return document.querySelector<HTMLInputElement>("input[type='checkbox']")!;
+  }
+
+  it("saqlangan login yoʻq — belgicha oʻchiq, kirishda login saqlanmaydi", () => {
+    render(<LoginForm />);
+    act(() => vi.runOnlyPendingTimers());
+    expect(rememberBox().checked).toBe(false);
+    expect(loginInput().value).toBe("");
+    fireEvent.change(loginInput(), { target: { value: "yangi.xodim" } });
+    fireEvent.change(passwordInput(), { target: { value: "parol123" } });
+    fireEvent.submit(loginInput().form!);
+    act(() => mutate.mock.calls[0][1].onSuccess({ mustChangePassword: false }));
+    expect(window.localStorage.getItem(REMEMBER_KEY)).toBeNull();
+  });
+
+  it("saqlangan login bor — belgicha avvalgidek yoqilgan va login saqlanib qoladi", () => {
+    window.localStorage.setItem(REMEMBER_KEY, "oldingi.xodim");
+    render(<LoginForm />);
+    act(() => vi.runOnlyPendingTimers());
+    expect(rememberBox().checked).toBe(true);
+    fireEvent.change(passwordInput(), { target: { value: "parol123" } });
+    fireEvent.submit(loginInput().form!);
+    act(() => mutate.mock.calls[0][1].onSuccess({ mustChangePassword: false }));
+    expect(window.localStorage.getItem(REMEMBER_KEY)).toBe("oldingi.xodim");
+  });
+
+  it("belgicha yoqilsa — login saqlanadi", () => {
+    render(<LoginForm />);
+    act(() => vi.runOnlyPendingTimers());
+    fireEvent.click(rememberBox());
+    fireEvent.change(loginInput(), { target: { value: "yangi.xodim" } });
+    fireEvent.change(passwordInput(), { target: { value: "parol123" } });
+    fireEvent.submit(loginInput().form!);
+    act(() => mutate.mock.calls[0][1].onSuccess({ mustChangePassword: false }));
+    expect(window.localStorage.getItem(REMEMBER_KEY)).toBe("yangi.xodim");
+  });
+});
