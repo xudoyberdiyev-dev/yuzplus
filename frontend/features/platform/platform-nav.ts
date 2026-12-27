@@ -1,14 +1,14 @@
-import { Building2, House, LifeBuoy, Receipt, ScrollText, Settings, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, Building2, House, Layers, LifeBuoy, Receipt, ScrollText, Settings, UserCog, type LucideIcon } from "lucide-react";
 import { hasPlatformPermission, type PlatformMe } from "./api";
 
 /** Super admin paneli boʻlimlari (faol menyu bandi va breadcrumb uchun). */
-export type PlatformSection = "home" | "companies" | "support" | "billing" | "audit" | "staff" | "settings";
+export type PlatformSection = "home" | "companies" | "support" | "tariffs" | "billing" | "health" | "audit" | "staff" | "settings";
 
 export interface PlatformNavItem {
   key: PlatformSection;
   href: string;
   /** `platform` nomlar fazosidagi kalit. */
-  label: "navHome" | "companiesTitle" | "supNav" | "navBilling" | "auditTitle" | "navStaff" | "settingsNav";
+  label: "navHome" | "companiesTitle" | "supNav" | "navTariffs" | "navBilling" | "navHealth" | "auditTitle" | "navStaff" | "settingsNav";
   icon: LucideIcon;
   perm: string;
 }
@@ -21,7 +21,7 @@ export interface PlatformNavGroup {
 
 /**
  * SA-KARKAS: chap menyu (design/superadmin «Bosh sahifa» A/K): Bosh sahifa · Mijozlar · Moliya · Tizim · Boshqaruv.
- * Faqat qurilgan sahifalar; «Tariflar va modullar» va «Platforma holati» sahifalari hali yoʻq — menyuda koʻrsatilmaydi.
+ * «Tariflar va modullar» (`tariffs.view`) va «Platforma holati» (`system.health`) — faqat koʻrish sahifalari.
  */
 const NAV: readonly PlatformNavGroup[] = [
   { title: null, items: [{ key: "home", href: "/admin", label: "navHome", icon: House, perm: "home.view" }] },
@@ -34,9 +34,18 @@ const NAV: readonly PlatformNavGroup[] = [
   },
   {
     title: "navGroupFinance",
-    items: [{ key: "billing", href: "/admin/billing", label: "navBilling", icon: Receipt, perm: "billing.view" }],
+    items: [
+      { key: "tariffs", href: "/admin/tariffs", label: "navTariffs", icon: Layers, perm: "tariffs.view" },
+      { key: "billing", href: "/admin/billing", label: "navBilling", icon: Receipt, perm: "billing.view" },
+    ],
   },
-  { title: "navGroupSystem", items: [{ key: "audit", href: "/admin/audit", label: "auditTitle", icon: ScrollText, perm: "audit.view" }] },
+  {
+    title: "navGroupSystem",
+    items: [
+      { key: "health", href: "/admin/health", label: "navHealth", icon: Activity, perm: "system.health" },
+      { key: "audit", href: "/admin/audit", label: "auditTitle", icon: ScrollText, perm: "audit.view" },
+    ],
+  },
   {
     title: "navGroupAdmin",
     items: [

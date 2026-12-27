@@ -16903,8 +16903,25 @@
     },
     "/api/platform/companies" : {
       "get" : {
-        "description" : "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.",
+        "description" : "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik. SA-KARKAS: «sort» — ruxsat etilgan ustunlardan biri (name, tin, tariff, status, branches, users, lastActivity, createdAt), «dir» — asc/desc; boʻsh qiymatlar doim oxirida. Nomaʼlum ustun — 400.",
         "operationId" : "companies",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "name", "tin", "tariff", "status", "branches", "users", "lastActivity", "createdAt" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "dir",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "asc", "desc" ]
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -17492,6 +17509,26 @@
           }
         },
         "summary" : "SA2: sinovni uzaytirish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/health" : {
+      "get" : {
+        "description" : "Versiya, baza, migratsiyalar va 24 soatlik server xatolari. Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan.",
+        "operationId" : "health",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformHealth"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA-KARKAS: platforma holati",
         "tags" : [ "platform" ]
       }
     },
@@ -42871,6 +42908,45 @@
         },
         "required" : [ "sale" ]
       },
+      "HealthError" : {
+        "type" : "object",
+        "properties" : {
+          "companies" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Taʼsirlangan kompaniyalar soni"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Taʼsirlangan kompaniya — faqat bitta boʻlsa"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "exception" : {
+            "type" : "string",
+            "description" : "Istisno turi (qisqa klass nomi)"
+          },
+          "firstAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "path" : {
+            "type" : "string",
+            "description" : "Soʻrov yoʻli (method + path)"
+          }
+        },
+        "required" : [ "companies", "count", "exception", "firstAt", "lastAt", "path" ]
+      },
       "HelpfulRequest" : {
         "type" : "object",
         "properties" : {
@@ -52765,6 +52841,73 @@
         },
         "required" : [ "action", "id", "intact", "occurredAt", "result" ]
       },
+      "PlatformHealth" : {
+        "type" : "object",
+        "properties" : {
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "companies" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Roʻyxatdagi kompaniyalar (sxemalar)"
+          },
+          "companiesBehind" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Eng yangi migratsiyadan orqada qolgan kompaniya sxemalari"
+          },
+          "companyMigration" : {
+            "type" : "string",
+            "description" : "Kompaniya sxemalaridagi eng yangi migratsiya (V-versiya)"
+          },
+          "databaseMs" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Baza javob vaqti, ms"
+          },
+          "databaseOk" : {
+            "type" : "boolean",
+            "description" : "Baza soʻrovga javob berdimi"
+          },
+          "databaseSizeMb" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Baza hajmi, MB"
+          },
+          "errors" : {
+            "type" : "array",
+            "description" : "Xato guruhlari (koʻpi bilan 10)",
+            "items" : {
+              "$ref" : "#/components/schemas/HealthError"
+            }
+          },
+          "errors24h" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Oxirgi 24 soatdagi server xatolari (barcha kompaniyalar)"
+          },
+          "failedMigrations" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Muvaffaqiyatsiz migratsiya yozuvlari (barcha sxemalar)"
+          },
+          "platformMigration" : {
+            "type" : "string",
+            "description" : "Platforma sxemasining oxirgi migratsiyasi (P-versiya)"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "string",
+            "description" : "Dastur versiyasi — commit qisqa belgisi (7 belgi); nomaʼlum — null"
+          }
+        },
+        "required" : [ "checkedAt", "companies", "companiesBehind", "databaseMs", "databaseOk", "errors", "errors24h", "failedMigrations", "startedAt" ]
+      },
       "PlatformLogin" : {
         "type" : "object",
         "properties" : {
@@ -61800,6 +61943,11 @@
       "TariffRow" : {
         "type" : "object",
         "properties" : {
+          "activeCompanies" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA-KARKAS: shu tarifdagi faol (ACTIVE) kompaniyalar"
+          },
           "code" : {
             "type" : "string"
           },
@@ -61849,9 +61997,14 @@
           "status" : {
             "type" : "string",
             "enum" : [ "ACTIVE", "ARCHIVED" ]
+          },
+          "trialCompanies" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA-KARKAS: shu tarifdagi sinovdagi (TRIAL) kompaniyalar"
           }
         },
-        "required" : [ "code", "companies", "id", "maxBranches", "maxUsers", "maxWarehouses", "modules", "name", "status" ]
+        "required" : [ "activeCompanies", "code", "companies", "id", "maxBranches", "maxUsers", "maxWarehouses", "modules", "name", "status", "trialCompanies" ]
       },
       "TaskItem" : {
         "type" : "object",

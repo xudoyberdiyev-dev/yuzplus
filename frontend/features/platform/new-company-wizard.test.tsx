@@ -17,6 +17,8 @@ const tariffs: TariffRow[] = [
     code: "BUSINESS",
     name: "Biznes",
     companies: 0,
+    activeCompanies: 0,
+    trialCompanies: 0,
     maxBranches: 3,
     maxUsers: 25,
     maxWarehouses: 3,
