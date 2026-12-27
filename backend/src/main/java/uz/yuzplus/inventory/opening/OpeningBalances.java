@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -243,22 +242,6 @@ class OpeningBalances {
                 .param("w", h.warehouseId())
                 .query(Integer.class)
                 .single();
-        record Dup(int lineNo, String batch, String number) {}
-        jdbc.sql("""
-                SELECT l.line_no, l.batch_number, o.number
-                FROM opening_balance_line l
-                JOIN opening_balance_line p ON p.product_id = l.product_id AND p.bonus = l.bonus
-                                           AND upper(btrim(p.batch_number)) = upper(btrim(l.batch_number))
-                JOIN opening_balance o ON o.id = p.opening_id
-                WHERE l.opening_id = :id AND o.warehouse_id = :w AND o.status = 'POSTED' AND o.id <> :id
-                ORDER BY l.line_no, o.id LIMIT 1""")
-                .param("id", id)
-                .param("w", h.warehouseId())
-                .query((rs, n) -> new Dup(rs.getInt("line_no"), rs.getString("batch_number"), rs.getString("number")))
-                .optional()
-                .ifPresent(d -> {
-                    throw YuzplusException.conflict("opening.batchAlreadyPosted", String.valueOf(d.lineNo()), d.batch(), d.number());
-                });
         boolean warehouseActive = jdbc.sql("SELECT active FROM warehouse WHERE id = :w").param("w", h.warehouseId()).query(Boolean.class).single();
         if (!warehouseActive) {
             throw YuzplusException.conflict("opening.warehouseInactive");
@@ -276,6 +259,27 @@ class OpeningBalances {
         if (lines.isEmpty()) {
             throw YuzplusException.badRequest("opening.noLines");
         }
+        // Takror partiya: solishtirish SQL da emas, Java'da bitta kalit bilan ({@link BatchNumbers#batchKey}) — koʻrinmas belgilar,
+        // boʻsh joy turlari, tirelar, harf katta-kichikligi va kirill/lotin oʻxshash harflar himoyani chetlab oʻtmasin.
+        Map<String, String> postedBatches = new HashMap<>();
+        jdbc.sql("""
+                SELECT p.product_id, p.bonus, p.batch_number, o.number
+                FROM opening_balance_line p JOIN opening_balance o ON o.id = p.opening_id
+                WHERE o.warehouse_id = :w AND o.status = 'POSTED' AND o.id <> :id AND p.product_id IN (:ids)
+                ORDER BY o.id""")
+                .param("w", h.warehouseId())
+                .param("id", id)
+                .param("ids", lines.stream().map(LineRow::productId).distinct().toList())
+                .query((rs, n) -> List.of(rs.getLong("product_id") + "|" + rs.getBoolean("bonus") + "|"
+                        + BatchNumbers.batchKey(rs.getString("batch_number")), rs.getString("number")))
+                .list()
+                .forEach(r -> postedBatches.putIfAbsent(r.get(0), r.get(1)));
+        for (LineRow l : lines) {
+            String number = postedBatches.get(l.productId() + "|" + l.bonus() + "|" + BatchNumbers.batchKey(l.batchNumber()));
+            if (number != null) {
+                throw YuzplusException.conflict("opening.batchAlreadyPosted", String.valueOf(l.lineNo()), l.batchNumber(), number);
+            }
+        }
         for (LineRow l : lines) {
             if (!l.zoneActive()) {
                 throw YuzplusException.conflict("opening.zoneInactive", l.lineNo());
@@ -288,7 +292,7 @@ class OpeningBalances {
         Map<String, Long> batches = new LinkedHashMap<>();
         List<Move> moves = new ArrayList<>();
         for (LineRow l : lines) {
-            String key = l.productId() + "|" + normalizeBatch(l.batchNumber()) + "|" + l.bonus();
+            String key = l.productId() + "|" + BatchNumbers.batchKey(l.batchNumber()) + "|" + l.bonus();
             Long batchId = batches.get(key);
             if (batchId == null) {
                 batchId = ledger.createBatch(l.productId(), l.batchNumber(), l.producedOn() == null ? null : l.producedOn().toLocalDate(),
@@ -446,7 +450,7 @@ class OpeningBalances {
                     .param("no", no)
                     .param("p", l.productId())
                     .param("z", l.zoneId())
-                    .param("bn", l.batchNumber().strip())
+                    .param("bn", BatchNumbers.clean(l.batchNumber()))
                     .param("prod", l.producedOn() == null ? null : Date.valueOf(l.producedOn()))
                     .param("exp", Date.valueOf(l.expiryDate()))
                     .param("cost", l.bonus() ? Money.ZERO.amount() : Money.of(l.cost()).amount())
@@ -536,18 +540,18 @@ class OpeningBalances {
             if (cost.isNegative()) {
                 errors.add(no + "-qator: tannarx manfiy bo'lmaydi");
             }
-            String batch = normalizeBatch(l.batchNumber());
+            String batch = BatchNumbers.batchKey(l.batchNumber());
             if (batch.isEmpty()) {
                 errors.add(no + "-qator: partiya raqami kiritilmagan");
                 continue;
             }
             if (!seen.add(p.id() + "|" + batch + "|" + l.bonus() + "|" + z.id())) {
-                errors.add(no + "-qator: " + p.code() + " / " + l.batchNumber().strip() + " / " + z.name() + " ikki marta kiritilgan");
+                errors.add(no + "-qator: " + p.code() + " / " + BatchNumbers.clean(l.batchNumber()) + " / " + z.name() + " ikki marta kiritilgan");
             }
             String signature = l.expiryDate() + "|" + l.producedOn() + "|" + cost;
             String prev = batchSignature.putIfAbsent(p.id() + "|" + batch + "|" + l.bonus(), signature);
             if (prev != null && !prev.equals(signature)) {
-                errors.add(no + "-qator: partiya " + l.batchNumber().strip() + " boshqa qatorda boshqa yaroqlilik / tannarx bilan");
+                errors.add(no + "-qator: partiya " + BatchNumbers.clean(l.batchNumber()) + " boshqa qatorda boshqa yaroqlilik / tannarx bilan");
             }
         }
         return errors;
@@ -564,10 +568,6 @@ class OpeningBalances {
                         rs.getBoolean("controlled"))))
                 .list();
         return m;
-    }
-
-    static String normalizeBatch(String s) {
-        return s == null ? "" : s.strip().toUpperCase(Locale.ROOT);
     }
 
     private String branchCode(Actor actor, long branchId) {

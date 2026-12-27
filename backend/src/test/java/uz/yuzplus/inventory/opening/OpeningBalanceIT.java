@@ -484,9 +484,17 @@ class OpeningBalanceIT {
         long one = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-1", "2028-01-31", "100", false, 5))).andReturn());
         long two = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-1", "2028-01-31", "100", false, 7))).andReturn());
         var pool = uz.yuzplus.TestTenants.pool(2);
+        // Ikkala oʻtkazish bir vaqtda boshlansin — toʻsiq (aks holda biri ikkinchisi tugagach boshlanib, poyga tekshirilmaydi).
+        var gate = new java.util.concurrent.CyclicBarrier(2);
         try {
-            java.util.concurrent.Callable<Integer> c1 = () -> send(post("/api/opening-balances/" + one + "/post"), admin, "").andReturn().getResponse().getStatus();
-            java.util.concurrent.Callable<Integer> c2 = () -> send(post("/api/opening-balances/" + two + "/post"), admin, "").andReturn().getResponse().getStatus();
+            java.util.concurrent.Callable<Integer> c1 = () -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return send(post("/api/opening-balances/" + one + "/post"), admin, "").andReturn().getResponse().getStatus();
+            };
+            java.util.concurrent.Callable<Integer> c2 = () -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return send(post("/api/opening-balances/" + two + "/post"), admin, "").andReturn().getResponse().getStatus();
+            };
             var f1 = pool.submit(c1);
             var f2 = pool.submit(c2);
             assertThat(List.of(f1.get(), f2.get())).containsExactlyInAnyOrder(200, 409);
@@ -496,6 +504,38 @@ class OpeningBalanceIT {
         assertThat(stock(p.main(), a.id())).isIn(5L, 7L);
         assertThat(jdbc.sql("SELECT count(*) FROM opening_balance WHERE warehouse_id = :w AND status = 'POSTED'").param("w", p.warehouseId())
                 .query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    /**
+     * Xavfsizlik: koʻzga bir xil koʻrinadigan partiya raqami (uzilmaydigan / nol-kenglikdagi belgi, kirill harflar, en-dash,
+     * kichik harf) shu omborda allaqachon oʻtkazilgan «AB-123» ni chetlab oʻtmaydi — har biri 409, partiya bitta.
+     */
+    @Test
+    void lookalikeBatchNumbersCannotBypassDuplicateCheck() throws Exception {
+        Place p = place();
+        Product a = product("BQ oʻxshash", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long first = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "AB-123", "2028-01-31", "100", false, 3))).andReturn());
+        send(post("/api/opening-balances/" + first + "/post"), admin, "").andExpect(status().isOk());
+        // Belgilar JSON escape bilan — manba faylida koʻrinmas belgi boʻlmasin
+        for (String batch : List.of("AB-123\\u00A0", "AB\\u200B-123", "\\u0410\\u0412-123", "AB\\u2013123", "ab-123", "\\uFEFFAB-123",
+                "AB\\u202F-\\u2007123")) {
+            long d = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), batch, "2028-01-31", "100", false, 3))).andReturn());
+            send(post("/api/opening-balances/" + d + "/post"), admin, "")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"));
+        }
+        assertThat(stock(p.main(), a.id())).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(1);
+        // Saqlashda koʻrinmas belgi va chetdagi boʻsh joy olib tashlanadi, raqamning oʻzi koʻrinadigan holda qoladi
+        long d = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "\\u00A0X\\u200B-9\\u202F", "2028-01-31", "100", false, 1)))
+                .andReturn());
+        assertThat(jdbc.sql("SELECT batch_number FROM opening_balance_line WHERE opening_id = :d").param("d", d).query(String.class).single())
+                .isEqualTo("X-9");
+        // Oldidagi nollar — boshqa partiya
+        long z = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "AB-0123", "2028-01-31", "100", false, 2))).andReturn());
+        send(post("/api/opening-balances/" + z + "/post"), admin, "").andExpect(status().isOk());
     }
 
     private static byte[] xlsx(String[]... rows) throws Exception {
