@@ -220,7 +220,7 @@ function StatusCard({ data, onNow }: { data: MaintenanceList; onNow: () => void 
         </span>
       </div>
       {/* Dizayn: xavfli harakat — qizil matnli ikkilamchi tugma (asosiy tugma — «Rejalashtirish») */}
-      <Button variant="secondary" icon={Zap} onClick={onNow} className="text-danger hover:text-danger">
+      <Button variant="secondary" icon={Zap} onClick={onNow} className="text-danger!">
         {t("mtNow")}
       </Button>
     </section>
