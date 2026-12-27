@@ -60,15 +60,17 @@ class Certificates {
      */
     private static final String SAME_LINE = "(o.source_type = 'KR' AND b.source_type = 'KR' AND o.source_id = b.source_id)";
     private static final String ORIGINAL = " (b.bonus AND NOT o.bonus AND o.product_id = b.product_id AND (" + SAME_LINE
-            + " OR upper(o.number) = upper(regexp_replace(b.number, '-B$', '')))) ";
+            + " OR upper(b.number) IN (upper(o.number) || '-B', upper(o.number)))) ";
 
-    /** Partiya {@code b} ning amaldagi sertifikati ({@code cur}): bonus boʻlsa — avval asl partiyaniki, boʻlmasa oʻziniki. */
-    private static final String CURRENT = """
-            LEFT JOIN LATERAL (
-                SELECT bc.certificate_id FROM batch_certificate bc JOIN batch o ON o.id = bc.batch_id
-                WHERE bc.replaced_at IS NULL AND o.product_id = b.product_id AND (o.id = b.id OR""" + ORIGINAL + ")"
-            + " ORDER BY (o.id = b.id), coalesce(" + SAME_LINE + ", false) DESC, bc.id DESC LIMIT 1) cur ON true"
-            + " LEFT JOIN product_certificate c ON c.id = cur.certificate_id LEFT JOIN employee ce ON ce.id = c.created_by ";
+    /**
+     * Partiya {@code b} ning amaldagi sertifikati: bonus boʻlsa — avval asl partiyaniki, boʻlmasa oʻziniki. Asl partiya faqat bonus
+     * qatorlar uchun qidiriladi (oddiy partiya — indeks boʻyicha bitta oʻqish).
+     */
+    private static final String CURRENT = " LEFT JOIN batch_certificate own ON own.batch_id = b.id AND own.replaced_at IS NULL"
+            + " LEFT JOIN LATERAL (SELECT bc.certificate_id FROM batch o JOIN batch_certificate bc ON bc.batch_id = o.id AND bc.replaced_at IS NULL"
+            + " WHERE" + ORIGINAL + "ORDER BY coalesce(" + SAME_LINE + ", false) DESC, bc.id DESC LIMIT 1) orig ON b.bonus"
+            + " LEFT JOIN product_certificate c ON c.id = coalesce(orig.certificate_id, own.certificate_id)"
+            + " LEFT JOIN employee ce ON ce.id = c.created_by ";
 
     private static final String STATUS = " CASE WHEN c.id IS NULL THEN 'NONE' WHEN c.valid_until < :today THEN 'EXPIRED'"
             + " WHEN c.valid_until <= :near THEN 'EXPIRING' ELSE 'OK' END ";
