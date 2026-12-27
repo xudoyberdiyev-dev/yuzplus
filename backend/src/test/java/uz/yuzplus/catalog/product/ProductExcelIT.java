@@ -269,7 +269,9 @@ class ProductExcelIT {
         MockMultipartFile again = xlsx(new String[][] {rows[0], {"Qulf 1 " + tag, "Qulf Zavod " + tag, "dona", "QLF2" + tag}});
         mvc.perform(multipart("/api/products/import").file(again).param("apply", "true").with(csrf()).cookie(purchaser))
                 .andExpect(jsonPath("$.applied").value(false))
-                .andExpect(jsonPath("$.errors[0].message").value("product.duplicateName"));
+                // Server xatosi foydalanuvchi tilidagi matn bilan (kalit emas)
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("Qulf 1 " + tag)))
+                .andExpect(jsonPath("$.errors[0].message").value(org.hamcrest.Matchers.not(containsString("product.duplicateName"))));
     }
 
     /** Boshqa import qulfni ushlab tursa — qoʻllash ham, koʻrib chiqish ham cheksiz kutmaydi: ≈5 s da 409; u tugagach — oʻtadi. */
