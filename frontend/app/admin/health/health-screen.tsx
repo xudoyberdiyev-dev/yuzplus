@@ -161,7 +161,7 @@ function HealthBody({ h, stale }: { h: PlatformHealth; stale: boolean }) {
           <span className="text-caption text-text-secondary">
             {h.errors24h === 0
               ? t("healthNoErrors")
-              : t("healthErrorsSummary", { groups: h.errors.length, n: formatQuantity(h.errors24h) })}
+              : t("healthErrorsSummary", { groups: h.errors.length, n: h.errors24h, nText: formatQuantity(h.errors24h) })}
           </span>
         }
       >

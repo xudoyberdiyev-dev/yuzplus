@@ -214,6 +214,13 @@ class PlatformCompanyIT {
                 .andReturn();
         String body = health.getResponse().getContentAsString();
         assertThat(body).doesNotContain("jdbc:").doesNotContain("password").doesNotContain("localhost").doesNotContain("schema");
+
+        // 30 soniyalik kesh: yangi xato qoʻshilsa ham ikkinchi chaqiruv — oʻsha javob (sxemalar qayta aylanilmaydi)
+        jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-kesh/42', 'java.lang.IllegalStateException', 'x')")
+                .update();
+        String again = mvc.perform(get("/api/platform/health").cookie(owner)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(again).isEqualTo(body).doesNotContain("sinov-kesh");
     }
 
     private static String company(String name, String tin, String tariff, int days) {

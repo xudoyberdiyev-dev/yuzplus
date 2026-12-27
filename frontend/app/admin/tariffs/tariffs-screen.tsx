@@ -76,7 +76,8 @@ function TariffsTable({ list }: { list: TariffRow[] }) {
   const active = list.reduce((s, p) => s + p.activeCompanies, 0);
   const trial = list.reduce((s, p) => s + p.trialCompanies, 0);
   const prices = list.some((p) => p.price !== null && p.price !== undefined);
-  const subs = (a: number, b: number) => t("tariffSubs", { active: formatQuantity(a), trial: formatQuantity(b) });
+  const subs = (a: number, b: number) =>
+    t("tariffSubs", { active: a, activeText: formatQuantity(a), trial: b, trialText: formatQuantity(b) });
   const money = (v: string | null | undefined) => (v === null || v === undefined ? "—" : formatMoney(v));
   const group = (title: string) => (
     <tr className="border-t border-border bg-table-header">

@@ -345,26 +345,29 @@ class PlatformController {
             @Parameter(schema = @Schema(allowableValues = {"name", "tin", "tariff", "status", "branches", "users", "lastActivity", "createdAt"}))
             @RequestParam(required = false) String sort,
             @Parameter(schema = @Schema(allowableValues = {"asc", "desc"})) @RequestParam(required = false) String dir) {
-        Comparator<CompanyRow> order = companyOrder(sort, dir);
-        record Raw(CompanyRow row, String schema) {}
+        companyOrder(sort, dir, Map.of()); // nomaʼlum ustun/yoʻnalish — 400, bazaga bormasdan
+        record Raw(CompanyRow row, String schema, int tariffRank) {}
         boolean billing = admins.can(BILLING_VIEW);
         List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.name, c.tin, c.industry, c.status, c.created_at,
                                count(m.id) FILTER (WHERE m.status = 'ACTIVE'), max(m.last_used_at),
                                t.code, CASE WHEN c.status = 'TRIAL' THEN c.trial_ends_at END, c.schema_name,
-                               (SELECT CAST(:today AS date) - min(i.due_date) FROM platform.billing_invoice i
+                               t.sort_order, (SELECT CAST(:today AS date) - min(i.due_date) FROM platform.billing_invoice i
                                 WHERE i.company_id = c.id AND i.due_date < CAST(:today AS date)
                                   AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id)
                                   AND i.amount > coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.invoice_id = i.id), 0))
                         FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id
                         LEFT JOIN platform.membership m ON m.company_id = c.id
-                        GROUP BY c.id, t.code ORDER BY c.id""")
+                        GROUP BY c.id, t.code, t.sort_order ORDER BY c.id""")
                 .param("today", LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent"))))
                 .query((rs, n) -> new Raw(new CompanyRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getTimestamp(6).toInstant(), rs.getLong(7), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(),
                         rs.getString(9), rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant(), null, null,
-                        !billing || rs.getObject(12) == null ? null : rs.getLong(12)), rs.getString(11)))
+                        !billing || rs.getObject(13) == null ? null : rs.getLong(13)), rs.getString(11), rs.getInt(12)))
                 .list());
+        Map<String, Integer> tariffRank = new java.util.HashMap<>();
+        raw.forEach(r -> tariffRank.put(r.row().tariff(), r.tariffRank()));
+        Comparator<CompanyRow> order = companyOrder(sort, dir, tariffRank);
         List<CompanyRow> rows = raw.stream().map(r -> {
             CompanyRow c = r.row();
             long[] counts = usage(new Tenant(c.id(), r.schema()));
@@ -374,24 +377,41 @@ class PlatformController {
         return new CompanyList(rows, roles.secondLayer());
     }
 
-    /** SA-KARKAS: roʻyxatni saralash ustunlari — faqat shu roʻyxat (whitelist); qiymati yoʻqlar doim oxirida, teng boʻlsa — id boʻyicha. */
+    /**
+     * SA-KARKAS: roʻyxatni saralash ustunlari — faqat shu roʻyxat (whitelist); qiymati yoʻqlar doim oxirida, teng boʻlsa — id boʻyicha.
+     * «tariff» — tarif darajasi ({@code platform.tariff.sort_order}: Start → Biznes → Korporativ), alifbo emas — {@link #companyOrder}.
+     */
     private static final Map<String, Function<CompanyRow, Comparable<?>>> COMPANY_SORT = Map.of(
             "name", c -> c.name().toLowerCase(Locale.ROOT),
             "tin", c -> c.tin(),
             "tariff", c -> c.tariff(),
-            "status", c -> c.status(),
+            "status", c -> STATUS_ORDER.getOrDefault(c.status(), Integer.MAX_VALUE),
             "branches", c -> c.branches(),
             "users", c -> c.employees(),
             "lastActivity", c -> c.lastActivity(),
             "createdAt", c -> c.createdAt());
 
+    /** «status» saralash tartibi — hayot yoʻli boʻyicha (Faol → Sinov → Toʻxtatilgan), alifbo emas; nomaʼlumi — oxirida. */
+    static final Map<String, Integer> STATUS_ORDER = Map.of("ACTIVE", 0, "TRIAL", 1, "SUSPENDED", 2);
+
+    private record TariffKey(int rank, String code) implements Comparable<TariffKey> {
+        @Override
+        public int compareTo(TariffKey o) {
+            int r = Integer.compare(rank, o.rank);
+            return r != 0 ? r : code.compareTo(o.code);
+        }
+    }
+
+    /** @param tariffRank tarif kodi → {@code sort_order}; roʻyxatda yoʻq kod — darajalilardan keyin (alifbo boʻyicha). */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static Comparator<CompanyRow> companyOrder(String sort, String dir) {
+    static Comparator<CompanyRow> companyOrder(String sort, String dir, Map<String, Integer> tariffRank) {
         Comparator<CompanyRow> byId = Comparator.comparingLong(CompanyRow::id);
         if (sort == null || sort.isBlank()) {
             return byId;
         }
-        Function<CompanyRow, Comparable<?>> key = COMPANY_SORT.get(sort);
+        Function<CompanyRow, Comparable<?>> key = "tariff".equals(sort)
+                ? c -> c.tariff() == null ? null : new TariffKey(tariffRank.getOrDefault(c.tariff(), Integer.MAX_VALUE), c.tariff())
+                : COMPANY_SORT.get(sort);
         if (key == null) {
             throw YuzplusException.badRequest("platform.sortUnknown");
         }
