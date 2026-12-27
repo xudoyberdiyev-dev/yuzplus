@@ -116,6 +116,17 @@ public class CompanyProvisioner {
      * Bir STIR bilan ikkinchi kompaniya ochilmaydi.
      */
     public Created create(String name, String tin, Industry industry, String directorName, Long createdBy, String tariffCode, int trialDays) {
+        return create(name, tin, industry, directorName, createdBy, tariffCode, trialDays, null);
+    }
+
+    /**
+     * SA6-6b: {@code finish} — yaratishning oxirgi qadami (masalan, ustada hujjatlarni qabul qilish va audit). U yiqilsa kompaniya ham
+     * orqaga qaytariladi (sxema, yozuv, rol oʻchiriladi) — «kompaniya bor, qabul yoʻq» yarim holati qolmaydi. Sxema va Flyway
+     * migratsiyalari bitta tranzaksiyaga sigʻmaydi, shuning uchun bu yerda ham boshqa qadamlardagi kabi kompensatsiya ishlatiladi;
+     * {@code finish} oʻz yozuvlarini bitta tranzaksiyada qilishi kerak (yiqilsa — oʻzi ham hech narsa qoldirmaydi).
+     */
+    public Created create(String name, String tin, Industry industry, String directorName, Long createdBy, String tariffCode, int trialDays,
+            java.util.function.Consumer<Created> finish) {
         if (requireIsolation && !isolationReady(roles)) {
             throw YuzplusException.conflict("company.isolationOff");
         }
@@ -152,6 +163,7 @@ public class CompanyProvisioner {
         Tenant tenant = new Tenant(id, Tenant.schemaFor(id));
         String login = "direktor" + id;
         String password = temporaryPassword();
+        boolean finishing = false; // DuplicateKeyException faqat Direktor loginidan boʻlsa — «login band»
         try {
             TenantContext.runPlatform(() -> {
                 jdbc.sql("""
@@ -179,10 +191,14 @@ public class CompanyProvisioner {
                             .param("v", m.available() && industry.modules().contains(m) && plan.modules().contains(m.key())).update();
                 }
             });
+            if (finish != null) {
+                finishing = true;
+                finish.accept(new Created(id, tenant.schema(), login, password));
+            }
         } catch (RuntimeException e) {
             log.error("Kompaniya {} yaratilmadi — orqaga qaytarilmoqda", id, e);
             rollback(tenant);
-            if (e instanceof DuplicateKeyException) {
+            if (e instanceof DuplicateKeyException && !finishing) {
                 throw YuzplusException.conflict("employee.loginTaken", login);
             }
             throw e;

@@ -98,6 +98,8 @@ class PlatformLegal {
     private final PlatformAdmins admins;
     private final PdfRenderer pdf;
     private final Texts texts;
+    /** SA6-6b: eʼlon qilingan versiyalar PDF keshi (xotirada, cheklangan). */
+    private final LegalPdfCache pdfCache = new LegalPdfCache();
 
     PlatformLegal(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, PdfRenderer pdf, Texts texts) {
         this.jdbc = jdbc;
@@ -184,13 +186,65 @@ class PlatformLegal {
                     .query((rs, n) -> new Row(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                     .list();
         });
+        Map<Long, CompanyAdmin> found = companyAdmins(rows.stream().map(r -> new Tenant(r.id(), r.schema())).toList());
         return rows.stream().map(r -> {
-            CompanyAdmin a = admin(new Tenant(r.id(), r.schema()));
+            CompanyAdmin a = found.get(r.id());
             return new NotAccepted(r.id(), r.name(), r.status(), a == null ? null : a.name(), a == null ? null : a.lastLoginAt());
         }).toList();
     }
 
     record CompanyAdmin(String name, Instant lastLoginAt) {}
+
+    /** Bitta soʻrovdagi kompaniyalar soni (UNION ALL qismlari). */
+    static final int ADMIN_BATCH = 100;
+
+    /**
+     * Koʻp kompaniya administratori — N+1 oʻrniga partiyalab: har {@link #ADMIN_BATCH} ta kompaniyaga bitta {@code UNION ALL} soʻrovi
+     * (sxema nomi bilan: {@code c_0002.employee}; platforma kontekstida — ulanish foydalanuvchisi barcha sxemalarni oʻqiydi). Sxema nomi
+     * {@link Tenant} konstruktorida qatʼiy naqsh bilan tekshirilgan, kompaniya id — son, shuning uchun SQL ga matn sifatida qoʻyiladi.
+     * Partiya yiqilsa (masalan, bitta sxema yoʻq yoki migratsiyasi orqada) — shu partiya eski usulda, har kompaniya alohida
+     * ({@link #admin}; oʻqib boʻlmagani — null): natija avvalgidek, roʻyxat baribir chiqadi. Topilmagan kompaniya — kalit yoʻq.
+     */
+    Map<Long, CompanyAdmin> companyAdmins(List<Tenant> tenants) {
+        Map<Long, CompanyAdmin> out = new LinkedHashMap<>();
+        for (int from = 0; from < tenants.size(); from += ADMIN_BATCH) {
+            List<Tenant> part = tenants.subList(from, Math.min(tenants.size(), from + ADMIN_BATCH));
+            try {
+                out.putAll(adminBatch(part));
+            } catch (RuntimeException e) {
+                for (Tenant t : part) {
+                    CompanyAdmin a = admin(t);
+                    if (a != null) {
+                        out.put(t.companyId(), a);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private Map<Long, CompanyAdmin> adminBatch(List<Tenant> part) {
+        StringBuilder sql = new StringBuilder();
+        for (Tenant t : part) {
+            if (!sql.isEmpty()) {
+                sql.append("\nUNION ALL\n");
+            }
+            String s = t.schema();
+            sql.append("""
+                    (SELECT CAST(%d AS bigint), e.full_name, e.last_login_at FROM %s.employee e
+                     WHERE e.status = 'ACTIVE'
+                       AND EXISTS (SELECT 1 FROM %s.role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key = :p)
+                     ORDER BY e.last_login_at DESC NULLS LAST, e.id LIMIT 1)""".formatted(t.companyId(), s, s));
+        }
+        record Found(long companyId, CompanyAdmin admin) {}
+        List<Found> rows = TenantContext.callPlatform(() -> jdbc.sql(sql.toString())
+                .param("p", CompanyLegalController.ADMIN)
+                .query((rs, n) -> new Found(rs.getLong(1), new CompanyAdmin(rs.getString(2), instant(rs, 3))))
+                .list());
+        Map<Long, CompanyAdmin> out = new LinkedHashMap<>();
+        rows.forEach(f -> out.put(f.companyId(), f.admin()));
+        return out;
+    }
 
     /** Kompaniya administratori: faol, {@code settings.security} ruxsatli; oxirgi kirgani (hali kirmagan — eng birinchisi). */
     private CompanyAdmin admin(Tenant tenant) {
@@ -436,13 +490,25 @@ class PlatformLegal {
      * Mavjud qabul mexanizmi bilan bir xil jadval; takror — jim.
      */
     void acceptOnboarding(Tenant tenant, String employeeLogin, List<Long> ids, long me, String ip, String userAgent) {
-        if (ids.isEmpty()) {
+        acceptOnboarding(tenant, employeeLogin, ids, me, ip, userAgent, null);
+    }
+
+    /**
+     * Xuddi shunday, {@code sameTx} (masalan, «kompaniya yaratildi» auditi) — qabul yozuvlari bilan BITTA platforma tranzaksiyasida:
+     * biri yiqilsa, hech biri yozilmaydi. Kompaniya xodimi tranzaksiyadan OLDIN oʻqiladi — tranzaksiyaga bogʻlangan ulanish platforma
+     * sxemasida, uning ichida kompaniya sxemasiga oʻtib boʻlmaydi.
+     */
+    void acceptOnboarding(Tenant tenant, String employeeLogin, List<Long> ids, long me, String ip, String userAgent, Runnable sameTx) {
+        if (ids.isEmpty() && sameTx == null) {
             return;
         }
         record Emp(long id, String name) {}
-        Emp e = TenantContext.callAs(tenant, () -> jdbc.sql("SELECT id, full_name FROM employee WHERE login = :l").param("l", employeeLogin)
-                .query((rs, n) -> new Emp(rs.getLong(1), rs.getString(2))).single());
+        Emp e = ids.isEmpty() ? null : TenantContext.callAs(tenant, () -> jdbc.sql("SELECT id, full_name FROM employee WHERE login = :l")
+                .param("l", employeeLogin).query((rs, n) -> new Emp(rs.getLong(1), rs.getString(2))).single());
         TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
+            if (sameTx != null) {
+                sameTx.run();
+            }
             for (long id : ids) {
                 int added = jdbc.sql("""
                                 INSERT INTO platform.legal_acceptance (document_id, company_id, employee_id, full_name, ip, user_agent)
@@ -474,16 +540,27 @@ class PlatformLegal {
                 .query((rs, n) -> new Doc(localized(rs, locale), instant(rs, 10)))
                 .optional().orElseThrow(() -> YuzplusException.notFound("error.notFound")));
         PendingLegal p = d.text();
+        // eʼlon qilingan versiya oʻzgarmaydi — PDF keshdan (kalit: id + til + matn xeshi; LegalPdfCache)
+        return pdfCache.get(p.id(), locale.toLanguageTag(), () -> render(p, d.publishedAt(), locale), p.kind().name(), p.version(),
+                p.effectiveOn().toString(), d.publishedAt().toString(), String.join("\n", p.changes()), p.body());
+    }
+
+    private PdfDocument render(PendingLegal p, Instant publishedAt, Locale locale) {
         String kind = texts.getIn(locale, "legal.pdf.kind." + p.kind().name());
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("title", kind);
         v.put("version", texts.getIn(locale, "legal.pdf.version", p.version()));
         v.put("effective", texts.getIn(locale, "legal.pdf.effective", PdfFormat.date(p.effectiveOn())));
-        v.put("published", texts.getIn(locale, "legal.pdf.published", PdfFormat.date(LocalDate.ofInstant(d.publishedAt(), PdfFormat.TASHKENT))));
+        v.put("published", texts.getIn(locale, "legal.pdf.published", PdfFormat.date(LocalDate.ofInstant(publishedAt, PdfFormat.TASHKENT))));
         v.put("changesTitle", texts.getIn(locale, "legal.pdf.changes"));
         v.put("changes", p.changes());
         v.put("paragraphs", Arrays.stream(p.body().split("\\n")).map(String::stripTrailing).toList());
         return new PdfDocument(slug(p.kind()) + "-" + p.version(), pdf.render("legal-document", v));
+    }
+
+    /** Testlar uchun: keshdagi PDF lar soni. */
+    int pdfCached() {
+        return pdfCache.size();
     }
 
     private static String slug(Kind k) {
