@@ -1,1 +1,1 @@
-▶️ 100+: 00:08 sessiya boshlandi — reja: E2E kirish beqarorligi sababi, YAI xavfsizlik tuzatishi → develop; A — SA6-6b/SA7, B — AI2 qoldigʻi va zona, C — YAI 2-qism, D — reliz 01.01 mashq hujjati; xavfsizlik sohasi — pul va tasdiqni chetlab oʻtish
+▶️ 100+: 06:05 sessiya boshlandi — reja: 9-ssenariy va YAI 2-qism tekshiruvi → develop; A — super admin karkasi (SA-KARKAS), B — kassa summa tuzatishi, C — YAI ruscha qoʻllanma, D — KOʻCH qoidalari testi va 28.12 mashqi; xavfsizlik sohasi davomi
