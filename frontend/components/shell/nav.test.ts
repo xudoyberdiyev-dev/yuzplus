@@ -197,6 +197,7 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
             "receipts→/receipts",
             "stock→/stock",
             "expiry→/expiry",
+            "certificates→/certificates",
             "transfers→/transfers",
             "inventory-counts→/inventory-counts",
             "returns→/customer-returns",
@@ -239,7 +240,7 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
         ],
       ]
     `);
-    expect(v2keys(director, "director")).toHaveLength(27); // +V2-M3 «Buxgalteriya»
+    expect(v2keys(director, "director")).toHaveLength(28); // +V2-M3 «Buxgalteriya», +SERT «Sertifikatlar»
     expect(keys(director, "director").length).toBeGreaterThan(v2keys(director, "director").length);
   });
 
@@ -322,6 +323,14 @@ describe("KS1-2 kompaniya modullari", () => {
       const on = keys(["mod_marking", "mod_driver_app", "mod_batch_expiry"], v2);
       expect(on).toEqual(expect.arrayContaining(["marking", "expiry", "stock"]));
     }
+  });
+
+  it("SERT: Sertifikatlar — faqat yangi menyuda, farmatsevtika modulida va stock.view bilan", () => {
+    expect(keys(["mod_pharma"], true)).toContain("certificates");
+    expect(keys(["mod_batch_expiry"], true)).not.toContain("certificates");
+    expect(keys(["mod_pharma"], false)).not.toContain("certificates");
+    const other = navigationFor(["expiry.view"], undefined, true, ["mod_pharma"]).flatMap((g) => g.items.map((i) => i.key));
+    expect(other).not.toContain("certificates");
   });
 
   it("modullar nomaʼlum (eski server) — filtr yoʻq", () => {

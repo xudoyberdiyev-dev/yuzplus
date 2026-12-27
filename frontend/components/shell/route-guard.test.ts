@@ -7,6 +7,9 @@ describe("KS1-2 modul sahifalari", () => {
     expect(pageModuleOff(["mod_driver_app"], "/marking/351")).toBe(true);
     expect(pageModuleOff(["mod_driver_app"], "/reserve-codes")).toBe(true);
     expect(pageModuleOff(["mod_marking"], "/expiry")).toBe(true);
+    // SERT: farmatsevtika boʻlmagan sohada «Sertifikatlar» yopiq
+    expect(pageModuleOff(["mod_batch_expiry"], "/certificates")).toBe(true);
+    expect(pageModuleOff(["mod_pharma"], "/certificates")).toBe(false);
   });
 
   it("yoqilgan modul, modulsiz sahifa va nomaʼlum modullar — ochiq", () => {

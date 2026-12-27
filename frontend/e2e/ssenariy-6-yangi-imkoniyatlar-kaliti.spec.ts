@@ -121,6 +121,7 @@ const GATED: { url: string; perm: string }[] = [
   { url: "/api/lapsed-customers", perm: "clients.lapsed" },
   { url: "/api/accounting/summary", perm: "invoices.view" },
   { url: "/api/marking/code-balance", perm: "stock.view" },
+  { url: "/api/certificates", perm: "stock.view" },
 ];
 
 /** Kalitga bogʻliq boʻlmagan (eski) API — har doim 200. */
