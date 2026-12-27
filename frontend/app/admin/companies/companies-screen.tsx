@@ -122,6 +122,7 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   const canExport = hasPlatformPermission(me.data, "companies.export");
   // «Toʻxtatish»/«Faollik berish» — faqat «companies.suspend» (server ham 403)
   const canSuspend = hasPlatformPermission(me.data, "companies.suspend");
+  const canBilling = hasPlatformPermission(me.data, "billing.view");
   const tariffOf = (code: string) => tariffs.data?.find((p) => p.code === code);
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
@@ -178,7 +179,12 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   };
   const tabItems = [
     { key: "ALL", label: t("tabAll"), count: all.length },
-    ...STATUS_TABS.map((k) => ({ key: k, label: tabLabel[k], count: all.filter((c) => matchesStatus(c, k)).length })),
+    // «Toʻlov kutilmoqda» — faqat billing.view bilan (usiz server paymentOverdueDays ni yubormaydi)
+    ...STATUS_TABS.filter((k) => k !== PAYMENT_AWAITED || canBilling).map((k) => ({
+      key: k,
+      label: tabLabel[k],
+      count: all.filter((c) => matchesStatus(c, k)).length,
+    })),
   ];
   const tariffOptions = (tariffs.data ?? []).map((p) => ({ value: p.code, label: p.name }));
   const industryOptions = Object.keys(INDUSTRY_TEMPLATES).map((k) => ({ value: k, label: industryLabel(t, k) }));

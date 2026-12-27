@@ -13,7 +13,7 @@ export interface ColumnPref {
  * Brauzer xotirasidagi ustunlar tartibi va koʻrinishi. Yangi ustunlar oxiriga qoʻshiladi, eskirganlari tashlanadi.
  * Xotira yopiq boʻlsa — standart tartib.
  */
-export function mergeColumnPrefs(saved: unknown, keys: readonly string[]): ColumnPref[] {
+export function mergeColumnPrefs(saved: unknown, keys: readonly string[], defaultHidden: readonly string[] = []): ColumnPref[] {
   const known = Array.isArray(saved)
     ? saved.filter(
         (c): c is ColumnPref =>
@@ -21,7 +21,8 @@ export function mergeColumnPrefs(saved: unknown, keys: readonly string[]): Colum
       )
     : [];
   const out = known.filter((c, i) => known.findIndex((x) => x.key === c.key) === i);
-  for (const k of keys) if (!out.some((c) => c.key === k)) out.push({ key: k, visible: true });
+  // Keyin qoʻshilgan ustun — standart koʻrinishda (defaultHidden boʻlsa yashirin)
+  for (const k of keys) if (!out.some((c) => c.key === k)) out.push({ key: k, visible: !defaultHidden.includes(k) });
   return out;
 }
 
@@ -42,11 +43,11 @@ export function useColumnPrefs(storageKey: string, keys: readonly string[], defa
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
-      if (raw) setCols(mergeColumnPrefs(JSON.parse(raw), keysRef.current));
+      if (raw) setCols(mergeColumnPrefs(JSON.parse(raw), keysRef.current, hiddenRef));
     } catch {
       /* xotira yopiq — standart ustunlar */
     }
-  }, [storageKey]);
+  }, [storageKey, hiddenRef]);
   const update = (next: ColumnPref[]) => {
     setCols(next);
     try {
