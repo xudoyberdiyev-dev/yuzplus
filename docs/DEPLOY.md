@@ -4,7 +4,7 @@ Production: bitta server, Docker Compose — `deploy/` papkasi.
 
 | Xizmat | Image | Vazifa |
 |---|---|---|
-| caddy | `caddy:2` | HTTPS (Let's Encrypt yoki ichki CA), `/api/*` → backend, qolgani → frontend |
+| caddy | `caddy:2.10.2` | HTTPS (Let's Encrypt yoki ichki CA), `/api/*` → backend, qolgani → frontend |
 | frontend | `ghcr.io/xudoyberdiyev-dev/yuzplus-frontend` | Next.js |
 | backend | `ghcr.io/xudoyberdiyev-dev/yuzplus-backend` | Spring Boot; Flyway migratsiyalari ishga tushganda o'zi bajariladi |
 | postgres | `ghcr.io/xudoyberdiyev-dev/yuzplus-postgres` | PostgreSQL 18 + pgBackRest (WAL arxivi) |

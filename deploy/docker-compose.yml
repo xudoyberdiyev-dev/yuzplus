@@ -76,7 +76,7 @@ services:
     logging: *logging
 
   caddy:
-    image: caddy:2
+    image: caddy:2.10.2
     restart: unless-stopped
     environment:
       YUZPLUS_DOMAIN: ${YUZPLUS_DOMAIN:?YUZPLUS_DOMAIN .env da berilmagan}
