@@ -43,7 +43,7 @@ class Assistant {
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final Features features;
-    private final AssistantManual manual;
+    private final AssistantManuals manuals;
     private final AssistantProvider provider;
     private final int perDay;
     private final int companyPerMonth;
@@ -53,14 +53,14 @@ class Assistant {
     private LocalDate globalDay;
     private int globalCount;
 
-    Assistant(JdbcClient jdbc, TransactionTemplate tx, Features features, AssistantManual manual, AssistantProvider provider,
+    Assistant(JdbcClient jdbc, TransactionTemplate tx, Features features, AssistantManuals manuals, AssistantProvider provider,
             @Value("${yuzplus.assistant.per-day:20}") int perDay, @Value("${yuzplus.assistant.company-per-month:1000}") int companyPerMonth,
             @Value("${yuzplus.assistant.global-per-day:3000}") int globalPerDay,
             @Value("${yuzplus.assistant.company-per-day:300}") int companyPerDay) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.features = features;
-        this.manual = manual;
+        this.manuals = manuals;
         this.provider = provider;
         this.perDay = perDay;
         this.companyPerMonth = companyPerMonth;
@@ -99,6 +99,8 @@ class Assistant {
         long id = reserved[0];
         int remaining = Math.max(0, perDay - (int) reserved[1] - 1);
 
+        String language = language();
+        AssistantManual manual = manuals.forLanguage(language);
         List<AssistantManual.Hit> hits = manual.search(role.code(), path, question, 4);
         AssistantProvider.Reply reply;
         String source;
@@ -113,7 +115,7 @@ class Assistant {
         } else {
             try {
                 // Soʻrov ham try ichida yasaladi — istalgan istisnoda kunlik ulush qaytariladi (globalRelease)
-                var request = new AssistantProvider.Request(question, role.name(), manual.pageName(role.code(), path), language(), hits,
+                var request = new AssistantProvider.Request(question, role.name(), manual.pageName(role.code(), path), language, hits,
                         manual.pages(role.code()));
                 reply = provider.ask(request);
             } catch (RuntimeException e) {

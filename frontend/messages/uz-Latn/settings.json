@@ -449,5 +449,33 @@
         "hint": "Markirovka zaxira kodlari — kerak boʻlsa."
       }
     }
+  },
+  "aiq": {
+    "title": "Xodimlar savollari",
+    "subtitle": "AI yordamchiga berilgan savollar: koʻp soʻralganlari, javobsizlari va «Yordam bermadi» deb belgilanganlari. Qoʻllanmadagi boʻshliqlarni shu roʻyxatdan toping.",
+    "privacy": "Shaxsiy maʼlumot yashirilgan: STIR, telefon, karta, summa va hujjat raqamlari savol saqlanishidan oldin oʻchiriladi. Kim soʻragani koʻrsatilmaydi.",
+    "forbidden": "Bu sahifa faqat Direktor va kompaniya egasi uchun. «AI yordamchi» Sozlamalar → «Yangi imkoniyatlar» da yoqilgan boʻlishi kerak.",
+    "period": "Davr",
+    "days": "{n} kun",
+    "view": "Koʻrinish",
+    "v": {
+      "ALL": "Hammasi",
+      "UNANSWERED": "Javobsiz",
+      "NOT_HELPFUL": "Yordam bermadi"
+    },
+    "search": "Savol boʻyicha qidiruv",
+    "searchPlaceholder": "Savoldagi soʻz…",
+    "cQuestion": "Savol",
+    "cCount": "Soʻralgan",
+    "cUnanswered": "Javobsiz",
+    "cNotHelpful": "Yordam bermadi",
+    "cLast": "Oxirgi marta",
+    "unansweredN": "Javobsiz: {n}",
+    "notHelpfulN": "Yordam bermadi: {n}",
+    "empty": "Hali savol yoʻq",
+    "emptyHint": "Xodimlar «Yordam» tugmasi orqali savol berganda shu yerda koʻrinadi.",
+    "emptyUnanswered": "Javobsiz savol yoʻq",
+    "emptyFiltered": "Mos savol topilmadi",
+    "emptyFilteredHint": "Boshqa davr yoki koʻrinishni tanlang yoki qidiruvni oʻzgartiring."
   }
 }

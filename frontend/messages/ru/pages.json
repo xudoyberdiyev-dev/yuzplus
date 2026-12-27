@@ -81,5 +81,6 @@
   "assets": "Инвентарь",
   "markCodeStock": "Остаток ↔ коды маркировки",
   "help": "Помощь",
-  "moneyAlerts": "Контроль денег"
+  "moneyAlerts": "Контроль денег",
+  "settingsAssistant": "Вопросы сотрудников"
 }

@@ -81,5 +81,6 @@
   "assets": "Инвентар",
   "markCodeStock": "Қолдиқ ↔ маркировка кодлари",
   "help": "Ёрдам",
-  "moneyAlerts": "Пул назорати"
+  "moneyAlerts": "Пул назорати",
+  "settingsAssistant": "Ходимлар саволлари"
 }
