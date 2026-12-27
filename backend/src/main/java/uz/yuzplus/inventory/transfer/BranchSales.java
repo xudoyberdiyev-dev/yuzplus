@@ -321,6 +321,10 @@ class BranchSales {
             throw YuzplusException.notFound("error.notFound");
         }
         require(h, Status.DRAFT);
+        // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
+        if (zone(h.fromZoneId()).quarantine()) {
+            throw YuzplusException.badRequest("transfer.fs.fromQuarantine");
+        }
         List<LineRow> lines = lines(id);
         checkFree(h.fromZoneId(), lines, true);
         List<Move> moves = new ArrayList<>();

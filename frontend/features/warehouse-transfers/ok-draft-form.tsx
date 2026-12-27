@@ -94,7 +94,8 @@ export function OkDraftForm({
   const targets: { id: number; name: string; branchId: number }[] = fs
     ? (buyers.data ?? []).map((w) => ({ id: w.id, name: w.name, branchId: w.branch.id }))
     : active.filter((w) => warehouse && w.id !== warehouse.id && w.branchId === warehouse.branchId);
-  const zones = warehouse?.zones ?? [];
+  // Karantindan OK/FS yoʻq — server rad etadi (XH 27.12); karantindan chiqarish — ZK tasdiq bilan
+  const zones = (warehouse?.zones ?? []).filter((z) => z.type !== "QUARANTINE");
   const from = zones.find((z) => String(z.id) === fromId);
   const to = targets.find((w) => String(w.id) === toId);
   const rows = useMemo(() => fefo(stock.data ?? []), [stock.data]);

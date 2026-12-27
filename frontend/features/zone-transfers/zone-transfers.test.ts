@@ -14,10 +14,12 @@ const row = (batchId: number, free: number): ZoneStockRow => ({
 });
 
 describe("zona koʻchirishi", () => {
-  it("karantindan sotuvga ochiq zonaga — tasdiq kerak", () => {
+  it("karantindan istalgan boshqa zonaga — tasdiq kerak", () => {
     expect(needsApproval("QUARANTINE", "MAIN")).toBe(true);
     expect(needsApproval("QUARANTINE", "SAFE")).toBe(true);
-    expect(needsApproval("QUARANTINE", "SHIPPING")).toBe(false);
+    expect(needsApproval("QUARANTINE", "SHIPPING")).toBe(true);
+    expect(needsApproval("QUARANTINE", "RECEIVING")).toBe(true);
+    expect(needsApproval("QUARANTINE", undefined)).toBe(false);
     expect(needsApproval("MAIN", "QUARANTINE")).toBe(false);
     expect(needsApproval(undefined, "MAIN")).toBe(false);
   });
