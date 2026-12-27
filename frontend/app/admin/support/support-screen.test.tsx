@@ -25,6 +25,7 @@ const row: SupportTicketRow = {
   subject: "Ombordagi qoldiq notoʻgʻri",
 } as SupportTicketRow;
 
+const filters: unknown[] = [];
 const idle = { isPending: false, mutate: vi.fn() };
 
 vi.mock("@/features/platform/api", async (orig) => {
@@ -40,7 +41,10 @@ vi.mock("@/features/platform/support-api", async (orig) => {
   const real = await orig<typeof import("@/features/platform/support-api")>();
   return {
     ...real,
-    useSupportTickets: () => ({ isPending: false, isError: false, data: { tickets: [row], counts: { mine: 0, unassigned: 1, all: 1 } } }),
+    useSupportTickets: (f: unknown) => {
+      filters.push(f);
+      return { isPending: false, isError: false, data: { tickets: [row], counts: { mine: 0, unassigned: 1, all: 1 } } };
+    },
     useSupportTicket: () => ({
       isPending: false,
       isError: false,
@@ -90,6 +94,23 @@ describe("SA-KARKAS 3: murojaat oʻng paneli", () => {
     expect(screen.getAllByRole("tab")[0]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{End}");
     expect(screen.getAllByRole("tab")[2]).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("SA-KARKAS 3: murojaat filtr chiplari", () => {
+  it("Holat, Ustuvorlik, Kanal — serverga yuboriladi; hammasini tozalash", async () => {
+    render(<SupportScreen />);
+    for (const [chip, option] of [
+      ["Holat", "Jarayonda"],
+      ["Ustuvorlik", "Yuqori"],
+      ["Kanal", "Telefon"],
+    ]) {
+      await userEvent.click(screen.getByRole("button", { name: chip }));
+      await userEvent.click(screen.getByRole("radio", { name: option }));
+    }
+    expect(filters.at(-1)).toMatchObject({ status: "IN_PROGRESS", priority: "HIGH", channel: "PHONE" });
+    await userEvent.click(screen.getByRole("button", { name: "Filtrlarni tozalash" }));
+    expect(filters.at(-1)).toMatchObject({ status: undefined, priority: undefined, channel: undefined });
   });
 });
 

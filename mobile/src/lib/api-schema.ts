@@ -23497,6 +23497,8 @@ export interface components {
              * @description SA1-3: ishlatilmagan zaxira kodlar soni (kam qolsa — ogohlantirish)
              */
             backupCodesLeft: number;
+            /** @description Toʻliq ism (menyu va avatar uchun); kiritilmagan boʻlsa — null */
+            fullName?: string;
             /**
              * Format: int32
              * @description SA1-3: harakatsizlikda seans tugashi, daqiqa

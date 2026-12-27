@@ -1,13 +1,13 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CircleX, History, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, History, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/system-states";
 import { formatDateTimeSeconds } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { auditActionKey, isAuditResult, isAuditWarning, type AuditResult, type AuditRow } from "./api";
+import { auditActionKey, auditDetailsText, isAuditResult, isAuditWarning, type AuditResult, type AuditRow } from "./api";
 
 const RESULT_BADGE: Record<AuditResult, { tone: "success" | "danger" | "warning"; icon: typeof CircleCheck }> = {
   done: { tone: "success", icon: CircleCheck },
@@ -38,7 +38,7 @@ export function AuditTable({
 }: {
   rows: AuditRow[];
   showCompany: boolean;
-  /** SA6-1: «Yaxlitlik» ustuni (audit jurnali sahifasi) */
+  /** SA6-1: buzilgan yozuv belgisi (audit jurnali). Buzilmagan yozuvning yaxlitligi — qator tafsilotida (yon panel). */
   showIntegrity?: boolean;
   /** SA6-2: «Natija» ustuni */
   showResult?: boolean;
@@ -58,8 +58,8 @@ export function AuditTable({
           {showCompany ? <th className="px-[16px] py-[10px] font-medium">{t("auditColObject")}</th> : null}
           <th className="px-[16px] py-[10px] font-medium">{t("auditColDetails")}</th>
           {showResult ? <th className="px-[16px] py-[10px] font-medium">{t("auditColResult")}</th> : null}
-          <th className="px-[16px] py-[10px] font-medium">{t("auditColIp")}</th>
-          {showIntegrity ? <th className="px-[16px] py-[10px] font-medium">{t("auditColIntegrity")}</th> : null}
+          {/* IP — yon panel bor joyda qator tafsilotida */}
+          {onSelect ? null : <th className="px-[16px] py-[10px] font-medium">{t("auditColIp")}</th>}
         </tr>
       </thead>
       <tbody>
@@ -94,7 +94,7 @@ export function AuditTable({
                   formatDateTimeSeconds(new Date(r.occurredAt))
                 )}
               </td>
-              <td className="px-[16px] py-[10px]">{r.actor ?? "—"}</td>
+              <td className="px-[16px] py-[10px] whitespace-nowrap">{r.actor ?? "—"}</td>
               <td className="px-[16px] py-[10px]">
                 {isAuditWarning(r.action) ? (
                   <Badge tone="warning" icon={CircleAlert}>
@@ -103,6 +103,13 @@ export function AuditTable({
                 ) : (
                   label
                 )}
+                {showIntegrity && !r.intact ? (
+                  <span className="mt-[4px] block">
+                    <Badge tone="danger" icon={ShieldAlert}>
+                      {t("auditTampered")}
+                    </Badge>
+                  </span>
+                ) : null}
               </td>
               {showCompany ? (
                 <td className="px-[16px] py-[10px]">
@@ -119,26 +126,21 @@ export function AuditTable({
                   )}
                 </td>
               ) : null}
-              <td className="px-[16px] py-[10px] text-text-secondary">{r.details ?? "—"}</td>
+              <td className="max-w-[320px] px-[16px] py-[10px] text-text-secondary">
+                {r.details ? (
+                  <span className="block truncate" title={auditDetailsText(r.details, t("auditFieldRows"))}>
+                    {auditDetailsText(r.details, t("auditFieldRows"))}
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </td>
               {showResult ? (
                 <td className="px-[16px] py-[10px] whitespace-nowrap">
                   <AuditResultBadge result={r.result} />
                 </td>
               ) : null}
-              <td className="px-[16px] py-[10px] text-text-secondary tabular-nums">{r.ip ?? "—"}</td>
-              {showIntegrity ? (
-                <td className="px-[16px] py-[10px] whitespace-nowrap">
-                  {r.intact ? (
-                    <Badge tone="success" icon={ShieldCheck}>
-                      {t("auditIntact")}
-                    </Badge>
-                  ) : (
-                    <Badge tone="danger" icon={ShieldAlert}>
-                      {t("auditTampered")}
-                    </Badge>
-                  )}
-                </td>
-              ) : null}
+              {onSelect ? null : <td className="px-[16px] py-[10px] text-text-secondary tabular-nums">{r.ip ?? "—"}</td>}
             </tr>
           );
         })}

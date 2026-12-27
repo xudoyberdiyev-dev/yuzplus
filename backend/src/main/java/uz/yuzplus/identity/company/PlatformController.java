@@ -68,7 +68,9 @@ class PlatformController {
 
     record TotpConfirm(@NotBlank @Size(max = 16) String code) {}
 
-    record PlatformMe(String login, @Schema(description = "SA1-2: platforma roli") PlatformRole role,
+    record PlatformMe(String login,
+            @Schema(nullable = true, description = "Toʻliq ism (menyu va avatar uchun); kiritilmagan boʻlsa — null") String fullName,
+            @Schema(description = "SA1-2: platforma roli") PlatformRole role,
             @Schema(description = "SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda") List<String> permissions,
             @Schema(description = "SA1-3: ishlatilmagan zaxira kodlar soni (kam qolsa — ogohlantirish)") long backupCodesLeft,
             @Schema(description = "SA1-3: harakatsizlikda seans tugashi, daqiqa") int idleMinutes) {}
@@ -310,10 +312,11 @@ class PlatformController {
     PlatformMe me() {
         long id = admins.currentAccountId();
         return TenantContext.callPlatform(() -> jdbc.sql("""
-                        SELECT a.login, p.role FROM platform.account a JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a""")
+                        SELECT a.login, p.role, NULLIF(btrim(p.full_name), '')
+                        FROM platform.account a JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a""")
                 .param("a", id).query((rs, n) -> {
                     PlatformRole role = PlatformRole.valueOf(rs.getString(2));
-                    return new PlatformMe(rs.getString(1), role, role.keys(), admins.backupCodesLeft(id), PlatformAdmins.IDLE_MINUTES);
+                    return new PlatformMe(rs.getString(1), rs.getString(3), role, role.keys(), admins.backupCodesLeft(id), PlatformAdmins.IDLE_MINUTES);
                 }).single());
     }
 

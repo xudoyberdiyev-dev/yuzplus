@@ -15,11 +15,13 @@ import { Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { hasPlatformPermission, useCompanies, usePlatformMe } from "@/features/platform/api";
+import { AppliedFilters, FilterMenu, FilterSearch, type AppliedFilter } from "@/features/platform/filter-menu";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import {
   CHANNEL_ICON,
   PRIORITY_LOOK,
   STATUS_LOOK,
+  SUPPORT_CHANNELS,
   SUPPORT_PRIORITIES,
   STAFF_CHANNELS,
   SUPPORT_SEGMENTS,
@@ -71,13 +73,14 @@ export function SupportScreen() {
   const [segment, setSegment] = useState<SupportSegment>("ALL");
   const [status, setStatus] = useState<SupportStatus | null>(null);
   const [priority, setPriority] = useState<SupportPriority | null>(null);
+  const [channel, setChannel] = useState<SupportChannel | null>(null);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   // «bugun» — roʻyxatdagi qisqa vaqt uchun; har daqiqada yangilanadi (yarim tundan keyin kecha «24.11» koʻrinishiga oʻtsin)
   const today = useToday();
   const list = useSupportTickets(
-    { segment, status: status ?? undefined, priority: priority ?? undefined, q: q.trim() || undefined },
+    { segment, status: status ?? undefined, priority: priority ?? undefined, channel: channel ?? undefined, q: q.trim() || undefined },
     me.isSuccess && canWork,
   );
 
@@ -88,6 +91,18 @@ export function SupportScreen() {
   const forbidden = (me.isSuccess && !canWork) || (list.error instanceof ApiError && list.error.isForbidden);
   const counts = list.data?.counts;
   const groups = groupTickets(list.data?.tickets ?? []);
+  const appliedFilters: AppliedFilter[] = [];
+  if (status)
+    appliedFilters.push({ key: "status", label: t("supStatus"), value: t(STATUS_LOOK[status].key), onClear: () => setStatus(null) });
+  if (priority)
+    appliedFilters.push({
+      key: "priority",
+      label: t("supPriority"),
+      value: t(PRIORITY_LOOK[priority].key),
+      onClear: () => setPriority(null),
+    });
+  if (channel)
+    appliedFilters.push({ key: "channel", label: t("supChannel"), value: t(`sup_ch_${channel}`), onClear: () => setChannel(null) });
 
   return (
     <PlatformPage login={me.data?.login} active="support">
@@ -131,25 +146,35 @@ export function SupportScreen() {
                   count: counts ? (s === "MINE" ? counts.mine : s === "UNASSIGNED" ? counts.unassigned : counts.all) : undefined,
                 }))}
               />
-              <TextField label={t("supSearch")} variant="search" value={q} onChange={setQ} placeholder={t("supSearchPh")} />
-              <div className="grid grid-cols-2 gap-[8px]">
-                <Select
+              <FilterSearch label={t("supSearch")} placeholder={t("supSearchPh")} value={q} onChange={setQ} />
+              <div className="flex flex-wrap gap-[8px]">
+                <FilterMenu
                   label={t("supStatus")}
-                  size="sm"
-                  placeholder={t("supAll")}
-                  value={status}
-                  onChange={(v) => setStatus(v as SupportStatus | null)}
                   options={SUPPORT_STATUSES.map((s) => ({ value: s, label: t(STATUS_LOOK[s].key) }))}
+                  value={status ? [status] : []}
+                  onChange={(v) => setStatus(asStatus(v[0]))}
                 />
-                <Select
+                <FilterMenu
                   label={t("supPriority")}
-                  size="sm"
-                  placeholder={t("supAll")}
-                  value={priority}
-                  onChange={(v) => setPriority(v as SupportPriority | null)}
                   options={SUPPORT_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_LOOK[p].key) }))}
+                  value={priority ? [priority] : []}
+                  onChange={(v) => setPriority(asPriority(v[0]))}
+                />
+                <FilterMenu
+                  label={t("supChannel")}
+                  options={SUPPORT_CHANNELS.map((c) => ({ value: c, label: t(`sup_ch_${c}`) }))}
+                  value={channel ? [channel] : []}
+                  onChange={(v) => setChannel(asChannel(v[0]))}
                 />
               </div>
+              <AppliedFilters
+                items={appliedFilters}
+                onClearAll={() => {
+                  setStatus(null);
+                  setPriority(null);
+                  setChannel(null);
+                }}
+              />
               {list.isPending ? (
                 <div className="flex flex-col gap-[8px]" aria-busy="true">
                   {[0, 1, 2, 3, 4, 5].map((i) => (

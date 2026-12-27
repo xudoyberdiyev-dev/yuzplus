@@ -107,6 +107,16 @@ describe("SA6-6b: hujjat versiyalari — qoralama, PDF, qabul qilmaganlar", () =
     expect(within(row).getByRole("button", { name: "Qoralamani tahrirlash" })).toBeInTheDocument();
   });
 
+  it("«Qabul qilganlar» — son va progress chizigʻi; arxiv va qoralamada yoʻq", () => {
+    overview.kinds[0].versions = [version, { ...version, id: 10, version: "2.0", status: "ARCHIVED", accepted: 2 }];
+    renderScreen();
+    const bars = screen.getAllByRole("progressbar", { name: "Qabul qilganlar" });
+    expect(bars).toHaveLength(1);
+    expect(bars[0]).toHaveAttribute("aria-valuenow", "1");
+    expect(bars[0]).toHaveAttribute("aria-valuemax", "2");
+    expect(bars[0].firstElementChild).toHaveStyle({ width: "50%" });
+  });
+
   it("qoida izohi — oddiy ikkilamchi matn (dizayn), ogohlantirish qutisi emas", () => {
     renderScreen();
     const note = screen.getByTestId("settings-note");
