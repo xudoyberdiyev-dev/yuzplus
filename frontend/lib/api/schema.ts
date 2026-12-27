@@ -18323,6 +18323,8 @@ export interface components {
             creditLimit?: string;
             /** Format: date */
             lastPayment?: string;
+            /** @description Qolgan limit = limit − qarz (avans ayirilgan) − joʻnatilmagan ochiq buyurtmalar — buyurtma kredit nazorati bilan bir xil; manfiy — limitdan oshgan. Limit yoʻq — null */
+            limitLeft?: string;
             /** @description V2-M2: mijozning hozirgi masʼul menejeri (ism) */
             manager?: string;
             /**
