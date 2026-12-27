@@ -624,9 +624,9 @@ class OrderIT {
         send(post("/api/orders/" + y + "/submit"), operator, "")
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.approvalLevel").value("DIRECTOR"));
-        // x detalida va roʻyxatda — y (tasdiq kutmoqda) qoʻshilmaydi
+        // x sababi va roʻyxatda — y (tasdiq kutmoqda) qoʻshilmaydi (issues faqat qoralamada; yuborilganda — approvalReasons)
         mvc.perform(get("/api/orders/" + x).cookie(manager))
-                .andExpect(jsonPath("$.issues[?(@.code == 'order.overLimit')].message").value(hasItem(containsString("Limitdan 10\u00A0000,00 soʻm"))));
+                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10\u00A0000,00 soʻm oshadi")));
         mvc.perform(get("/api/orders").param("customerId", "" + c).param("statuses", "PENDING_APPROVAL").cookie(manager))
                 .andExpect(jsonPath("$.items[?(@.id == " + x + ")].credit.overLimit").value(hasItem("10000.00")));
         // Filial rahbari x ni tasdiqlay oladi (y tufayli Direktorga oshmaydi)
