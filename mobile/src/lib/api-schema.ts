@@ -1546,6 +1546,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sertifikatlar roʻyxati
+         * @description SERT: filial omborlariga kirgan har partiya; sertifikatsizlar tepada. counts — tablar soni (filtr va qidiruv bilan). Qoldiq filial doirasida, sertifikat hamma filialga.
+         */
+        get: operations["certificateList"];
+        put?: never;
+        /**
+         * Sertifikat yuklash yoki almashtirish
+         * @description SERT: PDF/JPG/PNG (mazmuni boʻyicha), ≤ 10 MB; 1…50 partiya. Partiyaning oldingi sertifikati tarixga oʻtadi. Bonus («-B») partiya oʻrniga asl partiyaga yoziladi.
+         */
+        post: operations["certificateUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Partiya sertifikati va tarixi */
+        get: operations["certificateBatchCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filtr variantlari
+         * @description SERT: filial doirasidagi omborlar va yetkazib beruvchilar.
+         */
+        get: operations["certificateOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yuklash oynasi: partiyasi bor dorilar
+         * @description SERT: ≤ 30 ta.
+         */
+        get: operations["certificateProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/products/{productId}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yuklash oynasi: dori partiyalari
+         * @description SERT: qoldigʻi borlar birinchi, ≤ 200.
+         */
+        get: operations["certificateProductBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sertifikat faylini koʻrish yoki yuklab olish
+         * @description SERT: hamma filialga; download=true — yuklab olish.
+         */
+        get: operations["certificateFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/company": {
         parameters: {
             query?: never;
@@ -16669,6 +16790,131 @@ export interface components {
             /** Format: int32 */
             warn: number;
         };
+        CertificateBatchCard: {
+            /** @description Amaldagi sertifikat biriktirilgan partiyalar raqami */
+            batches: string[];
+            /** @description Almashtirilgan (oldingi) sertifikatlar, yangisi birinchi */
+            history: components["schemas"]["CertificateHistoryRow"][];
+            row: components["schemas"]["CertificateRow"];
+        };
+        CertificateBatchOption: {
+            /** Format: int64 */
+            batchId: number;
+            bonus: boolean;
+            certificateNumber?: string;
+            /** Format: date */
+            expiryDate: string;
+            number: string;
+            /** Format: int64 */
+            qty: number;
+            /** @enum {string} */
+            status: "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+        };
+        CertificateCounts: {
+            /** Format: int64 */
+            all: number;
+            /** Format: int64 */
+            expired: number;
+            /** Format: int64 */
+            expiring: number;
+            /** Format: int64 */
+            none: number;
+            /** Format: int64 */
+            ok: number;
+        };
+        CertificateCreated: {
+            /** Format: int64 */
+            id: number;
+        };
+        CertificateHistoryRow: {
+            certificate: components["schemas"]["CertificateInfo"];
+            /** Format: date-time */
+            replacedAt: string;
+            replacedBy: string;
+        };
+        CertificateInfo: {
+            contentType: string;
+            /**
+             * Format: int64
+             * @description Amal qilish muddatigacha qolgan kun (manfiy — oʻtgan)
+             */
+            daysLeft: number;
+            fileName: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            issuedOn: string;
+            issuer: string;
+            number: string;
+            /** Format: int32 */
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            uploadedBy: string;
+            /** Format: date */
+            validUntil: string;
+        };
+        CertificateOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        CertificateOptions: {
+            suppliers: components["schemas"]["CertificateOption"][];
+            warehouses: components["schemas"]["CertificateOption"][];
+        };
+        CertificatePage: {
+            /** @description Tablar soni — filtr va qidiruv bilan */
+            counts: components["schemas"]["CertificateCounts"];
+            items: components["schemas"]["CertificateRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /**
+             * Format: int64
+             * @description Tanlangan tab boʻyicha jami
+             */
+            total: number;
+        };
+        CertificateProduct: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        CertificateRow: {
+            /** Format: int64 */
+            batchId: number;
+            batchNumber: string;
+            /** @description Bonus partiya («-B») — asl seriya sertifikatini oladi */
+            bonus: boolean;
+            certificate?: components["schemas"]["CertificateInfo"];
+            /** Format: date */
+            docDate?: string;
+            /** Format: int64 */
+            docId?: number;
+            docNumber?: string;
+            /** @description Partiyani yaratgan hujjat: KR — kirim, BQ — boshlangʻich qoldiq */
+            docType: string;
+            /**
+             * Format: date
+             * @description 9999-12-31 — muddatsiz
+             */
+            expiryDate: string;
+            productCode: string;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * Format: int64
+             * @description Ombordagi soni — xodim filiali (va tanlangan ombor) doirasida
+             */
+            qty: number;
+            /** @enum {string} */
+            status: "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+            supplier?: string;
+        };
         CfEvent: {
             /** @description Kutilgan summa: + kirim, − chiqim */
             amount: string;
@@ -30763,6 +31009,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashOverview"];
+                };
+            };
+        };
+    };
+    certificateList: {
+        parameters: {
+            query?: {
+                tab?: "ALL" | "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+                /** @description true — omborda bor; false — qoldigʻi 0 ham */
+                inStock?: boolean;
+                branchId?: number;
+                warehouseId?: number[];
+                /** @description 0 — yetkazib beruvchisiz (boshlangʻich qoldiq) */
+                supplierId?: number[];
+                /** @description Dori, partiya yoki sertifikat raqami */
+                q?: string;
+                /** @description «Muddati yaqin» chegarasi, kun (1…365) */
+                nearDays?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificatePage"];
+                };
+            };
+        };
+    };
+    certificateUpload: {
+        parameters: {
+            query?: {
+                productId?: number;
+                batchId?: number[];
+                number?: string;
+                issuer?: string;
+                issuedOn?: string;
+                validUntil?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateCreated"];
+                };
+            };
+        };
+    };
+    certificateBatchCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBatchCard"];
+                };
+            };
+        };
+    };
+    certificateOptions: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateOptions"];
+                };
+            };
+        };
+    };
+    certificateProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateProduct"][];
+                };
+            };
+        };
+    };
+    certificateProductBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBatchOption"][];
+                };
+            };
+        };
+    };
+    certificateFile: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

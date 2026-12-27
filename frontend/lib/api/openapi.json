@@ -51,6 +51,9 @@
     "description" : "Kontragentlar",
     "name" : "counterparties"
   }, {
+    "description" : "Dori partiyalarining sertifikatlari",
+    "name" : "certificates"
+  }, {
     "description" : "YB ga qaytarish (QY)",
     "name" : "supplier-return"
   }, {
@@ -3484,6 +3487,353 @@
         },
         "summary" : "Kassalar roʻyxati (kartalar)",
         "tags" : [ "cash" ]
+      }
+    },
+    "/api/certificates" : {
+      "get" : {
+        "description" : "SERT: filial omborlariga kirgan har partiya; sertifikatsizlar tepada. counts — tablar soni (filtr va qidiruv bilan). Qoldiq filial doirasida, sertifikat hamma filialga.",
+        "operationId" : "certificateList",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tab",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "ALL", "NONE", "EXPIRING", "EXPIRED", "OK" ]
+          }
+        }, {
+          "description" : "true — omborda bor; false — qoldigʻi 0 ham",
+          "in" : "query",
+          "name" : "inStock",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : true
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "warehouseId",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "description" : "0 — yetkazib beruvchisiz (boshlangʻich qoldiq)",
+          "in" : "query",
+          "name" : "supplierId",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "description" : "Dori, partiya yoki sertifikat raqami",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "«Muddati yaqin» chegarasi, kun (1…365)",
+          "in" : "query",
+          "name" : "nearDays",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 25
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificatePage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Sertifikatlar roʻyxati",
+        "tags" : [ "certificates" ]
+      },
+      "post" : {
+        "description" : "SERT: PDF/JPG/PNG (mazmuni boʻyicha), ≤ 10 MB; 1…50 partiya. Partiyaning oldingi sertifikati tarixga oʻtadi. Bonus («-B») partiya oʻrniga asl partiyaga yoziladi.",
+        "operationId" : "certificateUpload",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "productId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "number",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "issuer",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "issuedOn",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "validUntil",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificateCreated"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Sertifikat yuklash yoki almashtirish",
+        "tags" : [ "certificates" ]
+      }
+    },
+    "/api/certificates/batches/{batchId}" : {
+      "get" : {
+        "operationId" : "certificateBatchCard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificateBatchCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Partiya sertifikati va tarixi",
+        "tags" : [ "certificates" ]
+      }
+    },
+    "/api/certificates/options" : {
+      "get" : {
+        "description" : "SERT: filial doirasidagi omborlar va yetkazib beruvchilar.",
+        "operationId" : "certificateOptions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CertificateOptions"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Filtr variantlari",
+        "tags" : [ "certificates" ]
+      }
+    },
+    "/api/certificates/products" : {
+      "get" : {
+        "description" : "SERT: ≤ 30 ta.",
+        "operationId" : "certificateProducts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CertificateProduct"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Yuklash oynasi: partiyasi bor dorilar",
+        "tags" : [ "certificates" ]
+      }
+    },
+    "/api/certificates/products/{productId}/batches" : {
+      "get" : {
+        "description" : "SERT: qoldigʻi borlar birinchi, ≤ 200.",
+        "operationId" : "certificateProductBatches",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CertificateBatchOption"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Yuklash oynasi: dori partiyalari",
+        "tags" : [ "certificates" ]
+      }
+    },
+    "/api/certificates/{id}/file" : {
+      "get" : {
+        "description" : "SERT: hamma filialga; download=true — yuklab olish.",
+        "operationId" : "certificateFile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "download",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Sertifikat faylini koʻrish yoki yuklab olish",
+        "tags" : [ "certificates" ]
       }
     },
     "/api/company" : {
@@ -36241,6 +36591,296 @@
           }
         },
         "required" : [ "created", "kind", "rows", "skipped", "warn" ]
+      },
+      "CertificateBatchCard" : {
+        "type" : "object",
+        "properties" : {
+          "batches" : {
+            "type" : "array",
+            "description" : "Amaldagi sertifikat biriktirilgan partiyalar raqami",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "history" : {
+            "type" : "array",
+            "description" : "Almashtirilgan (oldingi) sertifikatlar, yangisi birinchi",
+            "items" : {
+              "$ref" : "#/components/schemas/CertificateHistoryRow"
+            }
+          },
+          "row" : {
+            "$ref" : "#/components/schemas/CertificateRow"
+          }
+        },
+        "required" : [ "batches", "history", "row" ]
+      },
+      "CertificateBatchOption" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bonus" : {
+            "type" : "boolean"
+          },
+          "certificateNumber" : {
+            "type" : "string"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NONE", "EXPIRING", "EXPIRED", "OK" ]
+          }
+        },
+        "required" : [ "batchId", "bonus", "expiryDate", "number", "qty", "status" ]
+      },
+      "CertificateCounts" : {
+        "type" : "object",
+        "properties" : {
+          "all" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expired" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expiring" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "none" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ok" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "all", "expired", "expiring", "none", "ok" ]
+      },
+      "CertificateCreated" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "CertificateHistoryRow" : {
+        "type" : "object",
+        "properties" : {
+          "certificate" : {
+            "$ref" : "#/components/schemas/CertificateInfo"
+          },
+          "replacedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "replacedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "certificate", "replacedAt", "replacedBy" ]
+      },
+      "CertificateInfo" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
+            "type" : "string"
+          },
+          "daysLeft" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Amal qilish muddatigacha qolgan kun (manfiy — oʻtgan)"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "issuedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "issuer" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "uploadedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "uploadedBy" : {
+            "type" : "string"
+          },
+          "validUntil" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "contentType", "daysLeft", "fileName", "id", "issuedOn", "issuer", "number", "sizeBytes", "uploadedAt", "uploadedBy", "validUntil" ]
+      },
+      "CertificateOption" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "CertificateOptions" : {
+        "type" : "object",
+        "properties" : {
+          "suppliers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CertificateOption"
+            }
+          },
+          "warehouses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CertificateOption"
+            }
+          }
+        },
+        "required" : [ "suppliers", "warehouses" ]
+      },
+      "CertificatePage" : {
+        "type" : "object",
+        "properties" : {
+          "counts" : {
+            "$ref" : "#/components/schemas/CertificateCounts",
+            "description" : "Tablar soni — filtr va qidiruv bilan"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CertificateRow"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tanlangan tab boʻyicha jami"
+          }
+        },
+        "required" : [ "counts", "items", "page", "size", "total" ]
+      },
+      "CertificateProduct" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "id", "name" ]
+      },
+      "CertificateRow" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "batchNumber" : {
+            "type" : "string"
+          },
+          "bonus" : {
+            "type" : "boolean",
+            "description" : "Bonus partiya («-B») — asl seriya sertifikatini oladi"
+          },
+          "certificate" : {
+            "$ref" : "#/components/schemas/CertificateInfo"
+          },
+          "docDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "docId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "docNumber" : {
+            "type" : "string"
+          },
+          "docType" : {
+            "type" : "string",
+            "description" : "Partiyani yaratgan hujjat: KR — kirim, BQ — boshlangʻich qoldiq"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "9999-12-31 — muddatsiz"
+          },
+          "productCode" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Ombordagi soni — xodim filiali (va tanlangan ombor) doirasida"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NONE", "EXPIRING", "EXPIRED", "OK" ]
+          },
+          "supplier" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "batchId", "batchNumber", "bonus", "docType", "expiryDate", "productCode", "productId", "productName", "qty", "status" ]
       },
       "CfEvent" : {
         "type" : "object",

@@ -57,8 +57,8 @@ export function UploadModal({ target, onClose }: { target: UploadTarget; onClose
       await ensureCsrf();
       return unwrap(
         api.POST("/api/certificates", {
-          // Haqiqiy tana — FormData (`toFormData`); tipdagi `binary` maydon OpenAPI’da satr
-          body: { file: form.file as unknown as string } as never,
+          // Haqiqiy tana — FormData (`toFormData`); OpenAPI’da `binary` maydon turi — satr
+          body: { file: form.file as unknown as string },
           bodySerializer: () => toFormData(form),
         }),
       );
