@@ -553,6 +553,9 @@ function MarkupDialog({
   onApply: (prices: Record<string, string>) => void;
 }) {
   const t = useTranslations("prices.markup");
+  // Kirim narxidan ustama — faqat tannarxni koʻradiganlarga (server ham rad etadi, XH 27.12)
+  const me = useMe();
+  const costVisible = can(me.data, "prices.cost");
   const [base, setBase] = useState<string | null>("BASE_PRICE");
   const [percent, setPercent] = useState("15");
   // FT6 (egasi 26.11): ustama QQSsiz narxga, soʻmgacha yaxlitlab
@@ -607,8 +610,12 @@ function MarkupDialog({
           options={[
             { value: "BASE_PRICE", label: t("BASE_PRICE") },
             { value: "CURRENT_SAME_TYPE", label: t("CURRENT_SAME_TYPE") },
-            { value: "AVG_RECEIPT", label: t("AVG_RECEIPT"), sub: t("AVG_RECEIPT_HINT") },
-            { value: "LAST_RECEIPT", label: t("LAST_RECEIPT") },
+            ...(costVisible
+              ? [
+                  { value: "AVG_RECEIPT", label: t("AVG_RECEIPT"), sub: t("AVG_RECEIPT_HINT") },
+                  { value: "LAST_RECEIPT", label: t("LAST_RECEIPT") },
+                ]
+              : []),
           ]}
         />
         <TextField label={t("percent")} value={percent} onChange={setPercent} suffix="%" inputMode="decimal" hint={t("percentHint")} />
