@@ -525,4 +525,20 @@ class BranchSaleIT {
         assertThat(bal(seller.main(), b)).isEqualTo(2);
         assertThat(debt(buyer.branchId(), seller.branchId())).isEqualByComparingTo("20160.00");
     }
+
+    @Test
+    void quarantineSourceIsRejected() throws Exception {
+        // XH 27.12: karantindagi tovar boshqa filialga sotilmaydi
+        Place seller = place();
+        Place buyer = place();
+        long quar = jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'QUARANTINE'").param("w", seller.warehouseId())
+                .query(Long.class).single();
+        long b = stocked(quar, "FS karantindan", 5);
+        Cookie manager = loginAs("BRANCH_MANAGER", seller.branchId());
+        send(post("/api/branch-sales"), manager, doc(quar, buyer.warehouseId(), b, 5))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("transfer.fs.fromQuarantine"));
+        assertThat(jdbc.sql("SELECT count(*) FROM branch_sale_line WHERE batch_id = :b").param("b", b).query(Long.class).single()).isZero();
+        assertThat(bal(quar, b)).isEqualTo(5);
+    }
 }

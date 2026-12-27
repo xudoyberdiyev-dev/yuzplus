@@ -62,9 +62,12 @@ public class ZoneTransfers {
     record ZoneInfo(long id, String name, ZoneType type, boolean active, boolean sellable, long warehouseId, boolean warehouseActive,
             long branchId, String branchCode) {}
 
-    /** Karantindan sotuvga ochiq zonaga — tasdiq kerak. */
+    /**
+     * Karantindan istalgan boshqa zonaga — tasdiq kerak (transfer.quar). Faqat «sotuvga ochiq» zonaga tekshirilganda karantin → Qabul
+     * → Asosiy ikki qadami tasdiqni chetlab oʻtardi (XH, 27.12).
+     */
     static boolean needsApproval(ZoneType from, ZoneType to) {
-        return from == ZoneType.QUARANTINE && to.sellable();
+        return from == ZoneType.QUARANTINE && to != ZoneType.QUARANTINE;
     }
 
     // ===== O'qish =====

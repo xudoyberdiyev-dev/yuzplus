@@ -226,6 +226,10 @@ class WarehouseTransfers {
         if (from.warehouseId() == to.id()) {
             throw YuzplusException.badRequest("transfer.ok.sameWarehouse");
         }
+        // Karantindagi tovar boshqa omborga faqat tasdiq bilan chiqariladi (ZK → transfer.quar) — OK bilan chetlab oʻtilmasin (XH, 27.12)
+        if (from.type() == ZoneType.QUARANTINE) {
+            throw YuzplusException.badRequest("transfer.ok.fromQuarantine");
+        }
         if (from.branchId() != to.branchId()) {
             throw YuzplusException.badRequest("transfer.ok.otherBranch");
         }

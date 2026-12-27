@@ -433,4 +433,20 @@ class ZoneTransferIT {
                 .single();
         assertThat(journal).isEqualTo(bal(p.main(), b));
     }
+
+    @Test
+    void quarantineToNonSellableZoneAlsoNeedsApproval() throws Exception {
+        // XH 27.12: karantin → Qabul/Joʻnatish → Asosiy ikki qadami tasdiqni chetlab oʻtmasin
+        Place p = place();
+        long b = stocked(p.quarantine(), "ZK karantin qabulga", 4);
+        long receiving = jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'RECEIVING'").param("w", p.warehouseId())
+                .query(Long.class).single();
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        send(post("/api/zone-transfers"), keeper, doc(p.quarantine(), receiving, b, 4))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.needsApproval").value(true));
+        assertThat(bal(p.quarantine(), b)).isEqualTo(4);
+        assertThat(bal(receiving, b)).isZero();
+    }
 }

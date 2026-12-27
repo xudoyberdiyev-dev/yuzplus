@@ -70,7 +70,7 @@ class BranchSales {
     }
 
     private record ZoneInfo(long id, String name, boolean active, long warehouseId, boolean warehouseActive, long branchId,
-            String branchCode) {}
+            String branchCode, boolean quarantine) {}
 
     private record Head(long id, String number, long sellerBranchId, String sellerCode, long buyerBranchId, long fromZoneId,
             long toWarehouseId, Status status) {}
@@ -278,6 +278,10 @@ class BranchSales {
                 .orElseThrow(() -> YuzplusException.badRequest("transfer.fs.warehouseUnknown"));
         if (to.branchId() == from.branchId()) {
             throw YuzplusException.badRequest("transfer.fs.sameBranch");
+        }
+        // Karantindagi tovar sotilmaydi — boshqa filialga ham (XH, 27.12)
+        if (from.quarantine()) {
+            throw YuzplusException.badRequest("transfer.fs.fromQuarantine");
         }
         if (!from.warehouseActive() || !to.active()) {
             throw YuzplusException.badRequest("transfer.ok.warehouseInactive");
@@ -525,11 +529,12 @@ class BranchSales {
 
     private ZoneInfo zone(long zoneId) {
         return jdbc.sql("""
-                SELECT z.id, z.name, z.active, w.id AS warehouse_id, w.active AS warehouse_active, b.id AS branch_id, b.code AS branch_code
+                SELECT z.id, z.name, z.active, z.type = 'QUARANTINE' AS quarantine, w.id AS warehouse_id, w.active AS warehouse_active,
+                       b.id AS branch_id, b.code AS branch_code
                 FROM zone z JOIN warehouse w ON w.id = z.warehouse_id JOIN branch b ON b.id = w.branch_id WHERE z.id = :z""")
                 .param("z", zoneId)
                 .query((rs, n) -> new ZoneInfo(rs.getLong("id"), rs.getString("name"), rs.getBoolean("active"), rs.getLong("warehouse_id"),
-                        rs.getBoolean("warehouse_active"), rs.getLong("branch_id"), rs.getString("branch_code")))
+                        rs.getBoolean("warehouse_active"), rs.getLong("branch_id"), rs.getString("branch_code"), rs.getBoolean("quarantine")))
                 .optional()
                 .orElseThrow(() -> YuzplusException.badRequest("stock.zoneUnknown"));
     }
