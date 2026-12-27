@@ -18,7 +18,8 @@ test("kirish sahifasi 100+ (O20)", async ({ page }) => {
   await expect(page.getByText("Quti va dona kodlari — bir zumda")).toBeVisible();
   // O22: yorliq bosilganda almashish toʻxtaydi
   await expect(page.getByRole("button", { name: "Davom ettirish" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Loginni eslab qolish" })).toBeChecked();
+  // 27.12: standart — oʻchiq (saqlangan login boʻlmasa)
+  await expect(page.getByRole("checkbox", { name: "Loginni eslab qolish" })).not.toBeChecked();
   await page.getByRole("button", { name: "Xavfsizlik" }).click();
   await expect(page.getByRole("dialog", { name: "Xavfsizlik" }).getByText(/15 daqiqaga bloklanadi/)).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Yopish" }).last().click();

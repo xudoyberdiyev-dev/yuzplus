@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,7 +25,8 @@ import uz.yuzplus.shared.web.RateLimits;
 
 /**
  * SA5-1: kompaniya ichidan «Yordam» — 100+ qoʻllab-quvvatlashga murojaat yuborish va javobni koʻrish («Yangi imkoniyatlar» kaliti ortida).
- * Har qanday kirgan xodim; faqat oʻz kompaniyasining murojaatlari (kompaniya — sessiyadan, soʻrovdan emas). Ichki eslatmalar va ichki
+ * Har qanday kirgan xodim yubora oladi; faqat oʻz kompaniyasining murojaatlari (kompaniya — sessiyadan, soʻrovdan emas). Koʻrish va yozish:
+ * murojaatni yozgan xodim, Direktor va Bosh administrator (egasi qarori 27.12.2026; rol — bazadagi joriy holat). Ichki eslatmalar va ichki
  * tizim hodisalari berilmaydi.
  */
 @RestController
@@ -58,16 +60,14 @@ class CompanySupportController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "SA5-1: kompaniya murojaatlari", description = "Faqat joriy kompaniya; ochiqlari birinchi.")
     List<PlatformSupport.CompanyTicketRow> list() {
-        actor();
-        return support.companyList(company());
+        return support.companyList(company(), requester(actor()));
     }
 
     @GetMapping("/tickets/{id}")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "SA5-1: murojaat suhbati", description = "Boshqa kompaniya murojaati — 404.")
     PlatformSupport.CompanyTicketDetail detail(@PathVariable long id) {
-        actor();
-        return support.companyDetail(company(), id);
+        return support.companyDetail(company(), id, requester(actor()));
     }
 
     @PostMapping("/tickets")
@@ -86,7 +86,7 @@ class CompanySupportController {
     void message(@PathVariable long id, @Valid @RequestBody CompanyTicketMessage body) {
         Actor a = actor();
         limit("support-message", a, MESSAGE_PER_MINUTE, true);
-        support.companyMessage(company(), id, a.employeeId(), name(a), body.body());
+        support.companyMessage(company(), id, requester(a), a.employeeId(), name(a), body.body());
     }
 
     /** Daqiqalik (xodim) va kunlik (kompaniya) chegara — oshsa 429. */
@@ -100,6 +100,16 @@ class CompanySupportController {
     private Actor actor() {
         features.require(Feature.NEW_FEATURES);
         return current.current().orElseThrow(() -> YuzplusException.forbidden("auth.forbidden"));
+    }
+
+    /** Barcha murojaatlarni koʻradigan rollar — Direktor va Bosh administrator. */
+    static final Set<String> SEE_ALL_ROLES = Set.of("DIRECTOR", "ADMIN");
+
+    /** Murojaatchi doirasi: {@code null} — kompaniyaning barcha murojaatlari; aks holda faqat shu xodim yozganlari. */
+    private Long requester(Actor a) {
+        boolean all = jdbc.sql("SELECT r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e AND e.status = 'ACTIVE'")
+                .param("e", a.employeeId()).query(String.class).optional().filter(SEE_ALL_ROLES::contains).isPresent();
+        return all ? null : a.employeeId();
     }
 
     private static long company() {

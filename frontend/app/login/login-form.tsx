@@ -94,7 +94,8 @@ export function LoginForm() {
   const locale = useLocale();
   const info = useLoginInfo();
   const [help, setHelp] = useState<"forgot" | "cant" | null>(null);
-  const [remember, setRemember] = useState(true);
+  // Standart — oʻchiq (egasi 27.12.2026: umumiy kompyuterda oldingi xodim logini koʻrinmasin); saqlangan login boʻlsa — yoqilgan
+  const [remember, setRemember] = useState(false);
   const loggedOut = params.get("out") === "1";
   // Sana va salom faqat brauzerda (server vaqti bilan gidratsiya farqi boʻlmasin)
   const [now, setNow] = useState<Date | null>(null);
@@ -117,6 +118,8 @@ export function LoginForm() {
       setValues((v) => ({ login: v.login || typedLogin, password: v.password || typedPassword }));
     }
     const id = window.setTimeout(() => {
+      // Avval eslab qolingan login bor — belgicha avvalgidek yoqilgan qoladi (aks holda keyingi kirishda u oʻchib ketardi)
+      if (readRemembered()) setRemember(true);
       // Foydalanuvchi (yoki brauzer) shu orada login yozgan boʻlsa — eslab qolingan login uni almashtirmaydi va fokus koʻchmaydi
       if (typedLogin || loginTouched.current) return;
       const domLogin = loginRef.current?.value ?? "";
