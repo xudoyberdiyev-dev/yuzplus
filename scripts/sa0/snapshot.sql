@@ -13,6 +13,9 @@
 --  3) «nazorat …» — pul, qarz, qoldiq, kassa yigʻindilari (hisob/filial/ombor boʻyicha) — AYNAN teng boʻlishi kerak.
 \set QUIET 1
 SET client_min_messages = warning;
+-- PGOPTIONS='-c default_transaction_read_only=on' bilan ochilgan ulanishda ham ishlasin: CREATE TEMP TABLE oʻsha rejimda rad etiladi.
+-- Himoya pastdagi READ ONLY tranzaksiyada — doimiy jadvallarga yozilmaydi.
+SET default_transaction_read_only = off;
 -- vaqtinchalik jadval — faqat shu ulanishda; soʻng tranzaksiya READ ONLY (doimiy jadvallarga yozish server tomonidan rad etiladi)
 CREATE TEMP TABLE sa0_snapshot (line text);
 BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
@@ -34,6 +37,7 @@ DECLARE
         'price.below_cost_approved_cost', 'batch_price.below_cost_approved_cost',
         'sales_order.below_cost_reason', 'sales_order.below_cost_note',
         'sales_order.approval_level_other',                                        -- V198
+        'money_transfer.approved_by', 'money_transfer.approved_at',                -- V205
         'role.perm_version'                                                        -- har yangi ruxsat migratsiyasida +1
     ];
     -- texnik (sessiya, kirish urinishlari, migratsiya tarixi) — maʼlumot emas
