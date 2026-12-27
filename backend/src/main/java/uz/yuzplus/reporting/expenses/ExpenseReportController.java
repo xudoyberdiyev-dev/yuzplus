@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
 
@@ -124,5 +125,6 @@ class ExpenseReportController {
             c.setCellValue(Money.ofStored(values.get(i)).format());
             c.setCellStyle(money);
         }
+        ExcelCells.protect(x);
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import uz.yuzplus.pricing.reference.ReferenceModels.CompareDetail;
 import uz.yuzplus.pricing.reference.ReferenceModels.CompareLine;
 import uz.yuzplus.pricing.reference.ReferenceModels.LineStatus;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 
 /** Solishtirish natijasi .xlsx: har yorliq alohida varaq (yoki tanlangan bitta yorliq). */
@@ -71,6 +72,7 @@ class ReferencePriceExcel {
                     sheet.setColumnWidth(i, i == 1 || i == 4 ? 12_000 : 4_500);
                 }
             }
+            ExcelCells.protect(wb);
             wb.write(out);
         }
     }

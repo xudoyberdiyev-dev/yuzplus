@@ -29,6 +29,7 @@ import uz.yuzplus.catalog.product.ProductModels.ProductRow;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 
@@ -119,6 +120,7 @@ class ProductExcel {
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.location()).orElse(""));
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.note()).orElse(""));
                 row.createCell(i).setCellValue(p.active() ? "Faol" : "Nofaol");
+                ExcelCells.protect(row);
             }
             int[] widths = {12, 44, 30, 30, 30, 26, 14, 20, 14, 10, 8, 10, 16, 20, 14, 22, 11, 11, 9, 8, 8, 8, 10, 14, 30, 10};
             for (int i = 0; i < widths.length; i++) {

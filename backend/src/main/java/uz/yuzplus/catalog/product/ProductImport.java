@@ -4,11 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -30,7 +27,7 @@ import uz.yuzplus.catalog.product.ProductModels.ProductRequest;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
-import uz.yuzplus.shared.excel.ExcelText;
+import uz.yuzplus.shared.excel.CsvReader;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.settings.SystemSettings;
@@ -148,75 +145,9 @@ public class ProductImport {
         }
     }
 
-    /** CSV: UTF-8 (BOM bilan ham), ajratkich — «;», «,» yoki tab (birinchi qatordan aniqlanadi), qo'shtirnoqlar. */
+    /** CSV: UTF-8 (BOM bilan ham), ajratkich — «;», «,» yoki tab; hajm chegaralari — {@link CsvReader}. */
     static List<List<String>> readCsv(InputStream in) {
-        List<String> lines = new ArrayList<>();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-            String l;
-            while ((l = r.readLine()) != null && lines.size() <= MAX_ROWS + 50) {
-                lines.add(l);
-            }
-        } catch (IOException e) {
-            throw YuzplusException.badRequest("import.unreadableAny");
-        }
-        if (lines.isEmpty()) {
-            throw YuzplusException.badRequest("import.empty");
-        }
-        if (lines.getFirst().startsWith("﻿")) {
-            lines.set(0, lines.getFirst().substring(1));
-        }
-        String first = lines.getFirst();
-        char sep = ';';
-        long semi = first.chars().filter(c -> c == ';').count();
-        long comma = first.chars().filter(c -> c == ',').count();
-        long tab = first.chars().filter(c -> c == '\t').count();
-        if (tab > semi && tab > comma) {
-            sep = '\t';
-        } else if (comma > semi) {
-            sep = ',';
-        }
-        List<List<String>> rows = new ArrayList<>();
-        StringBuilder cell = new StringBuilder();
-        List<String> row = new ArrayList<>();
-        boolean quoted = false;
-        for (int li = 0; li < lines.size(); li++) {
-            String line = lines.get(li);
-            for (int i = 0; i < line.length(); i++) {
-                char ch = line.charAt(i);
-                if (quoted) {
-                    if (ch == '"' && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                        cell.append('"');
-                        i++;
-                    } else if (ch == '"') {
-                        quoted = false;
-                    } else {
-                        cell.append(ch);
-                    }
-                } else if (ch == '"' && cell.isEmpty()) {
-                    quoted = true;
-                } else if (ch == sep) {
-                    row.add(ExcelText.unquote(cell.toString().strip()).strip());
-                    cell.setLength(0);
-                } else {
-                    cell.append(ch);
-                }
-            }
-            if (quoted) {
-                cell.append('\n');
-                continue;
-            }
-            row.add(ExcelText.unquote(cell.toString().strip()).strip());
-            cell.setLength(0);
-            while (!row.isEmpty() && row.getLast().isEmpty()) {
-                row.removeLast();
-            }
-            rows.add(row.size() > MAX_COLS ? new ArrayList<>(row.subList(0, MAX_COLS)) : row);
-            row = new ArrayList<>();
-        }
-        while (!rows.isEmpty() && rows.getLast().isEmpty()) {
-            rows.removeLast();
-        }
-        return rows;
+        return CsvReader.rows(in, MAX_ROWS + 51, MAX_COLS);
     }
 
     // ===== 4–5. Tekshirish va yaratish =====

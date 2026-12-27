@@ -47,5 +47,10 @@
   },
   "temperature": {
     "excel": "Excelʼга юклаш"
+  },
+  "certificates": {
+    "form": {
+      "pick": "компьютердан танланг"
+    }
   }
 }
