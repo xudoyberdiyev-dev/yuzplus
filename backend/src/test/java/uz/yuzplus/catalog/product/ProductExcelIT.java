@@ -227,10 +227,11 @@ class ProductExcelIT {
                     .query(Long.class).single();
             assertThat(advisory).isEqualTo(1);
             // Qulf eksklyuziv: boshqa ulanishdagi yakka yaratish (umumiy qulf) uni ola olmaydi
+            // (kalit shu ulanishda hisoblanadi — tuz funksiyasi kompaniya sxemasida)
+            long key = jdbc.sql("SELECT hashtext('product-name-space')::bigint # yuzplus_lock_salt()").query(Long.class).single();
             Boolean other;
             try {
-                other = CompletableFuture.supplyAsync(() -> jdbc.sql(
-                                "SELECT pg_try_advisory_xact_lock_shared(hashtext('product-name-space')::bigint # yuzplus_lock_salt())")
+                other = CompletableFuture.supplyAsync(() -> jdbc.sql("SELECT pg_try_advisory_xact_lock_shared(:k)").param("k", key)
                         .query(Boolean.class).single()).get(10, TimeUnit.SECONDS);
             } catch (Exception e) {
                 throw new AssertionError(e);
