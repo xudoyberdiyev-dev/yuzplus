@@ -9,6 +9,7 @@ import m_bonuses from "@/messages/ru/bonuses.json";
 import m_branchPanel from "@/messages/ru/branchPanel.json";
 import m_branchSales from "@/messages/ru/branchSales.json";
 import m_cash from "@/messages/ru/cash.json";
+import m_certificates from "@/messages/ru/certificates.json";
 import m_chat from "@/messages/ru/chat.json";
 import m_common from "@/messages/ru/common.json";
 import m_company from "@/messages/ru/company.json";
@@ -82,6 +83,7 @@ export const ru = {
   "branchPanel": m_branchPanel,
   "branchSales": m_branchSales,
   "cash": m_cash,
+  "certificates": m_certificates,
   "chat": m_chat,
   "common": m_common,
   "company": m_company,

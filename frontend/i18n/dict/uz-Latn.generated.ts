@@ -9,6 +9,7 @@ import m_bonuses from "@/messages/uz-Latn/bonuses.json";
 import m_branchPanel from "@/messages/uz-Latn/branchPanel.json";
 import m_branchSales from "@/messages/uz-Latn/branchSales.json";
 import m_cash from "@/messages/uz-Latn/cash.json";
+import m_certificates from "@/messages/uz-Latn/certificates.json";
 import m_chat from "@/messages/uz-Latn/chat.json";
 import m_common from "@/messages/uz-Latn/common.json";
 import m_company from "@/messages/uz-Latn/company.json";
@@ -82,6 +83,7 @@ export const uzLatn = {
   "branchPanel": m_branchPanel,
   "branchSales": m_branchSales,
   "cash": m_cash,
+  "certificates": m_certificates,
   "chat": m_chat,
   "common": m_common,
   "company": m_company,
