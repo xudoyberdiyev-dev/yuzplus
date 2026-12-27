@@ -151,6 +151,28 @@ class OperatorZoneDocsIT {
         return order;
     }
 
+    /** Bitta faktura vazifasiga fayllar soni cheklangan — bir vaqtda yuklashda ham. */
+    @Test
+    void invoiceTaskFileCountIsLimitedAlsoInParallel() throws Exception {
+        long b = branch();
+        long warehouse = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b)
+                .query(Long.class).single();
+        Session accountant = loginAs("ACCOUNTANT", b);
+        long order = sold(b, warehouse, customer(b, null), accountant.id()).order();
+        long task = jdbc.sql("INSERT INTO invoice_task (order_id, branch_id) VALUES (:o, :b) RETURNING id").param("o", order).param("b", b)
+                .query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO invoice_task_file (task_id, kind, file_name, content_type, size_bytes, data, created_by)
+                SELECT :t, 'TTN', 'f' || n || '.pdf', 'application/pdf', 4, '\\x25504446'::bytea, :e FROM generate_series(1, 18) n""")
+                .param("t", task).param("e", accountant.id()).update();
+        assertThat(uz.yuzplus.TestUploads.parallel(mvc, "/api/invoice-tasks/" + task + "/files?kind=TTN", accountant.cookie(), 6))
+                .containsExactly(201, 201, 409, 409, 409, 409);
+        assertThat(jdbc.sql("SELECT count(*) FROM invoice_task_file WHERE task_id = :t").param("t", task).query(Integer.class).single()).isEqualTo(20);
+        mvc.perform(uz.yuzplus.TestUploads.pdf("/api/invoice-tasks/" + task + "/files?kind=TTN", accountant.cookie()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("invoiceTask.fileLimit"));
+    }
+
     @Test
     void zoneRestrictedOperatorSeesOnlyOwnZoneDocuments() throws Exception {
         long b = branch();
@@ -165,7 +187,7 @@ class OperatorZoneDocsIT {
 
         Session boss = loginAs("BRANCH_MANAGER", b);
         String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_DOCS", "OPERATOR", "clients.zoneOnly", "orders.view",
-                "orders.create", "qm.create", "qm.approve", "qm.cancelPosted", "clients.view");
+                "orders.create", "qm.create", "qm.approve", "qm.cancelPosted", "clients.view", "prices.view", "prices.cost");
         Session op = loginAs(zoneRole, b);
         jdbc.sql("""
                 INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
@@ -203,6 +225,17 @@ class OperatorZoneDocsIT {
                 .andExpect(status().isNotFound());
         // Rahbar (cheklovsiz) — ikkalasi ham koʻrinadi
         mvc.perform(get("/api/orders/" + sOut.order() + "/invoice").cookie(boss.cookie())).andExpect(status().isOk());
+
+        // Mijoz hujjatlari (hisob-faktura / taklif / spetsifikatsiya): begona zona — 404; oʻzi yaratgan buyurtma — koʻrinadi
+        long mine = sold(b, warehouse, cOut, op.id()).order();
+        mvc.perform(get("/api/orders/" + sIn.order() + "/client-docs").cookie(s)).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + mine + "/client-docs").cookie(s)).andExpect(status().isOk());
+        for (String path : new String[] {"", "/INVOICE/xlsx", "/INVOICE/pdf", "/zip"}) {
+            mvc.perform(get("/api/orders/" + sOut.order() + "/client-docs" + path).cookie(s)).andExpect(status().isNotFound());
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/orders/" + sOut.order() + "/client-docs/contract")
+                        .with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON).content("{\"contractId\":1}"))
+                .andExpect(status().isNotFound());
 
         // T2: mijoz qaytarishlari
         mvc.perform(get("/api/customer-returns").cookie(s).param("size", "200"))
