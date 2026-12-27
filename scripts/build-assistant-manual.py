@@ -5,7 +5,8 @@ Manba: docs/oqitish/manba/NN-<rol>.json (oʻqitish prezentatsiyalari manbasi).
 Natija: backend/src/main/resources/assistant/manual.json — har parcha bitta rol(lar)ga tegishli.
 Ruscha (YAI 2-qism): docs/oqitish/manba/ru/NN-<rol>.json — oʻzbekcha manba bilan BIR XIL tuzilma (pages/scenarios/errors/duties,
 tartibi bir xil; faqat matn maydonlari tarjima) → backend/src/main/resources/assistant/manual.ru.json (id lar mos).
-Ruscha roʻyxat qisqaroq boʻlsa yoki band boʻsh boʻlsa — oʻsha parcha ruscha indeksga kirmaydi (server oʻzbekchasini ishlatadi).
+Boʻlimlar uzunligi oʻzbekcha bilan AYNAN teng boʻlishi shart (id lar tartib raqami boʻyicha); tarjima qilinmagan band — boʻsh sarlavha
+bilan qoldiriladi va ruscha indeksga kirmaydi (server oʻzbekchasini ishlatadi).
 Har relizda manba yangilangach qayta ishga tushiriladi: `python3 scripts/build-assistant-manual.py`.
 """
 import json
@@ -67,10 +68,13 @@ def collect(d, roles, menu_word="Menyu", result_word="Natija", what_word="Nima b
 
 
 def ru_items(uz, ru):
-    """Ruscha fayl: boʻlimlar uzunligi oʻzbekchadan oshmasin; boʻsh sarlavhali band — tarjima qilinmagan (oʻtkazib yuboriladi)."""
+    """Ruscha fayl: boʻlimlar uzunligi oʻzbekcha bilan teng (aks holda keyingi id lar suriladi); boʻsh sarlavhali band — tarjima qilinmagan (oʻtkazib yuboriladi)."""
     for key in ("pages", "scenarios", "errors", "duties"):
-        if len(ru.get(key, [])) > len(uz.get(key, [])):
-            raise SystemExit(f"ru/{uz['num']}-{uz['slug']}.json: «{key}» oʻzbekchadan uzun — tartib mos emas")
+        if len(ru.get(key, [])) != len(uz.get(key, [])):
+            raise SystemExit(
+                f"ru/{uz['num']}-{uz['slug']}.json: «{key}» {len(ru.get(key, []))} ta, oʻzbekchada {len(uz.get(key, []))} ta — "
+                "tartib mos emas (tarjima qilinmagan bandni boʻsh sarlavha bilan qoldiring)"
+            )
 
 
 def main():
