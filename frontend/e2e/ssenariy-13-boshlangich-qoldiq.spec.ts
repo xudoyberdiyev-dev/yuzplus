@@ -279,6 +279,13 @@ async function applyFile(a: Api, u: Upload): Promise<FileResult> {
 const statuses = (x: Raw, y: Raw) => [x.status, y.status].sort();
 
 // ===== UI yordamchilari =====
+/**
+ * Omborlar roʻyxati hujjatdan keyin yuklanadi: undan oldin «Oʻtkazish» bosilsa — «Omborni tanlang.» (ombor ekranda koʻrinib turgan
+ * boʻlsa ham). Shuning uchun tanlovda ombor nomi chiqishi kutiladi.
+ */
+async function warehouseShown(page: Page) {
+  await expect(page.getByRole("combobox", { name: "Ombor", exact: true })).toContainText(/Zz-13 ombor [AB]/, { timeout: 20_000 });
+}
 async function openImport(page: Page) {
   await page.getByRole("button", { name: "Excelʼdan yuklash" }).click();
   const dialog = page.getByRole("dialog", { name: "Qoldiqni Excelʼdan yuklash" });
@@ -471,6 +478,7 @@ test("Takror yuklash (API): shu fayl yana va ikki parallel — qatorlar almashad
   await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto(`/opening/goods/${id}`);
   await expect(page.getByText(`Qatorlar · ${FIXED.length}`)).toBeVisible({ timeout: 20_000 });
+  await warehouseShown(page);
   await page.getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
   await expect(page.getByRole("status").getByText("Qoldiq omborga kirdi").first()).toBeVisible({ timeout: 30_000 });
   const d = await doc(c, id);
@@ -791,6 +799,7 @@ test("Tekshiruv: tuzatilgan faylni SHU NOM bilan qayta yuklab, UI da «Oʻtkazis
     await expect(dialog).toBeHidden();
     expectDocIs(await doc(c, d.id), i, [...lines], `${n}-yuklash (server)`);
   }
+  await warehouseShown(page);
   await page.getByRole("button", { name: "Oʻtkazish", exact: true }).click();
   await expect(page.getByRole("status").getByText("Qoldiq omborga kirdi").first()).toBeVisible({ timeout: 30_000 });
   const posted = await doc(c, d.id);
