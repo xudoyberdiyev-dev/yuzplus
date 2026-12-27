@@ -326,17 +326,32 @@ public class Products {
      */
     @Transactional
     ProductDetail createImported(ProductRequest r, String presetCode) {
-        return create(r, presetCode, true);
+        return create(r, presetCode, true, true);
+    }
+
+    /**
+     * Eski Excel importi ({@link ProductExcel}): chaqiruvchi tranzaksiyada {@link #lockNamesForImport} (eksklyuziv) olingan — qatorga
+     * alohida nomlar maydoni / nom qulfi olinmaydi, lekin barcha tekshiruvlar (maʼlumotnomalar, shtrix-kod egasi, nom dublikati) yakka
+     * yaratishdagidek har qatorda bajariladi. Eksklyuziv qulf ostida dublikat tekshiruvi parallel yaratish bilan poygaga kirmaydi.
+     */
+    @Transactional
+    ProductDetail createUnderImportLock(ProductRequest r, String presetCode) {
+        return create(r, presetCode, false, true);
     }
 
     private ProductDetail create(ProductRequest r, String presetCode, boolean imported) {
-        if (!imported) {
+        return create(r, presetCode, imported, imported);
+    }
+
+    /** {@code importLockHeld} — {@link #lockNamesForImport} shu tranzaksiyada olingan: qatorga qulf olinmaydi. */
+    private ProductDetail create(ProductRequest r, String presetCode, boolean imported, boolean importLockHeld) {
+        if (!importLockHeld) {
             // Qulf tartibi: nomlar maydoni (umumiy) — har qanday qator qulfidan OLDIN (import bilan deadlock boʻlmasin)
             lockNameSpaceShared();
         }
         Normalized n = validate(r, null, imported);
         if (!imported) {
-            checkDuplicateName(r.name(), r.manufacturerId(), null);
+            findDuplicateName(r.name(), r.manufacturerId(), null, !importLockHeld);
         }
         // DP1.2: yangi mahsulotda kamida bitta shtrix-kod; istisno — products.noBarcode + sabab (audit)
         String noBarcodeReason = null;
@@ -821,13 +836,20 @@ public class Products {
      * (mavjud kartaga havola bilan). Parallel yaratishda — tranzaksiya qulfi (+ bazada UNIQUE indeks).
      */
     void checkDuplicateName(String name, Long manufacturerId, Long selfId) {
+        findDuplicateName(name, manufacturerId, selfId, true);
+    }
+
+    /** {@code lock=false} — faqat {@link #lockNamesForImport} (eksklyuziv) ostida: u nomlar maydonidagi barcha yozuvchilarni toʻxtatadi. */
+    private void findDuplicateName(String name, Long manufacturerId, Long selfId, boolean lock) {
         if (name == null || name.isBlank()) {
             return;
         }
         String norm = jdbc.sql("SELECT product_norm_name(:n)").param("n", name.strip()).query(String.class).single();
-        jdbc.sql("SELECT pg_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n)::bigint # yuzplus_lock_salt())")
-                .param("m", manufacturerId == null ? 0L : manufacturerId).param("n", norm).query((rs, i) -> 1).list();
+        if (lock) {
+            jdbc.sql("SELECT pg_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
+            jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n)::bigint # yuzplus_lock_salt())")
+                    .param("m", manufacturerId == null ? 0L : manufacturerId).param("n", norm).query((rs, i) -> 1).list();
+        }
         jdbc.sql("""
                 SELECT id, code, name FROM product
                 WHERE coalesce(manufacturer_id, 0) = :m AND norm_name = :n AND id <> :self

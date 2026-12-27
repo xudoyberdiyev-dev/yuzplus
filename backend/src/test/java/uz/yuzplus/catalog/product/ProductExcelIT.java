@@ -1,6 +1,7 @@
 package uz.yuzplus.catalog.product;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +14,8 @@ import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -27,6 +30,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestcontainersConfig;
 
 /** Mahsulotlar .xlsx: import (tekshiruv → yozish, hammasi yoki hech narsa) va eksport. */
@@ -45,6 +50,12 @@ class ProductExcelIT {
 
     @Autowired
     PasswordEncoder encoder;
+
+    @Autowired
+    ProductExcel excel;
+
+    @Autowired
+    PlatformTransactionManager txManager;
 
     private Cookie loginAs(String role) throws Exception {
         String login = "xls" + UUID.randomUUID().toString().substring(0, 8);
@@ -148,5 +159,101 @@ class ProductExcelIT {
         mvc.perform(multipart("/api/products/import").file(noHeader).with(csrf()).cookie(admin))
                 .andExpect(jsonPath("$.code").value("import.badHeader"));
         mvc.perform(get("/api/products/import-template").cookie(admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void barcodeLimitsAreRowErrors() throws Exception {
+        Cookie purchaser = loginAs("PURCHASER");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i <= ProductImport.MAX_BARCODES_PER_ROW; i++) {
+            many.append("LIM").append(tag).append('-').append(i).append(' ');
+        }
+        String tooLong = "L" + "7".repeat(ProductExcel.MAX_BARCODE_LENGTH);
+        String[] header = {"Nomi", "Birlik", "Shtrix-kod"};
+        MockMultipartFile file = xlsx(new String[][] {
+            header,
+            {"Limit A " + tag, "dona", many.toString().strip()},
+            {"Limit B " + tag, "dona", tooLong},
+            {"Limit C " + tag, "dona", "LIMOK-" + tag},
+        });
+        // Import yiqilmaydi: ikkala chegara — qator xatosi, toʻgʻri qator tekshiriladi, hech narsa yozilmaydi
+        mvc.perform(multipart("/api/products/import").file(file).param("apply", "true").with(csrf()).cookie(purchaser))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(false))
+                .andExpect(jsonPath("$.created").value(1))
+                .andExpect(jsonPath("$.errors", hasSize(2)))
+                .andExpect(jsonPath("$.errors[0].row").value(2))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString(String.valueOf(ProductImport.MAX_BARCODES_PER_ROW))))
+                .andExpect(jsonPath("$.errors[1].row").value(3))
+                .andExpect(jsonPath("$.errors[1].message").value(containsString(String.valueOf(ProductExcel.MAX_BARCODE_LENGTH))));
+        assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name LIKE :n").param("n", "Limit % " + tag).query(Long.class).single()).isZero();
+        // Aynan chegaradagi qiymatlar — xato emas
+        StringBuilder max = new StringBuilder();
+        for (int i = 0; i < ProductImport.MAX_BARCODES_PER_ROW; i++) {
+            max.append("MAX").append(tag).append('-').append(i).append(',');
+        }
+        MockMultipartFile edge = xlsx(new String[][] {
+            header,
+            {"Limit D " + tag, "dona", max.toString()},
+            {"Limit E " + tag, "dona", "E" + tag + "8".repeat(ProductExcel.MAX_BARCODE_LENGTH - 1 - tag.length())},
+        });
+        mvc.perform(multipart("/api/products/import").file(edge).param("apply", "true").with(csrf()).cookie(purchaser))
+                .andExpect(jsonPath("$.applied").value(true))
+                .andExpect(jsonPath("$.errors", hasSize(0)));
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE p.name = :n""")
+                .param("n", "Limit D " + tag).query(Long.class).single()).isEqualTo(ProductImport.MAX_BARCODES_PER_ROW);
+    }
+
+    @Test
+    void wholeImportTakesOneNameLock() throws Exception {
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        int n = 30;
+        String[][] rows = new String[n + 1][];
+        rows[0] = new String[] {"Nomi", "Ishlab chiqaruvchi", "Birlik", "Shtrix-kod"};
+        for (int i = 1; i <= n; i++) {
+            rows[i] = new String[] {"Qulf " + i + " " + tag, "Qulf Zavod " + tag, "dona", "QLF" + tag + "-" + i};
+        }
+        byte[] bytes = xlsx(rows).getBytes();
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.executeWithoutResult(status -> {
+            ProductExcel.ImportResult r = excel.importFile(new ByteArrayInputStream(bytes), true);
+            assertThat(r.applied()).isTrue();
+            assertThat(r.created()).isEqualTo(n);
+            assertThat(r.errors()).isEmpty();
+            // Qatorga alohida qulf yoʻq: 30 qator — bitta eksklyuziv nomlar maydoni qulfi (oldin har qatorga umumiy + nom qulfi)
+            long advisory = jdbc.sql("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()")
+                    .query(Long.class).single();
+            assertThat(advisory).isEqualTo(1);
+            // Qulf eksklyuziv: boshqa ulanishdagi yakka yaratish (umumiy qulf) uni ola olmaydi
+            Boolean other;
+            try {
+                other = CompletableFuture.supplyAsync(() -> jdbc.sql(
+                                "SELECT pg_try_advisory_xact_lock_shared(hashtext('product-name-space')::bigint # yuzplus_lock_salt())")
+                        .query(Boolean.class).single()).get(10, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            assertThat(other).isFalse();
+            status.setRollbackOnly();
+        });
+        assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name LIKE :n").param("n", "Qulf % " + tag).query(Long.class).single()).isZero();
+
+        // Natija oʻzgarmagan: HTTP orqali qoʻllash — hammasi yaratiladi, shtrix-kodlar saqlanadi, nom dublikati hali ham rad etiladi
+        Cookie purchaser = loginAs("PURCHASER");
+        MockMultipartFile file = xlsx(rows);
+        mvc.perform(multipart("/api/products/import").file(file).param("apply", "true").with(csrf()).cookie(purchaser))
+                .andExpect(jsonPath("$.applied").value(true))
+                .andExpect(jsonPath("$.created").value(n))
+                .andExpect(jsonPath("$.createdManufacturers", hasSize(1)));
+        assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name LIKE :n").param("n", "Qulf % " + tag).query(Long.class).single()).isEqualTo(n);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE p.name LIKE :n""")
+                .param("n", "Qulf % " + tag).query(Long.class).single()).isEqualTo(n);
+        MockMultipartFile again = xlsx(new String[][] {rows[0], {"Qulf 1 " + tag, "Qulf Zavod " + tag, "dona", "QLF2" + tag}});
+        mvc.perform(multipart("/api/products/import").file(again).param("apply", "true").with(csrf()).cookie(purchaser))
+                .andExpect(jsonPath("$.applied").value(false))
+                .andExpect(jsonPath("$.errors[0].message").value("product.duplicateName"));
     }
 }

@@ -32,6 +32,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * Mahsulotlar .xlsx: eksport (jadval filtrlari bilan) va import (100+ shabloni bo'yicha; SmartUp ustunlari namunasi
@@ -56,12 +57,17 @@ class ProductExcel {
     private final Products products;
     private final JdbcClient jdbc;
     private final AuditLog audit;
+    private final Texts texts;
 
-    ProductExcel(Products products, JdbcClient jdbc, AuditLog audit) {
+    ProductExcel(Products products, JdbcClient jdbc, AuditLog audit, Texts texts) {
         this.products = products;
         this.jdbc = jdbc;
         this.audit = audit;
+        this.texts = texts;
     }
+
+    /** Bitta shtrix-kod uzunligi — mahsulot formasi / koʻchirish ustasidagi umumiy qoida ({@link ProductImport#barcodeOk}: 4–50). */
+    static final int MAX_BARCODE_LENGTH = 50;
 
     // ===== Eksport =====
 
@@ -162,6 +168,9 @@ class ProductExcel {
         if (rows.size() > MAX_IMPORT_ROWS) {
             throw YuzplusException.badRequest("import.tooManyRows", MAX_IMPORT_ROWS);
         }
+        // Bitta eksklyuziv nomlar maydoni qulfi butun import uchun (har qatorga emas) — koʻchirish ustasi / katalog importi bilan bir xil
+        // tartib: shu qulf har qanday boshqa yozuvdan OLDIN. Koʻrib chiqishda ham olinadi: qatorlar yozilib, keyin bekor qilinadi.
+        products.lockNamesForImport();
         Map<String, Long> units = lookup("unit", true);
         Map<String, Long> manufacturers = lookup("manufacturer", false);
         Map<String, Long> categories = lookup("category", false);
@@ -210,6 +219,13 @@ class ProductExcel {
                 List<String> barcodes = new ArrayList<>();
                 for (String b : r.getOrDefault("Shtrix-kod", "").split("[\\s,;]+")) {
                     if (!b.isBlank()) {
+                        // Chegaralar — qator xatosi (import yiqilmaydi); fayl ichidagi takror tekshiruvidan oldin
+                        if (barcodes.size() >= ProductImport.MAX_BARCODES_PER_ROW) {
+                            throw new RowError(text("product.import.barcodesTooMany", ProductImport.MAX_BARCODES_PER_ROW));
+                        }
+                        if (b.length() > MAX_BARCODE_LENGTH) {
+                            throw new RowError(text("product.import.barcodeTooLong", MAX_BARCODE_LENGTH));
+                        }
                         Integer prev = seenBarcodes.put(b, rowNo);
                         if (prev != null) {
                             throw new RowError("Shtrix-kod " + b + " fayl ichida takrorlangan (" + prev + "-qator).");
@@ -224,7 +240,7 @@ class ProductExcel {
                         intOrNull(r.get("Min"), "Min"), intOrNull(r.get("Max"), "Max"), null, null, null, null, null, null, false,
                         products.defaultLocation(blank(r.get("Hudud"))), barcodes.isEmpty() ? "Excel import" : null, blank(r.get("MNN")));
                 checkFormats(req);
-                products.create(req, code.isEmpty() ? null : code);
+                products.createUnderImportLock(req, code.isEmpty() ? null : code);
                 created++;
             } catch (RowError e) {
                 errors.add(new ImportRowError(rowNo, e.getMessage()));
@@ -244,6 +260,11 @@ class ProductExcel {
                     .change(null, Map.of("created", created, "manufacturers", newManufacturers.size(), "categories", newCategories.size())));
         }
         return new ImportResult(applied, rows.size(), created, newManufacturers, newCategories, errors);
+    }
+
+    /** Qator xatosi — soʻrov tilida. */
+    private String text(String key, Object... args) {
+        return texts.getIn(Texts.requestLocale(), key, args);
     }
 
     private static final class RowError extends RuntimeException {
