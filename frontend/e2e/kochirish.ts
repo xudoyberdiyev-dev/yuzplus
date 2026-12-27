@@ -199,11 +199,15 @@ export async function as(login: string, password: string) {
     expect([200, 201, 204], `${login} ${method.toUpperCase()} ${url}: ${p.status} ${p.body.slice(0, 500)}`).toContain(p.status);
     return (p.body ? JSON.parse(p.body) : null) as T;
   }
+  async function rawGet(url: string): Promise<Raw> {
+    const g = await ctx.get(url);
+    return { status: g.status(), body: await g.text() };
+  }
   async function multipart(url: string, form: FormData): Promise<Raw> {
     const p = await ctx.post(url, { headers: { "X-XSRF-TOKEN": await xsrf() }, multipart: form, timeout: 90_000 });
     return { status: p.status(), body: await p.text() };
   }
-  return { get, raw, post, multipart, dispose: () => ctx.dispose() };
+  return { get, raw, rawGet, post, multipart, dispose: () => ctx.dispose() };
 }
 
 export type Api = Awaited<ReturnType<typeof as>>;
