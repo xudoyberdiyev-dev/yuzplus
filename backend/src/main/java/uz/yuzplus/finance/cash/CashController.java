@@ -97,7 +97,7 @@ class CashController {
     @PostMapping("/api/cash-ops")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('cash.io')")
-    @Operation(summary = "Kirim yoki chiqim (KO/BO)", description = "Kassadan 2 000 000 so'mdan katta chiqim «Tasdiqlashda» turadi, qolgani darhol o'tkaziladi.")
+    @Operation(summary = "Kirim yoki chiqim (KO/BO)", description = "Kassadan Sozlamalardagi chegaradan katta chiqim «Tasdiqlashda» turadi («Yangi imkoniyatlar» yoqilganda — istalgan hisobdan), qolgani darhol o'tkaziladi.")
     CashOp createOp(@Valid @RequestBody CashOpRequest r) {
         Actor a = actor();
         return ops.find(a, ops.create(a, r));
@@ -142,8 +142,8 @@ class CashController {
     @PostMapping("/api/money-transfers")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('cash.io')")
-    @Operation(summary = "O'tkazma (IO)", description = "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. Kassadan kassa bo'lmagan hisobga "
-            + "chegaradan katta o'tkazma — «Tasdiqlashda».")
+    @Operation(summary = "O'tkazma (IO)", description = "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. «Yangi imkoniyatlar» yoqilganda "
+            + "chegaradan katta o'tkazma (istalgan hisoblar orasida) — «Tasdiqlashda».")
     Transfer createTransfer(@Valid @RequestBody TransferRequest r) {
         Actor a = actor();
         return transfers.find(a, transfers.create(a, r));

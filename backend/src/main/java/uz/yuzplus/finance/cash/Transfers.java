@@ -24,13 +24,11 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
-import uz.yuzplus.shared.settings.SettingKey;
-import uz.yuzplus.shared.settings.SystemSettings;
 
 /**
  * IO — bir filial hisoblari orasida o'tkazma (SPEC 5.5), jumladan «Terminal → bank» va «kassa → bank». Darhol o'tkaziladi: bitta
- * tranzaksiyada chiqim va kirim. Kassadan kassa bo'lmagan hisobga chegaradan (cashBranchApprove) katta o'tkazma — katta kassa chiqimi
- * kabi «Tasdiqlashda» (cash.approve): tasdiqlanganda o'tkaziladi, rad etilsa — pul harakati yo'q. Hisoblar id tartibida qulflanadi
+ * tranzaksiyada chiqim va kirim. «Yangi imkoniyatlar» yoqilganda chegaradan (cashBranchApprove) katta
+ * o'tkazma — istalgan hisoblar orasida, katta chiqim kabi «Tasdiqlashda» (cash.approve): tasdiqlanganda o'tkaziladi, rad etilsa — pul harakati yo'q. Hisoblar id tartibida qulflanadi
  * (deadlock bo'lmaydi). Bekor qilish — bugungi sana bilan teskari.
  */
 @Service
@@ -43,12 +41,11 @@ class Transfers {
     private final DocumentSequenceService numbers;
     private final AuditLog audit;
     private final CashOps ops;
-    private final SystemSettings settings;
     private final Notifications notifications;
     private final Features features;
 
     Transfers(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit, CashOps ops,
-            SystemSettings settings, Notifications notifications, Features features) {
+            Notifications notifications, Features features) {
         this.jdbc = jdbc;
         this.money = money;
         this.accounts = accounts;
@@ -56,7 +53,6 @@ class Transfers {
         this.numbers = numbers;
         this.audit = audit;
         this.ops = ops;
-        this.settings = settings;
         this.notifications = notifications;
         this.features = features;
     }
@@ -82,9 +78,9 @@ class Transfers {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", r.branchId()).query(String.class).single();
-        // Kassadan naqd pul chiqadi — katta kassa chiqimi bilan bir xil chegara va tasdiq («Yangi imkoniyatlar» yoqilganda)
-        boolean needsApproval = features.isOn(Feature.NEW_FEATURES) && from.kind() == Accounts.Kind.CASH && to.kind() != Accounts.Kind.CASH
-                && amount.compareTo(settings.money(SettingKey.cashBranchApprove)) > 0;
+        // Egasi 27.12.2026: chegaradan katta koʻchirma — istalgan hisoblar orasida (kassa, bank, Terminal) Direktor tasdigʻidan oʻtadi;
+        // chegara katta chiqim bilan bir xil («Yangi imkoniyatlar» yoqilganda, oʻchiq — hozirgidek darhol)
+        boolean needsApproval = features.isOn(Feature.NEW_FEATURES) && ops.exceedsApprovalLimit(amount);
         String number = numbers.next(DocumentPrefix.IO, branchCode).toString();
         long id = jdbc.sql("""
                 INSERT INTO money_transfer (number, branch_id, from_account_id, to_account_id, transfer_date, amount, note, created_by, status)

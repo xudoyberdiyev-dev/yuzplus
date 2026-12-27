@@ -95,11 +95,14 @@ class SettingsController {
     private final AuditLog audit;
     private final CurrentActor actor;
     private final Clock clock;
+    private final uz.yuzplus.shared.feature.Features features;
 
     private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.identity.telegram.TelegramApprovals> telegram;
 
     SettingsController(JdbcClient jdbc, SystemSettings settings, AuditLog audit, CurrentActor actor, Clock clock,
-            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.identity.telegram.TelegramApprovals> telegram) {
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.identity.telegram.TelegramApprovals> telegram,
+            uz.yuzplus.shared.feature.Features features) {
+        this.features = features;
         this.telegram = telegram;
         this.jdbc = jdbc;
         this.settings = settings;
@@ -234,7 +237,7 @@ class SettingsController {
     /**
      * Q12-5 «Hozirgi taʼsir» (egasi 12.12.2026): arzon hisoblagichlar, oxirgi 30 kun, joriy qiymat bilan; filial filtri — xodim
      * filiali (barcha filiallar huquqi boʻlsa — hammasi). cashBranchApprove — qoʻlda kiritilgan kassa chiqimlaridan chegaradan
-     * kattalari (tasdiqqa tushadi); cashCloseTolerance — farqi chegaradan katta kun yopishlar (izoh majburiy boʻlgan); pinTries —
+     * kattalari (tasdiqqa tushadi; «Yangi imkoniyatlar» yoqilganda — istalgan hisobdan chiqim va koʻchirmalar ham, egasi 27.12.2026); cashCloseTolerance — farqi chegaradan katta kun yopishlar (izoh majburiy boʻlgan); pinTries —
      * PIN bloklanishlari (audit {@code pin.locked}).
      */
     @GetMapping("/effects")
@@ -244,11 +247,15 @@ class SettingsController {
     List<SettingEffect> effects() {
         Long branch = actor.current().filter(a -> !a.allBranches()).map(a -> a.branchId()).orElse(null);
         LocalDate from = today().minusDays(30);
+        boolean allAccounts = features.isOn(uz.yuzplus.shared.feature.Feature.NEW_FEATURES);
         long cashOut = jdbc.sql("""
-                SELECT count(*) FROM cash_op o JOIN money_account a ON a.id = o.account_id
-                WHERE a.kind = 'CASH' AND o.direction = 'OUT' AND o.source = 'MANUAL' AND o.status <> 'CANCELLED'
-                  AND o.op_date >= :from AND o.amount > :t AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)""")
-                .param("from", from).param("t", settings.value(SettingKey.cashBranchApprove)).param("b", branch)
+                SELECT (SELECT count(*) FROM cash_op o JOIN money_account a ON a.id = o.account_id
+                        WHERE (a.kind = 'CASH' OR :all) AND o.direction = 'OUT' AND o.source = 'MANUAL' AND o.status <> 'CANCELLED'
+                          AND o.op_date >= :from AND o.amount > :t AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b))
+                     + (SELECT count(*) FROM money_transfer m
+                        WHERE :all AND m.status <> 'CANCELLED' AND m.transfer_date >= :from AND m.amount > :t
+                          AND (CAST(:b AS BIGINT) IS NULL OR m.branch_id = :b))""")
+                .param("from", from).param("t", settings.value(SettingKey.cashBranchApprove)).param("b", branch).param("all", allAccounts)
                 .query(Long.class).single();
         long closeDiff = jdbc.sql("""
                 SELECT count(*) FROM cash_day_close c JOIN money_account a ON a.id = c.account_id

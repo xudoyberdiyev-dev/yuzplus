@@ -192,11 +192,7 @@ class DayCloses {
         json.append(']');
         String coinsRaw = CashOps.blank(r.coins());
         if (coinsRaw != null) {
-            // Foydalanuvchi shakli ham qabul qilinadi: «987 654,25» (boʻsh joy/NBSP, vergul) va «987654.25» (ssenariy-9 topdi)
-            Money coins = Money.parseInput(coinsRaw).orElseThrow(() -> YuzplusException.badRequest("cashClose.coinsInvalid"));
-            if (coins.isNegative()) {
-                throw YuzplusException.badRequest("cashClose.coinsInvalid");
-            }
+            Money coins = CashOps.parseNonNegative(coinsRaw, "cashClose.coinsInvalid");
             counted = counted.plus(coins);
         }
         Money expected = sumThrough(acc.id(), d);

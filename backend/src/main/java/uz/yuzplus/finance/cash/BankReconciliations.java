@@ -121,15 +121,7 @@ class BankReconciliations {
         if (l.isPresent() && !d.isAfter(l.get().date())) {
             throw YuzplusException.conflict("bankRecon.dateNotAfterLast", l.get().date().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")));
         }
-        Money bankBalance;
-        try {
-            bankBalance = Money.of(r.bankBalance().strip());
-        } catch (RuntimeException e) {
-            throw YuzplusException.badRequest("bankRecon.balanceInvalid");
-        }
-        if (bankBalance.isNegative()) {
-            throw YuzplusException.badRequest("bankRecon.balanceInvalid");
-        }
+        Money bankBalance = CashOps.parseNonNegative(r.bankBalance(), "bankRecon.balanceInvalid");
         Set<Long> open = new HashSet<>(unmatched(acc.id(), d).stream().map(Move::id).toList());
         List<Long> ids = r.moveIds() == null ? List.of() : r.moveIds().stream().distinct().toList();
         if (!open.containsAll(ids)) {

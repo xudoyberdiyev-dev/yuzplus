@@ -28,6 +28,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { ensureCsrf, useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { formatIsoDate, parseUzDate, todayTashkent } from "@/features/counterparties/api";
 import { useExpenseItems } from "@/features/dictionaries/api";
 import { useAccounts, type MoneyAccount } from "@/features/payments/api";
@@ -77,6 +78,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const qc = useQueryClient();
   const me = useMe();
+  const allAccountsApproval = useFeature("new_features");
   const selectedBranch = useBranchStore((s) => s.branchId);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : (me.data?.branchId ?? null);
   const allowed = can(me.data, "cash.view") && (kind !== "io" || can(me.data, CASH_IO));
@@ -128,7 +130,8 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
     today,
     sourceBalance,
   });
-  const approval = needsApproval(kind, dir, amount);
+  const approval = needsApproval(kind, dir, amount, allAccountsApproval);
+  const ruleKey = allAccountsApproval ? "ruleAll" : "rule";
   const fieldErr = (f: OpField) => {
     if (!tried) return undefined;
     const e = check.errors.find((x) => x.field === f);
@@ -230,7 +233,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
           </Badge>
         }
       />
-      {approval ? <Alert tone="info" icon={Info} title={t("rule", { s: formatMoney(APPROVAL_LIMIT) })} /> : null}
+      {approval ? <Alert tone="info" icon={Info} title={t(ruleKey, { s: formatMoney(APPROVAL_LIMIT) })} /> : null}
       {check.short && sourceBalance != null ? <Alert tone="warning" title={t("short", { s: formatMoney(sourceBalance) })} /> : null}
       {err.message ? <Alert tone="danger" title={err.message} /> : null}
       {branchId != null && noAccounts ? <Alert tone="warning" title={t("noAccounts")} /> : null}
@@ -400,8 +403,8 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
                 {t("totalNote", { s: formatMoney(sumMoney(all.map((a) => a.balance))) })}
               </span>
             ) : null}
-            {kind === "ko" ? (
-              <span className="text-caption text-text-secondary">{t("rule", { s: formatMoney(APPROVAL_LIMIT) })}</span>
+            {kind === "ko" || allAccountsApproval ? (
+              <span className="text-caption text-text-secondary">{t(ruleKey, { s: formatMoney(APPROVAL_LIMIT) })}</span>
             ) : null}
           </aside>
         </div>

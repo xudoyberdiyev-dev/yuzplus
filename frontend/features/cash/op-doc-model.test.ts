@@ -32,6 +32,17 @@ describe("op-doc-model", () => {
     expect(needsApproval("ko", "IN", "9000000.00")).toBe(false);
     expect(needsApproval("bo", "OUT", "9000000.00")).toBe(false);
     expect(needsApproval("ko", "OUT", "")).toBe(false);
+    expect(needsApproval("io", "OUT", "9000000.00")).toBe(false);
+  });
+
+  it("«Yangi imkoniyatlar» yoqilganda — istalgan hisobdan chiqim va koʻchirma ham tasdiqqa", () => {
+    expect(needsApproval("bo", "OUT", "2000000.01", true)).toBe(true);
+    expect(needsApproval("bo", "OUT", "2000000.00", true)).toBe(false);
+    expect(needsApproval("bo", "IN", "9000000.00", true)).toBe(false);
+    expect(needsApproval("io", "IN", "9000000.00", true)).toBe(true);
+    expect(needsApproval("io", "OUT", "2000000.00", true)).toBe(false);
+    expect(needsApproval("ko", "OUT", "9000000.00", true)).toBe(true);
+    expect(needsApproval("io", "OUT", "", true)).toBe(false);
   });
 
   it("amaldan keyingi qoldiq tiyin aniqligida", () => {
