@@ -3,6 +3,8 @@ package uz.yuzplus.identity.telegram;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import org.slf4j.Logger;
@@ -14,7 +16,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,21 +75,37 @@ class TelegramController {
         telegram.unlink(me());
     }
 
-    /** Bot webhook: faqat X-Telegram-Bot-Api-Secret-Token mos kelsa (sir berilmagan boʻlsa — oʻchiq, 404). */
+    /** Webhook tanasi chegarasi (Telegram yangilanishi bir necha KB). */
+    static final int MAX_BODY_BYTES = 1024 * 1024;
+
+    /**
+     * Bot webhook: faqat X-Telegram-Bot-Api-Secret-Token mos kelsa (sir berilmagan boʻlsa — oʻchiq, 404). Tana sir tekshirilgandan keyin
+     * va cheklangan hajmda oʻqiladi (katta — eʼtiborsiz, 200).
+     */
     @Hidden
     @PostMapping("/api/telegram/webhook")
     ResponseEntity<Void> telegramWebhook(@RequestHeader(name = "X-Telegram-Bot-Api-Secret-Token", required = false) String token,
-            @RequestBody String body) {
+            HttpServletRequest request) throws IOException {
         if (secret.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         if (token == null || !MessageDigest.isEqual(secret.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        // Katta tana — eʼtiborsiz, lekin 200 (aks holda Telegram yangilanishni qayta-qayta yuboradi).
+        if (request.getContentLengthLong() > MAX_BODY_BYTES) {
+            log.warn("Telegram webhook: tana chegaradan katta ({} bayt) — eʼtiborsiz", request.getContentLengthLong());
+            return ResponseEntity.ok().build();
+        }
+        byte[] body = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
+        if (body.length > MAX_BODY_BYTES) {
+            log.warn("Telegram webhook: tana chegaradan katta — eʼtiborsiz");
+            return ResponseEntity.ok().build();
+        }
         try {
-            telegram.handle(json.readTree(body));
+            telegram.handle(json.readTree(new String(body, StandardCharsets.UTF_8)));
         } catch (RuntimeException e) {
-            log.warn("Telegram webhook: {}", e.getMessage());
+            log.warn("Telegram webhook: {}", e.getClass().getSimpleName());
         }
         return ResponseEntity.ok().build();
     }

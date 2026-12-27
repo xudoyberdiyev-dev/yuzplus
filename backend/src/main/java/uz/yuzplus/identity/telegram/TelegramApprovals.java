@@ -352,6 +352,15 @@ public class TelegramApprovals implements TelegramNotifier {
         String text = msg.path("text").asString("");
         long chat = msg.path("chat").path("id").asLong(0);
         if (chat != 0 && text.startsWith("/start")) {
+            // Ulash faqat bot bilan shaxsiy chatda (chat = yuboruvchi); kod oʻchirilmaydi — shaxsiy chatda qayta ishlatish mumkin.
+            // Guruh/kanaldan — javobsiz (jim eʼtiborsiz).
+            if (!"private".equals(msg.path("chat").path("type").asString(""))) {
+                return;
+            }
+            if (msg.path("from").path("id").asLong(0) != chat) {
+                bot.send(chat, texts.get("telegram.privateOnly"), null);
+                return;
+            }
             String raw = text.substring("/start".length()).strip();
             Routed r = route(raw, '-');
             String reply = r.tenant().isEmpty() ? "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling."
@@ -431,7 +440,7 @@ public class TelegramApprovals implements TelegramNotifier {
                 default -> "Bajarilmadi: dasturda oching.";
             };
         } catch (RuntimeException e) {
-            log.warn("Telegram callback xatosi: {}", e.getMessage());
+            log.warn("Telegram callback xatosi: {}", e.getClass().getSimpleName());
             answer = "Bajarilmadi: dasturda oching.";
         }
         if (!id.isEmpty()) {

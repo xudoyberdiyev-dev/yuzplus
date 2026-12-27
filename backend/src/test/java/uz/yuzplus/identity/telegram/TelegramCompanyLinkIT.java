@@ -1,6 +1,10 @@
 package uz.yuzplus.identity.telegram;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -87,9 +91,27 @@ class TelegramCompanyLinkIT {
             assertThat(code).startsWith("c" + id + "-");
 
             long chat = 7_500_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+            // Guruh chatidan (javobsiz) yoki boshqa yuboruvchidan — ulanmaydi, kod amalda qoladi
+            long group = -1_000_000_000_000L - chat;
             mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + chat + "},\"from\":{\"id\":" + chat
+                    .content("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + group + ",\"type\":\"group\"},\"from\":{\"id\":"
+                            + chat + ",\"username\":\"g" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"update_id\":2,\"message\":{\"message_id\":2,\"chat\":{\"id\":" + (chat + 1) + ",\"type\":\"private\"},\"from\":{\"id\":"
+                            + chat + ",\"username\":\"g" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
+                    .andExpect(status().isOk());
+            verify(bot, org.mockito.Mockito.never()).send(eq(group), any(), any());
+            verify(bot).send(eq(chat + 1), contains("shaxsiy chat"), any());
+            mvc.perform(get("/api/me/telegram").cookie(s)).andExpect(jsonPath("$.linked").value(false));
+            TenantContext.runAs(b, () -> assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram").query(Long.class).single()).isZero());
+            assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM telegram_link_code").query(Long.class).single())).isOne();
+
+            mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + chat + ",\"type\":\"private\"},\"from\":{\"id\":" + chat
                             + ",\"username\":\"u" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
                     .andExpect(status().isOk());
             mvc.perform(get("/api/me/telegram").cookie(s))
@@ -104,6 +126,27 @@ class TelegramCompanyLinkIT {
             jdbc.sql("DROP SCHEMA " + b.schema() + " CASCADE").update();
             tenants.invalidate();
         }
+    }
+
+    /** Webhook: sir tekshirilmaguncha tana oʻqilmaydi; katta tana — eʼtiborsiz (200); oddiy yangilanish — 200. */
+    @Test
+    void webhookChecksSecretBeforeReadingAndLimitsBody() throws Exception {
+        byte[] big = new byte[2 * 1024 * 1024];
+        java.util.Arrays.fill(big, (byte) ' ');
+        MvcResult noSecret = mvc.perform(post("/api/telegram/webhook").contentType(MediaType.APPLICATION_JSON).content(big))
+                .andExpect(status().isForbidden()).andReturn();
+        assertThat(noSecret.getRequest().getInputStream().readAllBytes()).hasSize(big.length);
+        MvcResult wrong = mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", "boshqa")
+                        .contentType(MediaType.APPLICATION_JSON).content(big))
+                .andExpect(status().isForbidden()).andReturn();
+        assertThat(wrong.getRequest().getInputStream().readAllBytes()).hasSize(big.length);
+
+        mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET).contentType(MediaType.APPLICATION_JSON)
+                        .content(big))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"update_id\":5}"))
+                .andExpect(status().isOk());
     }
 
     private static Cookie cookie(MvcResult r) {
