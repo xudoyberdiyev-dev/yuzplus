@@ -244,7 +244,7 @@ export function HomeScreen() {
     <PlatformPage login={me.data?.login} active="home">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[16px] p-[16px] md:p-[24px]">
         <div className="flex flex-wrap items-center gap-[12px]">
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-[12px] gap-y-[4px]">
+          <div className="flex min-w-0 flex-1 basis-full flex-wrap items-baseline gap-x-[12px] gap-y-[4px] sm:basis-auto">
             <h1 className="text-page-title">{t("navHome")}</h1>
             {ready && anyBlock ? (
               <span className="text-caption text-text-secondary">
@@ -426,7 +426,7 @@ export function HomeScreen() {
                               </th>
                             </tr>
                             {g.rows.map((r) => (
-                              <tr key={r.key} className="border-b border-border last:border-b-0">
+                              <tr key={r.key} className="border-b border-border">
                                 <td className="px-[20px] py-[10px]">{r.company}</td>
                                 <td className="px-[12px] py-[10px]">
                                   <Badge tone={r.badge.tone} icon={r.badge.icon}>

@@ -41,7 +41,7 @@ function UsageCell({ used, limit }: { used: number | null | undefined; limit: nu
   if (limit === undefined) return <>{formatQuantity(used)}</>;
   const over = used > limit;
   return (
-    <span className={over ? "inline-flex items-center gap-[4px] text-warning" : undefined}>
+    <span className={over ? "inline-flex items-center gap-[4px] whitespace-nowrap text-warning" : "whitespace-nowrap"}>
       {over ? <TriangleAlert size={14} strokeWidth={1.5} aria-hidden /> : null}
       {t("usage", { used: formatQuantity(used), limit: formatQuantity(limit) })}
       {over ? <span className="sr-only">{t("overLimit")}</span> : null}
@@ -106,7 +106,14 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
         <div className="flex flex-wrap items-end gap-[12px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
-            <h1 className="text-page-title">{t("companiesTitle")}</h1>
+            <h1 className="flex items-baseline gap-[8px] text-page-title">
+              {t("companiesTitle")}
+              {companies.data ? (
+                <span className="text-body font-normal text-text-secondary tabular-nums">
+                  {formatQuantity(companies.data.companies.length)}
+                </span>
+              ) : null}
+            </h1>
             <p className="text-body text-text-secondary">{t("companiesSub")}</p>
           </div>
           {hasPlatformPermission(me.data, "companies.create") ? (
