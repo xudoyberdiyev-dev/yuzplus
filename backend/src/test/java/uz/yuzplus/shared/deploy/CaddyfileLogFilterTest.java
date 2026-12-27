@@ -21,6 +21,13 @@ class CaddyfileLogFilterTest {
             assertThat(text).contains("request>headers>" + header + " delete");
         }
         assertThat(text).contains("request>headers>Referer delete");
+        // Next.js mijoz navigatsiyasi sarlavhalari (yoʻl / segment qiymatlari)
+        for (String header : new String[] {"Next-Router-State-Tree", "Next-Url", "Next-Router-Segment-Prefetch"}) {
+            assertThat(text).contains("request>headers>" + header + " delete");
+        }
+        for (String header : new String[] {"X-Nextjs-Rewritten-Path", "X-Nextjs-Rewritten-Query"}) {
+            assertThat(text).contains("resp_headers>" + header + " delete");
+        }
     }
 
     @Test
@@ -40,7 +47,10 @@ class CaddyfileLogFilterTest {
         }) {
             assertThat(re.matcher(c[0]).replaceAll(replacement)).isEqualTo(c[1]);
         }
-        assertThat(re.matcher("/api/orders/1").replaceAll(replacement)).isEqualTo("/api/orders/1");
+        for (String unchanged : new String[] {"/api/orders/1", "/api/platform/staff/invites/5/resend",
+                "/api/platform/staff/7/password-reset", "/api/employees/3/reset-password", "/api/platform/messages/X/reset"}) {
+            assertThat(re.matcher(unchanged).replaceAll(replacement)).as(unchanged).isEqualTo(unchanged);
+        }
     }
 
     @Test

@@ -30,6 +30,15 @@ class SystemErrorsTest {
     }
 
     @Test
+    void recordedPathHasNoOneTimeLinkValue() {
+        SystemErrors errors = mock(SystemErrors.class);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
+        IllegalStateException e = new IllegalStateException("kutilmagan");
+        handler.unexpected(e, new MockHttpServletRequest("POST", "/api/platform/invite/abcSECRET123/accept"));
+        verify(errors).record(eq("POST"), eq("/api/platform/invite/…"), eq(e));
+    }
+
+    @Test
     void clientErrorsAreNotRecorded() {
         SystemErrors errors = mock(SystemErrors.class);
         GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);

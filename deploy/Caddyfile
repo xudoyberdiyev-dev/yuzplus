@@ -44,6 +44,12 @@
 				request>headers>X-Screen-Key delete
 				request>headers>X-Yuzplus-Signature delete
 				request>headers>Referer delete
+				# Next.js mijoz navigatsiyasi sarlavhalari joriy yoʻl va segment qiymatlarini tashiydi.
+				request>headers>Next-Router-State-Tree delete
+				request>headers>Next-Url delete
+				request>headers>Next-Router-Segment-Prefetch delete
+				resp_headers>X-Nextjs-Rewritten-Path delete
+				resp_headers>X-Nextjs-Rewritten-Query delete
 				# Bir martalik havola yoʻllari jurnalga toʻliq yozilmaydi.
 				request>uri regexp /(invite|reset)/[^/?]+ /$1/REDACTED
 			}
