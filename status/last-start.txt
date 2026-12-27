@@ -1,1 +1,1 @@
-▶️ 100+: 06:05 sessiya boshlandi — reja: 9-ssenariy va YAI 2-qism tekshiruvi → develop; A — super admin karkasi (SA-KARKAS), B — kassa summa tuzatishi, C — YAI ruscha qoʻllanma, D — KOʻCH qoidalari testi va 28.12 mashqi; xavfsizlik sohasi davomi
+▶️ 100+: 11:04 sessiya boshlandi (vaqtinchalik 11:00–13:55 oyna) — reja: C — «Sertifikatlar» sahifasi (SERT), A — super admin qolgan farqlari, B — fayl yuklash himoyasi, D — 28.12 mashqi hujjati, S — koʻchirish va boshlangʻich qoldiq ssenariysi
