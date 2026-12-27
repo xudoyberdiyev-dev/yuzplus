@@ -528,7 +528,8 @@ test("Shu fayl yana (API): «allaqachon koʻchirilgan» ogohlantirishi; takror k
 
   const [x, y] = await Promise.all([applyRaw(c, run.id, [GOOD], PLAN, "DRAFT"), applyRaw(c, run.id, [GOOD], PLAN, "DRAFT")]);
   expect([x.status, y.status].sort(), `bittasi oʻtadi: ${x.body.slice(0, 300)} | ${y.body.slice(0, 300)}`).toEqual([200, 409]);
-  expect(problem(x.status === 409 ? x : y).code).toBe("migration.alreadyApplied");
+  // Parallel: qulf band — «qoʻllanmoqda», birinchisi tugagan boʻlsa — «allaqachon qoʻllangan»
+  expect(["migration.applyInProgress", "migration.alreadyApplied"]).toContain(problem(x.status === 409 ? x : y).code);
   st.first = JSON.parse(x.status === 200 ? x.body : y.body) as Applied;
   expect(
     st.first.catalog.map((s) => [s.kind, s.rows, s.created]),
