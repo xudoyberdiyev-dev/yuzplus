@@ -48,7 +48,9 @@ class PlatformTariffController {
             @Schema(nullable = true, description = "Har qoʻshimcha foydalanuvchi, soʻm/oy; ruxsatsizlarga — null") String extraUserPrice,
             @Schema(description = "Tarifga kiritilgan modul kalitlari («mod_marking» …)") List<String> modules,
             @Schema(allowableValues = {"ACTIVE", "ARCHIVED"}) String status,
-            @Schema(description = "Shu tarifdagi kompaniyalar soni") long companies) {}
+            @Schema(description = "Shu tarifdagi kompaniyalar soni") long companies,
+            @Schema(description = "SA-KARKAS: shu tarifdagi faol (ACTIVE) kompaniyalar") long activeCompanies,
+            @Schema(description = "SA-KARKAS: shu tarifdagi sinovdagi (TRIAL) kompaniyalar") long trialCompanies) {}
 
     record TariffChange(@NotBlank String tariff, @NotBlank @Size(max = 500) String reason) {}
 
@@ -82,12 +84,14 @@ class PlatformTariffController {
         boolean prices = admins.can("tariffs.view");
         return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT t.id, t.code, t.name, t.price, t.max_branches, t.max_users, t.max_warehouses, t.extra_branch_price,
-                               t.extra_user_price, t.modules, t.status, (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id)
+                               t.extra_user_price, t.modules, t.status, (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id),
+                               (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id AND c.status = 'ACTIVE'),
+                               (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id AND c.status = 'TRIAL')
                         FROM platform.tariff t ORDER BY t.sort_order, t.id""")
                 .query((rs, n) -> new TariffRow(rs.getLong(1), rs.getString(2), rs.getString(3),
                         prices ? money(rs.getBigDecimal(4)) : null, rs.getInt(5), rs.getInt(6), rs.getInt(7),
                         prices ? money(rs.getBigDecimal(8)) : null, prices ? money(rs.getBigDecimal(9)) : null,
-                        List.of((String[]) rs.getArray(10).getArray()), rs.getString(11), rs.getLong(12)))
+                        List.of((String[]) rs.getArray(10).getArray()), rs.getString(11), rs.getLong(12), rs.getLong(13), rs.getLong(14)))
                 .list());
     }
 

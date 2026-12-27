@@ -780,13 +780,13 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal = fayl − sotuv; BQ beko
 // ===== Topilgan xatolarni tekshirish (B ombor — A ombor solishtirishiga taʼsir qilmaydi) =====
 
 /**
- * MAHSULOT XATOSI (qoldiq): BQ sahifasida tuzatilgan faylni shu nom bilan (qator soni oʻzgarmagan) qayta yuklab «Oʻtkazish» bosilsa,
- * serverdagi yangi qatorlar oʻrniga muharrirdagi ESKI qatorlar saqlanib oʻtkaziladi (CI 52163009046: 1201 oʻrniga 1200 dona).
- * Sabab: `opening-drawer.tsx` Editor kaliti `${id}-${status}-${lines.length}-${fileName}` — import yangi raqamlarni olib kelsa ham
- * kalit oʻzgarmaydi, `lines` holati eski qoladi; `postNow` → `saveDraft` (PUT eski qatorlar bilan) → post.
- * Takrorlash: qoralama → «Excelʼdan yuklash» a.xlsx (3 qator, 1200 dona) → a.xlsx (3 qator, 1201 dona) → «Oʻtkazish» → hujjat va qoldiq 1200.
+ * REGRESSIYA (tuzatilgan, CI 52163009046): tuzatilgan faylni shu nom bilan (qator soni oʻzgarmagan) qayta yuklab «Oʻtkazish»
+ * bosilganda muharrirdagi ESKI qatorlar oʻtkazilardi (1201 oʻrniga 1200). Endi import qoʻllangach muharrir serverdan yangilanadi
+ * (`opening-drawer.tsx`). Test shu xato qaytsa yiqiladi: qoralama → a.xlsx (1200) → a.xlsx (1201) → «Oʻtkazish» → 1201.
  */
-test("Tekshiruv: tuzatilgan faylni SHU NOM bilan qayta yuklab, UI da «Oʻtkazish» — fayldagi raqamlar oʻtishi kerak", async ({ page }) => {
+test("Tekshiruv: tuzatilgan faylni SHU NOM bilan qayta yuklab, UI da «Oʻtkazish» — fayldagi raqamlar oʻtishi kerak", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   const c = await ceo();
   const i = await ids(c);
@@ -819,10 +819,9 @@ test("Tekshiruv: tuzatilgan faylni SHU NOM bilan qayta yuklab, UI da «Oʻtkazis
 });
 
 /**
- * MAHSULOT XATOSI (qoldiq, ikki baravar): bir omborga ikkinchi tovar BQ hujjati shu fayl bilan oʻtkaziladi — qoldiq 2 baravar
- * (CI 52165188896: 2410 oʻrniga 4820). Pul BQ da filial × tur uchun ikkinchisi rad (`opening.fin.alreadyPosted`), «SmartUp dan
- * koʻchirish» va ustada oʻtkazilgan ombor — xato; faqat hujjat yoʻlida (`OpeningBalances.post`) tekshiruv yoʻq.
- * Takrorlash: B ombor → BQ-1 (a.xlsx) oʻtkazish → BQ-2 (shu a.xlsx) oʻtkazish → 200, qoldiq ikki baravar, partiyalar takror.
+ * REGRESSIYA (tuzatilgan, CI 52165188896): bir omborga ikkinchi tovar BQ hujjati shu fayl bilan oʻtkazilib, qoldiq 2 baravar
+ * boʻlardi. Endi `OpeningBalances.post` shu omborda allaqachon oʻtkazilgan partiyani rad etadi (409, `opening.batchAlreadyPosted`).
+ * Test shu himoya yoʻqolsa yiqiladi: BQ-1 (a.xlsx) → BQ-2 (shu a.xlsx) → 409.
  */
 test("Tekshiruv: bir omborga ikkinchi tovar BQ (shu fayl) — oʻtkazilmasligi kerak (qoldiq ikki baravar boʻlmasin)", async () => {
   const c = await ceo();
@@ -842,9 +841,8 @@ test("Tekshiruv: bir omborga ikkinchi tovar BQ (shu fayl) — oʻtkazilmasligi k
 });
 
 /**
- * MAHSULOT XATOSI (kichik): hujjat ichidagi Excel importi «Soni» da U+00A0 (100+ oʻzi minglarni shunday yozadi — T8-2) ni rad etadi:
- * `OpeningExcel.qty` faqat oddiy boʻsh joyni olib tashlaydi (`Tannarx` — ikkalasini ham). CI 52165188896: «Soni — butun musbat son: «1 200»».
- * Ustada va «SmartUp dan koʻchirish»da shu qiymat qabul qilinadi.
+ * REGRESSIYA (tuzatilgan, CI 52165188896): hujjat ichidagi Excel importi «Soni» da U+00A0 (100+ minglarni shunday yozadi — T8-2)
+ * ni rad etardi. Endi `OpeningExcel.qty` U+00A0, U+2007, U+202F ni ham olib tashlaydi. Test shu xato qaytsa yiqiladi.
  */
 test("Tekshiruv: «Soni» uzilmaydigan boʻsh joy bilan («1 200», U+00A0) qabul qilinishi kerak", async () => {
   const c = await ceo();

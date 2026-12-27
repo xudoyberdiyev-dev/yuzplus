@@ -192,11 +192,33 @@ export function usePlatformLogout() {
   });
 }
 
-export function useCompanies(enabled: boolean) {
+/** SA-KARKAS: serverda saralanadigan ustunlar (backend whitelist bilan bir xil). */
+export const COMPANY_SORT_KEYS = ["name", "tin", "tariff", "status", "branches", "users", "lastActivity", "createdAt"] as const;
+export type CompanySortKey = (typeof COMPANY_SORT_KEYS)[number];
+export interface CompanySort {
+  key: CompanySortKey;
+  dir: "asc" | "desc";
+}
+
+export function useCompanies(enabled: boolean, sort?: CompanySort | null) {
   return useQuery({
-    queryKey: PLATFORM_COMPANIES_KEY,
-    queryFn: () => unwrap(api.GET("/api/platform/companies")),
+    queryKey: sort ? ([...PLATFORM_COMPANIES_KEY, sort.key, sort.dir] as const) : PLATFORM_COMPANIES_KEY,
+    queryFn: () => unwrap(api.GET("/api/platform/companies", { params: { query: sort ? { sort: sort.key, dir: sort.dir } : {} } })),
     enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export type PlatformHealth = components["schemas"]["PlatformHealth"];
+export type HealthError = components["schemas"]["HealthError"];
+
+/** SA-KARKAS: «Platforma holati» — faqat `system.health`; har 30 soniyada yangilanadi (dizayn). */
+export function usePlatformHealth(enabled: boolean) {
+  return useQuery({
+    queryKey: ["platform", "health"] as const,
+    queryFn: () => unwrap(api.GET("/api/platform/health")),
+    enabled,
+    refetchInterval: 30_000,
   });
 }
 
@@ -259,6 +281,8 @@ export function useCompanyStatus() {
     },
     onSuccess: (list, { id }) => {
       qc.setQueryData(PLATFORM_COMPANIES_KEY, list);
+      // saralangan variantlar (kalitda ustun va yoʻnalish) — qayta soʻraladi
+      void qc.invalidateQueries({ queryKey: PLATFORM_COMPANIES_KEY, exact: false, predicate: (q) => q.queryKey.length > 2 });
       void qc.invalidateQueries({ queryKey: platformCompanyKey(id) });
       void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
     },

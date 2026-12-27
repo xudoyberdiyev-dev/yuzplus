@@ -1,6 +1,31 @@
 # 100+ — HTTPS va teskari proksi (SPEC 15).
 # /api/* — to'g'ridan-to'g'ri backendga (SSE, fayl yuklash); qolgani — Next.js.
 # /actuator tashqariga ochilmaydi (faqat ichki tarmoq).
+# Global: xato/standart log ham access log kabi maxfiy maydonlarni yozmaydi.
+{
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				# Sir sarlavhalar jurnalga yozilmaydi.
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Telegram-Bot-Api-Secret-Token delete
+				request>headers>X-Screen-Key delete
+				request>headers>X-Yuzplus-Signature delete
+				request>headers>Referer delete
+				# Next.js mijoz navigatsiyasi sarlavhalari joriy yoʻl va segment qiymatlarini tashiydi.
+				request>headers>Next-Router-State-Tree delete
+				request>headers>Next-Url delete
+				request>headers>Next-Router-Segment-Prefetch delete
+				# Bir martalik havola yoʻllari va sirli soʻrov parametrlari (backend SafePaths.URI bilan bir xil qoida).
+				request>uri regexp (/(?:invite|reset)/)[^/?]+|(?i:([?&][a-z0-9_.-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)=))[^&]* ${1}${2}REDACTED
+			}
+		}
+	}
+}
+
 {$YUZPLUS_DOMAIN} {
 	tls {$YUZPLUS_TLS}
 	encode zstd gzip
@@ -36,10 +61,12 @@
 			roll_size 50MiB
 			roll_keep 10
 		}
-		# Sir sarlavhalar jurnalga yozilmaydi (Cookie/Authorization Caddy oʻzi yashiradi).
 		format filter {
 			wrap json
 			fields {
+				# Sir sarlavhalar jurnalga yozilmaydi.
+				request>headers>Cookie delete
+				request>headers>Authorization delete
 				request>headers>X-Telegram-Bot-Api-Secret-Token delete
 				request>headers>X-Screen-Key delete
 				request>headers>X-Yuzplus-Signature delete
@@ -48,10 +75,13 @@
 				request>headers>Next-Router-State-Tree delete
 				request>headers>Next-Url delete
 				request>headers>Next-Router-Segment-Prefetch delete
+				# Bir martalik havola yoʻllari va sirli soʻrov parametrlari (backend SafePaths.URI bilan bir xil qoida).
+				request>uri regexp (/(?:invite|reset)/)[^/?]+|(?i:([?&][a-z0-9_.-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)=))[^&]* ${1}${2}REDACTED
+				resp_headers>Set-Cookie delete
 				resp_headers>X-Nextjs-Rewritten-Path delete
 				resp_headers>X-Nextjs-Rewritten-Query delete
-				# Bir martalik havola yoʻllari jurnalga toʻliq yozilmaydi.
-				request>uri regexp /(invite|reset)/[^/?]+ /$1/REDACTED
+				# Yoʻnaltirish manzili: bir martalik havola yoʻli va BARCHA soʻrov parametri qiymatlari (imzolangan tashqi URL).
+				resp_headers>Location regexp (/(?:invite|reset)/)[^/?]+|([?&][^=&]+=)[^&]* ${1}${2}REDACTED
 			}
 		}
 	}
