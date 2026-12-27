@@ -315,5 +315,8 @@ class OpeningImportSheetsTest {
         assertThat(OpeningImportSheets.date("30.09.2028\u00a0")).isEqualTo(LocalDate.of(2028, 9, 30));
         assertThat(OpeningImportSheets.tin(new OpeningImportSheets.SheetRow(2, java.util.Map.of(Field.PARTY_TIN, "310\u00a0103\u202f001"))))
                 .isEqualTo("310103001");
+        // Chiziqcha bilan yozilgan STIR — rejadagi (mijozlar varagʻi) bilan bir xil oʻqiladi
+        assertThat(OpeningImportSheets.tin(new OpeningImportSheets.SheetRow(2, java.util.Map.of(Field.PARTY_TIN, "310-103-001"))))
+                .isEqualTo("310103001");
     }
 }

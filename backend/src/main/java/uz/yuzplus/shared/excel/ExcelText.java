@@ -29,8 +29,10 @@ public final class ExcelText {
 
     /**
      * Import katagi matni (barcha katalog importlari uchun bitta qoida): son — toʻliq raqamlari bilan («4.78E+12» emas), foiz
-     * formatli — foizi («12%» → 12, 0.12 emas), «00001045» formatli — boshidagi nollari bilan, sana — «30.09.2028», formula —
-     * Excel hisoblagan qiymati. Matn chetidagi boʻsh joylar (uzilmaydigani ham) olib tashlanadi, {@link #unquote} qoʻllanadi.
+     * formatli — foizi («12%» → 12, 0.12 emas), «00001045» formatli — boshidagi nollari bilan, sana — «30.09.2028», mantiqiy —
+     * «TRUE» / «FALSE». Formula katagi — faylda saqlangan oxirgi natijasi turiga qarab (son, matn, mantiqiy); formula matni («=A1»)
+     * hech qachon qaytmaydi, natijasi saqlanmagan yoki xato boʻlsa — boʻsh. Matn chetidagi boʻsh joylar (uzilmaydigani ham) olib
+     * tashlanadi, {@link #unquote} qoʻllanadi.
      */
     public static String cell(Cell c, DataFormatter fmt) {
         if (c == null) {
@@ -55,7 +57,13 @@ public final class ExcelText {
         if (type == CellType.STRING) {
             return trim(unquote(trim(c.getStringCellValue())));
         }
-        return type == CellType.ERROR ? "" : trim(unquote(trim(fmt.formatCellValue(c))));
+        if (type == CellType.BOOLEAN) {
+            return c.getBooleanCellValue() ? "TRUE" : "FALSE";
+        }
+        if (type == CellType.ERROR || c.getCellType() == CellType.FORMULA) {
+            return ""; // xato yoki natijasi saqlanmagan formula — formula matni qiymat emas
+        }
+        return trim(unquote(trim(fmt.formatCellValue(c))));
     }
 
     /** Foiz formati: «0%», «0.00%»; qoʻshtirnoq yoki «\\» bilan yozilgan % — shunchaki belgi (qiymat 100 ga koʻpaytirilmagan). */

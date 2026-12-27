@@ -694,4 +694,74 @@ class MigrationApplyIT {
         blocked(director, p, book(List.of(card("55" + c, c, "KOCH-" + c), card("66" + d, d, "KOCH-" + d)),
                 List.of(stock(p, "55" + c, "KOCH-" + d, "N-1", "1000", "10", "")), false), CODES_PLAN, "ikki xil mahsulotniki");
     }
+
+    // ===== Shu koʻchirishda yaratiladigan mahsulot: tekshirish = qoʻllash =====
+
+    private static final String CONTROLLED_PLAN = """
+            {"sheets":[{"file":0,"sheet":"Mahsulotlar","kind":"PRODUCTS","headerRow":1,
+               "mapping":{"code":0,"name":1,"classifier":2,"maker":3,"cat":4,"ikpu":5,"farmId":6,"barcode":7,"controlled":8}}]}""";
+
+    /** Tekshirishda qator xatosi (Excel qatori bilan); chetlab oʻtib qoʻllansa — oʻsha qator va sabab, hech narsa yozilmaydi. */
+    private void sameAtApply(Cookie s, Place p, byte[] file, String plan, int row, String message, String product) throws Exception {
+        long run = id(startWithPlan(s, file, plan).andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.opening[0].errors.length()").value(1))
+                .andExpect(jsonPath("$.opening[0].errors[0].row").value(row))
+                .andExpect(jsonPath("$.opening[0].errors[0].message").value(org.hamcrest.Matchers.containsString(message))));
+        apply(s, run, file, plan, "DRAFT").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("openingImport.hasErrors"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(row + "-qator")))
+                .andExpect(jsonPath("$.issues.length()").value(1))
+                .andExpect(jsonPath("$.issues[0].row").value(row))
+                .andExpect(jsonPath("$.issues[0].message").value(org.hamcrest.Matchers.containsString(message)));
+        assertThat(count("SELECT count(*) FROM opening_balance WHERE warehouse_id = :x", p.warehouseId())).isZero();
+        assertThat(count("SELECT count(*) FROM product WHERE name = :x", product)).isZero();
+    }
+
+    @Test
+    void newProductSameBatchTwiceIsRowErrorAtCheckLikeApply() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        String code = "33" + tag;
+        sameAtApply(director, p, book(List.of(card(code, tag, "KOCH-" + tag)),
+                List.of(stock(p, code, "", "N-1", "1000", "10", ""), stock(p, "", "KOCH-" + tag, "N-1", "1000", "5", "")), false),
+                CODES_PLAN, 3, "ikki marta", "KOʻCH dori " + tag);
+    }
+
+    @Test
+    void newControlledProductOutsideSafeIsRowErrorAtCheckLikeApply() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        List<String> controlled = new ArrayList<>(card("", tag, "KOCH-" + tag));
+        controlled.add("ha");
+        sameAtApply(director, p, book(List.of(controlled), List.of(stock(p, "", "KOCH-" + tag, "N-1", "1000", "10", "")), false),
+                CONTROLLED_PLAN, 2, "Seyf", "KOʻCH dori " + tag);
+    }
+
+    /** 20 000 qatorli mahsulot fayli: tekshirish har qatorga bir necha soʻrov qilmaydi — oqilona vaqtda tugaydi. */
+    @Test
+    void twentyThousandProductRowsCheckInSaneTime() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        seedProduct(director, tag); // ishlab chiqaruvchi bazada bor — nom + ishlab chiqaruvchi dublikati ham tekshiriladi
+        int n = CatalogImportRows.MAX;
+        List<List<String>> rows = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            rows.add(List.of(String.format("3%07d", i), "KOʻCH yuk " + tag + " " + i, "Paracetamol", "KOʻCH zavod " + tag, "KOʻCH toifa " + tag,
+                    IKPU, "F" + i, "KB" + tag + "-" + i));
+        }
+        byte[] file = book(rows, List.of(), false);
+        long t0 = System.nanoTime();
+        startWithPlan(director, file, CODES_PLAN).andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(true));
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println("KOʻCH 20k mahsulot tekshiruvi: " + ms + " ms");
+        assertThat(ms).as("20 000 qator tekshiruvi, ms=" + ms).isLessThan(CatalogImportRows.BOUND_MS);
+    }
+
+    /** 20 000 qatorli sinov chegaralari. */
+    private static final class CatalogImportRows {
+        static final int MAX = uz.yuzplus.catalog.CatalogImport.MAX_PRODUCTS;
+        static final long BOUND_MS = -1;
+    }
 }

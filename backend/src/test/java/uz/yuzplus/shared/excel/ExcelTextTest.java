@@ -92,6 +92,19 @@ class ExcelTextTest {
             row.createCell(7).setCellFormula("A1");
             wb.getCreationHelper().createFormulaEvaluator().evaluateFormulaCell(row.getCell(7));
             assertThat(ExcelText.cell(row.getCell(7), fmt)).isEqualTo("4780091100014");
+            // Formula — saqlangan natijasi turiga qarab, formula matni emas
+            row.createCell(8).setCellFormula("\"Dori\"&\" 500\"");
+            row.createCell(9).setCellFormula("1=1");
+            row.createCell(10).setCellFormula("1/0");
+            var eval = wb.getCreationHelper().createFormulaEvaluator();
+            eval.evaluateFormulaCell(row.getCell(8));
+            eval.evaluateFormulaCell(row.getCell(9));
+            eval.evaluateFormulaCell(row.getCell(10));
+            assertThat(ExcelText.cell(row.getCell(8), fmt)).isEqualTo("Dori 500");
+            assertThat(ExcelText.cell(row.getCell(9), fmt)).isEqualTo("TRUE");
+            assertThat(ExcelText.cell(row.getCell(10), fmt)).isEmpty();
+            row.createCell(11).setCellValue(false);
+            assertThat(ExcelText.cell(row.getCell(11), fmt)).isEqualTo("FALSE");
             assertThat(ExcelText.cell(null, fmt)).isEmpty();
         }
     }

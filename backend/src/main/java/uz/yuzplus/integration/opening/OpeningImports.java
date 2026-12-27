@@ -205,7 +205,9 @@ class OpeningImports {
         }
         Plan p = plan(actor, rights, in, cutoff, Pending.NONE, ctx);
         if (!p.errors.isEmpty()) {
-            throw YuzplusException.badRequest("openingImport.hasErrors", p.errors.size() + (p.truncated ? "+" : ""));
+            // Tekshirishdan keyin ham chiqsa — qayerda ekani bilan (birinchisi matnda, roʻyxat — «issues»)
+            throw YuzplusException.badRequest("openingImport.hasErrors", p.errors.size() + (p.truncated ? "+" : ""), where(p.errors.getFirst()))
+                    .withProperties(Map.of("issues", List.copyOf(p.errors.subList(0, Math.min(p.errors.size(), APPLY_ISSUES)))));
         }
         if (p.goodsGroups.isEmpty() && p.financeGroups.isEmpty()) {
             if (ctx != null) {
@@ -234,6 +236,20 @@ class OpeningImports {
             }
         }
         return new OpeningFileResult(docs, post);
+    }
+
+    /** Qoʻllash xatosidagi izohlar roʻyxati chegarasi. */
+    private static final int APPLY_ISSUES = 50;
+
+    /** Xato joyi foydalanuvchi tilida: «Tovar» varagʻi, 5-qator: sabab. */
+    private String where(OpeningFileIssue e) {
+        if (e.row() != null) {
+            return texts.getIn(Texts.requestLocale(), "openingImport.errorAt", e.sheet(), String.valueOf(e.row()), e.message());
+        }
+        if (e.sheet() != null && !e.sheet().isBlank()) {
+            return texts.getIn(Texts.requestLocale(), "openingImport.errorAtSheet", e.sheet(), e.message());
+        }
+        return e.message();
     }
 
     // ===== Rejani tuzish =====
@@ -282,18 +298,17 @@ class OpeningImports {
                         String.valueOf(OpeningGoodsImport.MAX_LINES));
                 continue;
             }
-            // KOʻCH: shu koʻchirishda yaratiladigan mahsulot qatorlari (manfiy id) — hali bazada yoʻq, tekshiruvdan chetda
-            List<Integer> idx = new ArrayList<>();
-            List<OpeningGoodsImport.Line> real = new ArrayList<>();
-            for (int i = 0; i < g.lines.size(); i++) {
-                if (g.lines.get(i).productId() > 0) {
-                    idx.add(i);
-                    real.add(g.lines.get(i));
+            // KOʻCH: shu koʻchirishda yaratiladigan mahsulot qatorlari (manfiy id) — fayldagi kartasi bilan, qoʻllashdagi qoidalarning hammasi
+            Map<Long, OpeningGoodsImport.PendingProduct> pendingProducts = new HashMap<>();
+            for (OpeningGoodsImport.Line l : g.lines) {
+                if (l.productId() < 0) {
+                    p.links.created(l.productId()).ifPresent(c -> pendingProducts.put(l.productId(),
+                            new OpeningGoodsImport.PendingProduct(c.code(), c.name(), c.controlled())));
                 }
             }
-            for (String e : real.isEmpty() ? List.<String>of() : goods.validate(g.warehouse.id(), real)) {
+            for (String e : goods.validate(g.warehouse.id(), g.lines, pendingProducts)) {
                 int dash = e.indexOf('-');
-                int at = idx.get(Integer.parseInt(e.substring(0, dash)) - 1);
+                int at = Integer.parseInt(e.substring(0, dash)) - 1;
                 p.error(g.sheet, g.rows.get(at), "openingImport.lineRule", e.substring(e.indexOf(':') + 1).strip());
             }
             Existing ex = Existing.valueOf(goods.existing(g.warehouse.id()).name());

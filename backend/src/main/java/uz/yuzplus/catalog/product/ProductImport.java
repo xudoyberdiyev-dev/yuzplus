@@ -240,6 +240,11 @@ public class ProductImport {
         int created = 0;
         // BG1 N2: QQS ustuni boʻsh boʻlsa — Sozlamalardagi amaldagi stavka (qattiq «12» emas)
         String defaultVat = settings.vatRate(LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent")))).stripTrailingZeros().toPlainString();
+        // Bazadagi band kodlar, shtrix-kod egalari va nom + ishlab chiqaruvchi dublikatlari — har qator uchun alohida soʻrov emas,
+        // fayldagi qiymatlar boʻyicha bir necha soʻrov bilan (20 000 qator — bir necha soniya)
+        Known known = known(req.rows(), manufacturers);
+        boolean noBarcodeAllowed = Products.currentHasAuthority("products.noBarcode");
+        int similarLeft = SIMILAR_MAX;
         for (ImportRowInput in : req.rows()) {
             Map<String, String> v = new HashMap<>();
             for (String f : FIELDS) {
@@ -257,7 +262,7 @@ public class ProductImport {
             }
             // Kod: band yoki noto'g'ri bo'lsa — avtomatik beriladi (ogohlantirish)
             String code = v.get("code").replaceAll("\\D", "");
-            if (!code.isEmpty() && (!code.matches("^[1-9][0-9]{7}$") || seenCodes.containsKey(code) || products.codeTaken(code))) {
+            if (!code.isEmpty() && (!code.matches("^[1-9][0-9]{7}$") || seenCodes.containsKey(code) || known.codes().contains(code))) {
                 msgs.add(warn("pCodeAuto", "c", code));
                 code = "";
             }
@@ -292,10 +297,10 @@ public class ProductImport {
                     msgs.add(err("pBcBad"));
                     continue;
                 }
-                List<ProductModels.BarcodeOwner> owners = products.duplicates(null, null, null, List.of(b), null).barcodes();
+                String owner = known.barcodes().get(b);
                 Integer prev = seenBarcodes.get(b);
-                if (!owners.isEmpty()) {
-                    msgs.add(err("pBcDup", "n", owners.getFirst().product().name()));
+                if (owner != null) {
+                    msgs.add(err("pBcDup", "n", owner));
                 } else if (prev != null) {
                     msgs.add(err("pBcDupFile", "r", String.valueOf(prev)));
                 } else {
@@ -304,7 +309,6 @@ public class ProductImport {
                 }
             }
             // DP1.2: yangi mahsulotda shtrix-kod majburiy (istisno — products.noBarcode ruxsati, sabab «Excel import»)
-            boolean noBarcodeAllowed = Products.currentHasAuthority("products.noBarcode");
             if (barcodes.isEmpty() && !msgs.stream().anyMatch(m -> m.key().startsWith("pBc"))) {
                 msgs.add(noBarcodeAllowed ? warn("pBcNone") : err("pBcRequired"));
             }
@@ -331,16 +335,18 @@ public class ProductImport {
             String makerKey = ProductExcel.key(v.get("maker"));
             Long makerId = manufacturers.get(makerKey);
             if (!v.get("name").isEmpty()) {
-                if (makerId != null) {
-                    ProductModels.Ref same = products.duplicates(v.get("name"), makerId, null, List.of(), null).sameName();
-                    if (same != null) {
-                        msgs.add(err("pNameDup", "n", same.name()));
-                    }
+                String same = makerId == null ? null : known.names().get(v.get("name") + "|" + makerId);
+                if (same != null) {
+                    msgs.add(err("pNameDup", "n", same));
                 }
-                // DP1.3: oʻxshash nom (pg_trgm ≥ 0,6) — ogohlantirish ustuni
-                List<ProductModels.Ref> like = products.similar(v.get("name"), null);
-                if (!like.isEmpty() && msgs.stream().noneMatch(m -> "pNameDup".equals(m.key()))) {
-                    msgs.add(warn("pNameSimilar", "n", like.getFirst().name()));
+                // DP1.3: oʻxshash nom (pg_trgm ≥ 0,6) — ogohlantirish ustuni; faqat xatosiz qatorlarda va SIMILAR_MAX tagacha
+                // (katta fayl — har qatorga katalog boʻylab qidiruv emas; qolganlari kartani ochganda koʻrinadi)
+                if (similarLeft > 0 && msgs.stream().noneMatch(m -> m.tone() == Tone.ERROR)) {
+                    similarLeft--;
+                    List<ProductModels.Ref> like = products.similar(v.get("name"), null);
+                    if (!like.isEmpty()) {
+                        msgs.add(warn("pNameSimilar", "n", like.getFirst().name()));
+                    }
                 }
                 String nk = ProductExcel.key(v.get("name")) + "|" + makerKey;
                 Integer prev = seenNames.get(nk);
@@ -377,6 +383,7 @@ public class ProductImport {
                             products.defaultLocation(ProductExcel.blank(v.get("location"))), barcodes.isEmpty() ? "Excel import" : null,
                             ProductExcel.blank(v.get("mnn")));
                     createdCode = products.create(pr, code.isEmpty() ? null : code).code();
+                    known.codes().add(createdCode); // keyingi qatordagi shu kod — band (avvalgi har qator soʻrovi bilan bir xil)
                     created++;
                 }
             }
@@ -388,6 +395,85 @@ public class ProductImport {
         }
         return new ImportCheckResult(apply && created > 0, ok, warn, error, created, List.copyOf(newMakers.values()),
                 List.copyOf(newCats.values()), out);
+    }
+
+    /** Oʻxshash nom (pg_trgm) qidiruvi bitta tekshirishda koʻpi bilan shuncha qatorga. */
+    static final int SIMILAR_MAX = 300;
+
+    /** Bitta {@code IN (...)} soʻrovidagi qiymatlar (PostgreSQL parametrlar chegarasi 65 535). */
+    private static final int IN_CHUNK = 5_000;
+
+    /**
+     * Fayldagi qiymatlar boʻyicha bazada borlari: band kodlar (eski kodlar ham), shtrix-kod → egasi nomi, «nom|ishlab chiqaruvchi id» →
+     * mavjud mahsulot nomi ({@link Products#duplicates} bilan bir xil qoidalar).
+     */
+    private record Known(java.util.Set<String> codes, Map<String, String> barcodes, Map<String, String> names) {}
+
+    private Known known(List<ImportRowInput> rows, Map<String, Long> manufacturers) {
+        java.util.Set<String> codes = new java.util.TreeSet<>();
+        java.util.Set<String> barcodes = new java.util.TreeSet<>();
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        java.util.Set<Long> makers = new java.util.TreeSet<>();
+        for (ImportRowInput in : rows) {
+            String code = in.values().getOrDefault("code", "");
+            code = code == null ? "" : code.strip().replaceAll("\\D", "");
+            if (code.matches("^[1-9][0-9]{7}$")) {
+                codes.add(code);
+            }
+            String bc = in.values().get("barcode");
+            for (String b : (bc == null ? "" : bc.strip()).split("[\\s,;]+")) {
+                if (!b.isBlank() && barcodeOk(b)) {
+                    barcodes.add(b);
+                }
+            }
+            String name = in.values().get("name");
+            String maker = in.values().get("maker");
+            Long makerId = maker == null ? null : manufacturers.get(ProductExcel.key(maker.strip()));
+            if (name != null && !name.isBlank() && makerId != null) {
+                names.add(name.strip());
+                makers.add(makerId);
+            }
+        }
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        for (List<String> part : chunks(codes)) {
+            taken.addAll(jdbc.sql("SELECT code FROM product WHERE code IN (:c) UNION SELECT old_code FROM product_code_history WHERE old_code IN (:c)")
+                    .param("c", part)
+                    .query(String.class)
+                    .list());
+        }
+        Map<String, String> owners = new HashMap<>();
+        for (List<String> part : chunks(barcodes)) {
+            jdbc.sql("""
+                    SELECT DISTINCT ON (b.barcode) b.barcode, p.name FROM product_barcode b JOIN product p ON p.id = b.product_id
+                    WHERE b.barcode IN (:b) ORDER BY b.barcode, p.id""")
+                    .param("b", part)
+                    .query((rs, n) -> owners.put(rs.getString(1), rs.getString(2)))
+                    .list();
+        }
+        Map<String, String> same = new HashMap<>();
+        if (!makers.isEmpty()) {
+            for (List<String> part : chunks(names)) {
+                jdbc.sql("""
+                        SELECT DISTINCT ON (x.n, p.manufacturer_id) x.n, p.manufacturer_id, p.name
+                        FROM unnest(CAST(ARRAY[:n] AS text[])) AS x(n)
+                        JOIN product p ON p.norm_name = product_norm_name(x.n) AND p.manufacturer_id IN (:m)
+                        ORDER BY x.n, p.manufacturer_id, p.active DESC, p.id""")
+                        .param("n", part)
+                        .param("m", makers)
+                        .query((rs, n) -> same.put(rs.getString(1) + "|" + rs.getLong(2), rs.getString(3)))
+                        .list();
+            }
+        }
+        return new Known(taken, owners, same);
+    }
+
+    private static List<List<String>> chunks(java.util.Set<String> values) {
+        List<String> all = List.copyOf(values);
+        List<List<String>> out = new ArrayList<>();
+        for (int i = 0; i < all.size(); i += IN_CHUNK) {
+            out.add(all.subList(i, Math.min(all.size(), i + IN_CHUNK)));
+        }
+        return out;
     }
 
     private Long resolveOrCreate(String table, String name, Map<String, Long> known) {
@@ -503,6 +589,11 @@ public class ProductImport {
     }
 
     // ===== KOʻCH (koʻchish ustasi) — {@link uz.yuzplus.catalog.CatalogImport} orqali =====
+
+    /** «Ha / yoʻq» katagi (nazoratdagi, markirovkali, retsept) — {@link #check} dagi bilan bir xil. */
+    public static boolean yes(String value) {
+        return value != null && ProductExcel.yes(value.strip());
+    }
 
     /** Qator izohi (KOʻCH): qator raqami va {@link ImportMessage}. */
     public record RowMessage(int row, ImportMessage message) {}

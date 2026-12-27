@@ -144,4 +144,32 @@ class MigrationExcelTest {
         MigrationExcel.errors(List.of(file), List.of("a.xlsx"), errors, LABELS, out);
         assertThat(out.size()).isPositive();
     }
+
+    /** «Yetishmayotgan mahsulotlar» va umumiy xatolar varagʻi: foydalanuvchi matni (kod, nom, xato) formula boʻlib ishlamaydi. */
+    @Test
+    void missingProductsAndGeneralErrorsAreQuoted() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MigrationExcel.missingProducts(List.of(new MissingProduct("=1+1", "-5", "@dori")), out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            assertThat(quoted(wb.getSheetAt(0), "=1+1")).isTrue();
+            assertThat(quoted(wb.getSheetAt(0), "-5")).isTrue();
+            assertThat(quoted(wb.getSheetAt(0), "@dori")).isTrue();
+        }
+        out = new ByteArrayOutputStream();
+        MigrationExcel.errors(List.of(smartUpGoods()), List.of("a.xlsx"), List.of(new ErrorRow(0, "Yoʻq varaq", 2, "+cmd")), LABELS, out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            assertThat(quoted(wb.getSheet("Umumiy xatolar"), "+cmd")).isTrue();
+        }
+    }
+
+    private static boolean quoted(Sheet sheet, String value) {
+        for (Row r : sheet) {
+            for (org.apache.poi.ss.usermodel.Cell c : r) {
+                if (c.getCellType() == org.apache.poi.ss.usermodel.CellType.STRING && c.getStringCellValue().equals(value)) {
+                    return c.getCellStyle().getQuotePrefixed();
+                }
+            }
+        }
+        throw new AssertionError("katak topilmadi: " + value);
+    }
 }

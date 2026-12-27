@@ -815,7 +815,7 @@ public class Products {
         }
         return jdbc.sql("""
                 SELECT id, name FROM product
-                WHERE id <> :ex AND similarity(norm_name, product_norm_name(:n)) >= 0.6
+                WHERE id <> :ex AND norm_name % product_norm_name(:n) AND similarity(norm_name, product_norm_name(:n)) >= 0.6
                 ORDER BY similarity(norm_name, product_norm_name(:n)) DESC, active DESC, id LIMIT 5""")
                 .param("n", name.strip())
                 .param("ex", excludeId == null ? 0L : excludeId)

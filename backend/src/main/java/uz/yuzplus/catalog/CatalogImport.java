@@ -37,6 +37,11 @@ public class CatalogImport {
         this.counterparties = counterparties;
     }
 
+    /** Mahsulot shablonidagi «ha / yoʻq» katagi (nazoratdagi, markirovkali …) — import ustasi bilan bir xil oʻqiladi. */
+    public static boolean yes(String value) {
+        return ProductImport.yes(value);
+    }
+
     public Outcome products(List<Row> rows) {
         return outcome(products.applyRows(inputs(rows)));
     }

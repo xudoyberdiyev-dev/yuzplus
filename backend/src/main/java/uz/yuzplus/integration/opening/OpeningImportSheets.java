@@ -674,7 +674,7 @@ final class OpeningImportSheets {
 
     /** STIR / JShShIR: faqat raqamlar (9 yoki 14), bo'lmasa — bo'sh. Excel sonlari ham. */
     static String tin(SheetRow r) {
-        String t = r.text(Field.PARTY_TIN).replaceAll("[\\s\\p{Z}]", "");
+        String t = r.text(Field.PARTY_TIN).replaceAll("[\\s\\p{Z}-]", "");
         return t.matches("^(\\d{9}|\\d{14})$") ? t : "";
     }
 

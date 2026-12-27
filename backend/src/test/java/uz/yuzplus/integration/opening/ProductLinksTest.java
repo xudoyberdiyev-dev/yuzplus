@@ -12,7 +12,7 @@ import uz.yuzplus.integration.opening.ProductLinks.Source;
 class ProductLinksTest {
 
     private static Source row(int row, String code, String name, String maker, String barcode, Long id) {
-        return new Source("Mahsulotlar", row, code, name, maker, barcode.isEmpty() ? List.of() : List.of(barcode), id, id == null ? "sabab" : "");
+        return new Source("Mahsulotlar", row, code, name, maker, barcode.isEmpty() ? List.of() : List.of(barcode), id, id == null ? "sabab" : "", false);
     }
 
     @Test

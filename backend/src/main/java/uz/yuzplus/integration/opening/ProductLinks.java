@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -17,9 +18,10 @@ final class ProductLinks {
 
     /**
      * Fayldagi mahsulot qatori: {@code id} — yaratilgan (tekshirishda — vaqtinchalik manfiy) mahsulot; {@code null} — oʻtkazib yuborilgan,
-     * {@code reason} — sababi.
+     * {@code reason} — sababi; {@code controlled} — kartadagi «nazoratdagi» belgisi (tekshirishda Seyf qoidasi uchun).
      */
-    record Source(String sheet, int row, String code, String name, String maker, List<String> barcodes, Long id, String reason) {}
+    record Source(String sheet, int row, String code, String name, String maker, List<String> barcodes, Long id, String reason,
+            boolean controlled) {}
 
     /** Bazadagi faol mahsulot. */
     record Card(long id, String name, String maker) {}
@@ -37,6 +39,7 @@ final class ProductLinks {
     private final Map<String, Target> codes = new HashMap<>();
     private final Map<String, Target> barcodes = new HashMap<>();
     private final Map<String, Target> names = new HashMap<>();
+    private final Map<Long, Source> created = new HashMap<>();
 
     private ProductLinks() {}
 
@@ -52,6 +55,11 @@ final class ProductLinks {
         return names.get(OpeningImportSheets.key(name));
     }
 
+    /** Fayldagi yaratilgan (tekshirishda — yaratiladigan) mahsulot qatori. */
+    Optional<Source> created(long id) {
+        return Optional.ofNullable(created.get(id));
+    }
+
     /**
      * @param byBarcode bazadagi (qoʻllashda — hozir yaratilganlar ham) shtrix-kod → mahsulot
      * @param cards bazadagi faol mahsulotlar (nom + ishlab chiqaruvchi boʻyicha qayta yuklangan qatorni tanish uchun)
@@ -62,6 +70,7 @@ final class ProductLinks {
         Map<String, Set<Long>> byIdentity = new HashMap<>();
         for (Source r : rows) {
             if (r.id() != null) {
+                links.created.putIfAbsent(r.id(), r);
                 Card c = new Card(r.id(), r.name(), r.maker());
                 r.barcodes().forEach(b -> fileBarcodes.computeIfAbsent(b, k -> new HashSet<>()).add(c));
                 byIdentity.computeIfAbsent(identity(r.name(), r.maker()), k -> new HashSet<>()).add(r.id());

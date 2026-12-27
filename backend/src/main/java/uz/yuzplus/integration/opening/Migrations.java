@@ -257,6 +257,10 @@ class Migrations {
             int skipped = 0;
             int warn = 0;
             boolean any = false;
+            // Mahsulot varaqlari — tekshirishdagidek BIRGA (varaqlararo takror ikkala bosqichda bir xil xato)
+            List<CatalogImport.Row> productRows = new ArrayList<>();
+            List<SheetPlan> productSheets = new ArrayList<>();
+            List<Integer> excelRows = new ArrayList<>();
             for (SheetPlan p : plan) {
                 if (p.kind() != kind) {
                     continue;
@@ -274,12 +278,15 @@ class Migrations {
                     throw YuzplusException.badRequest("migration.badSheet", p.sheet());
                 }
                 List<CatalogImport.Row> input = rows(uploads.get(p.file()).bytes(), p);
-                CatalogImport.Outcome o = kind == SheetKind.PRODUCTS ? catalog.products(input)
-                        : catalog.counterparties(kind == SheetKind.SUPPLIERS, input);
                 if (kind == SheetKind.PRODUCTS) {
-                    Map<Integer, Long> ids = createdIds(o.createdCodes());
-                    cards.addAll(sources(p, input, relocate(errorRows(o), r -> p.headerRow() + r), ids::get, r -> p.headerRow() + r));
+                    for (CatalogImport.Row r : input) {
+                        productRows.add(new CatalogImport.Row(productRows.size() + 1, r.values()));
+                        productSheets.add(p);
+                        excelRows.add(p.headerRow() + r.row());
+                    }
+                    continue;
                 }
+                CatalogImport.Outcome o = catalog.counterparties(kind == SheetKind.SUPPLIERS, input);
                 rows += input.size();
                 created += o.created();
                 skipped += o.error();
@@ -287,6 +294,29 @@ class Migrations {
                 for (CatalogImport.Issue is : o.issues()) {
                     if (issueCount[0]++ < MigrationModels.MAX_ISSUES) {
                         issues.add(new MigrationIssue(p.file(), p.sheet(), kind, p.headerRow() + is.row(), is.tone(), is.key(), is.params()));
+                    }
+                }
+            }
+            if (!productRows.isEmpty()) {
+                if (productRows.size() > CatalogImport.MAX_PRODUCTS) {
+                    throw YuzplusException.badRequest("import.tooManyRows", CatalogImport.MAX_PRODUCTS);
+                }
+                CatalogImport.Outcome o = catalog.products(productRows);
+                Map<Integer, Long> ids = createdIds(o.createdCodes());
+                Map<Integer, CatalogImport.Issue> errors = relocate(errorRows(o), r -> excelRows.get(r - 1));
+                for (int i = 0; i < productRows.size(); i++) {
+                    int excel = excelRows.get(i);
+                    cards.addAll(sources(productSheets.get(i), List.of(productRows.get(i)), errors, ids::get, r -> excel));
+                }
+                rows += productRows.size();
+                created += o.created();
+                skipped += o.error();
+                warn += o.warn();
+                for (CatalogImport.Issue is : o.issues()) {
+                    if (issueCount[0]++ < MigrationModels.MAX_ISSUES) {
+                        SheetPlan p = productSheets.get(is.row() - 1);
+                        CatalogImport.Issue at = relocate(new HashMap<>(Map.of(is.row(), is)), r -> excelRows.get(r - 1)).get(is.row());
+                        issues.add(new MigrationIssue(p.file(), p.sheet(), kind, excelRows.get(is.row() - 1), is.tone(), is.key(), at.params()));
                     }
                 }
             }
@@ -384,6 +414,9 @@ class Migrations {
             }
         }
         List<ProductLinks.Source> cards = new ArrayList<>();
+        if (productRows.size() > CatalogImport.MAX_PRODUCTS) {
+            throw YuzplusException.badRequest("import.tooManyRows", CatalogImport.MAX_PRODUCTS); // qoʻllashdagi chegara bilan bir xil
+        }
         if (!productRows.isEmpty()) {
             Map<Integer, CatalogImport.Issue> errors = relocate(errorRows(catalog.checkProducts(productRows)), r -> excelRows.get(r - 1));
             for (int i = 0; i < productRows.size(); i++) {
@@ -423,7 +456,7 @@ class Migrations {
             CatalogImport.Issue e = errors.get(r.row());
             out.add(new ProductLinks.Source(p.sheet(), excelRow.applyAsInt(r.row()), r.values().getOrDefault("code", "").strip(),
                     r.values().getOrDefault("name", ""), r.values().getOrDefault("maker", ""), barcodes(r), e == null ? id.apply(r.row()) : null,
-                    e == null ? "" : reason(e)));
+                    e == null ? "" : reason(e), CatalogImport.yes(r.values().getOrDefault("controlled", ""))));
         }
         return out;
     }
@@ -452,27 +485,64 @@ class Migrations {
         return out;
     }
 
+    /** Bitta {@code IN (...)} soʻrovidagi qiymatlar chegarasi (PostgreSQL parametrlar soni 65 535 dan oshmasin). */
+    private static final int IN_CHUNK = 5_000;
+
+    /**
+     * Oʻtkazib yuborilgan qatorlarni bazadagi mavjud kartaga tanish uchun — faqat shu qatorlarning shtrix-kodlari va nomlari boʻyicha
+     * (butun katalog va shtrix-kodlar jadvali yuklanmaydi).
+     */
     private ProductLinks links(List<ProductLinks.Source> cards) {
         if (cards.isEmpty()) {
             return ProductLinks.NONE;
         }
-        List<ProductLinks.Card> db = new ArrayList<>();
+        Set<String> barcodes = new java.util.TreeSet<>();
+        Set<String> names = new java.util.TreeSet<>();
+        for (ProductLinks.Source c : cards) {
+            if (c.id() == null) {
+                barcodes.addAll(c.barcodes());
+                if (!c.name().isBlank()) {
+                    names.add(c.name().strip());
+                    names.add(OpeningImportSheets.key(c.name()));
+                }
+            }
+        }
+        Map<Long, ProductLinks.Card> db = new LinkedHashMap<>();
         Map<String, ProductLinks.Card> byBarcode = new HashMap<>();
-        if (cards.stream().anyMatch(c -> c.id() == null)) {
-            Map<Long, ProductLinks.Card> byId = new HashMap<>();
-            jdbc.sql("SELECT p.id, p.name, m.name AS maker FROM product p LEFT JOIN manufacturer m ON m.id = p.manufacturer_id WHERE p.active")
+        for (List<String> part : chunks(barcodes)) {
+            jdbc.sql("""
+                    SELECT b.barcode, p.id, p.name, m.name AS maker FROM product_barcode b JOIN product p ON p.id = b.product_id
+                    LEFT JOIN manufacturer m ON m.id = p.manufacturer_id
+                    WHERE p.active AND b.barcode IN (:b)""")
+                    .param("b", part)
+                    .query((rs, n) -> {
+                        ProductLinks.Card c = new ProductLinks.Card(rs.getLong(2), rs.getString(3), rs.getString(4));
+                        byBarcode.put(rs.getString(1), c);
+                        return c;
+                    })
+                    .list();
+        }
+        for (List<String> part : chunks(names)) {
+            // Nomzodlar (tutuq belgilarisiz normallashtirilgan nom) — aniq moslik ProductLinks da (nom + ishlab chiqaruvchi kaliti)
+            jdbc.sql("""
+                    SELECT p.id, p.name, m.name AS maker FROM product p LEFT JOIN manufacturer m ON m.id = p.manufacturer_id
+                    WHERE p.active AND product_norm_name(translate(p.name, 'ʻʼ''`‘’', ''))
+                        IN (SELECT product_norm_name(translate(x, 'ʻʼ''`‘’', '')) FROM unnest(CAST(ARRAY[:n] AS text[])) AS x)""")
+                    .param("n", part)
                     .query((rs, n) -> new ProductLinks.Card(rs.getLong(1), rs.getString(2), rs.getString(3)))
                     .list()
-                    .forEach(c -> byId.put(c.id(), c));
-            db.addAll(byId.values());
-            jdbc.sql("SELECT barcode, product_id FROM product_barcode")
-                    .query((rs, n) -> Map.entry(rs.getString(1), rs.getLong(2)))
-                    .list()
-                    .stream()
-                    .filter(e -> byId.containsKey(e.getValue()))
-                    .forEach(e -> byBarcode.put(e.getKey(), byId.get(e.getValue())));
+                    .forEach(c -> db.put(c.id(), c));
         }
-        return ProductLinks.of(cards, byBarcode, db);
+        return ProductLinks.of(cards, byBarcode, List.copyOf(db.values()));
+    }
+
+    private static List<List<String>> chunks(Set<String> values) {
+        List<String> all = List.copyOf(values);
+        List<List<String>> out = new ArrayList<>();
+        for (int i = 0; i < all.size(); i += IN_CHUNK) {
+            out.add(all.subList(i, Math.min(all.size(), i + IN_CHUNK)));
+        }
+        return out;
     }
 
     /** Qoldiq / qarz / kassa varagʻida maʼlumot qatori bor (faqat sarlavhali boʻsh varaq — hisobga olinmaydi). */
