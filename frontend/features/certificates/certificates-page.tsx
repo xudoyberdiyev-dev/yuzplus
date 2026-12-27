@@ -277,7 +277,7 @@ export function CertificatesPage() {
             ]}
           />
         </div>
-        <div className="w-full sm:w-56">
+        <div className="w-full sm:w-64">
           <Select
             label={t("fSupplier")}
             searchable
