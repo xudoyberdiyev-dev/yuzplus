@@ -74,21 +74,21 @@ export interface BillingFilter {
   methods: PaymentMethod[];
   invoiceStatuses: InvoiceStatus[];
   stages: DebtorStage[];
-  companyId: number | null;
+  /** Nomi bilan saqlanadi: boshqa oyda bu kompaniya javobda boʻlmasligi mumkin. */
+  company: { id: number; name: string } | null;
 }
 
-export const EMPTY_BILLING_FILTER: BillingFilter = { methods: [], invoiceStatuses: [], stages: [], companyId: null };
+export const EMPTY_BILLING_FILTER: BillingFilter = { methods: [], invoiceStatuses: [], stages: [], company: null };
 
 export function filterPayments<T extends Pick<BillingPayment, "method" | "companyId">>(rows: readonly T[], f: BillingFilter): T[] {
   return rows.filter(
-    (r) => (f.methods.length === 0 || f.methods.includes(r.method)) && (f.companyId === null || r.companyId === f.companyId),
+    (r) => (f.methods.length === 0 || f.methods.includes(r.method)) && (f.company === null || r.companyId === f.company.id),
   );
 }
 
 export function filterInvoices<T extends Pick<BillingInvoice, "status" | "companyId">>(rows: readonly T[], f: BillingFilter): T[] {
   return rows.filter(
-    (r) =>
-      (f.invoiceStatuses.length === 0 || f.invoiceStatuses.includes(r.status)) && (f.companyId === null || r.companyId === f.companyId),
+    (r) => (f.invoiceStatuses.length === 0 || f.invoiceStatuses.includes(r.status)) && (f.company === null || r.companyId === f.company.id),
   );
 }
 

@@ -84,6 +84,14 @@ const AUDIT_ACTION_KEYS = {
   "platform.legalDraftSave": "auditLegalDraftSave",
   "platform.legalDraftDelete": "auditLegalDraftDelete",
   "platform.auditExport": "auditAuditExport",
+  "platform.supportCreate": "auditSupportCreate",
+  "platform.supportCompanyCreate": "auditSupportCompanyCreate",
+  "platform.supportAssign": "auditSupportAssign",
+  "platform.supportStatus": "auditSupportStatus",
+  "platform.supportPriority": "auditSupportPriority",
+  "platform.supportReply": "auditSupportReply",
+  "platform.supportNote": "auditSupportNote",
+  "platform.supportAutoResolve": "auditSupportAutoResolve",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -469,6 +477,11 @@ export interface AuditDiff {
   field: string;
   before: string;
   after: string;
+}
+
+/** Roʻyxatdagi tafsilot matni («rows: 13, …»): `rows` — tanlangan tilda. */
+export function auditDetailsText(details: string, rowsLabel: string): string {
+  return details.replace(/(^|, )rows: (?=\d)/g, (_m, before: string) => `${before}${rowsLabel}: `);
 }
 
 /**

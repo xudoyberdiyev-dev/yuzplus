@@ -50,11 +50,21 @@ export function FilterPopover({
   const open = shift !== null;
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const close = () => setShift(null);
 
   useEffect(() => {
     if (!open) return;
     const trigger = button.current;
+    // Klaviatura: fokus oyna ichiga (tanlangan variant yoki birinchi element); Tab bilan chiqib ketilsa — yopiladi
+    if (panel.current && !panel.current.contains(document.activeElement))
+      (
+        panel.current.querySelector<HTMLElement>('[data-option][aria-checked="true"]') ??
+        panel.current.querySelector<HTMLElement>("button, input")
+      )?.focus();
+    const onFocus = (e: FocusEvent) => {
+      if (!box.current?.contains(e.target as Node)) setShift(null);
+    };
     const onDown = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setShift(null);
     };
@@ -63,7 +73,9 @@ export function FilterPopover({
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
     return () => {
+      document.removeEventListener("focusin", onFocus);
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
       // Oyna ichidagi fokus oyna bilan birga yoʻqolgan boʻlsa — chipga qaytadi
@@ -96,6 +108,7 @@ export function FilterPopover({
       </button>
       {open ? (
         <div
+          ref={panel}
           role="dialog"
           aria-label={label}
           style={{ left: shift, width: PANEL_WIDTH }}
@@ -291,10 +304,11 @@ export function AddFilterMenu({ label, groups }: { label: string; groups: Filter
           </>
         ) : (
           <div className="flex flex-col p-[4px]">
-            {groups.map((g) => (
+            {groups.map((g, i) => (
               <button
                 key={g.key}
                 type="button"
+                autoFocus={i === 0}
                 onClick={() => setKey(g.key)}
                 className="flex min-h-control-md items-center gap-[8px] rounded-control px-[8px] text-left text-body hover:bg-background"
               >
@@ -381,7 +395,8 @@ export function FilterSearch({
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isSlashShortcut(e)) return;
+      // Ochiq oyna (modal, yon panel, filtr) ustida «/» fokusni orqadagi qidiruvga olib ketmasin
+      if (!isSlashShortcut(e) || document.querySelector('dialog[open], [role="dialog"]:not(dialog)')) return;
       e.preventDefault();
       input.current?.focus();
     };

@@ -46,7 +46,7 @@ import { MonthPicker } from "@/features/platform/month-picker";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { toApiError } from "@/lib/api/errors";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatQuantity } from "@/lib/format";
 
 const LIMIT = 500;
 
@@ -208,7 +208,24 @@ export function BillingScreen() {
   const clearFilters = () => setFilter(EMPTY_BILLING_FILTER);
   const noResults = <NoResultsState onClearFilters={clearFilters} />;
   const customRange = current !== null && wholeMonth(current) === null;
-  const companyOptions = (data?.companies ?? []).map((c) => ({ value: String(c.id), label: c.name }));
+  const listed = data?.companies ?? [];
+  // Tanlangan kompaniya bu davrda boʻlmasa ham roʻyxatda qoladi (nomi bilan) — filtrni koʻrish va olib tashlash mumkin
+  const picked = filter.company;
+  const companies = picked && !listed.some((c) => c.id === picked.id) ? [picked, ...listed] : listed;
+  const companyOptions = companies.map((c) => ({ value: String(c.id), label: c.name }));
+  // Tab filtri yoqilgan: nechta qator koʻrinayotgani (davr va KPI — filtrsiz)
+  const narrowed =
+    tab === "payments"
+      ? data && (filter.methods.length > 0 || picked)
+        ? { shown: payments.length, total: data.payments.length }
+        : null
+      : tab === "invoices"
+        ? data && (filter.invoiceStatuses.length > 0 || picked)
+          ? { shown: invoices.length, total: data.invoices.length }
+          : null
+        : debtors.data && filter.stages.length > 0
+          ? { shown: debtorRows.length, total: debtors.data.debtors.length }
+          : null;
 
   // Tanlangan filtrlar — faqat shu tabga tegishlilari
   const applied: AppliedFilter[] = [];
@@ -233,12 +250,12 @@ export function BillingScreen() {
       value: filter.stages.map((s) => t(DEBTOR_STAGE[s].label)).join(", "),
       onClear: () => setFilter((f) => ({ ...f, stages: [] })),
     });
-  if (tab !== "debtors" && filter.companyId !== null)
+  if (tab !== "debtors" && picked)
     applied.push({
       key: "company",
       label: t("blColCompany"),
-      value: name(filter.companyId),
-      onClear: () => setFilter((f) => ({ ...f, companyId: null })),
+      value: picked.name,
+      onClear: () => setFilter((f) => ({ ...f, company: null })),
     });
   if (tab !== "debtors" && customRange && current)
     applied.push({
@@ -417,8 +434,8 @@ export function BillingScreen() {
                     <FilterMenu
                       label={t("blColCompany")}
                       options={companyOptions}
-                      value={filter.companyId === null ? [] : [String(filter.companyId)]}
-                      onChange={(v) => setFilter((f) => ({ ...f, companyId: v.length > 0 ? Number(v[0]) : null }))}
+                      value={picked ? [String(picked.id)] : []}
+                      onChange={(v) => setFilter((f) => ({ ...f, company: companies.find((c) => String(c.id) === v[0]) ?? null }))}
                       loading={!data}
                     />
                     <FilterPopover label={t("filterDateRange")} active={customRange} disabled={!current}>
@@ -453,6 +470,11 @@ export function BillingScreen() {
                   if (customRange && current) setRange(monthRange(current.from));
                 }}
               />
+              {narrowed ? (
+                <p className="text-caption text-text-secondary tabular-nums" role="status" data-testid="billing-narrowed">
+                  {t("blShown", { shown: formatQuantity(narrowed.shown), total: formatQuantity(narrowed.total) })} · {t("blShownNote")}
+                </p>
+              ) : null}
             </div>
             <div className="overflow-x-auto rounded-card border border-border bg-surface">{body()}</div>
             {shown !== undefined && shown >= LIMIT ? (

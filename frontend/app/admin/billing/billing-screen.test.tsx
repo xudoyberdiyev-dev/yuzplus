@@ -186,6 +186,7 @@ describe("SA3-3 /admin/billing", () => {
     await userEvent.click(screen.getByRole("button", { name: "Usul" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Naqd" }));
     expect(screen.queryByText("PP-77")).not.toBeInTheDocument();
+    expect(screen.getByTestId("billing-narrowed")).toHaveTextContent("Koʻrsatilgan: 0 / 1 · Summalar va Excel — butun davr boʻyicha");
     expect(document.body.textContent).toContain(formatMoney("1500000.00"));
     await userEvent.click(screen.getByRole("checkbox", { name: "Bank oʻtkazmasi" }));
     expect(screen.getByText("PP-77")).toBeInTheDocument();
@@ -193,11 +194,25 @@ describe("SA3-3 /admin/billing", () => {
     await userEvent.click(screen.getByRole("tab", { name: /Hisob-fakturalar/ }));
     expect(screen.getByText("HF-2026-0412")).toBeInTheDocument();
     expect(screen.queryByTestId("applied-filters")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("billing-narrowed")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Holat" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Toʻlangan" }));
     expect(screen.queryByText("HF-2026-0412")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Filtrlarni tozalash" }));
     expect(screen.getByText("HF-2026-0412")).toBeInTheDocument();
+  });
+
+  it("tanlangan kompaniya boshqa oyda javobda boʻlmasa ham nomi bilan qoladi", async () => {
+    const { rerender } = render(<BillingScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Kompaniya" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Shifo-Nur Farm" }));
+    state.overview = { ...overview, companies: [{ id: 8, name: "Ziyo Farm" }], invoices: [] };
+    rerender(<BillingScreen />);
+    expect(screen.getByTestId("applied-filters")).toHaveTextContent("Kompaniya:Shifo-Nur Farm");
+    expect(document.body.textContent).not.toContain("#7");
+    await userEvent.click(screen.getByRole("button", { name: "Kompaniya" }));
+    expect(screen.getByRole("radio", { name: "Shifo-Nur Farm" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Ziyo Farm" })).toBeInTheDocument();
   });
 
   it("boshqaruv ruxsati bilan ogohlantirish yoʻq; ruxsatsiz — «ruxsat yoʻq»", () => {

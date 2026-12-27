@@ -54,9 +54,9 @@ describe("SA3-3 billing yordamchilari", () => {
     const f = EMPTY_BILLING_FILTER;
     expect(filterPayments(pays, f)).toEqual(pays);
     expect(filterPayments(pays, { ...f, methods: ["CASH"] })).toEqual([pays[1]]);
-    expect(filterPayments(pays, { ...f, methods: ["CASH"], companyId: 1 })).toEqual([]);
+    expect(filterPayments(pays, { ...f, methods: ["CASH"], company: { id: 1, name: "A" } })).toEqual([]);
     expect(filterInvoices(invs, { ...f, invoiceStatuses: ["PAID"], methods: ["CASH"] })).toEqual([invs[0]]);
-    expect(filterInvoices(invs, { ...f, companyId: 2 })).toEqual([invs[1]]);
+    expect(filterInvoices(invs, { ...f, company: { id: 2, name: "B" } })).toEqual([invs[1]]);
     expect(filterDebtors([{ stage: "WARNING" as const }], { ...f, stages: ["SUSPENDED"] })).toEqual([]);
   });
 

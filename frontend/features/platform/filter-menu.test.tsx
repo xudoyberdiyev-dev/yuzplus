@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl as render } from "@/test/render";
-import { AddFilterMenu, AppliedFilters, FilterMenu, panelShift } from "./filter-menu";
+import { AddFilterMenu, AppliedFilters, FilterMenu, FilterSearch, panelShift } from "./filter-menu";
 
 const OPTIONS = [
   { value: "BANK", label: "Bank oʻtkazmasi" },
@@ -81,6 +81,27 @@ describe("SA-KARKAS 3: filtr chiplari", () => {
     expect(clearAll).toHaveBeenCalledOnce();
     rerender(<AppliedFilters items={[]} onClearAll={clearAll} />);
     expect(screen.queryByTestId("applied-filters")).not.toBeInTheDocument();
+  });
+
+  it("ochilganda fokus oyna ichida; Tab bilan chiqilsa — yopiladi; «/» ochiq oynada qidiruvga oʻtmaydi", async () => {
+    render(
+      <>
+        <FilterSearch label="Qidiruv" placeholder="Nomi" value="" onChange={vi.fn()} />
+        <Harness multiple onChange={vi.fn()} />
+        <button type="button">Keyingi</button>
+      </>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Usul" }));
+    expect(screen.getByRole("checkbox", { name: "Bank oʻtkazmasi" })).toHaveFocus();
+    await userEvent.keyboard("/");
+    expect(screen.getByRole("searchbox", { name: "Qidiruv" })).not.toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("checkbox", { name: "Naqd" })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Keyingi" })).toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.keyboard("/");
+    expect(screen.getByRole("searchbox", { name: "Qidiruv" })).toHaveFocus();
   });
 
   it("oyna 360 px ekrandan chiqmaydi", () => {

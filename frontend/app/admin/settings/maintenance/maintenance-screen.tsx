@@ -237,15 +237,15 @@ function MaintenanceTable({ data, rows, title, empty }: { data: MaintenanceList;
       <h2 className="text-section-title">
         {title} · <span className="font-mono tabular-nums">{rows.length}</span>
       </h2>
-      <div className="overflow-x-auto rounded-card border border-border bg-surface">
+      <div className="relative overflow-x-auto rounded-card border border-border bg-surface">
         {rows.length === 0 ? (
           <p className="px-[16px] py-[24px] text-center text-body text-text-secondary">{empty}</p>
         ) : (
-          <table className="w-full min-w-[960px] table-fixed border-separate border-spacing-0 text-table">
+          <table className="w-full min-w-[880px] table-fixed border-separate border-spacing-0 text-table">
             <colgroup>
               <col className="w-[232px]" />
-              <col className="w-[112px]" />
-              <col className="w-[200px]" />
+              <col className="w-[104px]" />
+              <col className="w-[168px]" />
               <col />
               <col className="w-[148px]" />
               <col className="w-[48px]" />
