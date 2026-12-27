@@ -337,19 +337,19 @@ public class SupportAccess {
         directory.activeById(d.companyId()).ifPresent(t -> companyAudit(t, "supportAccess.end", sessionId, details, null));
     }
 
-    /** Soʻrov hisobi; yangi API guruhi yoki rad etilgan yozuv — ikkala auditga. */
-    public void record(Live live, String method, String path, String group, boolean newGroup, boolean denied, String ip) {
+    /** Soʻrov hisobi; yangi API guruhi, eksport / fayl yuklab olish yoki rad etilgan yozuv — ikkala auditga. */
+    public void record(Live live, String method, String path, String group, boolean newGroup, boolean denied, boolean export, String ip) {
         TenantContext.runPlatform(() -> jdbc.sql("""
                 UPDATE platform.support_session SET request_count = request_count + 1, denied_count = denied_count + :d, last_seen_at = now()
                 WHERE id = :i""").param("i", live.sessionId()).param("d", denied ? 1 : 0).update());
-        if (!denied && !newGroup) {
+        if (!denied && !newGroup && !export) {
             return;
         }
-        String action = denied ? "supportAccess.denied" : "supportAccess.view";
+        String action = denied ? "supportAccess.denied" : export ? "supportAccess.export" : "supportAccess.view";
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("session", live.sessionId());
         details.put("group", group);
-        if (denied) {
+        if (denied || export) {
             details.put("method", method);
             details.put("path", path.length() > 200 ? path.substring(0, 200) : path);
         }

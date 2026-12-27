@@ -1324,5 +1324,6 @@
   "auditSupportAccessStart": "Yordam xizmati kompaniya nomidan kirdi",
   "auditSupportAccessEnd": "Yordam xizmati seansi tugadi",
   "auditSupportAccessView": "Yordam xizmati boʻlimni koʻrdi",
-  "auditSupportAccessDenied": "Yordam xizmatining oʻzgartirish urinishi rad etildi"
+  "auditSupportAccessDenied": "Yordam xizmatining oʻzgartirish urinishi rad etildi",
+  "auditSupportAccessExport": "Yordam xizmati faylni yuklab oldi"
 }

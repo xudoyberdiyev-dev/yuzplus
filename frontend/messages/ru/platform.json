@@ -1324,5 +1324,6 @@
   "auditSupportAccessStart": "Служба поддержки вошла от имени компании",
   "auditSupportAccessEnd": "Сеанс службы поддержки завершён",
   "auditSupportAccessView": "Служба поддержки просмотрела раздел",
-  "auditSupportAccessDenied": "Попытка изменения службой поддержки отклонена"
+  "auditSupportAccessDenied": "Попытка изменения службой поддержки отклонена",
+  "auditSupportAccessExport": "Служба поддержки скачала файл"
 }

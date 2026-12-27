@@ -43,6 +43,11 @@ Manba: `PLAN.md` → SA5; dizayn `design/superadmin/Qo'llab-quvvatlash.dc.html` 
     administrator boʻlmay qolsa seans GRANTER bilan yopiladi.
   - **Kalit oʻchirilsa:** ochiq seanslar keyingi soʻrovda FEATURE_OFF bilan yopiladi, berilgan tokenlar almashtirilmaydi; Direktor kalitdan qatʼi
     nazar tarixni koʻradi va ruxsatni bekor qiladi (yangi ruxsat — faqat kalit yoqilganda).
+  - **Qattiqlashtirish (3-tur):** filtr yoʻl qarorlarini dekodlangan, normallashtirilgan yoʻl boʻyicha qiladi (`/api/notifications/str%65am` ham
+    oqim); `NotificationController.stream` ham seansda 403 (ikkinchi qatlam). Seansda `GET /api/notifications` boʻsh roʻyxat,
+    `GET /api/profile/sessions` 403 (ruxsat beruvchining shaxsiy maʼlumoti). Eksport / fayl yuklab olish (`…/export`, `…/pdf`, `.xlsx` …) har
+    safar `supportAccess.export` (yoʻli bilan) auditga. `POST /api/auth/support-session` filtrdan oʻtkaziladi — shu brauzerdagi oldingi
+    seans REPLACED bilan yopiladi.
   - **Audit:** seans ichida yozilgan har `audit_log` yozuviga (markaziy `AuditLog`) `new_value.supportSession` = seans id qoʻshiladi.
   - **Tarix:** faolsizlik (30 daq, Spring sessiyasi oʻzi tugaydi) yoki ruxsat muddati tufayli yopilgan, lekin qatori ochiq qolgan seans tarixda
     `ended_at ?? least(ruxsat muddati, oxirgi soʻrov + 30 daq)` bilan, sabab IDLE/EXPIRED koʻrsatiladi (qator oʻzgarmaydi).

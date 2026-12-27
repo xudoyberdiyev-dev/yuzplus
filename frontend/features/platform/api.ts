@@ -99,6 +99,7 @@ const AUDIT_ACTION_KEYS = {
   "supportAccess.end": "auditSupportAccessEnd",
   "supportAccess.view": "auditSupportAccessView",
   "supportAccess.denied": "auditSupportAccessDenied",
+  "supportAccess.export": "auditSupportAccessExport",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -309,6 +310,7 @@ export const AUDIT_GROUPS = {
     "supportAccess.end",
     "supportAccess.view",
     "supportAccess.denied",
+    "supportAccess.export",
   ],
   billing: [
     "platform.invoiceCreate",

@@ -77,6 +77,10 @@ class ProfileSessionsController {
     @Operation(summary = "Faol sessiyalarim (joriysi birinchi)")
     @Transactional(readOnly = true)
     List<SessionInfo> sessions(Authentication auth, HttpServletRequest request) {
+        if (AuditLog.inSupportSession(request)) {
+            // SA5-2: ruxsat bergan xodimning qurilmalari / IP manzillari yordam seansida berilmaydi
+            throw YuzplusException.forbidden("supportAccess.readOnly");
+        }
         long id = me();
         String current = currentId(request);
         List<LoginEvent> logins = jdbc.sql("""

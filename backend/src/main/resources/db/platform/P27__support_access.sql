@@ -35,7 +35,8 @@ CREATE TABLE platform.support_session (
     last_seen_at     TIMESTAMPTZ,
     ended_at         TIMESTAMPTZ,
     -- LOGOUT (chiqish), EXPIRED (ruxsat muddati), REVOKED (kompaniya bekor qildi), STAFF (xodim bloklandi / ruxsati olindi),
-    -- UNUSED (token ishlatilmadi), COMPANY (kompaniya toʻxtatildi), REPLACED (yangi seans)
+    -- UNUSED (token ishlatilmadi), COMPANY (kompaniya toʻxtatildi), REPLACED (shu brauzerda yangi seans), FEATURE_OFF (kompaniya
+    -- funksiyani oʻchirdi), GRANTER (ruxsat bergan xodim bloklandi / roli oʻzgardi), IDLE (30 daqiqa harakatsizlik)
     end_reason       VARCHAR(16)  CHECK (end_reason IN ('LOGOUT', 'EXPIRED', 'REVOKED', 'STAFF', 'UNUSED', 'COMPANY', 'REPLACED', 'FEATURE_OFF', 'GRANTER', 'IDLE')),
     request_count    INT          NOT NULL DEFAULT 0,
     denied_count     INT          NOT NULL DEFAULT 0,

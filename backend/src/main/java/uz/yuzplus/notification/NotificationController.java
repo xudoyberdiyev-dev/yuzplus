@@ -3,6 +3,7 @@ package uz.yuzplus.notification;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
@@ -53,7 +55,11 @@ public class NotificationController {
     @PreAuthorize("isAuthenticated()")
     @Transactional(readOnly = true)
     @Operation(summary = "Oxirgi 50 ta bildirishnoma va o'qilmaganlar soni")
-    public NotificationList list() {
+    public NotificationList list(HttpServletRequest request) {
+        if (AuditLog.inSupportSession(request)) {
+            // SA5-2: yordam seansida ruxsat bergan xodimning shaxsiy bildirishnomalari koʻrsatilmaydi
+            return new NotificationList(List.of(), 0);
+        }
         long e = me();
         Locale locale = Texts.requestLocale();
         List<NotificationItem> items = jdbc.sql("""
@@ -75,7 +81,11 @@ public class NotificationController {
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Real vaqt signallari (SSE): «notifications» — bildirishnomalar; «orders», «trips», «receipts» — shu filialda hujjat o'zgardi")
-    SseEmitter stream(HttpServletResponse response) {
+    SseEmitter stream(HttpServletRequest request, HttpServletResponse response) {
+        if (AuditLog.inSupportSession(request)) {
+            // SA5-2: filtr ham rad etadi — bu ikkinchi himoya qatlami (yoʻl qanday yozilganidan qatʼi nazar)
+            throw YuzplusException.forbidden("supportAccess.readOnly");
+        }
         // Proksi (Next.js rewrites, nginx) siqmasin va bufer qilmasin — hodisa darhol yetib borsin.
         response.setHeader("Cache-Control", "no-cache, no-transform");
         response.setHeader("X-Accel-Buffering", "no");

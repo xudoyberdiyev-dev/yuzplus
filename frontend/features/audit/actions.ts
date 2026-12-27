@@ -28,6 +28,7 @@ export const AUDIT_ACTIONS = [
   "supportAccess.end",
   "supportAccess.view",
   "supportAccess.denied",
+  "supportAccess.export",
 ] as const;
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

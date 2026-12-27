@@ -1324,5 +1324,6 @@
   "auditSupportAccessStart": "Ёрдам хизмати компания номидан кирди",
   "auditSupportAccessEnd": "Ёрдам хизмати сеанси тугади",
   "auditSupportAccessView": "Ёрдам хизмати бўлимни кўрди",
-  "auditSupportAccessDenied": "Ёрдам хизматининг ўзгартириш уриниши рад этилди"
+  "auditSupportAccessDenied": "Ёрдам хизматининг ўзгартириш уриниши рад этилди",
+  "auditSupportAccessExport": "Ёрдам хизмати файлни юклаб олди"
 }

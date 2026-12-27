@@ -69,7 +69,8 @@
       "start": "Yordam xizmati kompaniya nomidan kirdi",
       "end": "Yordam xizmati seansi tugadi",
       "view": "Yordam xizmati boʻlimni koʻrdi",
-      "denied": "Yordam xizmatining oʻzgartirish urinishi rad etildi"
+      "denied": "Yordam xizmatining oʻzgartirish urinishi rad etildi",
+      "export": "Yordam xizmati faylni yuklab oldi"
     }
   },
   "role": "Rol",

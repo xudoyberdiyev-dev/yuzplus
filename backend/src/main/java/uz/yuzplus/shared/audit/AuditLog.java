@@ -26,6 +26,19 @@ public class AuditLog {
      */
     public static final String SUPPORT_SESSION_ATTR = "yuzplus.supportSession";
 
+    /** SA5-2: soʻrov «kompaniya nomidan kirish» seansidami (shaxsiy maʼlumot — bildirishnomalar, sessiyalar — berilmaydi). */
+    public static boolean inSupportSession(HttpServletRequest request) {
+        jakarta.servlet.http.HttpSession s = request == null ? null : request.getSession(false);
+        if (s == null) {
+            return false;
+        }
+        try {
+            return s.getAttribute(SUPPORT_SESSION_ATTR) instanceof Long;
+        } catch (IllegalStateException e) {
+            return false; // sessiya bekor qilingan
+        }
+    }
+
     private final JdbcClient jdbc;
     private final JsonMapper json;
     private final CurrentActor currentActor;

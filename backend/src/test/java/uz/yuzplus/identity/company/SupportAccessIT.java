@@ -326,6 +326,61 @@ class SupportAccessIT {
     }
 
     @Test
+    void encodedStreamPathPersonalDataAndExportsAudited() throws Exception {
+        Tenant a = company(true);
+        Cookie director = director(a);
+        grant(director);
+        long granter = TenantContext.callAs(a, () -> jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Rustam Xolmatov'")
+                .query(Long.class).single());
+        TenantContext.runAs(a, () -> jdbc.sql("""
+                INSERT INTO notification (employee_id, kind, title, dedup_key) VALUES (:e, 'SYSTEM', 'Shaxsiy xabar', 'sa5-2-test')""")
+                .param("e", granter).update());
+        Cookie sup = staff("sa-na-kodlangan", "SUPPORT");
+        Cookie imp = redeem(token(sup, a, "Kodlangan yoʻl"));
+        long id = sessionId(a);
+        // foiz bilan kodlangan va oxirida «/» li oqim yoʻllari ham — 403, hisobga olinmaydi («;» va «//» ni firewall oʻzi rad etadi)
+        for (String path : List.of("/api/notifications/str%65am", "/api/notifications/%73tream", "/api/notifications/stream/")) {
+            mvc.perform(get(java.net.URI.create(path)).cookie(imp)).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("supportAccess.readOnly"));
+        }
+        assertThat(jdbc.sql("SELECT request_count FROM platform.support_session WHERE id = :i").param("i", id).query(Integer.class).single())
+                .isZero();
+        // ruxsat beruvchining shaxsiy maʼlumotlari — berilmaydi
+        mvc.perform(get("/api/notifications").cookie(director)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isNotEmpty());
+        mvc.perform(get("/api/notifications").cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.unread").value(0));
+        mvc.perform(get("/api/profile/sessions").cookie(director)).andExpect(status().isOk());
+        mvc.perform(get("/api/profile/sessions").cookie(imp)).andExpect(status().isForbidden());
+        // eksport — har safar auditda (yoʻli bilan), guruh allaqachon koʻrilgan boʻlsa ham
+        mvc.perform(get("/api/audit").cookie(imp));
+        mvc.perform(get("/api/audit/export").cookie(imp));
+        mvc.perform(get("/api/audit/export").cookie(imp));
+        assertThat(platformAudit(a, "supportAccess.export")).isEqualTo(2);
+        assertThat(TenantContext.callAs(a, () -> jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE action = 'supportAccess.export' AND new_value ->> 'path' = '/api/audit/export'""")
+                .query(Long.class).single())).isEqualTo(2L);
+        assertThat(openReason(id)).isEqualTo("-");
+    }
+
+    @Test
+    void redeemInSupportSessionReplacesIt() throws Exception {
+        Tenant a = company(true);
+        grant(director(a));
+        Cookie sup = staff("sa-na-almash", "SUPPORT");
+        Cookie imp = redeem(token(sup, a, "Birinchi"));
+        long first = sessionId(a);
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isOk());
+        String token = token(sup, a, "Ikkinchi");
+        MvcResult r = mvc.perform(post("/api/auth/support-session").with(csrf()).cookie(imp).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + token + "\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true)).andReturn();
+        Cookie imp2 = cookie(r);
+        assertThat(endReason(first)).isEqualTo("REPLACED");
+        assertThat(sessionId(a)).isNotEqualTo(first);
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").cookie(imp2)).andExpect(status().isOk());
+    }
+
+    @Test
     void granterRoleOrStatusChangeEndsSession() throws Exception {
         Tenant a = company(true);
         grant(director(a));
