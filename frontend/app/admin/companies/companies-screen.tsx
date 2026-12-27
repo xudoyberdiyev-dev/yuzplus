@@ -13,10 +13,8 @@ import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { Pagination, type PageSize } from "@/components/ui/pagination";
 import { RowMenu, type RowMenuItem } from "@/components/ui/row-menu";
-import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, NoResultsState, Skeleton } from "@/components/ui/system-states";
-import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import {
   MAIN_COMPANY_ID,
@@ -38,6 +36,7 @@ import {
   type CompanyFilter,
 } from "@/features/platform/company-filter";
 import { INDUSTRY_TEMPLATES, industryLabel } from "@/features/platform/industry";
+import { AddFilterMenu, AppliedFilters, FilterSearch, type AppliedFilter, type FilterGroup } from "@/features/platform/filter-menu";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
@@ -217,6 +216,39 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   const tariffOptions = (tariffs.data ?? []).map((p) => ({ value: p.code, label: p.name }));
   const industryOptions = Object.keys(INDUSTRY_TEMPLATES).map((k) => ({ value: k, label: industryLabel(t, k) }));
 
+  const filterGroups: FilterGroup[] = [
+    ...(canTariffs
+      ? [
+          {
+            key: "tariff",
+            label: t("colTariff"),
+            options: tariffOptions,
+            value: filter.tariff,
+            onChange: (v: string | null) => setFilter((f) => ({ ...f, tariff: v })),
+          },
+        ]
+      : []),
+    {
+      key: "industry",
+      label: t("colIndustry"),
+      options: industryOptions,
+      value: filter.industry,
+      onChange: (v) => setFilter((f) => ({ ...f, industry: v })),
+    },
+  ];
+  const appliedFilters: AppliedFilter[] = filterGroups.flatMap((g) =>
+    g.value === null
+      ? []
+      : [
+          {
+            key: g.key,
+            label: g.label,
+            value: g.options.find((o) => o.value === g.value)?.label ?? g.value,
+            onClear: () => g.onChange(null),
+          },
+        ],
+  );
+
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
   }, [unauthorized, router]);
@@ -244,7 +276,7 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
     <PlatformPage login={me.data?.login} active="companies">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
         <div className="flex flex-wrap items-center gap-[12px]">
-          <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
+          <div className="flex min-w-0 flex-auto flex-col gap-[4px]">
             <h1 className="flex items-baseline gap-[8px] text-page-title">
               {t("companiesTitle")}
               {companies.data ? (
@@ -287,58 +319,36 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
         ) : null}
 
         {companies.data && companies.data.companies.length > 0 ? (
-          <div className="flex flex-wrap items-end gap-[12px]" role="search">
-            <div className="w-[320px]">
-              <TextField
+          <div className="flex flex-col gap-[12px]" role="search">
+            <div className="flex flex-wrap items-center gap-[12px]">
+              <FilterSearch
+                className="sm:w-[360px]"
                 label={t("searchLabel")}
-                variant="search"
-                size="sm"
                 placeholder={t("searchPlaceholder")}
                 value={filter.query}
                 onChange={(v) => setFilter((f) => ({ ...f, query: v }))}
               />
-            </div>
-            {canTariffs ? (
-              <Select
-                className="w-[200px]"
-                size="sm"
-                label={t("colTariff")}
-                placeholder={t("filterAll")}
-                options={tariffOptions}
-                value={filter.tariff}
-                onChange={(v) => setFilter((f) => ({ ...f, tariff: v }))}
+              <AddFilterMenu label={t("filterAdd")} groups={filterGroups} />
+              <span className="ml-auto text-caption text-text-secondary tabular-nums">
+                {filterActive(filter)
+                  ? t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })
+                  : null}
+              </span>
+              <ColumnsMenu
+                label={t("colsMenu")}
+                hint={t("colsHint")}
+                resetLabel={t("colsReset")}
+                columns={cols}
+                labels={colLabels}
+                onChange={setCols}
+                onReset={resetCols}
               />
-            ) : null}
-            <Select
-              className="w-[220px]"
-              size="sm"
-              label={t("colIndustry")}
-              placeholder={t("filterAll")}
-              options={industryOptions}
-              value={filter.industry}
-              onChange={(v) => setFilter((f) => ({ ...f, industry: v }))}
-            />
-            {filterActive(filter) ? (
-              <Button variant="tertiary" size="sm" onClick={() => setFilter(EMPTY_COMPANY_FILTER)}>
-                {t("filterReset")}
-              </Button>
-            ) : null}
-            <span className="ml-auto self-center text-caption text-text-secondary tabular-nums">
-              {t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })}
-            </span>
-            <ColumnsMenu
-              label={t("colsMenu")}
-              hint={t("colsHint")}
-              resetLabel={t("colsReset")}
-              columns={cols}
-              labels={colLabels}
-              onChange={setCols}
-              onReset={resetCols}
-            />
+            </div>
+            <AppliedFilters items={appliedFilters} onClearAll={() => setFilter(EMPTY_COMPANY_FILTER)} />
           </div>
         ) : null}
 
-        <div className="overflow-x-auto rounded-card border border-border bg-surface">
+        <div className="relative overflow-x-auto rounded-card border border-border bg-surface">
           {me.isError && !unauthorized ? (
             <ErrorState error={me.error} onRetry={() => void me.refetch()} />
           ) : companies.isError ? (

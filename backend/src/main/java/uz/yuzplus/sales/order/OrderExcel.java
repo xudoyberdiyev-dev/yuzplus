@@ -15,6 +15,7 @@ import uz.yuzplus.sales.order.OrderModels.DeliveryType;
 import uz.yuzplus.sales.order.OrderModels.OrderStatus;
 import uz.yuzplus.sales.order.OrderModels.OrderSummary;
 import uz.yuzplus.sales.order.OrderModels.PaymentType;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 
 /** Buyurtmalar ro'yxati .xlsx (SPEC 120: jadval standarti — eksport, jami qatori). Pul matn sifatida (BigDecimal, float yo'q). */
@@ -67,6 +68,7 @@ final class OrderExcel {
                 row.createCell(i++).setCellValue(o.holder() == null ? "" : o.holder());
                 row.createCell(i++).setCellValue(statusLabel(o.status()));
                 row.createCell(i).setCellValue(o.warehouse());
+                ExcelCells.protect(row);
                 lines += o.lines();
                 total = total.plus(sum);
             }

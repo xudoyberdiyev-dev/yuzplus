@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.shared.excel.ExcelCells;
 
 /**
  * SA2-3: kompaniyalar roʻyxati Excel’ga — roʻyxatdagi filtrlar bilan bir xil (nomi/STIR, holat, tarif, soha, toʻlov holati). Faqat umumiy
@@ -137,6 +138,7 @@ class PlatformCompanyExport {
                 r.createCell(9).setCellValue(c.employees());
                 r.createCell(10).setCellValue(c.lastActivity() == null ? "" : DATE_TIME.format(c.lastActivity()));
                 r.createCell(11).setCellValue(DATE_TIME.format(c.createdAt()));
+                ExcelCells.protect(r);
             }
             int[] widths = {8, 36, 14, 20, 14, 14, 14, 10, 10, 10, 18, 18};
             for (int i = 0; i < widths.length; i++) {

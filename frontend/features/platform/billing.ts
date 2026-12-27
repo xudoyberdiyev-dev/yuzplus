@@ -61,6 +61,41 @@ export function shiftMonth(fromIso: string, delta: number): { from: string; to: 
   return monthRange(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`);
 }
 
+/** Davr aniq bitta toʻliq oy boʻlsa — oʻsha oy; ixtiyoriy davr — null. */
+export function wholeMonth(range: { from: string; to: string }): { year: number; month: number } | null {
+  const m = monthRange(range.from);
+  if (m.from !== range.from || m.to !== range.to) return null;
+  const [year, month] = range.from.split("-").map(Number);
+  return { year, month };
+}
+
+/** Ekran filtrlari (dizayn chiplari): roʻyxat ichida — davr va summalar (KPI) oʻzgarmaydi. */
+export interface BillingFilter {
+  methods: PaymentMethod[];
+  invoiceStatuses: InvoiceStatus[];
+  stages: DebtorStage[];
+  /** Nomi bilan saqlanadi: boshqa oyda bu kompaniya javobda boʻlmasligi mumkin. */
+  company: { id: number; name: string } | null;
+}
+
+export const EMPTY_BILLING_FILTER: BillingFilter = { methods: [], invoiceStatuses: [], stages: [], company: null };
+
+export function filterPayments<T extends Pick<BillingPayment, "method" | "companyId">>(rows: readonly T[], f: BillingFilter): T[] {
+  return rows.filter(
+    (r) => (f.methods.length === 0 || f.methods.includes(r.method)) && (f.company === null || r.companyId === f.company.id),
+  );
+}
+
+export function filterInvoices<T extends Pick<BillingInvoice, "status" | "companyId">>(rows: readonly T[], f: BillingFilter): T[] {
+  return rows.filter(
+    (r) => (f.invoiceStatuses.length === 0 || f.invoiceStatuses.includes(r.status)) && (f.company === null || r.companyId === f.company.id),
+  );
+}
+
+export function filterDebtors<T extends Pick<BillingDebtor, "stage">>(rows: readonly T[], f: BillingFilter): T[] {
+  return rows.filter((r) => f.stages.length === 0 || f.stages.includes(r.stage));
+}
+
 /** Kompaniya nomi: javobdagi `companies` roʻyxatidan; topilmasa — «#id». */
 export function companyNames(overview: Pick<BillingOverview, "companies"> | undefined): (id: number) => string {
   const map = new Map((overview?.companies ?? []).map((c) => [c.id, c.name]));

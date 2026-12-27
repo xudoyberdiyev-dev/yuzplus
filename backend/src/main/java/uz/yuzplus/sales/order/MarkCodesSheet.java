@@ -11,6 +11,7 @@ import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+import uz.yuzplus.shared.excel.ExcelCells;
 
 /**
  * Markirovka kodlari .xlsx — egasi formati (O16, `docs/notes/markirovka-namuna-egasi.xlsx`): ustunlar «Markirovka kodi» | «GTIN»;
@@ -70,6 +71,7 @@ final class MarkCodesSheet {
                     row.createCell(0).setCellValue(e.code());
                     row.createCell(1).setCellValue(gtinColumn(e.gtin()));
                 }
+                ExcelCells.protect(row);
             }
             sheet.setColumnWidth(0, 70 * 256);
             sheet.setColumnWidth(1, 20 * 256);

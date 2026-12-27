@@ -136,4 +136,24 @@ describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
     render(<CompaniesScreen />);
     expect(screen.getByRole("link", { name: "Shifo-Nur Farm" })).toHaveAttribute("title", "Shifo-Nur Farm");
   });
+
+  it("«Filtr qoʻshish» → Tarif: roʻyxat qisqaradi, chip × bilan olinadi", async () => {
+    state.permissions = ["companies.view", "tariffs.view"];
+    render(<CompaniesScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Filtr qoʻshish" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tarif" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Biznes" }));
+    expect(screen.queryByText("Asosiy kompaniya")).not.toBeInTheDocument();
+    expect(screen.getByTestId("applied-filters")).toHaveTextContent("Tarif:Biznes");
+    await userEvent.click(screen.getByRole("button", { name: "Tarif filtrini olib tashlash" }));
+    expect(screen.getByText("Asosiy kompaniya")).toBeInTheDocument();
+  });
+
+  it("tariffs.view yoʻq — «Tarif» filtri taklif qilinmaydi", async () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Filtr qoʻshish" }));
+    expect(screen.getByRole("button", { name: "Soha" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tarif" })).not.toBeInTheDocument();
+  });
 });

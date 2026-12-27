@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
 
@@ -96,6 +97,7 @@ class DebtCollectionReportController {
                 x.createCell(7).setCellValue(ADVICE.get(c.advice()));
                 money(x.createCell(8), c.sources().operatorTotal(), right);
                 money(x.createCell(9), c.sources().driverTotal(), right);
+                ExcelCells.protect(x);
             }
             int[] widths = {34, 18, 18, 18, 12, 10, 10, 44, 20, 20};
             for (int i = 0; i < widths.length; i++) {

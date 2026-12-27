@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
 
@@ -108,6 +109,7 @@ class ProfitLossReportController {
                     money(x.createCell(c++), line.month().apply(m), total ? boldRight : right);
                 }
                 money(x.createCell(c), line.forecast().apply(r.forecast()), total ? boldRight : right);
+                ExcelCells.protect(x);
             }
             // CH2: maʼlumot qatorlari — sof foydaga qoʻshilmaydi
             List<Line> info = List.of(new Line("Maʼlumot: olingan chegirmalar (bonus balansga)", ProfitLossReport.PnlMonth::bonusReceived, f -> null),
@@ -119,6 +121,7 @@ class ProfitLossReportController {
                 for (ProfitLossReport.PnlMonth m : r.months()) {
                     money(x.createCell(c++), line.month().apply(m), right);
                 }
+                ExcelCells.protect(x);
             }
             sheet.createRow(n + 1).createCell(0).setCellValue("Sof foyda oy oxirida: " + Money.ofStored(r.forecast().net().low()).format() + " – "
                     + Money.ofStored(r.forecast().net().high()).format() + " oraligʻida (±" + r.forecast().spreadPct() + " %)");

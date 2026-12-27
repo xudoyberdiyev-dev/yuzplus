@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.pricing.change.PriceChangeModels.PricePage;
 import uz.yuzplus.pricing.change.PriceChangeModels.PriceRow;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.money.Money;
@@ -39,6 +40,8 @@ class PriceExcel {
 
     static final int MAX_EXPORT_ROWS = 50_000;
     static final int MAX_IMPORT_ROWS = 20_000;
+    /** Importda oʻqiladigan ustunlar (qolgani tashlab yuboriladi). */
+    static final int MAX_IMPORT_COLS = 100;
 
     /** «Narx o'rnatish» eksporti: ko'rinib turgan qatorlar — kiritilgan (saqlanmagan) yangi narx bilan (prototip doExport). */
     record SetExportRow(@jakarta.validation.constraints.NotBlank String code, @jakarta.validation.constraints.NotBlank String name,
@@ -93,6 +96,7 @@ class PriceExcel {
                     c.setCellValue(v == null ? "" : Money.ofStored(v).format());
                     c.setCellStyle(money);
                 }
+                ExcelCells.protect(row);
             }
             Row total = sheet.createRow(r);
             Cell t = total.createCell(0);
@@ -139,6 +143,7 @@ class PriceExcel {
                     c.setCellValue(prices[i] == null || prices[i].isBlank() ? "" : Money.ofStored(prices[i]).format());
                     c.setCellStyle(money);
                 }
+                ExcelCells.protect(row);
             }
             sheet.setColumnWidth(0, 12 * 256);
             sheet.setColumnWidth(1, 50 * 256);
@@ -167,7 +172,7 @@ class PriceExcel {
                     cells.add(new String[0]);
                     continue;
                 }
-                String[] v = new String[Math.max(row.getLastCellNum(), 0)];
+                String[] v = new String[Math.clamp(row.getLastCellNum(), 0, MAX_IMPORT_COLS)];
                 for (int c = 0; c < v.length; c++) {
                     Cell cell = row.getCell(c);
                     v[c] = cell == null ? "" : ExcelText.unquote(fmt.formatCellValue(cell).strip()).strip();

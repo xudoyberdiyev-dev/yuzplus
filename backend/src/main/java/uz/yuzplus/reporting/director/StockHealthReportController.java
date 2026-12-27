@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.pdf.PdfFormat;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
 
@@ -97,6 +98,7 @@ class StockHealthReportController {
                 m.setCellValue(Money.ofStored(b.atRisk()).format());
                 m.setCellStyle(right);
                 x.createCell(8).setCellValue(ADVICE.get(b.advice()));
+                ExcelCells.protect(x);
             }
             int[] widths = {40, 16, 12, 10, 10, 12, 16, 18, 26};
             for (int i = 0; i < widths.length; i++) {

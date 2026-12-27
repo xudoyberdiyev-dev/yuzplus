@@ -84,6 +84,14 @@ const AUDIT_ACTION_KEYS = {
   "platform.legalDraftSave": "auditLegalDraftSave",
   "platform.legalDraftDelete": "auditLegalDraftDelete",
   "platform.auditExport": "auditAuditExport",
+  "platform.supportCreate": "auditSupportCreate",
+  "platform.supportCompanyCreate": "auditSupportCompanyCreate",
+  "platform.supportAssign": "auditSupportAssign",
+  "platform.supportStatus": "auditSupportStatus",
+  "platform.supportPriority": "auditSupportPriority",
+  "platform.supportReply": "auditSupportReply",
+  "platform.supportNote": "auditSupportNote",
+  "platform.supportAutoResolve": "auditSupportAutoResolve",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -471,6 +479,11 @@ export interface AuditDiff {
   after: string;
 }
 
+/** Roʻyxatdagi tafsilot matni («rows: 13, …»): `rows` — tanlangan tilda. */
+export function auditDetailsText(details: string, rowsLabel: string): string {
+  return details.replace(/(^|, )rows: (?=\d)/g, (_m, before: string) => `${before}${rowsLabel}: `);
+}
+
 /**
  * Tafsilot kalitlari → yon panel boʻlimlari: «Oldin → Keyin» (`from`/`to` yoki `<x>From`/`<x>To` juftlari), «Sabab» (`reason`),
  * qolganlari — oddiy roʻyxat.
@@ -639,6 +652,11 @@ export function hasPlatformPermission(me: Pick<PlatformMe, "permissions"> | unde
 /** Taklif / tiklash yoʻli → toʻliq havola (joriy sayt manzili bilan). */
 export function absoluteLink(path: string, origin: string): string {
   return origin.replace(/\/$/, "") + path;
+}
+
+/** Ekrandagi nom: toʻliq ism; kiritilmagan boʻlsa — login. */
+export function staffName(me: Pick<PlatformMe, "login" | "fullName">): string {
+  return me.fullName?.trim() || me.login;
 }
 
 /** Ism-familiyadan bosh harflar (avatar uchun): «Madina Ergasheva» → «ME». */

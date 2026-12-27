@@ -107,7 +107,7 @@ export function AuditDetailDrawer({ id, onClose }: { id: number | null; onClose:
                 ? "—"
                 : split.rest.map((f) => (
                     <span key={f.key} className="block">
-                      <span className="text-text-secondary">{f.key}:</span> {f.value}
+                      <span className="text-text-secondary">{f.key === "rows" ? t("auditFieldRows") : f.key}:</span> {f.value}
                     </span>
                   ))}
             </Row>

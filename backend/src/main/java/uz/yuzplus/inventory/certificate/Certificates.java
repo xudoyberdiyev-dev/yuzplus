@@ -49,6 +49,9 @@ class Certificates {
     static final int MAX_BYTES = 10 * 1024 * 1024;
     static final int MAX_BATCHES = 50;
     static final int NEAR_DAYS = 30;
+    /** Bitta partiyada tarixga oʻtgan sertifikatlar soni (har fayl 10 MB gacha — baza cheksiz oʻsmasin). */
+    static final int MAX_HISTORY = 20;
+    private static final LocalDate MAX_DATE = LocalDate.of(2100, 12, 31);
     private static final int NUMBER_MAX = 64;
     private static final int ISSUER_MAX = 200;
     private static final int FILE_NAME_MAX = 200;
@@ -120,8 +123,8 @@ class Certificates {
         LocalDate today = today();
         params.put("today", today);
         params.put("near", today.plusDays(nearDays));
-        return "WITH st AS (SELECT s.batch_id, sum(s.qty) AS qty FROM stock_balance s WHERE " + stockWhere + " GROUP BY s.batch_id"
-                + (inStock ? " HAVING sum(s.qty) > 0" : "") + "), r AS (SELECT b.id AS batch_id, p.id AS product_id, p.code, p.name,"
+        return "WITH st AS (SELECT s.batch_id, sum(s.qty) AS qty FROM stock_balance s WHERE " + stockWhere
+                + (inStock ? " AND s.qty > 0" : "") + " GROUP BY s.batch_id), r AS (SELECT b.id AS batch_id, p.id AS product_id, p.code, p.name,"
                 + " b.number AS batch_number, b.bonus, b.expiry_date, b.source_type, st.qty, coalesce(rc.id, ob.id) AS doc_id,"
                 + " coalesce(rc.number, ob.number) AS doc_number, coalesce(rc.receipt_date, ob.cutoff_date) AS doc_date, cp.name AS supplier,"
                 + STATUS + " AS status," + INFO
@@ -175,7 +178,9 @@ class Certificates {
     }
 
     /** Qidiruv: dori (nomi, kodi — lotin/kirill) yoki {@code numbers} (partiya, sertifikat raqami). */
-    private static void search(String q, String numbers, StringBuilder w, Map<String, Object> params) {
+    private static void search(String query, String numbers, StringBuilder w, Map<String, Object> params) {
+        // Boshqaruv belgilari (masalan, NUL) bazaga bormasin
+        String q = query == null ? "" : query.replaceAll("\\p{C}", " ").strip();
         String nq = SearchText.normalize(q);
         if (nq.isEmpty()) {
             return;
@@ -311,6 +316,9 @@ class Certificates {
         if (u.validUntil().isBefore(u.issuedOn())) {
             throw YuzplusException.badRequest("certificate.validBeforeIssued");
         }
+        if (u.validUntil().isAfter(MAX_DATE)) {
+            throw YuzplusException.badRequest("certificate.validTooFar");
+        }
         List<Long> chosen = u.batchIds() == null ? List.of() : u.batchIds().stream().filter(java.util.Objects::nonNull).distinct().toList();
         if (u.productId() == null || chosen.isEmpty()) {
             throw YuzplusException.badRequest("certificate.batchesRequired");
@@ -326,7 +334,13 @@ class Certificates {
         List<Long> targets = targets(actor, u.productId(), chosen);
         // Partiya qatorlari id tartibida qulflanadi: parallel almashtirish navbat bilan yoziladi. NO KEY UPDATE — savdo va kirim
         // (partiyaga FK yozuvlari) kutib qolmaydi.
-        jdbc.sql("SELECT id FROM batch WHERE id IN (:ids) ORDER BY id FOR NO KEY UPDATE").param("ids", targets).query(Long.class).list();
+        // Asl partiyasi keyin kirgan bonus ham olinadi: oʻz sertifikati endi asl partiyaniki ostida qoladi — u ham tarixga oʻtadi.
+        List<Long> locked = jdbc.sql("SELECT b.id FROM batch b WHERE b.id IN (:ids) OR (b.bonus AND b.product_id = :p"
+                        + " AND EXISTS (SELECT 1 FROM batch o WHERE o.id IN (:ids) AND" + ORIGINAL + ")) ORDER BY b.id FOR NO KEY UPDATE OF b")
+                .param("ids", targets)
+                .param("p", u.productId())
+                .query(Long.class)
+                .list();
         record Link(long id, long batchId, long certificateId, String number, boolean same) {}
         List<Link> old = jdbc.sql("""
                 SELECT bc.id, bc.batch_id, c.id AS cert_id, c.number,
@@ -334,11 +348,22 @@ class Certificates {
                 FROM batch_certificate bc JOIN product_certificate c ON c.id = bc.certificate_id
                 WHERE bc.batch_id IN (:ids) AND bc.replaced_at IS NULL ORDER BY bc.batch_id""")
                 .param("n", number).param("i", issuer).param("f", u.issuedOn()).param("t", u.validUntil()).param("sha", sha)
-                .param("ids", targets)
+                .param("ids", locked)
                 .query((rs, n) -> new Link(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getBoolean(5)))
                 .list();
-        if (old.size() == targets.size() && old.stream().allMatch(Link::same)) {
+        List<Link> current = old.stream().filter(l -> targets.contains(l.batchId())).toList();
+        if (current.size() == targets.size() && current.stream().allMatch(Link::same)) {
             throw YuzplusException.conflict("certificate.alreadyAttached", number);
+        }
+        boolean full = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM batch_certificate WHERE batch_id IN (:ids) AND replaced_at IS NOT NULL
+                               GROUP BY batch_id HAVING count(*) >= :max)""")
+                .param("ids", targets)
+                .param("max", MAX_HISTORY)
+                .query(Boolean.class)
+                .single();
+        if (full) {
+            throw YuzplusException.conflict("certificate.historyLimit", MAX_HISTORY);
         }
         long id = jdbc.sql("""
                 INSERT INTO product_certificate (number, issuer, issued_on, valid_until, file_name, content_type, size_bytes, sha256, data, created_by)

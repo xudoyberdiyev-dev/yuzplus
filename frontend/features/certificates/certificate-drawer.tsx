@@ -13,7 +13,8 @@ import { formatDateTime } from "@/lib/format";
 import { dayText, fileHref, sizeText, type CertInfo, type CertRow } from "./model";
 import { CertBadge } from "./status-badge";
 
-const linkCls = "inline-flex items-center gap-1 text-link hover:underline";
+/** Telefonda bosish maydoni 44 px. */
+const linkCls = "inline-flex min-h-[44px] items-center gap-1 text-link hover:underline sm:min-h-0";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (

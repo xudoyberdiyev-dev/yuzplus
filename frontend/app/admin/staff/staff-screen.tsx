@@ -162,7 +162,7 @@ export function StaffScreen() {
             {tab === "roles" ? (
               <RolesMatrix />
             ) : (
-              <div className="overflow-x-auto rounded-card border border-border bg-surface">
+              <div className="relative overflow-x-auto rounded-card border border-border bg-surface">
                 {me.isError && !unauthorized ? (
                   <ErrorState error={me.error} onRetry={() => void me.refetch()} />
                 ) : staff.isError ? (

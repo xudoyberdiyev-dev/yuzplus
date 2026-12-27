@@ -16,6 +16,7 @@ import uz.yuzplus.sales.order.OrderModels.InvoiceDoc;
 import uz.yuzplus.sales.order.OrderModels.InvoiceLine;
 import uz.yuzplus.sales.order.OrderModels.InvoiceParty;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
@@ -88,6 +89,7 @@ class OrderInvoiceExcel {
             for (int i = 0; i < TITLES.size(); i++) {
                 sh.setColumnWidth(i, i == 1 ? 40 * 256 : 16 * 256);
             }
+            ExcelCells.protect(wb);
             wb.write(out);
         }
         return d.invoiceNumber();

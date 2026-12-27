@@ -37,9 +37,9 @@ Tartib: yoʻq → muddati oʻtgan → yaqin → bor; ichida yangi kirim birinchi
 - `GET /api/certificates/{id}/file?download=false` (`stock.view`) → fayl; `download=true` — «attachment».
 
 ## Xato kalitlari (400, boshqasi koʻrsatilgan)
-`certificate.batchesRequired`, `certificate.tooManyBatches`, `certificate.batchProductMismatch`, `certificate.numberRequired`, `certificate.numberTooLong`, `certificate.issuerRequired`, `certificate.issuerTooLong`, `certificate.issuedRequired`, `certificate.validRequired`, `certificate.issuedInFuture`, `certificate.validBeforeIssued`, `certificate.fileRequired`, `certificate.fileTooLarge` (10 MB), `certificate.fileType` (PDF/JPG/PNG, mazmun boʻyicha), `certificate.alreadyAttached` (409 — xuddi shu sertifikat allaqachon biriktirilgan, masalan ikki marta bosilganda), `error.notFound` (404).
+`certificate.batchesRequired`, `certificate.tooManyBatches`, `certificate.batchProductMismatch`, `certificate.numberRequired`, `certificate.numberTooLong`, `certificate.issuerRequired`, `certificate.issuerTooLong`, `certificate.issuedRequired`, `certificate.validRequired`, `certificate.issuedInFuture`, `certificate.validBeforeIssued`, `certificate.validTooFar` (2100-yildan keyin), `certificate.historyLimit` (409 — partiyada 20 ta almashtirish), `certificate.fileRequired`, `certificate.fileTooLarge` (10 MB), `certificate.fileType` (PDF/JPG/PNG, mazmun boʻyicha), `certificate.alreadyAttached` (409 — xuddi shu sertifikat allaqachon biriktirilgan, masalan ikki marta bosilganda), `error.notFound` (404).
 
 ## Qoidalar
-- Bonus («-B») partiya asl seriya sertifikatini oladi (avval shu kirim qatoridagi asl partiya, boʻlmasa shu dorining bir xil raqamli partiyasi); bonus tanlab yuklansa ham sertifikat asl partiyaga yoziladi. Asl partiyasi yoʻq bonus — oʻziniki.
+- Bonus («-B») partiya asl seriya sertifikatini oladi (avval shu kirim qatoridagi asl partiya, boʻlmasa shu dorining bir xil raqamli partiyasi); bonus tanlab yuklansa ham sertifikat asl partiyaga yoziladi. Asl partiyasi yoʻq bonus — oʻziniki; asl partiya keyin kirib, unga sertifikat yuklansa — bonusning oʻz sertifikati tarixga oʻtadi.
 - Har partiyada bitta amaldagi sertifikat (bazada UNIQUE), eskilari tarixda; sertifikat va fayl oʻzgartirilmaydi/oʻchirilmaydi; audit `certificate.upload`.
 - Sertifikat yoʻqligi yoki muddati oʻtgani savdoni toʻxtatmaydi; qoldiq va pulga tegmaydi.
