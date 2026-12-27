@@ -11,6 +11,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.identity.security.YuzplusPrincipal;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -39,8 +42,9 @@ import uz.yuzplus.shared.tenant.Tenants;
 /**
  * Q12-5 (egasi 12.12.2026): Telegram kunlik hisobot. Qabul qiluvchilar — Sozlamalar → Telegram (Telegram bogʻlagan faol
  * xodimlar orasidan, {@code settings.edit}); yuborish vaqti — {@code telegramReportTime} (standart 18:30, Toshkent). Kuniga bir marta
- * ({@code telegram_report_sent}); vaqt oʻtib server qayta ishga tushsa — oʻsha kuni kechroq boʻlsa ham yuboriladi. Matn — kompaniya
- * boʻyicha jami (sotuv, mijoz toʻlovlari, kassa chiqimlari, tasdiq kutayotganlar); mijoz nomlari yoʻq.
+ * ({@code telegram_report_sent}); vaqt oʻtib server qayta ishga tushsa — oʻsha kuni kechroq boʻlsa ham yuboriladi. Matn — qabul qiluvchi
+ * doirasida (kompaniya darajasidagi rahbar — jami, filial xodimi — oʻz filiali): sotuv, mijoz toʻlovlari, kassa chiqimlari, tasdiq
+ * kutayotganlar; mijoz nomlari yoʻq.
  */
 @RestController
 @RequestMapping("/api/settings/telegram-report")
@@ -153,27 +157,62 @@ class TelegramDailyReport {
 
     /** @return yuborilgan xodimlar soni; vaqti kelmagan / allaqachon yuborilgan / bot yoki qabul qiluvchi yoʻq — 0 */
     int sendIfDue() {
-        LocalDateTime now = LocalDateTime.now(clock.withZone(TASHKENT));
+        return sendIfDue(LocalDateTime.now(clock.withZone(TASHKENT)));
+    }
+
+    /**
+     * Filial doirasi (egasi qarori 27.12.2026, TK-10 5-band): Direktor, Bosh administrator va «barcha filiallar» belgili xodim —
+     * kompaniya jami; filialga bogʻlangan xodim — faqat oʻz filiali; filiali biriktirilmagan yoki nofaol — yuborilmaydi.
+     *
+     * @param now Toshkent vaqti
+     */
+    int sendIfDue(LocalDateTime now) {
         int at = settings.intValue(SettingKey.telegramReportTime);
         if (now.getHour() * 60 + now.getMinute() < at || !telegram.botEnabled()) {
             return 0;
         }
-        List<Long> to = jdbc.sql("""
-                SELECT x.employee_id FROM telegram_report_recipient x JOIN employee e ON e.id = x.employee_id
+        record Recipient(long employeeId, Long branchId) {}
+        List<Recipient> to = jdbc.sql("""
+                SELECT x.employee_id, e.branch_id, r.code, (e.all_branches OR r.scope = 'all') AS grant_all,
+                       coalesce(b.active, false) AS branch_active
+                FROM telegram_report_recipient x JOIN employee e ON e.id = x.employee_id JOIN role r ON r.id = e.role_id
+                LEFT JOIN branch b ON b.id = e.branch_id
                 WHERE e.status = 'ACTIVE' AND"""
-                + " " + CAN_VIEW_REPORTS + " ORDER BY x.employee_id").query(Long.class).list();
+                + " " + CAN_VIEW_REPORTS + " ORDER BY x.employee_id")
+                .query((rs, i) -> {
+                    boolean all = YuzplusPrincipal.allBranches(rs.getString("code"), rs.getBoolean("grant_all"));
+                    Long branch = (Long) rs.getObject("branch_id");
+                    return all || (branch != null && rs.getBoolean("branch_active"))
+                            ? new Recipient(rs.getLong("employee_id"), all ? null : branch)
+                            : null;
+                })
+                .list()
+                .stream()
+                .filter(java.util.Objects::nonNull)
+                .toList();
         if (to.isEmpty()) {
             return 0;
         }
         LocalDate day = now.toLocalDate();
+        if (jdbc.sql("SELECT count(*) > 0 FROM telegram_report_sent WHERE report_date = :d").param("d", day).query(Boolean.class).single()) {
+            return 0;
+        }
+        // matnlar kun band qilinishidan OLDIN: hisobda xato boʻlsa kun «yuborilgan» boʻlib qolmasin
+        Map<Long, String> branches = activeBranches();
+        Map<Long, String> texts = new HashMap<>();
+        Map<Long, String> byRecipient = new LinkedHashMap<>();
+        for (Recipient r : to) {
+            byRecipient.put(r.employeeId(), r.branchId() == null
+                    ? texts.computeIfAbsent(0L, k -> text(day, null, branches))
+                    : texts.computeIfAbsent(r.branchId(), k -> text(day, k, branches)));
+        }
         int claimed = jdbc.sql("INSERT INTO telegram_report_sent (report_date) VALUES (:d) ON CONFLICT DO NOTHING").param("d", day).update();
         if (claimed == 0) {
             return 0;
         }
-        String text = text(day);
         int sent = 0;
-        for (Long e : to) {
-            if (telegram.personal(e, text, "/reports/director", null)) {
+        for (Map.Entry<Long, String> e : byRecipient.entrySet()) {
+            if (telegram.personal(e.getKey(), e.getValue(), "/reports/director", null)) {
                 sent++;
             }
         }
@@ -181,26 +220,59 @@ class TelegramDailyReport {
         return sent;
     }
 
-    /** Hisobot matni (oddiy matn, uz-Latn — boshqa Telegram xabarlari kabi). */
+    private Map<Long, String> activeBranches() {
+        Map<Long, String> m = new LinkedHashMap<>();
+        jdbc.sql("SELECT id, name FROM branch WHERE active ORDER BY name").query((rs, i) -> m.put(rs.getLong(1), rs.getString(2))).list();
+        return m;
+    }
+
+    /** Kompaniya boʻyicha jami matni. */
     String text(LocalDate day) {
+        return text(day, null, activeBranches());
+    }
+
+    /**
+     * Hisobot matni (oddiy matn, uz-Latn — boshqa Telegram xabarlari kabi).
+     *
+     * @param branchId {@code null} — kompaniya boʻyicha (barcha filiallar), aks holda faqat shu filial
+     */
+    String text(LocalDate day, Long branchId, Map<Long, String> branches) {
         record Sales(long count, BigDecimal total) {}
-        Sales s = jdbc.sql("SELECT count(*) AS n, coalesce(sum(total), 0) AS t FROM sale WHERE status = 'POSTED' AND sale_date = :d")
-                .param("d", day).query((rs, i) -> new Sales(rs.getLong("n"), rs.getBigDecimal("t"))).single();
-        BigDecimal paid = jdbc.sql("SELECT coalesce(sum(amount), 0) FROM customer_payment WHERE status = 'POSTED' AND payment_date = :d")
-                .param("d", day).query(BigDecimal.class).single();
-        BigDecimal out = jdbc.sql("SELECT coalesce(sum(amount), 0) FROM cash_op WHERE status = 'POSTED' AND direction = 'OUT' AND op_date = :d")
-                .param("d", day).query(BigDecimal.class).single();
-        long orders = jdbc.sql("SELECT count(*) FROM sales_order WHERE status = 'PENDING_APPROVAL'").query(Long.class).single();
-        long cash = jdbc.sql("SELECT count(*) FROM cash_op WHERE status = 'PENDING'").query(Long.class).single();
-        long closes = jdbc.sql("SELECT count(*) FROM cash_day_close WHERE status = 'PENDING'").query(Long.class).single();
-        return String.join("\n",
-                "📊 100+ · kunlik hisobot · " + day.format(DATE),
-                "",
+        Sales s = jdbc.sql("""
+                        SELECT count(*) AS n, coalesce(sum(total), 0) AS t FROM sale
+                        WHERE status = 'POSTED' AND sale_date = :d AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                .param("d", day).param("b", branchId).query((rs, i) -> new Sales(rs.getLong("n"), rs.getBigDecimal("t"))).single();
+        BigDecimal paid = jdbc.sql("""
+                        SELECT coalesce(sum(amount), 0) FROM customer_payment
+                        WHERE status = 'POSTED' AND payment_date = :d AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                .param("d", day).param("b", branchId).query(BigDecimal.class).single();
+        BigDecimal out = jdbc.sql("""
+                        SELECT coalesce(sum(amount), 0) FROM cash_op
+                        WHERE status = 'POSTED' AND direction = 'OUT' AND op_date = :d AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                .param("d", day).param("b", branchId).query(BigDecimal.class).single();
+        long orders = jdbc.sql("""
+                        SELECT count(*) FROM sales_order WHERE status = 'PENDING_APPROVAL' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                .param("b", branchId).query(Long.class).single();
+        long cash = jdbc.sql("SELECT count(*) FROM cash_op WHERE status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)")
+                .param("b", branchId).query(Long.class).single();
+        long closes = jdbc.sql("""
+                        SELECT count(*) FROM cash_day_close c JOIN money_account a ON a.id = c.account_id
+                        WHERE c.status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)""")
+                .param("b", branchId).query(Long.class).single();
+        String scope = branchId != null ? "Filial: " + branches.getOrDefault(branchId, "—")
+                : branches.size() > 1 ? "Barcha filiallar" : null;
+        List<String> lines = new java.util.ArrayList<>();
+        lines.add("📊 100+ · kunlik hisobot · " + day.format(DATE));
+        if (scope != null) {
+            lines.add(scope);
+        }
+        lines.addAll(List.of("",
                 "Sotuv: " + s.count() + " ta · " + money(s.total()) + " soʻm",
                 "Mijoz toʻlovlari: " + money(paid) + " soʻm",
                 "Kassa chiqimlari: " + money(out) + " soʻm",
                 "",
-                "Tasdiq kutmoqda: buyurtmalar — " + orders + ", kassa chiqimlari — " + cash + ", kun yopish — " + closes);
+                "Tasdiq kutmoqda: buyurtmalar — " + orders + ", kassa chiqimlari — " + cash + ", kun yopish — " + closes));
+        return String.join("\n", lines);
     }
 
     private static String money(BigDecimal v) {

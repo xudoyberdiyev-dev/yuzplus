@@ -84,6 +84,9 @@ class TelegramMorningSummaryIT {
     @Autowired
     TelegramMorningSummary morning;
 
+    @Autowired
+    TelegramDailyReport evening;
+
     @MockitoBean
     TelegramBot bot;
 
@@ -395,6 +398,60 @@ class TelegramMorningSummaryIT {
         } finally {
             jdbc.sql("UPDATE branch SET active = true WHERE id = :b").param("b", a.branchId()).update();
         }
+    }
+
+    /** TK-10 (egasi 27.12.2026, 5-band): kechki hisobotda filial xodimi faqat oʻz filiali raqamlarini, Direktor — kompaniya jamini oladi. */
+    @Test
+    void eveningReportBranchScope() throws Exception {
+        // rejali tick() test paytida kechki hisobotni yubormasin — vaqt avval 23:59
+        int before = jdbc.sql("SELECT value FROM app_setting WHERE key = 'telegramReportTime'").query(Integer.class).single();
+        setting("telegramReportTime", 1439);
+        Place a = place();
+        Place b = place();
+        long c = customer();
+        Emp director = employee("DIRECTOR", null, true);
+        Emp manager = employee("BRANCH_MANAGER", a.branchId(), true);
+        recipient(director.id());
+        recipient(manager.id());
+        LocalDate day = LocalDate.of(2047, 1 + ThreadLocalRandom.current().nextInt(12), 1 + ThreadLocalRandom.current().nextInt(27));
+        sale(a, c, director.id(), day, "111000.00", "POSTED");
+        sale(b, c, director.id(), day, "222000.00", "POSTED");
+        try {
+            jdbc.sql("DELETE FROM telegram_report_sent WHERE report_date = :d").param("d", java.sql.Date.valueOf(day)).update();
+            assertThat(evening.sendIfDue(day.atTime(23, 58))).isZero();
+            assertThat(evening.sendIfDue(day.atTime(23, 59))).isEqualTo(2);
+            assertThat(evening.sendIfDue(day.atTime(23, 59))).isZero();
+
+            List<String> mgr = eveningTexts(manager.id());
+            assertThat(mgr).hasSize(1);
+            assertThat(mgr.getFirst()).contains("Filial: " + a.name()).contains("Sotuv: 1 ta · " + money("111000.00") + " soʻm")
+                    .doesNotContain(b.name()).doesNotContain(money("222000.00")).doesNotContain(money("333000.00"));
+            List<String> dir = eveningTexts(director.id());
+            assertThat(dir).hasSize(1);
+            assertThat(dir.getFirst()).contains("Barcha filiallar").contains("Sotuv: 2 ta · " + money("333000.00") + " soʻm")
+                    .doesNotContain("Filial: ");
+        } finally {
+            setting("telegramReportTime", before);
+            jdbc.sql("DELETE FROM telegram_report_sent WHERE report_date = :d").param("d", java.sql.Date.valueOf(day)).update();
+        }
+    }
+
+    private static String money(String v) {
+        return uz.yuzplus.shared.money.MoneyFormat.format(new Money(new java.math.BigDecimal(v)));
+    }
+
+    /** Shu chat’ga yuborilgan kechki (kunlik) hisobotlar. */
+    private List<String> eveningTexts(long employeeId) {
+        ArgumentCaptor<Long> chat = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(bot, atLeast(0)).send(chat.capture(), text.capture(), any());
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < chat.getAllValues().size(); i++) {
+            if (chat.getAllValues().get(i).equals(chats.get(employeeId)) && text.getAllValues().get(i).contains("kunlik hisobot")) {
+                out.add(text.getAllValues().get(i));
+            }
+        }
+        return out;
     }
 
     @Test
