@@ -40,6 +40,8 @@ class Debts {
 
     record DebtRow(long counterpartyId, String name, String tin, @Schema(nullable = true) String phone, Buckets buckets, int maxOverdueDays,
             @Schema(nullable = true, description = "Kredit limiti (faqat bitta filial tanlanganda; mijoz)") String creditLimit,
+            @Schema(nullable = true, description = "Qolgan limit = limit − qarz (avans ayirilgan) − joʻnatilmagan ochiq buyurtmalar — buyurtma "
+                    + "kredit nazorati bilan bir xil; manfiy — limitdan oshgan. Limit yoʻq — null") String limitLeft,
             @Schema(nullable = true) LocalDate lastPayment, @Schema(nullable = true, description = "Hudud (mijoz kartochkasidan)") String region,
             @Schema(nullable = true, description = "Masʼul operator (filial shartidan; filial tanlanmasa — barcha filiallardagilar)")
             String operator,
@@ -240,6 +242,7 @@ class Debts {
                     return 0;
                 })
                 .list();
+        Map<Long, Money> openOrders = side == Side.CUSTOMER && branchId != null ? openOrders(branchId, byParty.keySet()) : Map.of();
         Aging.Result total = Aging.Result.EMPTY;
         List<DebtRow> rows = new ArrayList<>();
         // Filtr tanlovi — filtrdan oldingi barcha qarzdorlar masʼullari (hisobot doirasidagi mijozlar)
@@ -255,7 +258,9 @@ class Debts {
             }
             total = total.plus(r);
             rows.add(new DebtRow(e.getKey(), c.name(), c.tin(), c.phone(), Buckets.of(r), r.maxOverdueDays(),
-                    c.limit() == null ? null : new Money(c.limit()).toString(), c.lastPayment(), c.region(), c.operator(), c.days(), c.zone(),
+                    c.limit() == null ? null : new Money(c.limit()).toString(),
+                    c.limit() == null ? null : limitLeft(new Money(c.limit()), r, openOrders.getOrDefault(e.getKey(), Money.ZERO)).toString(),
+                    c.lastPayment(), c.region(), c.operator(), c.days(), c.zone(),
                     c.managerId(), c.manager()));
         }
         List<DebtManagerOption> managerOptions = wm
@@ -267,6 +272,29 @@ class Debts {
                 .thenComparing((DebtRow r) -> Money.ofStored(r.buckets().debt()), Comparator.reverseOrder()));
         List<GroupDebtRow> group = filtered ? List.of() : groupRows(side, branchId);
         return new DebtReport(branchId, today, Buckets.of(total), rows, groupSum(group), group, managerOptions, mgId, mgNone);
+    }
+
+    /** Ochiq (hali sotuvga aylanmagan) buyurtma statuslari — sales {@code Orders.OPEN_STATUSES} bilan bir xil ({@code OpenOrderStatusesTest}). */
+    static final String OPEN_STATUSES = "'PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING'";
+
+    /** Qolgan limit — buyurtma kredit nazorati (sales {@code Orders}) qoidasi: limit − sof qarz (qarz − avans) − ochiq buyurtmalar. */
+    static Money limitLeft(Money limit, Aging.Result r, Money openOrders) {
+        return limit.minus(r.debt().minus(r.advance())).minus(openOrders);
+    }
+
+    /** Filialdagi mijozlarning hali sotuvga (qarzga) aylanmagan ochiq buyurtmalari summasi (mijoz boʻyicha). */
+    private Map<Long, Money> openOrders(long branchId, java.util.Collection<Long> customers) {
+        Map<Long, Money> m = new java.util.HashMap<>();
+        jdbc.sql("""
+                SELECT o.customer_id, coalesce(sum(o.total), 0) AS s FROM sales_order o
+                WHERE o.branch_id = :b AND o.customer_id IN (:ids) AND o.status IN (""" + OPEN_STATUSES + """
+                ) AND NOT EXISTS (SELECT 1 FROM sale x WHERE x.order_id = o.id AND x.status = 'POSTED')
+                GROUP BY o.customer_id""")
+                .param("b", branchId)
+                .param("ids", customers)
+                .query((rs, n) -> m.put(rs.getLong("customer_id"), new Money(rs.getBigDecimal("s"))))
+                .list();
+        return m;
     }
 
     /**

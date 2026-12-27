@@ -122,16 +122,20 @@ class TelegramMorningSummary {
         // Matnlar kun band qilinishidan OLDIN tayyorlanadi: hisobda xato boʻlsa kun «yuborilgan» boʻlib qolmasin (keyingi urinishda qayta)
         Map<Long, String> branches = activeBranches();
         record Scope(Long branchId, boolean debt, boolean money) {}
-        Map<Scope, String> texts = new HashMap<>();
+        record Prepared(String text, boolean money) {}
+        Map<Scope, Prepared> texts = new HashMap<>();
         Map<Long, String> byRecipient = new LinkedHashMap<>();
         Map<Long, Boolean> moneyButton = new HashMap<>();
         for (Recipient r : to) {
             Scope sc = new Scope(r.branchId(), r.debt(), r.money());
-            String text = texts.computeIfAbsent(sc, k -> MorningSummaryText.render(withMoney(
-                    digest(day, k.branchId(), branches, k.debt() ? new Actor(r.employeeId(), r.branchId(), r.all()) : null),
-                    k.money() ? moneySection(k.branchId()) : null)));
-            byRecipient.put(r.employeeId(), text);
-            moneyButton.put(r.employeeId(), r.money() && text.contains(MorningSummaryText.MONEY_MARK));
+            Prepared p = texts.computeIfAbsent(sc, k -> {
+                MoneyAlerts.NewSummary money = k.money() ? moneySection(k.branchId()) : null;
+                MorningSummaryText.Digest d = digest(day, k.branchId(), branches,
+                        k.debt() ? new Actor(r.employeeId(), r.branchId(), r.all()) : null);
+                return new Prepared(MorningSummaryText.render(withMoney(d, money)), money != null);
+            });
+            byRecipient.put(r.employeeId(), p.text());
+            moneyButton.put(r.employeeId(), p.money());
         }
         int claimed = jdbc.sql("INSERT INTO telegram_morning_sent (report_date) VALUES (:d) ON CONFLICT DO NOTHING")
                 .param("d", Date.valueOf(day)).update();
@@ -155,14 +159,21 @@ class TelegramMorningSummary {
 
     /**
      * AI2-3: «Pul nazorati» boʻlimi (faqat {@code alerts.money} li qabul qiluvchiga; doira — xulosaning oʻzi bilan bir xil). Kalit oʻchiq
-     * — {@code null} (boʻlim chiqmaydi).
+     * — {@code null} (boʻlim chiqmaydi). Boʻlimni tayyorlashda xato boʻlsa — ham {@code null} (logga yoziladi), xulosaning qolgani
+     * yuboriladi.
      */
     MoneyAlerts.NewSummary moneySection(Long branchId) {
-        return moneyAlerts.newSummary(branchId, MorningSummaryText.TOP_ALERTS).orElse(null);
+        try {
+            return moneyAlerts.newSummary(branchId, MorningSummaryText.TOP_ALERTS).orElse(null);
+        } catch (RuntimeException e) {
+            // boʻlimdagi xato butun xulosani toʻxtatmasin: boʻlimsiz qolgani yuboriladi
+            log.warn("Ertalabki xulosa: «Pul nazorati» boʻlimi tayyorlanmadi (filial {}): {}", branchId, e.toString());
+            return null;
+        }
     }
 
     private static MorningSummaryText.Digest withMoney(MorningSummaryText.Digest d, MoneyAlerts.NewSummary money) {
-        return new MorningSummaryText.Digest(d.day(), d.scope(), d.salesCount(), d.salesTotal(), d.paid(), d.overdue(), d.overdueCustomers(),
+        return new MorningSummaryText.Digest(d.day(), d.scope(), d.companyWide(), d.salesCount(), d.salesTotal(), d.paid(), d.overdue(), d.overdueCustomers(),
                 d.outOfStock(), d.pendingOrders(), d.pendingCash(), d.pendingCloses(), money);
     }
 
@@ -241,6 +252,6 @@ class TelegramMorningSummary {
                 WHERE c.status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)""")
                 .param("b", branchId).query(Long.class).single();
         String scope = branchId != null ? "Filial: " + branches.getOrDefault(branchId, "—") : many ? "Barcha filiallar" : null;
-        return new MorningSummaryText.Digest(day, scope, s.count(), s.total(), paid, overdue, debtors, out, orders, cash, closes);
+        return new MorningSummaryText.Digest(day, scope, branchId == null && many, s.count(), s.total(), paid, overdue, debtors, out, orders, cash, closes, null);
     }
 }

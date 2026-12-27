@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerVerdict, type CustomerCredit } from "./customer-state";
+import { customerVerdict, limitFact, type CustomerCredit } from "./customer-state";
 
 const base: CustomerCredit = {
   priceType: undefined,
@@ -35,5 +35,19 @@ describe("customerVerdict", () => {
   });
   it("boʻsh buyurtma limitni tekshirmaydi", () => {
     expect(customerVerdict({ ...base, limitLeft: "-10.00" }, "0").kind).toBe("ok");
+  });
+});
+
+describe("limitFact", () => {
+  it("limitdan oshgani manfiy qavs emas, musbat summa bilan «over» boʻladi", () => {
+    expect(limitFact({ creditLimit: "100000.00", limitLeft: "-20000.00" })).toEqual({ kind: "over", limit: "100000.00", over: "20000.00" });
+    expect(limitFact({ creditLimit: "100000.00", limitLeft: "-0.5" })).toEqual({ kind: "over", limit: "100000.00", over: "0.50" });
+  });
+  it("boʻsh qism, qolgan limit yoʻq va limit oʻrnatilmagan", () => {
+    expect(limitFact({ creditLimit: "100000.00", limitLeft: "30000.00" })).toEqual({ kind: "free", limit: "100000.00", left: "30000.00" });
+    expect(limitFact({ creditLimit: "100000.00", limitLeft: "0.00" })).toEqual({ kind: "free", limit: "100000.00", left: "0.00" });
+    expect(limitFact({ creditLimit: "100000.00", limitLeft: undefined })).toEqual({ kind: "plain", limit: "100000.00" });
+    expect(limitFact({ creditLimit: undefined, limitLeft: undefined })).toEqual({ kind: "none" });
+    expect(limitFact(undefined)).toEqual({ kind: "none" });
   });
 });

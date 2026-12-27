@@ -49,14 +49,17 @@ public class PlatformDirectory {
                 .single());
     }
 
-    /** Mobil token xeshi → kompaniya. */
+    /**
+     * Mobil token xeshi → kompaniya. Yoʻnaltirish yoʻq — 1-kompaniya (eski tokenlar); yoʻnaltirish bor, lekin kompaniya
+     * toʻxtatilgan — {@link Tenant#NONE} (boshqa kompaniyaga tushib ketmaydi, soʻrov rad etiladi).
+     */
     public Tenant forDeviceToken(String tokenHash) {
         return roles.platform(() -> jdbc.sql("""
-                        SELECT c.id, c.schema_name FROM platform.device_route r
-                        JOIN platform.company c ON c.id = r.company_id AND c.status <> 'SUSPENDED'
+                        SELECT c.id, c.schema_name, c.status FROM platform.device_route r
+                        JOIN platform.company c ON c.id = r.company_id
                         WHERE r.token_hash = :h""")
                 .param("h", tokenHash)
-                .query((rs, n) -> new Tenant(rs.getLong(1), rs.getString(2)))
+                .query((rs, n) -> "SUSPENDED".equals(rs.getString(3)) ? Tenant.NONE : new Tenant(rs.getLong(1), rs.getString(2)))
                 .optional()
                 .orElse(Tenant.DEFAULT));
     }

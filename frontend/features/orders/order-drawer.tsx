@@ -84,7 +84,7 @@ import { CLIENT_DOCS_PERMISSIONS, ClientDocsModal } from "./client-docs";
 import { FORM_TYPES, InvoiceFormsModal, type FormType } from "./invoice-forms";
 import { formatPct, parsePct, pctText } from "./discount";
 import { OrderCardAside, OrderCardBody, OrderStepper } from "./order-card";
-import { CustomerStateRow, RecentOrders, useCustomerCredit, type PreviousOrder } from "./customer-state";
+import { CustomerStateRow, RecentOrders, limitFact, useCustomerCredit, type LimitFact, type PreviousOrder } from "./customer-state";
 import { clearOpenDraft, draftFormFor, readDraftBackup, readOpenDraft, writeDraftBackup, writeOpenDraft } from "./open-draft";
 import { OrderStatusBadge, day } from "./orders-page";
 import { QueuePanel } from "./queue";
@@ -185,6 +185,14 @@ function Editor({
   frame?: Frame;
 }) {
   const t = useTranslations("orders");
+  const limitText = (f: LimitFact): string =>
+    f.kind === "none"
+      ? t("credit.notSet")
+      : f.kind === "plain"
+        ? formatMoney(f.limit)
+        : f.kind === "over"
+          ? t("catalog.fLimitOver", { limit: formatMoney(f.limit), over: formatMoney(f.over) })
+          : t("catalog.fLimitFree", { limit: formatMoney(f.limit), left: formatMoney(f.left) });
   const me = useMe();
   const { of: scaleOf, unit: unitOf } = useQtyScale();
   const v2 = useFeature("new_features");
@@ -1140,9 +1148,7 @@ function Editor({
           { label: t("catalog.fDebt"), value: credit.data ? formatMoney(credit.data.debt) : "—" },
           {
             label: t("catalog.fLimit"),
-            value: credit.data?.creditLimit
-              ? `${formatMoney(credit.data.creditLimit)}${credit.data.limitLeft ? ` (${formatMoney(credit.data.limitLeft)})` : ""}`
-              : t("credit.notSet"),
+            value: limitText(limitFact(credit.data)),
           },
           { label: t("catalog.fWarehouse"), value: activeWarehouses.find((w) => String(w.id) === warehouseId)?.name ?? "—" },
           { label: t("catalog.fPay"), value: paymentType ? t(`paymentType.${paymentType as (typeof PAYMENT_VALUES)[number]}`) : "—" },

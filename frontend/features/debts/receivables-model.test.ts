@@ -80,8 +80,11 @@ describe("qarz kartochkasi", () => {
       d61to90: "0.00",
       d90plus: "0.00",
     });
-    expect(limitLeft({ buckets: b("80.00"), creditLimit: "100.00" })).toEqual({ over: false, value: "20.00" });
-    expect(limitLeft({ buckets: b("120.50"), creditLimit: "100.00" })).toEqual({ over: true, value: "20.50" });
-    expect(limitLeft({ buckets: b("1.00"), creditLimit: null })).toEqual({ over: false, value: "0.00" });
+    // serverdagi qiymat (ochiq buyurtmalar bilan) ishlatiladi — qarzdan qayta hisoblanmaydi
+    expect(limitLeft({ buckets: b("80.00"), creditLimit: "100.00", limitLeft: "20.00" })).toEqual({ over: false, value: "20.00" });
+    expect(limitLeft({ buckets: b("80.00"), creditLimit: "100.00", limitLeft: "-30.00" })).toEqual({ over: true, value: "30.00" });
+    expect(limitLeft({ buckets: b("120.50"), creditLimit: "100.00", limitLeft: "-20.50" })).toEqual({ over: true, value: "20.50" });
+    expect(limitLeft({ buckets: b("1.00"), creditLimit: null, limitLeft: null })).toEqual({ over: false, value: "0.00" });
+    expect(limitLeft({ buckets: b("1.00"), creditLimit: "100.00" })).toEqual({ over: false, value: "0.00" });
   });
 });

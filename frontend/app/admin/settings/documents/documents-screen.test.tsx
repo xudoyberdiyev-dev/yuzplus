@@ -112,9 +112,27 @@ describe("SA6-6b: hujjat versiyalari — qoralama, PDF, qabul qilmaganlar", () =
     renderScreen();
     const bars = screen.getAllByRole("progressbar", { name: "Qabul qilganlar" });
     expect(bars).toHaveLength(1);
-    expect(bars[0]).toHaveAttribute("aria-valuenow", "1");
-    expect(bars[0]).toHaveAttribute("aria-valuemax", "2");
+    expect(bars[0]).toHaveAttribute("aria-valuenow", "50");
+    expect(bars[0]).toHaveAttribute("aria-valuemax", "100");
+    expect(bars[0]).toHaveAttribute("aria-valuetext", "1 / 2 · 50%");
     expect(bars[0].firstElementChild).toHaveStyle({ width: "50%" });
+  });
+
+  it("kompaniya yoʻq (0) — progress chizigʻi yaroqli: 0 / 100, son minglar ajratgichi bilan", () => {
+    overview.companies = 0;
+    overview.kinds[0].versions = [{ ...version, accepted: 0 }];
+    renderScreen();
+    const bar = screen.getByRole("progressbar", { name: "Qabul qilganlar" });
+    expect(bar).toHaveAttribute("aria-valuemin", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "100");
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+  });
+
+  it("katta son — minglar ajratgichi (formatQuantity)", () => {
+    overview.companies = 1240;
+    overview.kinds[0].versions = [{ ...version, accepted: 1200 }];
+    renderScreen();
+    expect(screen.getByText("1 200 / 1 240")).toBeInTheDocument();
   });
 
   it("qoida izohi — oddiy ikkilamchi matn (dizayn), ogohlantirish qutisi emas", () => {
