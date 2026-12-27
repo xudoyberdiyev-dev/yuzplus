@@ -192,15 +192,7 @@ class DayCloses {
         json.append(']');
         String coinsRaw = CashOps.blank(r.coins());
         if (coinsRaw != null) {
-            Money coins;
-            try {
-                coins = Money.of(coinsRaw);
-            } catch (RuntimeException e) {
-                throw YuzplusException.badRequest("cashClose.coinsInvalid");
-            }
-            if (coins.isNegative()) {
-                throw YuzplusException.badRequest("cashClose.coinsInvalid");
-            }
+            Money coins = CashOps.parseNonNegative(coinsRaw, "cashClose.coinsInvalid");
             counted = counted.plus(coins);
         }
         Money expected = sumThrough(acc.id(), d);

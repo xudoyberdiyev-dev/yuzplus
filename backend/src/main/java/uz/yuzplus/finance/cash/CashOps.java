@@ -82,6 +82,15 @@ class CashOps {
         return m;
     }
 
+    /** Nol yoki musbat kiritma summa (sanoq, qoldiq): umumiy qoida {@link Money#parseInput} — nuqta/vergul, boʻsh joy, U+00A0. */
+    static Money parseNonNegative(String raw, String code) {
+        Money m = Money.parseInput(raw).orElseThrow(() -> YuzplusException.badRequest(code));
+        if (m.isNegative()) {
+            throw YuzplusException.badRequest(code);
+        }
+        return m;
+    }
+
     static String blank(String s) {
         return s == null || s.isBlank() ? null : s.strip();
     }

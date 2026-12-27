@@ -426,6 +426,25 @@ class CashIT {
         assertThatThrownBy(() -> jdbc.sql("UPDATE cash_day_close SET status = 'PENDING' WHERE id = :i").param("i", withDiff).update()).isNotNull();
     }
 
+    /** Sanalgan summa (mayda pul / «jami» rejimi) — umumiy kiritma qoidasi: vergul, boʻsh joy, U+00A0; manfiy va 3 kasr xona — 400. */
+    @Test
+    void dayCloseCoinsAcceptCommaAndSpaces() throws Exception {
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        long k = account(cashier, b, 0);
+        LocalDate yesterday = today().minusDays(1);
+        send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "1250000.50", yesterday)).andExpect(status().isCreated());
+        String close = "{\"accountId\":" + k + ",\"closeDate\":\"" + yesterday + "\",\"denominations\":[],\"coins\":\"%s\"}";
+        for (String wrong : List.of("-1", "1,005", "10000000000000000", "12,5,0", "abc")) {
+            send(post("/api/cash-close"), cashier, close.formatted(wrong)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("cashClose.coinsInvalid"));
+        }
+        send(post("/api/cash-close"), cashier, close.formatted("1\u00A0250 000,50"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.counted").value("1250000.50"))
+                .andExpect(jsonPath("$.diff").value("0.00"));
+    }
+
     /** Q12-3: ikki tasdiqlovchi bir vaqtda — faqat bittasi oʻtadi, tuzatuvchi KO bitta; Direktor oʻzi yopsa — darhol tasdiqlanadi. */
     @Test
     void dayCloseParallelApprovalsPostOnce() throws Exception {
