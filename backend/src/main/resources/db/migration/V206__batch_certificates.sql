@@ -1,9 +1,9 @@
 -- SERT (egasi 27.12.2026 10:38 tasdiqladi): dori partiyalarining sertifikatlari. Bitta sertifikat — koʻp partiya; partiyada bitta
 -- amaldagi sertifikat, yangisi qoʻyilsa eskisi tarixda qoladi. Sertifikat va fayl oʻzgartirilmaydi va oʻchirilmaydi.
 -- Savdo, pul va qoldiqqa taʼsiri yoʻq (faqat belgi). Orqaga mos: mavjud jadvallar oʻzgarmaydi.
+-- Dori — partiya orqali (product_id yoʻq): mahsulot kartalari birlashtirilganda (V143) hech narsa koʻchirilmaydi.
 CREATE TABLE product_certificate (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    product_id    BIGINT        NOT NULL REFERENCES product (id),
     number        VARCHAR(64)   NOT NULL CHECK (btrim(number) <> ''),
     issuer        VARCHAR(200)  NOT NULL CHECK (btrim(issuer) <> ''),
     issued_on     DATE          NOT NULL,
@@ -18,7 +18,6 @@ CREATE TABLE product_certificate (
     CHECK (valid_until >= issued_on),
     CHECK (octet_length(data) = size_bytes)
 );
-CREATE INDEX product_certificate_product_idx ON product_certificate (product_id, id DESC);
 
 CREATE TRIGGER product_certificate_append_only BEFORE UPDATE OR DELETE ON product_certificate
     FOR EACH ROW EXECUTE FUNCTION yuzplus_forbid_modification();

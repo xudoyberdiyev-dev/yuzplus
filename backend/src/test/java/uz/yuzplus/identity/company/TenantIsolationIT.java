@@ -149,6 +149,15 @@ class TenantIsolationIT {
             assertThat(byId.getResponse().getStatus()).isLessThan(500);
             assertThat(byId.getResponse().getContentAsString()).doesNotContain(marker);
 
+            // SERT: A sertifikat fayli — B dan id bilan ham ochilmaydi
+            long aCertificate = jdbc.sql("""
+                    INSERT INTO product_certificate (number, issuer, issued_on, valid_until, file_name, content_type, size_bytes, sha256, data, created_by)
+                    VALUES (:n, 'X', DATE '2026-01-01', DATE '2030-01-01', 'a.pdf', 'application/pdf', 4, repeat('0', 64), '%PDF'::bytea, :e)
+                    RETURNING id""").param("n", marker).param("e", aEmployee).query(Long.class).single();
+            TenantContext.runAs(tb, () -> jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update());
+            mvc.perform(get("/api/certificates").cookie(s)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+            mvc.perform(get("/api/certificates/" + aCertificate + "/file").cookie(s)).andExpect(status().isNotFound());
+
             // A Direktori — B maʼlumotini koʻrmaydi
             Cookie a = login(marker.toLowerCase(), PASSWORD);
             mvc.perform(get("/api/auth/me").cookie(a)).andExpect(jsonPath("$.company.id").value(1));

@@ -64,7 +64,7 @@ class Certificates {
 
     /** Partiya {@code b} ning amaldagi sertifikati ({@code cur}): bonus boʻlsa — avval asl partiyaniki, boʻlmasa oʻziniki. */
     private static final String CURRENT = """
-             LEFT JOIN LATERAL (
+            LEFT JOIN LATERAL (
                 SELECT bc.certificate_id FROM batch_certificate bc JOIN batch o ON o.id = bc.batch_id
                 WHERE bc.replaced_at IS NULL AND o.product_id = b.product_id AND (o.id = b.id OR""" + ORIGINAL + ")"
             + " ORDER BY (o.id = b.id), coalesce(" + SAME_LINE + ", false) DESC, bc.id DESC LIMIT 1) cur ON true"
@@ -126,7 +126,7 @@ class Certificates {
                 + " FROM st JOIN batch b ON b.id = st.batch_id JOIN product p ON p.id = b.product_id"
                 + " LEFT JOIN receipt_line rl ON b.source_type = 'KR' AND rl.id = b.source_id LEFT JOIN receipt rc ON rc.id = rl.receipt_id"
                 + " LEFT JOIN opening_balance ob ON b.source_type = 'BQ' AND ob.id = b.source_id"
-                + " LEFT JOIN counterparty cp ON cp.id = rc.supplier_id" + CURRENT + " WHERE true" + where + ") ";
+                + " LEFT JOIN counterparty cp ON cp.id = rc.supplier_id " + CURRENT + " WHERE true" + where + ") ";
     }
 
     @Transactional(readOnly = true)
@@ -339,10 +339,9 @@ class Certificates {
             throw YuzplusException.conflict("certificate.alreadyAttached", number);
         }
         long id = jdbc.sql("""
-                INSERT INTO product_certificate (product_id, number, issuer, issued_on, valid_until, file_name, content_type, size_bytes, sha256,
-                                                 data, created_by)
-                VALUES (:p, :n, :i, :f, :t, :fn, :ct, :sz, :sha, :d, :by) RETURNING id""")
-                .param("p", u.productId()).param("n", number).param("i", issuer).param("f", u.issuedOn()).param("t", u.validUntil())
+                INSERT INTO product_certificate (number, issuer, issued_on, valid_until, file_name, content_type, size_bytes, sha256, data, created_by)
+                VALUES (:n, :i, :f, :t, :fn, :ct, :sz, :sha, :d, :by) RETURNING id""")
+                .param("n", number).param("i", issuer).param("f", u.issuedOn()).param("t", u.validUntil())
                 .param("fn", fileName).param("ct", type).param("sz", data.length).param("sha", sha).param("d", data)
                 .param("by", actor.employeeId())
                 .query(Long.class)
