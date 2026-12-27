@@ -377,6 +377,9 @@ class PlatformController {
         return new CompanyList(rows, roles.secondLayer());
     }
 
+    /** «status» saralash tartibi — hayot yoʻli boʻyicha (Faol → Sinov → Toʻxtatilgan), alifbo emas; nomaʼlumi — oxirida. */
+    static final Map<String, Integer> STATUS_ORDER = Map.of("ACTIVE", 0, "TRIAL", 1, "SUSPENDED", 2);
+
     /**
      * SA-KARKAS: roʻyxatni saralash ustunlari — faqat shu roʻyxat (whitelist); qiymati yoʻqlar doim oxirida, teng boʻlsa — id boʻyicha.
      * «tariff» — tarif darajasi ({@code platform.tariff.sort_order}: Start → Biznes → Korporativ), alifbo emas — {@link #companyOrder}.
@@ -390,9 +393,6 @@ class PlatformController {
             "users", c -> c.employees(),
             "lastActivity", c -> c.lastActivity(),
             "createdAt", c -> c.createdAt());
-
-    /** «status» saralash tartibi — hayot yoʻli boʻyicha (Faol → Sinov → Toʻxtatilgan), alifbo emas; nomaʼlumi — oxirida. */
-    static final Map<String, Integer> STATUS_ORDER = Map.of("ACTIVE", 0, "TRIAL", 1, "SUSPENDED", 2);
 
     private record TariffKey(int rank, String code) implements Comparable<TariffKey> {
         @Override
