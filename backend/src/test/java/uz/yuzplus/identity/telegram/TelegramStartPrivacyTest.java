@@ -16,14 +16,25 @@ import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.identity.company.MaintenanceGate;
 import uz.yuzplus.shared.text.Texts;
 
-/** /start faqat shaxsiy chatda: guruh/kanaldan — javobsiz; shaxsiy, lekin yuboruvchi chatga mos emas — ham javobsiz. */
+/** /start faqat shaxsiy chatda: guruh/kanaldan — javobsiz, kod bekor qilinadi; shaxsiy, lekin yuboruvchi chatga mos emas — ham javobsiz. */
 class TelegramStartPrivacyTest {
 
     private final TelegramBot bot = mock(TelegramBot.class);
     private final MaintenanceGate maintenance = mock(MaintenanceGate.class);
     private final Texts texts = mock(Texts.class);
-    private final TelegramApprovals approvals = new TelegramApprovals(null, bot, null, null, List.of(), null, null, "", "", null, null, null,
-            maintenance, texts);
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc = mock(org.springframework.jdbc.core.simple.JdbcClient.class,
+            org.mockito.Mockito.RETURNS_DEEP_STUBS);
+    private final org.springframework.transaction.support.TransactionTemplate tx = mock(
+            org.springframework.transaction.support.TransactionTemplate.class);
+    private final TelegramApprovals approvals = new TelegramApprovals(jdbc, bot, null, null, List.of(), null, null, "", "", tx, null,
+            mock(uz.yuzplus.shared.tenant.PlatformDirectory.class), maintenance, texts);
+
+    {
+        org.mockito.Mockito.doAnswer(inv -> {
+            inv.<java.util.function.Consumer<org.springframework.transaction.TransactionStatus>>getArgument(0).accept(null);
+            return null;
+        }).when(tx).executeWithoutResult(any());
+    }
     private final JsonMapper json = JsonMapper.builder().build();
 
     private void start(String chatType, long chat, long from) {
@@ -32,12 +43,14 @@ class TelegramStartPrivacyTest {
     }
 
     @Test
-    void groupStartIsIgnoredSilently() {
+    void groupStartRevokesCodeSilently() {
         when(maintenance.active()).thenReturn(Optional.empty());
         start("group", -100L, 7L);
         start("supergroup", -1001L, 7L);
         start("channel", -1002L, 7L);
         verify(bot, never()).send(anyLong(), any(), any());
+        // Kod ochiq chatda koʻrindi — bekor qilinadi
+        verify(jdbc, org.mockito.Mockito.times(3)).sql("DELETE FROM telegram_link_code WHERE code = :c");
     }
 
     @Test
