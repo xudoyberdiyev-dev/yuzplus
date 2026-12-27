@@ -122,6 +122,7 @@
   "auditColActor": "Ким",
   "auditColAction": "Амал",
   "auditColDetails": "Тафсилот",
+  "auditColObject": "Обект",
   "auditColIp": "ИП манзил",
   "auditLogin": "Платформага кирди",
   "auditLoginCodeWrong": "Нотўғри код билан киришга уриниш",

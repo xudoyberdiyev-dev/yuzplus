@@ -136,8 +136,8 @@ export function AuditScreen() {
         <div className="flex flex-wrap items-start justify-between gap-[16px]">
           <div className="flex min-w-0 flex-col gap-[4px]">
             <h1 className="text-page-title">{t("auditTitle")}</h1>
-            <p className="flex items-center gap-[6px] text-body text-text-secondary">
-              <Lock size={16} strokeWidth={1.5} aria-hidden />
+            <p className="flex w-fit items-center gap-[6px] rounded-control bg-info-bg px-[10px] py-[4px] text-table text-text-primary">
+              <Lock size={16} strokeWidth={1.5} aria-hidden className="text-info" />
               {t("auditSub")}
             </p>
           </div>

@@ -122,6 +122,7 @@
   "auditColActor": "Кто",
   "auditColAction": "Действие",
   "auditColDetails": "Подробности",
+  "auditColObject": "Объект",
   "auditColIp": "IP-адрес",
   "auditLogin": "Вход на платформу",
   "auditLoginCodeWrong": "Попытка входа с неверным кодом",

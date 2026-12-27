@@ -122,6 +122,7 @@
   "auditColActor": "Kim",
   "auditColAction": "Amal",
   "auditColDetails": "Tafsilot",
+  "auditColObject": "Obyekt",
   "auditColIp": "IP manzil",
   "auditLogin": "Platformaga kirdi",
   "auditLoginCodeWrong": "Notoʻgʻri kod bilan kirishga urinish",

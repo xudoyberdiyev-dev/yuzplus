@@ -55,7 +55,7 @@ export function AuditTable({
           <th className="px-[16px] py-[10px] font-medium">{t("auditColTime")}</th>
           <th className="px-[16px] py-[10px] font-medium">{t("auditColActor")}</th>
           <th className="px-[16px] py-[10px] font-medium">{t("auditColAction")}</th>
-          {showCompany ? <th className="px-[16px] py-[10px] font-medium">{t("colCompany")}</th> : null}
+          {showCompany ? <th className="px-[16px] py-[10px] font-medium">{t("auditColObject")}</th> : null}
           <th className="px-[16px] py-[10px] font-medium">{t("auditColDetails")}</th>
           {showResult ? <th className="px-[16px] py-[10px] font-medium">{t("auditColResult")}</th> : null}
           <th className="px-[16px] py-[10px] font-medium">{t("auditColIp")}</th>
@@ -108,7 +108,7 @@ export function AuditTable({
                 <td className="px-[16px] py-[10px]">
                   {r.companyId ? (
                     <Link
-                      className="text-link hover:underline"
+                      className="font-medium text-link hover:underline"
                       href={`/admin/companies/${r.companyId}`}
                       onClick={(e) => e.stopPropagation()}
                     >
