@@ -32,9 +32,20 @@ Manba: `PLAN.md` → SA5; dizayn `design/superadmin/Qo'llab-quvvatlash.dc.html` 
   - Seans: alohida sessiya (shu brauzerdagi oldingi sessiya — platforma ham — yopiladi; tavsiya: havolani yashirin oynada ochish). Principal — ruxsat
     bergan xodimning koʻrish doirasi, ism — platforma xodimi; `SessionFreshnessFilter` qayta oʻqimaydi.
   - `SupportSessionFilter` (har soʻrov): ruxsat muddati / bekor qilingani / xodim faol va `impersonate.view` / sessiya kompaniyasi = seans kompaniyasi —
-    aks holda seans yopiladi (EXPIRED/REVOKED/STAFF/COMPANY) va 401 `supportAccess.ended`. GET/HEAD/OPTIONS dan boshqasi — 403 `supportAccess.readOnly`
+    «Yangi imkoniyatlar» kaliti hali yoqilgan / ruxsat bergan xodim hali faol va Direktor yoki Bosh administrator —
+    aks holda seans yopiladi (EXPIRED/REVOKED/STAFF/COMPANY/FEATURE_OFF/GRANTER) va 401 `supportAccess.ended`. Token almashtirishda ham shu
+    tekshiruvlar (kalit oʻchiq / ruxsat beruvchi oʻzgargan — 401). Real vaqt oqimi `GET /api/notifications/stream` seansda 403 (ruxsat beruvchining
+    shaxsiy bildirishnomalari, 30 daqiqalik ulanish); frontend seansda SSE ga ulanmaydi (`setLiveDisabled`). GET/HEAD/OPTIONS dan boshqasi — 403 `supportAccess.readOnly`
     (istisno: `POST /api/auth/logout` — LogoutHandler, sabab LOGOUT). Audit: start/end/denied va har API guruhi birinchi marta (`supportAccess.view`) —
     kompaniya `audit_log` va `platform_audit`; soʻrovlar/rad etilganlar soni seans qatorida, Direktor tarixni koʻradi.
+  - **Koʻrish doirasi:** ruxsat bergan xodimning ruxsatlari va filiallari (tannarx ham — Direktor koʻradigan hamma narsa) seans boshida qotiriladi
+    (rol keyin oʻzgarsa qayta oʻqilmaydi), lekin har soʻrovda ruxsat beruvchining holati va roli tekshiriladi — bloklansa yoki Direktor/Bosh
+    administrator boʻlmay qolsa seans GRANTER bilan yopiladi.
+  - **Kalit oʻchirilsa:** ochiq seanslar keyingi soʻrovda FEATURE_OFF bilan yopiladi, berilgan tokenlar almashtirilmaydi; Direktor kalitdan qatʼi
+    nazar tarixni koʻradi va ruxsatni bekor qiladi (yangi ruxsat — faqat kalit yoqilganda).
+  - **Audit:** seans ichida yozilgan har `audit_log` yozuviga (markaziy `AuditLog`) `new_value.supportSession` = seans id qoʻshiladi.
+  - **Tarix:** faolsizlik (30 daq, Spring sessiyasi oʻzi tugaydi) yoki ruxsat muddati tufayli yopilgan, lekin qatori ochiq qolgan seans tarixda
+    `ended_at ?? least(ruxsat muddati, oxirgi soʻrov + 30 daq)` bilan, sabab IDLE/EXPIRED koʻrsatiladi (qator oʻzgarmaydi).
   - Qolgan: «Tahrirlash» rejimi (Egasi ruxsati bilan), «platforma seansi tugasa nomidan kirish ham tugaydi» (alohida brauzerda bogʻlash yoʻq — hozir
     xodim bloklansa / ruxsati olinsa tugaydi), murojaat sahifasidan «Ruxsat soʻrash» tugmasi, GET bilan oʻzgartiradigan endpointlar auditi.
 - Keyin: shablon javoblar menyusi, fayl biriktirish, email/Telegram orqali kelgan murojaatlar va «Kompaniyaga biriktirish», murojaat yaratish oynasi (UI — API tayyor).
