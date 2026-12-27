@@ -450,13 +450,27 @@ class OpeningBalances {
      * </ul>
      */
     List<String> validate(long warehouseId, List<OpeningLineRequest> requested) {
+        return validate(warehouseId, requested, Map.of());
+    }
+
+    /**
+     * {@code pending} — hali bazada yoʻq (shu koʻchirishda yaratiladigan, vaqtinchalik manfiy id) mahsulotlar: qolgan qoidalar ular uchun
+     * ham xuddi qoʻllashdagidek ishlaydi (takror, bir partiya — bitta yaroqlilik, nazoratdagi — faqat Seyf).
+     */
+    List<String> validate(long warehouseId, List<OpeningLineRequest> requested, Map<Long, ProductRef> pending) {
         List<OpeningLineRequest> lines = withExpiry(requested);
         List<String> errors = new ArrayList<>();
         if (lines.size() > OpeningModels.MAX_LINES) {
             errors.add("qatorlar soni " + OpeningModels.MAX_LINES + " dan oshmasin");
             return errors;
         }
-        Map<Long, ProductRef> products = products(lines.stream().map(OpeningLineRequest::productId).filter(Objects::nonNull).distinct().toList());
+        Map<Long, ProductRef> products = products(lines.stream().map(OpeningLineRequest::productId).filter(Objects::nonNull)
+                .filter(id -> id > 0).distinct().toList());
+        pending.forEach((id, ref) -> {
+            if (id < 0) {
+                products.put(id, ref);
+            }
+        });
         Map<Long, ZoneRef> zones = new HashMap<>();
         zones(warehouseId).forEach(z -> zones.put(z.id(), z));
         Set<String> seen = new HashSet<>();

@@ -316,8 +316,28 @@ public class Products {
     /** {@code presetCode} — import uchun (masalan, SmartUp kodi saqlansin); band bo'lsa xato. */
     @Transactional
     ProductDetail create(ProductRequest r, String presetCode) {
-        Normalized n = validate(r, null);
-        checkDuplicateName(r.name(), r.manufacturerId(), null);
+        return create(r, presetCode, false);
+    }
+
+    /**
+     * Ommaviy import (katalog importi, KOʻCH): chaqiruvchi tranzaksiyada {@link #lockNamesForImport} olingan va fayl qatorlari bazaga qarshi
+     * oldindan (shu qulf ostida) tekshirilgan — har qatorga alohida nom qulfi va dublikat / shtrix-kod / maʼlumotnoma soʻrovlari
+     * qilinmaydi (20 000 qator = 20 000 advisory qulf → «out of shared memory»). Zaxira — bazadagi UNIQUE indekslar.
+     */
+    @Transactional
+    ProductDetail createImported(ProductRequest r, String presetCode) {
+        return create(r, presetCode, true);
+    }
+
+    private ProductDetail create(ProductRequest r, String presetCode, boolean imported) {
+        if (!imported) {
+            // Qulf tartibi: nomlar maydoni (umumiy) — har qanday qator qulfidan OLDIN (import bilan deadlock boʻlmasin)
+            lockNameSpaceShared();
+        }
+        Normalized n = validate(r, null, imported);
+        if (!imported) {
+            checkDuplicateName(r.name(), r.manufacturerId(), null);
+        }
         // DP1.2: yangi mahsulotda kamida bitta shtrix-kod; istisno — products.noBarcode + sabab (audit)
         String noBarcodeReason = null;
         if (n.barcodes().isEmpty()) {
@@ -360,8 +380,11 @@ public class Products {
 
     @Transactional
     ProductDetail update(long id, ProductRequest r) {
+        // Qulf tartibi: avval nomlar maydoni (umumiy), keyin mahsulot qatori (FOR UPDATE). Teskarisi importning eksklyuziv qulfi
+        // + FOR KEY SHARE (yangi qatorlar P ga havola qiladi) bilan aylana hosil qiladi.
+        lockNameSpaceShared();
         ProductDetail before = lock(id);
-        Normalized n = validate(r, before);
+        Normalized n = validate(r, before, false);
         checkDuplicateName(r.name(), r.manufacturerId(), id);
         if (before.hasMovements()
                 && (before.unit().id() != r.unitId()
@@ -493,11 +516,14 @@ public class Products {
 
     private record Normalized(Map<String, Object> params, Set<String> barcodes) {}
 
-    private Normalized validate(ProductRequest r, ProductDetail current) {
-        checkRef("manufacturer", r.manufacturerId(), current == null || current.manufacturer() == null ? null : current.manufacturer().id());
-        checkRef("category", r.categoryId(), current == null || current.category() == null ? null : current.category().id());
-        checkRef("country", r.countryId(), current == null || current.country() == null ? null : current.country().id());
-        checkRef("unit", r.unitId(), current == null ? null : current.unit().id());
+    /** {@code imported} — ommaviy import: maʼlumotnomalar import boshida faol roʻyxatdan olingan, shtrix-kodlar — oldindan tekshirilgan. */
+    private Normalized validate(ProductRequest r, ProductDetail current, boolean imported) {
+        if (!imported) {
+            checkRef("manufacturer", r.manufacturerId(), current == null || current.manufacturer() == null ? null : current.manufacturer().id());
+            checkRef("category", r.categoryId(), current == null || current.category() == null ? null : current.category().id());
+            checkRef("country", r.countryId(), current == null || current.country() == null ? null : current.country().id());
+            checkRef("unit", r.unitId(), current == null ? null : current.unit().id());
+        }
         if (r.supplyEmployeeId() != null) {
             boolean ok = jdbc.sql("SELECT EXISTS (SELECT 1 FROM employee WHERE id = :id AND status = 'ACTIVE')")
                     .param("id", r.supplyEmployeeId())
@@ -526,7 +552,7 @@ public class Products {
                 }
             }
         }
-        for (String b : barcodes) {
+        for (String b : imported ? Set.<String>of() : barcodes) {
             Optional<String> owner = jdbc.sql("""
                     SELECT p.code || ' ' || p.name FROM product_barcode b JOIN product p ON p.id = b.product_id
                     WHERE b.barcode = :b AND b.product_id <> :id""")
@@ -748,6 +774,49 @@ public class Products {
     }
 
     /**
+     * Mahsulot nomlari maydonining umumiy qulfi: yakka yaratish / tahrir — umumiy ({@code _shared}, bir-biriga xalal bermaydi), ommaviy
+     * import — eksklyuziv ({@link #lockNamesForImport}). Import qulfni olgach: undan oldin boshlangan yakka yaratishlar tugagan (natijasi
+     * importning tekshiruvida koʻrinadi), keyingilari import tugashini kutadi (importda yaratilganlarni koʻradi).
+     */
+    private static final String NAME_SPACE_KEY = "hashtext('product-name-space')::bigint # yuzplus_lock_salt()";
+
+    /** Ommaviy import: bitta eksklyuziv qulf (har qatorga emas) — fayl tekshiruvidan oldin, qoʻllash tranzaksiyasida. */
+    void lockNamesForImport() {
+        jdbc.sql("SELECT pg_advisory_xact_lock(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
+    }
+
+    /** Yakka yaratish / tahrirda nomlar maydonini kutish chegarasi: import ketayotganda soʻrov cheksiz osilib qolmasin. */
+    static final long NAME_SPACE_WAIT_MS = 5_000;
+
+    /**
+     * Yakka yaratish / tahrir: nomlar maydonining umumiy qulfi — chegaralangan kutish bilan ({@code pg_try_advisory_xact_lock_shared}
+     * qayta urinish; {@code lock_timeout} ishlatilmaydi — tranzaksiya buzilmaydi va sozlama qolgan soʻrovlarga oʻtmaydi). Ommaviy import
+     * eksklyuziv qulfni 5 s dan koʻp ushlab tursa — 409 {@code product.importInProgress}. Shu tranzaksiyada
+     * qulf allaqachon olingan boʻlsa (eksklyuziv yoki umumiy) — darhol oʻtadi.
+     */
+    void lockNameSpaceShared() {
+        long deadline = System.nanoTime() + NAME_SPACE_WAIT_MS * 1_000_000L;
+        long pause = 25;
+        while (true) {
+            Boolean got = jdbc.sql("SELECT pg_try_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query(Boolean.class).single();
+            if (Boolean.TRUE.equals(got)) {
+                return;
+            }
+            long left = (deadline - System.nanoTime()) / 1_000_000L;
+            if (left <= 0) {
+                throw YuzplusException.conflict("product.importInProgress");
+            }
+            try {
+                Thread.sleep(Math.min(pause, left));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw YuzplusException.conflict("product.importInProgress");
+            }
+            pause = Math.min(pause * 2, 250);
+        }
+    }
+
+    /**
      * DP1.1 QATTIQ TAQIQ: ishlab chiqaruvchi + normallashtirilgan nom ({@code product_norm_name}) bir xil boʻlsa — rad
      * (mavjud kartaga havola bilan). Parallel yaratishda — tranzaksiya qulfi (+ bazada UNIQUE indeks).
      */
@@ -756,6 +825,7 @@ public class Products {
             return;
         }
         String norm = jdbc.sql("SELECT product_norm_name(:n)").param("n", name.strip()).query(String.class).single();
+        jdbc.sql("SELECT pg_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n)::bigint # yuzplus_lock_salt())")
                 .param("m", manufacturerId == null ? 0L : manufacturerId).param("n", norm).query((rs, i) -> 1).list();
         jdbc.sql("""
@@ -815,7 +885,7 @@ public class Products {
         }
         return jdbc.sql("""
                 SELECT id, name FROM product
-                WHERE id <> :ex AND similarity(norm_name, product_norm_name(:n)) >= 0.6
+                WHERE id <> :ex AND norm_name % product_norm_name(:n) AND similarity(norm_name, product_norm_name(:n)) >= 0.6
                 ORDER BY similarity(norm_name, product_norm_name(:n)) DESC, active DESC, id LIMIT 5""")
                 .param("n", name.strip())
                 .param("ex", excludeId == null ? 0L : excludeId)

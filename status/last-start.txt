@@ -1,1 +1,1 @@
-▶️ 100+: 14:06 sessiya boshlandi (14:00–19:00 oyna) — reja: avval tayyor 5 branch’ni yangi tekshiruvchilar bilan yopish (28.12 mashqi, koʻchirish ustasi xatolari, fayl himoyasi, super admin qolgani, sertifikat mayda tuzatishlari), soʻng A/B/C/D oqimlar navbat boʻyicha
+▶️ 100+: 19:02 sessiya boshlandi — reja: SA5-2 xavfsizlik tuzatishi → develop; koʻchirish va eski import kichiklari; 12-ssenariy; xavfsizlik sohasi «integratsiya kalitlari va webhook»

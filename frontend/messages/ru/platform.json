@@ -236,6 +236,7 @@
   "actBlock": "Заблокировать",
   "actUnblock": "Разблокировать",
   "actTotpReset": "Сбросить 2FA",
+  "resetLockedNote": "Сброс только через техподдержку",
   "actPasswordReset": "Ссылка для сброса пароля",
   "actSessions": "Сеансы и действия",
   "actResend": "Отправить повторно",

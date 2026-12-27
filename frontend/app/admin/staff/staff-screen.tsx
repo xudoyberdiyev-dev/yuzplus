@@ -210,15 +210,21 @@ export function StaffScreen() {
                           </td>
                           <ContactCells email={s.email} phone={s.phone} />
                           <td className="px-[12px] py-[10px]">
-                            {s.totpEnabled ? (
-                              <Badge tone="success" icon={ShieldCheck}>
-                                {t("totpOn")}
-                              </Badge>
-                            ) : (
-                              <Badge tone="warning" icon={ShieldOff}>
-                                {t("totpOff")}
-                              </Badge>
-                            )}
+                            <div className="flex flex-col items-start gap-[2px]">
+                              {s.totpEnabled ? (
+                                <Badge tone="success" icon={ShieldCheck}>
+                                  {t("totpOn")}
+                                </Badge>
+                              ) : (
+                                <Badge tone="warning" icon={ShieldOff}>
+                                  {t("totpOff")}
+                                </Badge>
+                              )}
+                              {/* Tiklash amallari menyuda yoʻq — sababi qatorda (belgi serverdan) */}
+                              {!s.me && s.status === "ACTIVE" && s.resetLocked ? (
+                                <span className="text-caption text-text-secondary">{t("resetLockedNote")}</span>
+                              ) : null}
+                            </div>
                           </td>
                           <td className="px-[12px] py-[10px] whitespace-nowrap tabular-nums">
                             {s.lastLoginAt ? formatDateTime(new Date(s.lastLoginAt)) : t("never")}

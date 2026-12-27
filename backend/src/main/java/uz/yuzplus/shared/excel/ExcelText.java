@@ -1,5 +1,13 @@
 package uz.yuzplus.shared.excel;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.format.DateTimeFormatter;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
+
 /**
  * Excel eksporti uchun foydalanuvchi kiritgan matn (nom, xona, izoh): «formula injection» himoyasi (CSV/Excel injection, OWASP).
  *
@@ -15,7 +23,75 @@ package uz.yuzplus.shared.excel;
  */
 public final class ExcelText {
 
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     private ExcelText() {}
+
+    /**
+     * Import katagi matni (barcha katalog importlari uchun bitta qoida): son — toʻliq raqamlari bilan («4.78E+12» emas), foiz
+     * formatli — foizi («12%» → 12, 0.12 emas), «00001045» formatli — boshidagi nollari bilan, sana — «30.09.2028», mantiqiy —
+     * «TRUE» / «FALSE». Formula katagi — faylda saqlangan oxirgi natijasi turiga qarab (son, matn, mantiqiy); formula matni («=A1»)
+     * hech qachon qaytmaydi, natijasi saqlanmagan yoki xato boʻlsa — boʻsh. Matn chetidagi boʻsh joylar (uzilmaydigani ham) olib
+     * tashlanadi, {@link #unquote} qoʻllanadi.
+     */
+    public static String cell(Cell c, DataFormatter fmt) {
+        if (c == null) {
+            return "";
+        }
+        CellType type = c.getCellType() == CellType.FORMULA ? c.getCachedFormulaResultType() : c.getCellType();
+        if (type == CellType.NUMERIC) {
+            if (DateUtil.isCellDateFormatted(c)) {
+                return c.getLocalDateTimeCellValue().format(DAY);
+            }
+            BigDecimal n = BigDecimal.valueOf(c.getNumericCellValue());
+            String format = c.getCellStyle() == null ? null : c.getCellStyle().getDataFormatString();
+            if (percent(format)) {
+                n = n.movePointRight(2).setScale(10, RoundingMode.HALF_UP);
+            }
+            if (tooLong(n)) {
+                return String.format(java.util.Locale.ROOT, "%.14E", n); // «3.004001001000101E+15» — hech bir kod / MXIK qoidasidan oʻtmaydi
+            }
+            String plain = n.stripTrailingZeros().toPlainString();
+            return zeroPadded(c, plain).orElse(plain);
+        }
+        if (type == CellType.STRING) {
+            return trim(unquote(trim(c.getStringCellValue())));
+        }
+        if (type == CellType.BOOLEAN) {
+            return c.getBooleanCellValue() ? "TRUE" : "FALSE";
+        }
+        if (type == CellType.ERROR || c.getCellType() == CellType.FORMULA) {
+            return ""; // xato yoki natijasi saqlanmagan formula — formula matni qiymat emas
+        }
+        return trim(unquote(trim(fmt.formatCellValue(c))));
+    }
+
+    /** Foiz formati: «0%», «0.00%»; qoʻshtirnoq yoki «\\» bilan yozilgan % — shunchaki belgi (qiymat 100 ga koʻpaytirilmagan). */
+    public static boolean percent(String format) {
+        return format != null && format.replaceAll("\"[^\"]*\"|\\\\.|_.|\\*.", "").contains("%");
+    }
+
+    /**
+     * 15 xonadan uzun SON katak: Excel oxirgi raqamlarini yoʻqotgan (17 xonali MXIK son boʻlib yozilsa) — kod sifatida ishonib boʻlmaydi,
+     * matn boʻlishi kerak.
+     */
+    public static boolean tooLong(BigDecimal n) {
+        return n.abs().compareTo(BigDecimal.TEN.pow(15)) >= 0;
+    }
+
+    /** «0000000000000» formatli kod katagi (Excel boshidagi nollarni shunday koʻrsatadi) — koʻringanidek, nollari bilan. */
+    public static java.util.Optional<String> zeroPadded(Cell c, String plain) {
+        String format = c.getCellStyle() == null ? null : c.getCellStyle().getDataFormatString();
+        if (format == null || !format.matches("0{2,}") || !plain.matches("\\d+") || plain.length() >= format.length()) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of("0".repeat(format.length() - plain.length()) + plain);
+    }
+
+    /** Chetdagi boʻsh joylar — oddiy, uzilmaydigan (U+00A0, U+202F) va BOM. */
+    public static String trim(String value) {
+        return value == null ? "" : value.replaceAll("^[\\s\\p{Z}\\uFEFF]+|[\\s\\p{Z}\\uFEFF]+$", "");
+    }
 
     /** Matn Excel/CSV’da formula sifatida oʻqilishi mumkinmi (boshidagi boʻsh belgilardan keyingi birinchi belgi boʻyicha). */
     public static boolean dangerous(String value) {

@@ -440,7 +440,7 @@ class PlatformController {
         }
         return new CompanyCard(row, meta.schema(), meta.createdBy(), branches, active,
                 // oxirgi amallar — faqat auditni koʻrish huquqi borlarga (boshqalarga boʻsh roʻyxat)
-                admins.can("audit.view") ? auditRows(AuditFilter.company(id), null, 20, admins.can(BILLING_VIEW)) : List.of());
+                admins.can(AUDIT_VIEW) ? auditRows(AuditFilter.company(id), null, 20, admins.can(BILLING_VIEW)) : List.of());
     }
 
     @GetMapping("/audit")
@@ -539,6 +539,7 @@ class PlatformController {
             "platform.paymentManual", "platform.paymentRefund", "platform.billingExport");
 
     private static final String BILLING_VIEW = "billing.view";
+    private static final String AUDIT_VIEW = "audit.view";
 
     private static final String AUDIT_FROM = """
 

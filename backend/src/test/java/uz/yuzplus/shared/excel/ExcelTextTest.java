@@ -65,4 +65,75 @@ class ExcelTextTest {
             assertThat(ExcelText.unquote(ExcelText.safe(v))).as(v).isEqualTo(v);
         }
     }
+
+    @Test
+    void importCellKeepsFullNumbersPercentDatesAndZeros() throws Exception {
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
+            var row = wb.createSheet("A").createRow(0);
+            var fmt = new org.apache.poi.ss.usermodel.DataFormatter(java.util.Locale.ROOT);
+            row.createCell(0).setCellValue(4780091100014d);
+            assertThat(ExcelText.cell(row.getCell(0), fmt)).isEqualTo("4780091100014");
+            row.createCell(1).setCellValue(0.12);
+            row.getCell(1).setCellStyle(style(wb, "0%"));
+            assertThat(ExcelText.cell(row.getCell(1), fmt)).isEqualTo("12");
+            row.createCell(2).setCellValue(0.075);
+            row.getCell(2).setCellStyle(style(wb, "0.00%"));
+            assertThat(ExcelText.cell(row.getCell(2), fmt)).isEqualTo("7.5");
+            row.createCell(3).setCellValue(0.12);
+            assertThat(ExcelText.cell(row.getCell(3), fmt)).isEqualTo("0.12");
+            row.createCell(4).setCellValue(java.time.LocalDate.of(2029, 9, 30));
+            row.getCell(4).setCellStyle(style(wb, "m/d/yy"));
+            assertThat(ExcelText.cell(row.getCell(4), fmt)).isEqualTo("30.09.2029");
+            row.createCell(5).setCellValue(1045);
+            row.getCell(5).setCellStyle(style(wb, "00000000"));
+            assertThat(ExcelText.cell(row.getCell(5), fmt)).isEqualTo("00001045");
+            row.createCell(6).setCellValue("\u00a0Dori\u202f");
+            assertThat(ExcelText.cell(row.getCell(6), fmt)).isEqualTo("Dori");
+            row.createCell(7).setCellFormula("A1");
+            wb.getCreationHelper().createFormulaEvaluator().evaluateFormulaCell(row.getCell(7));
+            assertThat(ExcelText.cell(row.getCell(7), fmt)).isEqualTo("4780091100014");
+            // Formula — saqlangan natijasi turiga qarab, formula matni emas
+            row.createCell(8).setCellFormula("\"Dori\"&\" 500\"");
+            row.createCell(9).setCellFormula("1=1");
+            row.createCell(10).setCellFormula("1/0");
+            var eval = wb.getCreationHelper().createFormulaEvaluator();
+            eval.evaluateFormulaCell(row.getCell(8));
+            eval.evaluateFormulaCell(row.getCell(9));
+            eval.evaluateFormulaCell(row.getCell(10));
+            assertThat(ExcelText.cell(row.getCell(8), fmt)).isEqualTo("Dori 500");
+            assertThat(ExcelText.cell(row.getCell(9), fmt)).isEqualTo("TRUE");
+            assertThat(ExcelText.cell(row.getCell(10), fmt)).isEmpty();
+            row.createCell(11).setCellValue(false);
+            assertThat(ExcelText.cell(row.getCell(11), fmt)).isEqualTo("FALSE");
+            assertThat(ExcelText.cell(null, fmt)).isEmpty();
+        }
+    }
+
+    private static org.apache.poi.ss.usermodel.CellStyle style(org.apache.poi.ss.usermodel.Workbook wb, String format) {
+        var s = wb.createCellStyle();
+        s.setDataFormat(wb.createDataFormat().getFormat(format));
+        return s;
+    }
+
+    @Test
+    void literalPercentAndTooLongNumbers() throws Exception {
+        assertThat(ExcelText.percent("0%")).isTrue();
+        assertThat(ExcelText.percent("0.00%")).isTrue();
+        assertThat(ExcelText.percent("0\"%\"")).isFalse();
+        assertThat(ExcelText.percent("0\\%")).isFalse();
+        assertThat(ExcelText.percent("General")).isFalse();
+        assertThat(ExcelText.percent(null)).isFalse();
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
+            var row = wb.createSheet("A").createRow(0);
+            var fmt = new org.apache.poi.ss.usermodel.DataFormatter(java.util.Locale.ROOT);
+            row.createCell(0).setCellValue(12);
+            row.getCell(0).setCellStyle(style(wb, "0\"%\""));
+            assertThat(ExcelText.cell(row.getCell(0), fmt)).isEqualTo("12");
+            // 17 xonali MXIK son boʻlsa Excel oxirgi raqamlarini yoʻqotadi — kod oʻrniga oʻtib ketmasin
+            row.createCell(1).setCellValue(13004001001000101d);
+            assertThat(ExcelText.cell(row.getCell(1), fmt)).doesNotMatch("\\d+").doesNotMatch("[0-9A-Za-z-]+");
+            row.createCell(2).setCellValue(31234567890123d);
+            assertThat(ExcelText.cell(row.getCell(2), fmt)).isEqualTo("31234567890123");
+        }
+    }
 }

@@ -236,6 +236,7 @@
   "actBlock": "Блоклаш",
   "actUnblock": "Қайта ёқиш",
   "actTotpReset": "2ФАъни қайта ўрнатиш",
+  "resetLockedNote": "Тиклаш фақат техник ёрдам орқали",
   "actPasswordReset": "Паролни тиклаш ҳаволаси",
   "actSessions": "Сеанслар ва ҳаракатлар",
   "actResend": "Қайта юбориш",
