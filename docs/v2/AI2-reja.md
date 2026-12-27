@@ -68,7 +68,10 @@ yoʻq holatlari; Direktor bosh sahifasida yangi ogohlantirishlar soni nishoni. U
   hisoblanadi (`closedTotal`/`lateClosed`): yopilgan vaqt — hujjatga qoʻllangan oxirgi yozuv, Toshkent kuni > muddat — kech.
   Qoʻshimcha: qulf kaliti `# yuzplus_lock_salt()`, naqd FIFO `created_at` boʻyicha, chegirma/narx holatini yopish V203 qoʻriqchisida taqiqlandi.
   Maʼlum cheklov: mijoz shartlari (`counterparty_branch_terms`) tarixsiz — 2 kunlik oyna ichida mijoz narx turi oʻzgarsa, oldingi buyurtmalar «tur boshqa» chiqishi mumkin.
-- **AI2-3**: Telegram (ertalabki xulosaga «yangi ogohlantirishlar» qatori, faqat Direktor/Bosh admin) — egasi tasdiqlasa.
+- **AI2-3** ✅ (egasi 27.12.2026 00:47, #4): ertalabki Telegram xulosa (TK-10) oxirida «⚠️ Pul nazorati» boʻlimi — koʻrilmagan
+  («Yangilari», sahifa nishoni bilan bir xil) ogohlantirishlar soni tur boʻyicha va summasi eng katta 5 tasi (tur, summa, kun/foiz,
+  hujjat raqami, kompaniya doirasida — filial; mijoz/haydovchi nomlarisiz), «Pul nazoratini ochish» tugmasi → /money-alerts. Faqat
+  `alerts.money` li qabul qiluvchiga, xulosaning filial doirasida; «Yangi imkoniyatlar» oʻchiq — boʻlim yoʻq. Faqat koʻrsatadi.
 
 ## Egasiga savollar (javobgacha — eng ehtiyotkor variant)
 1. Agent ham naqd yigʻadimi? Hozir javobgarlik jurnalida faqat haydovchi bor — AI2 faqat haydovchini koʻradi.

@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.IntSupplier;
@@ -515,5 +516,59 @@ public class MoneyAlerts {
                 .param("e", actor.employeeId())
                 .param("id", id)
                 .update();
+    }
+
+    /** AI2-3: ertalabki Telegram xulosa uchun eng katta ogohlantirish (mijoz/haydovchi nomisiz — xulosada nomlar yoʻq). */
+    public record TopAlert(String kind, String branchName, BigDecimal amount, Integer days, String pct, String docNumber) {}
+
+    /**
+     * AI2-3: koʻrilmagan («Yangilari» — sahifadagi nishon bilan bir xil) ogohlantirishlar: tur boʻyicha soni, jami va summasi eng
+     * kattalari.
+     */
+    public record NewSummary(Map<String, Integer> byKind, int total, List<TopAlert> top) {
+
+        public NewSummary {
+            byKind = Map.copyOf(byKind);
+            top = List.copyOf(top);
+        }
+    }
+
+    /**
+     * AI2-3 (egasi 27.12.2026): ertalabki Telegram xulosaning «Pul nazorati» boʻlimi. Faqat oʻqiydi. «Yangi imkoniyatlar» kaliti oʻchiq —
+     * boʻsh. Ruxsat ({@code alerts.money}) va filial doirasini chaqiruvchi tekshiradi.
+     *
+     * @param branchId {@code null} — kompaniya boʻyicha (barcha filiallar), aks holda faqat shu filial
+     * @param limit    eng kattalaridan nechtasi
+     */
+    @Transactional(readOnly = true)
+    public Optional<NewSummary> newSummary(Long branchId, int limit) {
+        if (!features.isOn(Feature.NEW_FEATURES)) {
+            return Optional.empty();
+        }
+        Map<String, Integer> byKind = new LinkedHashMap<>();
+        for (Kind k : Kind.values()) {
+            byKind.put(k.name(), 0);
+        }
+        jdbc.sql("""
+                SELECT kind, count(*) AS n FROM money_alert WHERE seen_at IS NULL AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY kind""")
+                .param("b", branchId)
+                .query((rs, i) -> byKind.put(rs.getString("kind"), rs.getInt("n")))
+                .list();
+        int total = byKind.values().stream().mapToInt(Integer::intValue).sum();
+        List<TopAlert> top = total == 0 ? List.of() : jdbc.sql("""
+                SELECT a.kind, br.name AS branch_name, a.amount, a.days, a.pct, a.doc_number
+                FROM money_alert a JOIN branch br ON br.id = a.branch_id
+                WHERE a.seen_at IS NULL AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)
+                ORDER BY a.amount DESC NULLS LAST, a.detected_at DESC, a.id DESC LIMIT :lim""")
+                .param("b", branchId)
+                .param("lim", Math.max(0, limit))
+                .query((rs, i) -> {
+                    BigDecimal p = rs.getBigDecimal("pct");
+                    return new TopAlert(rs.getString("kind"), rs.getString("branch_name"), rs.getBigDecimal("amount"),
+                            rs.getObject("days", Integer.class), p == null ? null : p.stripTrailingZeros().toPlainString(),
+                            rs.getString("doc_number"));
+                })
+                .list();
+        return Optional.of(new NewSummary(byKind, total, top));
     }
 }
