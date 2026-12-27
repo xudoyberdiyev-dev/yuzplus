@@ -83,6 +83,7 @@ export function PinEnterV2() {
   const [name, setName] = useState("");
   const [bio, setBio] = useState(false);
   const bioBusy = useRef(false);
+  const busy = useRef(false);
   useSchemeStatusBar();
 
   useEffect(() => {
@@ -98,10 +99,14 @@ export function PinEnterV2() {
   }, []);
 
   function digit(d: string) {
+    // checkPin bajarilayotganda bosishlar eʼtiborsiz (use-pin-set.ts dagidek)
+    if (busy.current) return;
     const next = pushDigit(pin, d);
     setPin(next);
     if (!isComplete(next)) return;
+    busy.current = true;
     void checkPin(next).then((r) => {
+      busy.current = false;
       setPin("");
       if (r.ok) return finishUnlock();
       if (r.locked) {
@@ -110,6 +115,9 @@ export function PinEnterV2() {
         return;
       }
       setError(t("pin.wrong", { left: r.left }));
+    }, () => {
+      busy.current = false;
+      setPin("");
     });
   }
 
@@ -151,7 +159,7 @@ export function PinEnterV2() {
         </Text>
       </View>
       <View style={{ flex: 1 }} />
-      <KeypadV2 onDigit={digit} onDelete={() => setPin(popDigit(pin))} onBiometric={bio ? () => void biometric() : undefined} />
+      <KeypadV2 onDigit={digit} onDelete={() => !busy.current && setPin(popDigit(pin))} onBiometric={bio ? () => void biometric() : undefined} />
       <Btn variant="ghost" label={t("pin.forgot")} onPress={() => void logout().then(() => router.replace("/login"))} style={{ marginTop: 12 }} />
     </View>
   );
