@@ -65,4 +65,40 @@ class ExcelTextTest {
             assertThat(ExcelText.unquote(ExcelText.safe(v))).as(v).isEqualTo(v);
         }
     }
+
+    @Test
+    void importCellKeepsFullNumbersPercentDatesAndZeros() throws Exception {
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook()) {
+            var row = wb.createSheet("A").createRow(0);
+            var fmt = new org.apache.poi.ss.usermodel.DataFormatter(java.util.Locale.ROOT);
+            row.createCell(0).setCellValue(4780091100014d);
+            assertThat(ExcelText.cell(row.getCell(0), fmt)).isEqualTo("4780091100014");
+            row.createCell(1).setCellValue(0.12);
+            row.getCell(1).setCellStyle(style(wb, "0%"));
+            assertThat(ExcelText.cell(row.getCell(1), fmt)).isEqualTo("12");
+            row.createCell(2).setCellValue(0.075);
+            row.getCell(2).setCellStyle(style(wb, "0.00%"));
+            assertThat(ExcelText.cell(row.getCell(2), fmt)).isEqualTo("7.5");
+            row.createCell(3).setCellValue(0.12);
+            assertThat(ExcelText.cell(row.getCell(3), fmt)).isEqualTo("0.12");
+            row.createCell(4).setCellValue(java.time.LocalDate.of(2029, 9, 30));
+            row.getCell(4).setCellStyle(style(wb, "m/d/yy"));
+            assertThat(ExcelText.cell(row.getCell(4), fmt)).isEqualTo("30.09.2029");
+            row.createCell(5).setCellValue(1045);
+            row.getCell(5).setCellStyle(style(wb, "00000000"));
+            assertThat(ExcelText.cell(row.getCell(5), fmt)).isEqualTo("00001045");
+            row.createCell(6).setCellValue("\u00a0Dori\u202f");
+            assertThat(ExcelText.cell(row.getCell(6), fmt)).isEqualTo("Dori");
+            row.createCell(7).setCellFormula("A1");
+            wb.getCreationHelper().createFormulaEvaluator().evaluateFormulaCell(row.getCell(7));
+            assertThat(ExcelText.cell(row.getCell(7), fmt)).isEqualTo("4780091100014");
+            assertThat(ExcelText.cell(null, fmt)).isEmpty();
+        }
+    }
+
+    private static org.apache.poi.ss.usermodel.CellStyle style(org.apache.poi.ss.usermodel.Workbook wb, String format) {
+        var s = wb.createCellStyle();
+        s.setDataFormat(wb.createDataFormat().getFormat(format));
+        return s;
+    }
 }

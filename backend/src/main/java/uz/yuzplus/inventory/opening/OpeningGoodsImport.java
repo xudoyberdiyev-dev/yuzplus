@@ -27,6 +27,9 @@ public class OpeningGoodsImport {
     /** Omborning hozirgi BQ holati. */
     public enum Existing { NONE, DRAFT, POSTED }
 
+    /** Bitta BQ hujjatidagi qatorlar chegarasi. */
+    public static final int MAX_LINES = OpeningModels.MAX_LINES;
+
     private final OpeningBalances openings;
     private final JdbcClient jdbc;
 

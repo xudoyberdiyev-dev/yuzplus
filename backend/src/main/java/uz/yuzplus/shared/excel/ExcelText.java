@@ -1,5 +1,13 @@
 package uz.yuzplus.shared.excel;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.format.DateTimeFormatter;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
+
 /**
  * Excel eksporti uchun foydalanuvchi kiritgan matn (nom, xona, izoh): «formula injection» himoyasi (CSV/Excel injection, OWASP).
  *
@@ -15,7 +23,51 @@ package uz.yuzplus.shared.excel;
  */
 public final class ExcelText {
 
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     private ExcelText() {}
+
+    /**
+     * Import katagi matni (barcha katalog importlari uchun bitta qoida): son — toʻliq raqamlari bilan («4.78E+12» emas), foiz
+     * formatli — foizi («12%» → 12, 0.12 emas), «00001045» formatli — boshidagi nollari bilan, sana — «30.09.2028», formula —
+     * Excel hisoblagan qiymati. Matn chetidagi boʻsh joylar (uzilmaydigani ham) olib tashlanadi, {@link #unquote} qoʻllanadi.
+     */
+    public static String cell(Cell c, DataFormatter fmt) {
+        if (c == null) {
+            return "";
+        }
+        CellType type = c.getCellType() == CellType.FORMULA ? c.getCachedFormulaResultType() : c.getCellType();
+        if (type == CellType.NUMERIC) {
+            if (DateUtil.isCellDateFormatted(c)) {
+                return c.getLocalDateTimeCellValue().format(DAY);
+            }
+            BigDecimal n = BigDecimal.valueOf(c.getNumericCellValue());
+            String format = c.getCellStyle() == null ? null : c.getCellStyle().getDataFormatString();
+            if (format != null && format.contains("%")) {
+                n = n.movePointRight(2).setScale(10, RoundingMode.HALF_UP);
+            }
+            String plain = n.stripTrailingZeros().toPlainString();
+            return zeroPadded(c, plain).orElse(plain);
+        }
+        if (type == CellType.STRING) {
+            return trim(unquote(trim(c.getStringCellValue())));
+        }
+        return type == CellType.ERROR ? "" : trim(unquote(trim(fmt.formatCellValue(c))));
+    }
+
+    /** «0000000000000» formatli kod katagi (Excel boshidagi nollarni shunday koʻrsatadi) — koʻringanidek, nollari bilan. */
+    public static java.util.Optional<String> zeroPadded(Cell c, String plain) {
+        String format = c.getCellStyle() == null ? null : c.getCellStyle().getDataFormatString();
+        if (format == null || !format.matches("0{2,}") || !plain.matches("\\d+") || plain.length() >= format.length()) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of("0".repeat(format.length() - plain.length()) + plain);
+    }
+
+    /** Chetdagi boʻsh joylar — oddiy, uzilmaydigan (U+00A0, U+202F) va BOM. */
+    public static String trim(String value) {
+        return value == null ? "" : value.replaceAll("^[\\s\\p{Z}\\uFEFF]+|[\\s\\p{Z}\\uFEFF]+$", "");
+    }
 
     /** Matn Excel/CSV’da formula sifatida oʻqilishi mumkinmi (boshidagi boʻsh belgilardan keyingi birinchi belgi boʻyicha). */
     public static boolean dangerous(String value) {

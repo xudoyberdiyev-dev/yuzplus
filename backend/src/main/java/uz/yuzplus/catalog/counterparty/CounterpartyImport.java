@@ -36,7 +36,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 @Service
 public class CounterpartyImport {
 
-    static final int MAX_ROWS = 5000;
+    public static final int MAX_ROWS = 5000;
 
     /** Prototip `BQ_FIELDS.cust` (chegirmasiz). */
     static final List<String> CUSTOMER_FIELDS = List.of("stir", "cname", "ctype", "region", "address", "phone", "limit", "days", "zone");
@@ -316,6 +316,6 @@ public class CounterpartyImport {
         List<ProductImport.RowMessage> msgs = r.rows().stream()
                 .flatMap(x -> x.messages().stream().map(m -> new ProductImport.RowMessage(x.row(), m)))
                 .toList();
-        return new ProductImport.Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs);
+        return new ProductImport.Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs, Map.of());
     }
 }

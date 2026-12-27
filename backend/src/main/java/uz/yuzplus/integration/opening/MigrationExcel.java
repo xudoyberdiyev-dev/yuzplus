@@ -22,6 +22,7 @@ import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import uz.yuzplus.integration.opening.OpeningImports.MissingProduct;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 
 /**
@@ -43,12 +44,19 @@ final class MigrationExcel {
     /** Ustun sarlavhalari (foydalanuvchi tilida): «Xato», umumiy varaq nomi, «Fayl», «Varaq». */
     record Labels(String error, String general, String file, String sheet) {}
 
+    /** Oʻrin ({@link ExcelUploadGuard#permit}) manba va natija fayllari toʻliq yopilguncha ushlab turiladi. */
     static void errors(List<byte[]> files, List<String> fileNames, List<ErrorRow> errors, Labels labels, OutputStream out) throws IOException {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+            writeErrors(files, fileNames, errors, labels, out);
+        }
+    }
+
+    private static void writeErrors(List<byte[]> files, List<String> fileNames, List<ErrorRow> errors, Labels labels, OutputStream out) throws IOException {
         DataFormatter fmt = new DataFormatter(Locale.ROOT);
         // Bir vaqtda faqat bitta manba fayl ochiq turadi (fayllar ketma-ket koʻriladi).
         Workbook src = null;
         int srcFile = -1;
-        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); XSSFWorkbook wb = new XSSFWorkbook()) {
+        try (XSSFWorkbook wb = new XSSFWorkbook()) {
             CellStyle bold = boldStyle(wb);
             Set<String> used = new HashSet<>();
             // (fayl, varaq) → qator → xatolar
@@ -136,7 +144,7 @@ final class MigrationExcel {
             // Ustunlar: Kod, Nomi, Klassifikator nomi, Ishlab chiqaruvchi, Kategoriya, Shtrix-kod, IKPU, Farm ID, QQS
             rows.add(List.of(m.code(), m.name(), "", "", "", m.barcode(), "", "", ""));
         }
-        try (XSSFWorkbook wb = new XSSFWorkbook()) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); XSSFWorkbook wb = new XSSFWorkbook()) {
             OpeningImportTemplate.sheets(wb, List.of(new OpeningImportTemplate.SheetSpec(spec.name(), spec.headers(), List.of(), rows)));
             wb.write(out);
         }
@@ -165,7 +173,8 @@ final class MigrationExcel {
                 continue;
             }
             Cell t = to.createCell(i);
-            t.setCellValue(fmt.formatCellValue(c));
+            // Tuzatib qayta yuklanadigan fayl: shtrix-kod «4.78E+12», sana «9/30/28» boʻlib qolmasin
+            t.setCellValue(ExcelText.cell(c, fmt));
             if (style != null) {
                 t.setCellStyle(style);
             }

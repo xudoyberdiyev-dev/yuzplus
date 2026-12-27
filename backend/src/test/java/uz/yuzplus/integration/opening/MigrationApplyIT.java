@@ -405,4 +405,191 @@ class MigrationApplyIT {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("migration.filesChanged"));
     }
+
+    // ===== 10b: sinovchi topgan xatolar =====
+
+    private static final List<String> GOODS = List.of("Filial", "Ombor", "Mahsulot kodi", "Shtrix kod", "Partiya", "Yaroqlilik", "Tannarx", "Soni", "Bonus");
+
+    private static final String CODES_PLAN = """
+            {"sheets":[{"file":0,"sheet":"Mahsulotlar","kind":"PRODUCTS","headerRow":1,
+               "mapping":{"code":0,"name":1,"classifier":2,"maker":3,"cat":4,"ikpu":5,"farmId":6,"barcode":7}}]}""";
+
+    private static final String NO_PLAN = "{\"sheets\":[]}";
+
+    private static byte[] book(List<List<String>> products, List<List<String>> goods, boolean emptyGoods) throws Exception {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            sheet(wb, "Mahsulotlar", List.of("Kod", "Mahsulot nomi", "Klassifikator", "Ishlab chiqaruvchi", "Toifa", "MXIK", "Farm ID", "Shtrix kod"),
+                    products);
+            sheet(wb, "Tovar", GOODS, goods);
+            if (emptyGoods) {
+                Row r = wb.createSheet("Tovar").createRow(0);
+                for (int i = 0; i < GOODS.size(); i++) {
+                    r.createCell(i).setCellValue(GOODS.get(i));
+                }
+            }
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static List<String> card(String code, String tag, String barcode) {
+        return List.of(code, "KOʻCH dori " + tag, "Paracetamol", "KOʻCH zavod " + tag, "KOʻCH toifa " + tag, IKPU, "F" + tag, barcode);
+    }
+
+    private static List<String> stock(Place p, String code, String barcode, String batch, String cost, String qty, String bonus) {
+        return List.of(p.code(), p.warehouse(), code, barcode, batch, "30.09.2028", cost, qty, bonus);
+    }
+
+    private static String tag() {
+        return UUID.randomUUID().toString().substring(0, 6);
+    }
+
+    private long id(ResultActions r) throws Exception {
+        return ((Number) JsonPath.read(r.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private ResultActions reconcile(Cookie s, long run) throws Exception {
+        return mvc.perform(get("/api/migration/runs/" + run + "/reconcile").cookie(s)).andExpect(status().isOk());
+    }
+
+    @Test
+    void oldSmartUpCodeLinksGoodsToCreatedProductAlsoOnRepeat() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        String old = "7" + ThreadLocalRandom.current().nextInt(100, 999);
+        byte[] file = book(List.of(card(old, tag, "KOCH-" + tag)), List.of(stock(p, old, "", "SU-1", "1000", "10", "")), false);
+        // Ikkinchi marta — mahsulot allaqachon bor (oʻtkazib yuboriladi), eski kod shtrix-kod orqali oʻsha mahsulotga bogʻlanadi
+        for (int i = 0; i < 2; i++) {
+            long run = id(startWithPlan(director, file, CODES_PLAN).andExpect(jsonPath("$.canApply").value(true)));
+            apply(director, run, file, CODES_PLAN, "DRAFT").andExpect(status().isOk()).andExpect(jsonPath("$.catalog[0].created").value(1 - i));
+            reconcile(director, run).andExpect(jsonPath("$.match").value(true));
+            assertThat(jdbc.sql("""
+                    SELECT p.name FROM opening_balance_line l JOIN opening_balance o ON o.id = l.opening_id JOIN product p ON p.id = l.product_id
+                    WHERE o.warehouse_id = :w""").param("w", p.warehouseId()).query(String.class).list()).containsExactly("KOʻCH dori " + tag);
+        }
+    }
+
+    @Test
+    void sameOldCodeOnTwoProductsIsRowErrorNotGuess() throws Exception {
+        Place p = place();
+        String a = tag();
+        String b = tag();
+        byte[] file = book(List.of(card("1045x", a, "KOCH-" + a), card("1045x", b, "KOCH-" + b)),
+                List.of(stock(p, "1045x", "", "SU-1", "1000", "10", "")), false);
+        startWithPlan(loginAs("DIRECTOR"), file, CODES_PLAN).andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.opening[0].errors[0].row").value(2));
+    }
+
+    @Test
+    void fileCodeOfNewProductWinsOverForeignCatalogCode() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String first = tag();
+        byte[] seed = book(List.of(card("", first, "KOCH-" + first)), List.of(), false);
+        apply(director, id(startWithPlan(director, seed, CODES_PLAN)), seed, CODES_PLAN, "DRAFT").andExpect(status().isOk());
+        String taken = jdbc.sql("SELECT code FROM product WHERE name = :n").param("n", "KOʻCH dori " + first).query(String.class).single();
+
+        // Fayldagi kod bazada BOSHQA mahsulotniki: yangi karta boshqa kod oladi, qoldiq esa yangi kartaga yoziladi
+        String second = tag();
+        byte[] file = book(List.of(card(taken, second, "KOCH-" + second)), List.of(stock(p, taken, "", "SU-1", "1000", "10", "")), false);
+        apply(director, id(startWithPlan(director, file, CODES_PLAN)), file, CODES_PLAN, "DRAFT").andExpect(status().isOk());
+        assertThat(jdbc.sql("""
+                SELECT p.name FROM opening_balance_line l JOIN opening_balance o ON o.id = l.opening_id JOIN product p ON p.id = l.product_id
+                WHERE o.warehouse_id = :w""").param("w", p.warehouseId()).query(String.class).list()).containsExactly("KOʻCH dori " + second);
+    }
+
+    @Test
+    void onlyProductsWithEmptyGoodsSheet() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        byte[] file = book(List.of(card("", tag, "KOCH-" + tag)), List.of(), true);
+        long run = id(startWithPlan(director, file, CODES_PLAN).andExpect(jsonPath("$.canApply").value(true)));
+        apply(director, run, file, CODES_PLAN, "DRAFT").andExpect(status().isOk()).andExpect(jsonPath("$.catalog[0].created").value(1))
+                .andExpect(jsonPath("$.documents.length()").value(0));
+        // Hech qayerda maʼlumot yoʻq — aniq xato
+        startWithPlan(director, book(List.of(), List.of(), true), NO_PLAN).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("openingImport.noSheets"));
+    }
+
+    @Test
+    void sameWarehouseInTwoFilesIsBlockedAndNothingIsLost() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        byte[] seed = book(List.of(card("", tag, "KOCH-" + tag)), List.of(), false);
+        apply(director, id(startWithPlan(director, seed, CODES_PLAN)), seed, CODES_PLAN, "DRAFT").andExpect(status().isOk());
+        byte[] one = book(List.of(), List.of(stock(p, "", "KOCH-" + tag, "F-1", "1000", "10", "")), false);
+        byte[] two = book(List.of(), List.of(stock(p, "", "KOCH-" + tag, "F-2", "2000", "20", "")), false);
+        MvcResult r = mvc.perform(multipart("/api/migration/runs").file(xlsx(one)).file(xlsx(two)).param("source", "SMARTUP")
+                        .param("date", LocalDate.now(ZoneId.of("Asia/Tashkent")).toString()).with(csrf()).cookie(director))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.opening[0].errors").isEmpty()).andExpect(jsonPath("$.opening[1].errors.length()").value(1)).andReturn();
+        long run = ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
+        // Ekranni chetlab oʻtib yuborilsa ham — hammasi qaytariladi
+        MockMultipartFile plan = new MockMultipartFile("plan", "plan.json", "application/json", NO_PLAN.getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/migration/runs/" + run + "/apply").file(xlsx(one)).file(xlsx(two)).file(plan).param("mode", "DRAFT")
+                        .with(csrf()).cookie(director))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("migration.sameGroup"));
+        assertThat(count("SELECT count(*) FROM opening_balance WHERE warehouse_id = :x", p.warehouseId())).isZero();
+    }
+
+    @Test
+    void bonusCostIsZeroAndCancelledDocumentDoesNotMatch() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        byte[] file = book(List.of(card("", tag, "KOCH-" + tag)), List.of(stock(p, "", "KOCH-" + tag, "BN-1", "1\u00a0000,50", "10", ""),
+                stock(p, "", "KOCH-" + tag, "BN-1", "1\u00a0000,50", "2", "ha")), false);
+        long run = id(startWithPlan(director, file, CODES_PLAN).andExpect(jsonPath("$.opening[0].sections[0].amount").value("10005.00")));
+        MvcResult applied = apply(director, run, file, CODES_PLAN, "POST").andExpect(status().isOk()).andReturn();
+        reconcile(director, run).andExpect(jsonPath("$.match").value(true)).andExpect(jsonPath("$.rows[0].programAmount").value("10005.00"));
+        int doc = JsonPath.read(applied.getResponse().getContentAsString(), "$.documents[0].id");
+        mvc.perform(post("/api/opening-balances/" + doc + "/cancel").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"sinov\"}")).andExpect(status().is2xxSuccessful());
+        reconcile(director, run).andExpect(jsonPath("$.match").value(false)).andExpect(jsonPath("$.rows[0].programQty").value(0))
+                .andExpect(jsonPath("$.rows[0].sourceQty").value(12));
+    }
+
+    @Test
+    void debtWithUnknownTinIsNotLinkedByName() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String name = "KOʻCH bir xil nom " + tag();
+        jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true)").param("t", tin()).param("n", name).update();
+        byte[] file;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            sheet(wb, "Mijozlar qarzi", List.of("Filial", "STIR", "Mijoz", "Summa"), List.of(List.of(p.code(), "999000111", name, "5000"),
+                    List.of(p.code(), "12345", name, "5000"), List.of(p.code(), "", name, "5000")));
+            wb.write(out);
+            file = out.toByteArray();
+        }
+        startWithPlan(director, file, NO_PLAN).andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.opening[0].errors.length()").value(2)).andExpect(jsonPath("$.opening[0].errors[0].row").value(2))
+                .andExpect(jsonPath("$.opening[0].errors[1].row").value(3)).andExpect(jsonPath("$.opening[0].sections[0].rows").value(1));
+    }
+
+    @Test
+    void moreRowsThanOneDocumentHoldsIsClearError() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        byte[] seed = book(List.of(card("", tag, "KOCH-" + tag)), List.of(), false);
+        apply(director, id(startWithPlan(director, seed, CODES_PLAN)), seed, CODES_PLAN, "DRAFT").andExpect(status().isOk());
+        List<List<String>> rows = new ArrayList<>();
+        for (int i = 0; i <= 20_000; i++) {
+            rows.add(stock(p, "", "KOCH-" + tag, "K-" + i, "1000", "1", ""));
+        }
+        startWithPlan(director, book(List.of(), rows, false), NO_PLAN).andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.opening[0].errors.length()").value(1))
+                .andExpect(jsonPath("$.opening[0].errors[0].message").value(org.hamcrest.Matchers.containsString("20001")));
+    }
+
+    @Test
+    void catalogSheetIsNotReportedAsUnknown() throws Exception {
+        Place p = place();
+        String tag = tag();
+        byte[] file = book(List.of(card("", tag, "KOCH-" + tag)), List.of(stock(p, "", "KOCH-" + tag, "O-1", "1000", "1", "")), false);
+        startWithPlan(loginAs("DIRECTOR"), file, CODES_PLAN).andExpect(status().isCreated()).andExpect(jsonPath("$.opening[0].warnings").isEmpty());
+    }
 }

@@ -43,7 +43,7 @@ import uz.yuzplus.shared.settings.SystemSettings;
 @Service
 public class ProductImport {
 
-    static final int MAX_ROWS = ProductExcel.MAX_IMPORT_ROWS;
+    public static final int MAX_ROWS = ProductExcel.MAX_IMPORT_ROWS;
     static final int MAX_COLS = 100;
     static final int MAX_SHEETS = 20;
     static final String TYPE = "products";
@@ -507,8 +507,8 @@ public class ProductImport {
     /** Qator izohi (KOʻCH): qator raqami va {@link ImportMessage}. */
     public record RowMessage(int row, ImportMessage message) {}
 
-    /** KOʻCH natijasi: yaratilgan, xato (oʻtkazib yuborilgan) qatorlar va izohlar. */
-    public record Outcome(int ok, int warn, int error, int created, List<RowMessage> messages) {}
+    /** KOʻCH natijasi: yaratilgan, xato (oʻtkazib yuborilgan) qatorlar, izohlar; {@code createdCodes} — qator → berilgan mahsulot kodi. */
+    public record Outcome(int ok, int warn, int error, int created, List<RowMessage> messages, Map<Integer, String> createdCodes) {}
 
     /**
      * KOʻCH: qatorlarni yaratish ({@code apply=true}) — chaqiruvchining tranzaksiyasida. Mavjud mahsulot (kod, shtrix-kod, nom +
@@ -520,6 +520,8 @@ public class ProductImport {
         }
         ImportCheckResult r = check(new ImportCheckRequest(rows), true);
         List<RowMessage> msgs = r.rows().stream().flatMap(x -> x.messages().stream().map(m -> new RowMessage(x.row(), m))).toList();
-        return new Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs);
+        Map<Integer, String> codes = new HashMap<>();
+        r.rows().stream().filter(x -> x.createdCode() != null).forEach(x -> codes.put(x.row(), x.createdCode()));
+        return new Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs, codes);
     }
 }

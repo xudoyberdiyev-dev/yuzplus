@@ -21,7 +21,13 @@ public class CatalogImport {
     /** Qator izohi: {@code tone} — ERROR / WARN, {@code key} — frontend tarjima kaliti, {@code params} — oʻrinbosarlar. */
     public record Issue(int row, String tone, String key, Map<String, String> params) {}
 
-    public record Outcome(int ok, int warn, int error, int created, List<Issue> issues) {}
+    /** {@code createdCodes} — mahsulot: qator raqami → berilgan 100+ kodi (fayldagi eski kod 8 xonali boʻlmasa yoki band boʻlsa — boshqa). */
+    public record Outcome(int ok, int warn, int error, int created, List<Issue> issues, Map<Integer, String> createdCodes) {}
+
+    /** Bir varaqdan qabul qilinadigan qatorlar chegarasi — tekshirish va qoʻllashda bir xil. */
+    public static final int MAX_PRODUCTS = ProductImport.MAX_ROWS;
+
+    public static final int MAX_COUNTERPARTIES = CounterpartyImport.MAX_ROWS;
 
     private final ProductImport products;
     private final CounterpartyImport counterparties;
@@ -47,6 +53,6 @@ public class CatalogImport {
         List<Issue> issues = o.messages().stream()
                 .map(m -> new Issue(m.row(), m.message().tone().name(), m.message().key(), m.message().params()))
                 .toList();
-        return new Outcome(o.ok(), o.warn(), o.error(), o.created(), issues);
+        return new Outcome(o.ok(), o.warn(), o.error(), o.created(), issues, o.createdCodes());
     }
 }

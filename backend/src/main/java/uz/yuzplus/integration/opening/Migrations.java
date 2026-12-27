@@ -9,6 +9,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -56,6 +57,7 @@ import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * KOʻCH-2: koʻchish ustasining orkestri (reja 2.2 {@code Migrations}). Hozircha — tekshirish: fayllarni oʻqiydi, har varaq turini
@@ -74,8 +76,10 @@ class Migrations {
     private final JsonMapper json;
     private final AuditLog audit;
     private final CatalogImport catalog;
+    private final Texts texts;
 
-    Migrations(JdbcClient jdbc, OpeningImports opening, JsonMapper json, AuditLog audit, CatalogImport catalog) {
+    Migrations(JdbcClient jdbc, OpeningImports opening, JsonMapper json, AuditLog audit, CatalogImport catalog, Texts texts) {
+        this.texts = texts;
         this.jdbc = jdbc;
         this.opening = opening;
         this.json = json;
@@ -102,26 +106,37 @@ class Migrations {
         List<MigrationSheet> sheets = new ArrayList<>();
         List<OpeningFilePreview> previews = new ArrayList<>();
         Set<OpeningImports.MissingProduct> missing = new java.util.LinkedHashSet<>();
+        Map<String, String> groupFile = new LinkedHashMap<>();
+        boolean emptyOpening = false;
         for (int i = 0; i < uploads.size(); i++) {
             Upload u = uploads.get(i);
             String sha = sha256(u.bytes());
             files.add(new MigrationFile(name(u), u.bytes().length, sha, prior(sha)));
             List<SheetGuess> guesses = classify(u.bytes());
-            boolean hasOpening = false;
             for (SheetGuess g : guesses) {
                 if (g.rows() > MAX_ROWS) {
                     throw YuzplusException.badRequest("import.tooManyRows", MAX_ROWS);
                 }
                 sheets.add(new MigrationSheet(i, g.name(), g.kind(), g.headerRow(), g.confident(), g.rows()));
-                hasOpening |= isOpening(g.kind());
             }
-            if (hasOpening) {
-                OpeningImports.Checked c = opening.check(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), date, pending);
-                previews.add(c.preview());
+            if (hasOpening(guesses)) {
+                OpeningImports.Checked c = opening.check(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), date,
+                        new OpeningImports.Context(pending, Map.of(), catalogSheets(guesses)));
+                if (c.preview().groups().isEmpty() && c.preview().errors().isEmpty()) {
+                    emptyOpening = true; // faqat sarlavha / izoh qatorlari — koʻchiriladigan qoldiq yoʻq
+                    continue;
+                }
+                previews.add(onceOnly(c.preview(), groupFile));
                 missing.addAll(c.missing());
+            } else {
+                emptyOpening |= guesses.stream().anyMatch(g -> isOpening(g.kind()));
             }
         }
-        boolean recognised = sheets.stream().anyMatch(s -> s.kind() != SheetKind.UNKNOWN && s.rows() > 0);
+        boolean recognised = !previews.isEmpty()
+                || sheets.stream().anyMatch(s -> s.kind() != SheetKind.UNKNOWN && !isOpening(s.kind()) && s.rows() > 0);
+        if (emptyOpening && !recognised) {
+            throw YuzplusException.badRequest("openingImport.noSheets");
+        }
         boolean canApply = recognised && previews.stream().allMatch(OpeningFilePreview::canApply);
         List<OpeningFileSection> sections = previews.stream().flatMap(p -> p.sections().stream()).toList();
 
@@ -193,8 +208,10 @@ class Migrations {
         OpeningImports.Pending pending = pending(uploads, plan);
         Set<OpeningImports.MissingProduct> missing = new java.util.LinkedHashSet<>();
         for (Upload u : uploads) {
-            if (classify(u.bytes()).stream().anyMatch(g -> isOpening(g.kind()))) {
-                missing.addAll(opening.check(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), h.date(), pending).missing());
+            List<SheetGuess> guesses = classify(u.bytes());
+            if (hasOpening(guesses)) {
+                missing.addAll(opening.check(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), h.date(),
+                        new OpeningImports.Context(pending, Map.of(), catalogSheets(guesses))).missing());
             }
         }
         MigrationExcel.missingProducts(List.copyOf(missing), out);
@@ -205,7 +222,10 @@ class Migrations {
     void errors(Actor actor, long runId, List<Upload> uploads, List<MigrationExcel.ErrorRow> errors, MigrationExcel.Labels labels,
             OutputStream out) throws IOException {
         head(actor, runId, uploads, false);
-        MigrationExcel.errors(uploads.stream().map(Upload::bytes).toList(), uploads.stream().map(Migrations::name).toList(), errors, labels, out);
+        // Fayllarni ochish va natijani yozish umumiy Excel oʻrin chegarasi ichida (band boʻlsa — 429 import.busy)
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+            MigrationExcel.errors(uploads.stream().map(Upload::bytes).toList(), uploads.stream().map(Migrations::name).toList(), errors, labels, out);
+        }
     }
 
     /**
@@ -230,6 +250,7 @@ class Migrations {
         List<MigrationIssue> issues = new ArrayList<>();
         int[] issueCount = {0};
         List<CatalogSection> sections = new ArrayList<>();
+        Map<String, String> codes = new HashMap<>();
         for (SheetKind kind : List.of(SheetKind.PRODUCTS, SheetKind.CUSTOMERS, SheetKind.SUPPLIERS)) {
             int rows = 0;
             int created = 0;
@@ -255,6 +276,9 @@ class Migrations {
                 List<CatalogImport.Row> input = rows(uploads.get(p.file()).bytes(), p);
                 CatalogImport.Outcome o = kind == SheetKind.PRODUCTS ? catalog.products(input)
                         : catalog.counterparties(kind == SheetKind.SUPPLIERS, input);
+                if (kind == SheetKind.PRODUCTS) {
+                    ownCodes(input, o.createdCodes(), codes);
+                }
                 rows += input.size();
                 created += o.created();
                 skipped += o.error();
@@ -272,14 +296,24 @@ class Migrations {
 
         boolean post = mode == Mode.POST;
         List<OpeningFileDoc> docs = new ArrayList<>();
+        Map<String, String> docFile = new HashMap<>();
         for (Upload u : uploads) {
-            if (classify(u.bytes()).stream().noneMatch(g -> isOpening(g.kind()))) {
+            List<SheetGuess> guesses = classify(u.bytes());
+            if (!hasOpening(guesses)) {
                 continue;
             }
             if (!rights.opening()) {
                 throw YuzplusException.forbidden("migration.sectionForbidden", name(u));
             }
-            docs.addAll(opening.apply(actor, rights.openingRights(), new ByteArrayInputStream(u.bytes()), name(u), date, post).documents());
+            for (OpeningFileDoc d : opening.apply(actor, rights.openingRights(), new ByteArrayInputStream(u.bytes()), name(u), date, post,
+                    new OpeningImports.Context(OpeningImports.Pending.NONE, codes, catalogSheets(guesses))).documents()) {
+                // Qoralama almashtiriladi: ikkinchi fayl birinchisining qatorlarini oʻchirib yubormasin (butun koʻchirish qaytariladi)
+                String first = docFile.putIfAbsent(d.section() + ":" + d.id(), name(u));
+                if (first != null) {
+                    throw YuzplusException.badRequest("migration.sameGroup", d.warehouse() == null ? d.branch() : d.warehouse(), first, name(u));
+                }
+                docs.add(d);
+            }
         }
         if (sections.isEmpty() && docs.isEmpty()) {
             throw YuzplusException.badRequest("import.empty");
@@ -316,6 +350,9 @@ class Migrations {
             return OpeningImports.Pending.NONE;
         }
         Set<String> codes = new HashSet<>();
+        Map<String, List<String>> seen = new HashMap<>();
+        Set<String> repeated = new HashSet<>();
+        Set<String> barcodes = new HashSet<>();
         Set<String> names = new HashSet<>();
         Set<String> customers = new HashSet<>();
         Set<String> suppliers = new HashSet<>();
@@ -326,8 +363,14 @@ class Migrations {
             for (CatalogImport.Row r : rows(uploads.get(p.file()).bytes(), p)) {
                 switch (p.kind()) {
                     case PRODUCTS -> {
-                        addIfPresent(codes, r.values().get("code"));
-                        addIfPresent(codes, r.values().get("barcode"));
+                        String code = r.values().getOrDefault("code", "").strip();
+                        List<String> own = barcodes(r);
+                        List<String> before = code.isEmpty() ? null : seen.putIfAbsent(code, own);
+                        if (before != null && (own.isEmpty() || !own.equals(before))) {
+                            repeated.add(code); // ikki xil mahsulotda bir xil kod — tovar qatori qaysi biriga ekani nomaʼlum
+                        }
+                        addIfPresent(codes, code);
+                        barcodes.addAll(own);
                         addIfPresent(names, r.values().get("name"));
                     }
                     case CUSTOMERS, SUPPLIERS -> {
@@ -340,7 +383,67 @@ class Migrations {
                 }
             }
         }
+        codes.removeAll(repeated);
+        codes.addAll(barcodes);
         return new OpeningImports.Pending(Set.copyOf(codes), Set.copyOf(names), Set.copyOf(customers), Set.copyOf(suppliers));
+    }
+
+    /** Qoldiq / qarz / kassa varagʻida maʼlumot qatori bor (faqat sarlavhali boʻsh varaq — hisobga olinmaydi). */
+    private static boolean hasOpening(List<SheetGuess> guesses) {
+        return guesses.stream().anyMatch(g -> isOpening(g.kind()) && g.rows() > 0);
+    }
+
+    private static Set<String> catalogSheets(List<SheetGuess> guesses) {
+        return guesses.stream()
+                .filter(g -> g.kind() == SheetKind.PRODUCTS || g.kind() == SheetKind.CUSTOMERS || g.kind() == SheetKind.SUPPLIERS)
+                .map(SheetGuess::name)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * Bitta ombor (yoki filial × tur) faqat bitta faylda: har faylga alohida qoralama almashtiriladi — ikkinchi fayl birinchisining
+     * qatorlarini oʻchirib yuborardi. Takror boʻlsa — aniq xato, qoʻllab boʻlmaydi.
+     */
+    private OpeningFilePreview onceOnly(OpeningFilePreview p, Map<String, String> groupFile) {
+        List<OpeningImportModels.OpeningFileIssue> errors = new ArrayList<>(p.errors());
+        for (OpeningFileGroup g : p.groups()) {
+            String first = groupFile.putIfAbsent(g.section() + ":" + (g.warehouseId() == null ? g.branchId() : g.warehouseId()), p.fileName());
+            if (first != null) {
+                errors.addFirst(new OpeningImportModels.OpeningFileIssue("", null, texts.getIn(Texts.requestLocale(), "migration.sameGroup",
+                        g.warehouse() == null ? g.branch() : g.warehouse(), first, p.fileName())));
+            }
+        }
+        return errors.size() == p.errors().size() ? p : new OpeningFilePreview(p.fileName(), p.cutoffDate(), p.sections(), p.groups(), errors,
+                p.warnings(), p.errorsTruncated(), false);
+    }
+
+    /**
+     * Fayldagi kod → 100+ kodi: yaratilgan mahsulot, oʻtkazib yuborilgan qatorda (qayta yuklash) — shtrix-kodi bir xil mavjud mahsulot.
+     * Bir xil kod ikki xil mahsulotda — boʻsh (qaysi biri ekani nomaʼlum, bogʻlanmaydi).
+     */
+    private void ownCodes(List<CatalogImport.Row> input, Map<Integer, String> created, Map<String, String> codes) {
+        for (CatalogImport.Row r : input) {
+            String old = r.values().getOrDefault("code", "").strip();
+            if (old.isEmpty()) {
+                continue;
+            }
+            String code = created.get(r.row());
+            if (code == null) {
+                List<String> barcodes = barcodes(r);
+                List<String> found = barcodes.isEmpty() ? List.of() : jdbc.sql("SELECT DISTINCT p.code FROM product_barcode b JOIN product p"
+                                + " ON p.id = b.product_id WHERE p.active AND b.barcode IN (:b)")
+                        .param("b", barcodes).query(String.class).list();
+                if (found.size() != 1) {
+                    continue;
+                }
+                code = found.getFirst();
+            }
+            codes.merge(old, code, (a, b) -> a.equals(b) ? a : "");
+        }
+    }
+
+    private static List<String> barcodes(CatalogImport.Row r) {
+        return java.util.Arrays.stream(r.values().getOrDefault("barcode", "").split("[\\s,;]+")).filter(b -> !b.isBlank()).toList();
     }
 
     private static void addIfPresent(Set<String> set, String v) {
@@ -370,7 +473,7 @@ class Migrations {
                         continue;
                     }
                     Cell c = row.getCell(m.getValue());
-                    String v = c == null ? "" : ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
+                    String v = c == null ? "" : ExcelText.cell(c, fmt);
                     values.put(m.getKey(), v);
                     blank &= v.isEmpty();
                 }
@@ -378,8 +481,10 @@ class Migrations {
                     out.add(new CatalogImport.Row(i + 1 - p.headerRow(), values));
                 }
             }
-            if (out.size() > MAX_ROWS) {
-                throw YuzplusException.badRequest("import.tooManyRows", MAX_ROWS);
+            // Qoʻllashdagi chegara bilan bir xil — tekshirishda «tayyor», qoʻllashda xato boʻlmasin
+            int max = p.kind() == SheetKind.PRODUCTS ? CatalogImport.MAX_PRODUCTS : CatalogImport.MAX_COUNTERPARTIES;
+            if (out.size() > max) {
+                throw YuzplusException.badRequest("import.tooManyRows", max);
             }
             return out;
         } catch (IOException | RuntimeException e) {
@@ -436,6 +541,9 @@ class Migrations {
                         rs.getString(5), rs.getInt(6), 0, rs.getBigDecimal(7)))
                 .list());
 
+        // Bekor qilingan BQ dasturga hech narsa kiritmagan (qoldiq/qarz qaytarilgan) — 0 deb solishtiriladi, «mos» emas
+        program.replaceAll(p -> "CANCELLED".equals(p.status()) ? new Program(p.section(), p.branchId(), p.branch(), p.warehouseId(), p.warehouse(),
+                p.number(), p.status(), 0, 0, BigDecimal.ZERO) : p);
         List<ReconcileRow> rows = new ArrayList<>();
         List<Program> left = new ArrayList<>(program);
         for (OpeningFileGroup g : source) {
@@ -450,7 +558,7 @@ class Migrations {
             boolean goods = g.section() == Section.GOODS;
             String programAmount = p == null ? (goods && !cost ? null : "0.00") : goods && !cost ? null : new Money(p.amount()).toString();
             String sourceAmount = goods && !cost ? null : g.amount();
-            boolean match = p != null && p.rows() == g.rows() && p.qty() == g.qty()
+            boolean match = p != null && !"CANCELLED".equals(p.status()) && p.rows() == g.rows() && p.qty() == g.qty()
                     && (sourceAmount == null || new BigDecimal(sourceAmount).compareTo(p.amount()) == 0);
             rows.add(new ReconcileRow(g.section(), g.branchId(), g.branch(), g.warehouseId(), g.warehouse(), g.rows(), g.qty(), sourceAmount,
                     p == null ? 0 : p.rows(), p == null ? 0 : p.qty(), programAmount, p == null ? null : p.number(), p == null ? null : p.status(),

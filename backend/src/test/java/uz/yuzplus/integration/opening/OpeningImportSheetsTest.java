@@ -304,4 +304,16 @@ class OpeningImportSheetsTest {
         }
         return r;
     }
+
+    @Test
+    void nonBreakingSpacesInNumbersDatesAndTin() {
+        assertThat(OpeningImportSheets.amount("12\u00a0500,50")).isEqualByComparingTo("12500.50");
+        assertThat(OpeningImportSheets.amount("\u00a01\u202f250\u202f000,005 сум")).isEqualByComparingTo("1250000.01");
+        assertThat(OpeningImportSheets.amount("\u00a0")).isNull();
+        assertThat(OpeningImportSheets.qty("1\u00a0200")).isEqualTo(1200);
+        assertThat(OpeningImportSheets.qty("1\u202f200")).isEqualTo(1200);
+        assertThat(OpeningImportSheets.date("30.09.2028\u00a0")).isEqualTo(LocalDate.of(2028, 9, 30));
+        assertThat(OpeningImportSheets.tin(new OpeningImportSheets.SheetRow(2, java.util.Map.of(Field.PARTY_TIN, "310\u00a0103\u202f001"))))
+                .isEqualTo("310103001");
+    }
 }
