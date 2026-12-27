@@ -62760,6 +62760,10 @@
         "type" : "object",
         "description" : "Interfeys uchun chegaralar (barcha kirgan xodimlarga)",
         "properties" : {
+          "cashApproveLimit" : {
+            "type" : "string",
+            "description" : "Kassa chiqimi/koʻchirma tasdigʻi chegarasi (cashBranchApprove), soʻm, masalan «2000000.00»"
+          },
           "expiryWarnDays" : {
             "type" : "integer",
             "format" : "int32"
@@ -62788,7 +62792,7 @@
             "description" : "Amaldagi QQS stavkasi (%) — yangi mahsulot standarti"
           }
         },
-        "required" : [ "expiryWarnDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "receiptMinShelfDays", "vatRate" ]
+        "required" : [ "cashApproveLimit", "expiryWarnDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "receiptMinShelfDays", "vatRate" ]
       },
       "UnallocatedMoney" : {
         "type" : "object",

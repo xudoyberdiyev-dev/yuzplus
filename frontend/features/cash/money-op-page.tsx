@@ -37,7 +37,8 @@ import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { APPROVAL_LIMIT, CASH_IO, CASH_SUPERVISE, usableAccount } from "./api";
+import { useThresholds } from "@/features/settings/thresholds";
+import { CASH_IO, CASH_SUPERVISE, usableAccount } from "./api";
 import { sumMoney } from "./list-model";
 import {
   balanceAfter,
@@ -70,6 +71,7 @@ export function MoneyOpPage() {
 }
 
 function MoneyOpForm({ onDone }: { onDone: () => void }) {
+  const thresholds = useThresholds();
   const params = useSearchParams();
   const kind = parseKind(params.get("kind"));
   const t = useTranslations("cash.doc");
@@ -130,7 +132,9 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
     today,
     sourceBalance,
   });
-  const approval = needsApproval(kind, dir, amount, allAccountsApproval);
+  // Chegara Sozlamalardan (egasi qarori 27.12: chegara summasi Sozlamalarda) — server bilan bir xil
+  const limit = thresholds.cashApproveLimit;
+  const approval = needsApproval(kind, dir, amount, allAccountsApproval, limit);
   const ruleKey = allAccountsApproval ? "ruleAll" : "rule";
   const fieldErr = (f: OpField) => {
     if (!tried) return undefined;
@@ -233,7 +237,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
           </Badge>
         }
       />
-      {approval ? <Alert tone="info" icon={Info} title={t(ruleKey, { s: formatMoney(APPROVAL_LIMIT) })} /> : null}
+      {approval ? <Alert tone="info" icon={Info} title={t(ruleKey, { s: formatMoney(limit) })} /> : null}
       {check.short && sourceBalance != null ? <Alert tone="warning" title={t("short", { s: formatMoney(sourceBalance) })} /> : null}
       {err.message ? <Alert tone="danger" title={err.message} /> : null}
       {branchId != null && noAccounts ? <Alert tone="warning" title={t("noAccounts")} /> : null}
@@ -404,7 +408,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
               </span>
             ) : null}
             {kind === "ko" || allAccountsApproval ? (
-              <span className="text-caption text-text-secondary">{t(ruleKey, { s: formatMoney(APPROVAL_LIMIT) })}</span>
+              <span className="text-caption text-text-secondary">{t(ruleKey, { s: formatMoney(limit) })}</span>
             ) : null}
           </aside>
         </div>
