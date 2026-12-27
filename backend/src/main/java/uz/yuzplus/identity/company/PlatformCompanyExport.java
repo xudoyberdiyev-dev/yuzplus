@@ -88,7 +88,7 @@ class PlatformCompanyExport {
             @RequestParam(required = false) String payment, HttpServletRequest request, HttpServletResponse response) throws IOException {
         // billing.view yoʻq — roʻyxatda paymentOverdueDays null, toʻlov filtri eʼtiborsiz (ekran bilan bir xil)
         String pay = admins.can("billing.view") && (PAYMENT_OVERDUE.equals(payment) || PAYMENT_CURRENT.equals(payment)) ? payment : null;
-        List<PlatformController.CompanyRow> rows = filter(companies.companies().companies(), q, status, tariff, industry, pay);
+        List<PlatformController.CompanyRow> rows = filter(companies.companies(null, null).companies(), q, status, tariff, industry, pay);
         Map<String, Object> details = new HashMap<>();
         details.put("rows", rows.size());
         if (!blank(q)) {

@@ -1,6 +1,19 @@
 "use client";
 
-import { Building2, CircleAlert, CircleCheck, CirclePause, CirclePlay, FileDown, Plus, Timer, TriangleAlert } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Building2,
+  ChevronsUpDown,
+  CircleAlert,
+  CircleCheck,
+  CirclePause,
+  CirclePlay,
+  FileDown,
+  Plus,
+  Timer,
+  TriangleAlert,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,6 +37,8 @@ import {
   usePlatformMe,
   useTariffs,
   type CompanyRow,
+  type CompanySort,
+  type CompanySortKey,
 } from "@/features/platform/api";
 import {
   EMPTY_COMPANY_FILTER,
@@ -48,6 +63,53 @@ const COLUMN_KEYS = ["tin", "industry", "tariff", "status", "branches", "users",
 type ColumnKey = (typeof COLUMN_KEYS)[number];
 const RIGHT_COLS = new Set<ColumnKey>(["branches", "users"]);
 const NUM_COLS = new Set<ColumnKey>(["tin", "branches", "users", "lastActivity", "nextPayment"]);
+/** SA-KARKAS: serverda saralanadigan ustunlar (backend whitelist); «Soha» va «Keyingi toʻlov» — saralanmaydi. */
+const SORT_OF: Partial<Record<ColumnKey | "name", CompanySortKey>> = {
+  name: "name",
+  tin: "tin",
+  tariff: "tariff",
+  status: "status",
+  branches: "branches",
+  users: "users",
+  lastActivity: "lastActivity",
+};
+
+/** Ustun sarlavhasi: bosilsa — oʻsish → kamayish → saralashsiz (standart tartib). */
+function SortHeader({
+  label,
+  col,
+  sort,
+  onSort,
+  right,
+}: {
+  label: string;
+  col: CompanySortKey | undefined;
+  sort: CompanySort | null;
+  onSort: (next: CompanySort | null) => void;
+  right?: boolean;
+}) {
+  if (!col) return <>{label}</>;
+  const dir = sort?.key === col ? sort.dir : undefined;
+  const next = (): CompanySort | null => (dir === undefined ? { key: col, dir: "asc" } : dir === "asc" ? { key: col, dir: "desc" } : null);
+  return (
+    <button
+      type="button"
+      onClick={() => onSort(next())}
+      className={cn(
+        "inline-flex items-center gap-[4px] rounded-sm hover:text-text-primary",
+        right && "flex-row-reverse",
+        dir && "text-text-primary",
+      )}
+    >
+      {label}
+      <Icon
+        icon={dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ChevronsUpDown}
+        size={14}
+        className={dir ? "text-primary" : "text-text-disabled"}
+      />
+    </button>
+  );
+}
 
 /** SA2: «ishlatilgan / limit»; limitdan oshsa — ogohlantirish (oshish toʻlovi SA3 hisob-fakturasida). */
 function UsageCell({ used, limit }: { used: number | null | undefined; limit: number | undefined }) {
@@ -123,7 +185,8 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   const router = useRouter();
   const me = usePlatformMe();
   const unauthorized = me.error instanceof ApiError && (me.error.isUnauthorized || me.error.isForbidden);
-  const companies = useCompanies(me.isSuccess);
+  const [sort, setSortRaw] = useState<CompanySort | null>(null);
+  const companies = useCompanies(me.isSuccess, sort);
   // Tariflar roʻyxati — faqat «tariffs.view» (server ham 403); usiz ustunda tarif kodi, limit «—»
   const canTariffs = hasPlatformPermission(me.data, "tariffs.view");
   const tariffs = useTariffs(me.isSuccess && canTariffs);
@@ -139,6 +202,15 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   const setFilter = (next: SetStateAction<CompanyFilter>) => {
     setFilterRaw(next);
     setPage(1);
+  };
+  const setSort = (next: CompanySort | null) => {
+    setSortRaw(next);
+    setPage(1);
+  };
+  const ariaSort = (col: ColumnKey | "name") => {
+    const k = SORT_OF[col];
+    if (!k) return undefined;
+    return sort?.key === k ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
   };
   const shown = useMemo(() => filterCompanies(companies.data?.companies ?? [], filter), [companies.data, filter]);
   // Roʻyxat API'si sahifalamaydi (hammasi bitta javobda) — sahifalash mijoz tomonida
@@ -368,10 +440,16 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
               <table className="w-full min-w-[960px] text-table">
                 <thead className="bg-table-header text-left text-text-secondary">
                   <tr>
-                    <th className="px-[10px] py-[10px] font-medium">{t("colName")}</th>
+                    <th className="px-[10px] py-[10px] font-medium" aria-sort={ariaSort("name")}>
+                      <SortHeader label={t("colName")} col={SORT_OF.name} sort={sort} onSort={setSort} />
+                    </th>
                     {visibleCols.map((k) => (
-                      <th key={k} className={cn("whitespace-nowrap px-[10px] py-[10px] font-medium", RIGHT_COLS.has(k) && "text-right")}>
-                        {colLabels[k]}
+                      <th
+                        key={k}
+                        aria-sort={ariaSort(k)}
+                        className={cn("whitespace-nowrap px-[10px] py-[10px] font-medium", RIGHT_COLS.has(k) && "text-right")}
+                      >
+                        <SortHeader label={colLabels[k]} col={SORT_OF[k]} sort={sort} onSort={setSort} right={RIGHT_COLS.has(k)} />
                       </th>
                     ))}
                     <th className="w-[48px] px-[8px] py-[10px]">
