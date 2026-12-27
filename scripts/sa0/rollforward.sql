@@ -1,7 +1,7 @@
 -- rollback.sql dan keyin katta relizni QAYTA chiqarish: rollback oʻchirib qoʻygan xodim → platforma sinxroni triggerlarini
 -- qayta yoqadi. YANGI backend ishga tushishidan OLDIN (u P-migratsiyalarni va 1-kompaniya sinxronini oʻzi qayta bajaradi).
 -- Rollback INTEGER ga qaytargan 6 ustunni yana BIGINT qiladi (V182 holati; Flyway V182 ni qayta bajarmaydi) va rekolkatsiya
--- qaytarishlarining sababini tiklaydi. Rollback bekor qilgan koʻchirmalar (tasdiq kutayotgan / rad etilgan) CANCELLED boʻlib qoladi.
+-- qaytarishlarining sababini tiklaydi (audit_log ga yoziladi, rollback.sql dagi kabi). Rollback bekor qilgan koʻchirmalar (tasdiq kutayotgan / rad etilgan) CANCELLED boʻlib qoladi.
 -- Yarim yoʻlda toʻxtagan migratsiyadan (V158…V206 orasida) keyin ham ishlaydi.
 -- ⚠️ 27.12 kodi ishlagan oraliqda javobgarlik va markirovka kodlari jurnali yozilmagan — scripts/sa0/oraliq-tekshiruv.sql.
 -- Pul, qarz, qoldiqqa tegmaydi. Takror ishlatilsa ham xavfsiz (yangi backend ishga tushguncha).
@@ -21,7 +21,7 @@ BEGIN
         RAISE EXCEPTION 'rollforward.sql: public.flyway_schema_history yoʻq — bu 100+ bazasi emas. Hech narsa oʻzgarmadi.';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.flyway_schema_history
-                   WHERE success AND version ~ '^[0-9]+$' AND version::int >= 158) THEN
+                   WHERE success AND CASE WHEN version ~ '^[0-9]+$' THEN version::int END >= 158) THEN
         RAISE EXCEPTION 'rollforward.sql: V158+ migratsiyasi qoʻllanmagan (27.12 / V157 bazasi) — rollforward kerak emas, yangi backend V158 dan oʻzi boshlaydi. Hech narsa oʻzgarmadi.';
     END IF;
     IF to_regnamespace('platform') IS NOT NULL THEN
@@ -51,6 +51,12 @@ ALTER TABLE public.product_daily_sales ALTER COLUMN closing_stock TYPE BIGINT;
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.customer_return'::regclass AND attname = 'recall_id' AND NOT attisdropped) THEN
+        -- rollback.sql dagi yozuv bilan bir xil shakl (teskari yoʻnalish); takror ishga tushirilsa — 0 qator (sabab RECALL boʻlgan)
+        EXECUTE 'INSERT INTO public.audit_log (branch_id, action, entity_type, entity_id, old_value, new_value, reason) '
+             || 'SELECT r.branch_id, ''release.rollforward'', ''customer_return'', r.id::text, jsonb_build_object(''reason'', ''OTHER''), '
+             || 'jsonb_build_object(''reason'', ''RECALL''), ''Versiya qayta chiqarildi (rollforward.sql)'' '
+             || 'FROM public.customer_return r WHERE r.recall_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.customer_return_line l '
+             || 'WHERE l.customer_return_id = r.id AND l.reason = ''OTHER'')';
         ALTER TABLE public.customer_return_line DISABLE TRIGGER customer_return_line_append_only;
         EXECUTE 'UPDATE public.customer_return_line l SET reason = ''RECALL'' FROM public.customer_return r '
              || 'WHERE r.id = l.customer_return_id AND r.recall_id IS NOT NULL AND l.reason = ''OTHER''';
