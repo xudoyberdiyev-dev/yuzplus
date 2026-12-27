@@ -101,6 +101,7 @@ const codes: string[] = []; // tayyorlovda toʻladi (8 raqamli 100+ kodi)
 
 /** Mahsulot navbat bilan kod yoki shtrix-kod; sana, summa va miqdor odamlar yozadigan har xil koʻrinishda. */
 function goodsRow(l: Line, i: number): CellValue[] {
+  if (codes.length < N_PRODUCTS) throw new Error("mahsulot kodlari hali olinmagan — avval ids()");
   const dates: CellValue[] = [uz(l.expiry), uz(l.expiry).slice(3), l.expiry, { date: l.expiry }, uz(l.expiry).replaceAll(".", "/")];
   // typed: 0 «1 234,56», 1 «1234.56», 2 «1.234,56», 4 — son. 3 («1,234.56») — bu yoʻlda rad etiladi (pastda alohida)
   const cost = l.bonus ? "" : typed(l.cost, [0, 1, 2, 4][i % 4]);
@@ -292,7 +293,8 @@ async function chooseFile(page: Page, u: Upload) {
   return dialog;
 }
 
-const GOOD = file("zz13-qoldiq.xlsx", [goodsSheet(LINES)]);
+/** Fayllar test ichida yasaladi: mahsulot kodlari tayyorlovdan keyin maʼlum (modul yuklanganda emas). */
+const good = () => file("zz13-qoldiq.xlsx", [goodsSheet(LINES)]);
 const st: { draft?: number; posted?: number; second?: number; debtDraft?: number; debt?: Fin } = {};
 
 // =====================================================================================================================
@@ -437,13 +439,13 @@ test("Toʻgʻri fayl (UI): tekshirish → «41 ta qatorni yuklash» ikki marta �
   await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto(`/opening/goods/${st.draft}`);
   await openImport(page);
-  const dialog = await chooseFile(page, GOOD);
+  const dialog = await chooseFile(page, good());
   await expect(dialog.getByText(`Fayl toʻgʻri: ${LINES.length} ta qator yuklashga tayyor`)).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole("button", { name: `${LINES.length} ta qatorni yuklash` }).dblclick();
   await expect(page.getByRole("status").getByText("Qatorlar yuklandi").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(`Qatorlar · ${LINES.length}`)).toBeVisible();
   const d = await doc(c, st.draft!);
-  expect([d.status, d.source, d.fileName]).toEqual(["DRAFT", "IMPORT", GOOD.name]);
+  expect([d.status, d.source, d.fileName]).toEqual(["DRAFT", "IMPORT", good().name]);
   expectDocIs(d, i, LINES, "yuklangandan keyin");
   expect(await stock(c, i, i.whA), "qoralama qoldiqqa taʼsir qilmaydi").toHaveLength(0);
   await c.dispose();
@@ -456,9 +458,9 @@ test("Takror yuklash (API): shu fayl yana va ikki parallel — qatorlar almashad
   const c = await ceo();
   const i = await ids(c);
   const id = st.draft!;
-  expect((await importDoc(c, id, GOOD, true)).applied).toBe(true);
+  expect((await importDoc(c, id, good(), true)).applied).toBe(true);
   expectDocIs(await doc(c, id), i, LINES, "shu fayl yana");
-  const [x, y] = await Promise.all([importRaw(c, id, GOOD, true), importRaw(c, id, GOOD, true)]);
+  const [x, y] = await Promise.all([importRaw(c, id, good(), true), importRaw(c, id, good(), true)]);
   expect(statuses(x, y), `${x.body.slice(0, 200)} | ${y.body.slice(0, 200)}`).toEqual([200, 200]);
   expectDocIs(await doc(c, id), i, LINES, "ikki parallel yuklash");
 
@@ -477,7 +479,7 @@ test("Takror yuklash (API): shu fayl yana va ikki parallel — qatorlar almashad
   await expectStockIs(c, i, FIXED, "oʻtkazilgandan keyin (bir marta)");
 
   // Oʻtkazilganga: yuklash ham, oʻtkazish ham rad; qoldiq oʻzgarmaydi
-  const late = await importRaw(c, id, GOOD, true);
+  const late = await importRaw(c, id, good(), true);
   expect([late.status, problem(late).code]).toEqual([409, "opening.notDraft"]);
   const again = await c.raw(`/api/opening-balances/${id}/post`);
   expect(again.status, "ikkinchi oʻtkazish").toBe(409);
