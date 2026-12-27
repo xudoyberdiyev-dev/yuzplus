@@ -497,7 +497,7 @@ class PlatformMessageLogIT {
         support.sweep(since.plus(Duration.ofDays(3)).plusSeconds(120));
         String wait1 = "SUPPORT_WAITING:" + id + ":" + since.toEpochMilli();
         waitFor(() -> assertThat(telegramRows(wait1)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
-        support.companyMessage(c, id, requester, "Rustam Xolmatov", "Mana maʼlumot");
+        support.companyMessage(c, id, requester, requester, "Rustam Xolmatov", "Mana maʼlumot");
         support.reply(id, false, "Yana bir savol", SupportRules.Status.WAITING, actor, null);
         java.time.Instant since2 = waitingSince(id);
         support.sweep(since2.plus(Duration.ofDays(3)).plusSeconds(60));

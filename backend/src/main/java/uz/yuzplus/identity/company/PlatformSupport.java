@@ -33,7 +33,8 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * <p>Jadvallar — {@code platform.support_ticket}, {@code platform.support_message} (P18; xabarlar faqat qoʻshiladi). Har oʻzgarish —
  * bitta platforma tranzaksiyasi (murojaat + xabar/tizim hodisasi + audit + xabar navbati). Murojaat holati oʻzgarishi — {@code version}
  * bilan (eski versiya — 409 {@code support.stale}). Kompaniya tomoni har soʻrovda {@code company_id} bilan filtrlanadi: boshqa kompaniya
- * murojaati — 404 (mavjudligi ham bilinmaydi). Ichki eslatma (NOTE) va ichki tizim hodisalari kompaniyaga berilmaydi.
+ * murojaati — 404 (mavjudligi ham bilinmaydi); kompaniya ichida oddiy xodim faqat oʻzi yozganlarini koʻradi (Direktor va Bosh administrator —
+ * hammasini; egasi qarori 27.12.2026), boshqasi ham 404. Ichki eslatma (NOTE) va ichki tizim hodisalari kompaniyaga berilmaydi.
  */
 @Component
 class PlatformSupport {
@@ -284,21 +285,26 @@ class PlatformSupport {
 
     // ===== kompaniya tomoni (har soʻrovda kompaniya filtri) =====
 
-    List<CompanyTicketRow> companyList(long companyId) {
+    /** Murojaatchi doirasi: {@code requester == null} — kompaniyaning barcha murojaatlari, aks holda faqat shu xodim yozganlari. */
+    private static final String REQUESTER = " AND (CAST(:r AS bigint) IS NULL OR requester_employee_id = CAST(:r AS bigint))";
+
+    List<CompanyTicketRow> companyList(long companyId, Long requester) {
         return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT id, subject, status, created_at, last_message_at FROM platform.support_ticket
-                        WHERE company_id = :c ORDER BY (status IN ('NEW', 'IN_PROGRESS', 'WAITING')) DESC, last_message_at DESC LIMIT :lim""")
-                .param("c", companyId).param("lim", LIST_LIMIT)
+                        WHERE company_id = :c""" + REQUESTER
+                        + " ORDER BY (status IN ('NEW', 'IN_PROGRESS', 'WAITING')) DESC, last_message_at DESC LIMIT :lim")
+                .param("c", companyId).param("r", requester).param("lim", LIST_LIMIT)
                 .query((rs, n) -> new CompanyTicketRow(rs.getLong(1), rs.getString(2), Status.valueOf(rs.getString(3)), instant(rs, 4),
                         instant(rs, 5)))
                 .list());
     }
 
-    CompanyTicketDetail companyDetail(long companyId, long id) {
+    CompanyTicketDetail companyDetail(long companyId, long id, Long requester) {
         return TenantContext.callPlatform(() -> {
             CompanyTicketRow r = jdbc.sql("""
-                            SELECT id, subject, status, created_at, last_message_at FROM platform.support_ticket WHERE id = :id AND company_id = :c""")
-                    .param("id", id).param("c", companyId)
+                            SELECT id, subject, status, created_at, last_message_at FROM platform.support_ticket WHERE id = :id AND company_id = :c"""
+                            + REQUESTER)
+                    .param("id", id).param("c", companyId).param("r", requester)
                     .query((rs, n) -> new CompanyTicketRow(rs.getLong(1), rs.getString(2), Status.valueOf(rs.getString(3)), instant(rs, 4),
                             instant(rs, 5)))
                     .optional().orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -324,9 +330,10 @@ class PlatformSupport {
     }
 
     /** Mijoz yozdi: kutish/hal qilingan — «Jarayonda» (hal qilingandan — «qayta ochildi» hodisasi); yopilgan — 409. */
-    void companyMessage(long companyId, long id, long employeeId, String name, String body) {
+    void companyMessage(long companyId, long id, Long requester, long employeeId, String name, String body) {
         TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
-            Locked t = jdbc.sql(LOCK + " AND company_id = :c FOR UPDATE").param("id", id).param("c", companyId).query(PlatformSupport::locked).optional()
+            Locked t = jdbc.sql(LOCK + " AND company_id = :c" + REQUESTER + " FOR UPDATE").param("id", id).param("c", companyId).param("r", requester)
+                    .query(PlatformSupport::locked).optional()
                     .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
             Status to = SupportRules.afterCustomerMessage(t.status());
             if (to == null) {

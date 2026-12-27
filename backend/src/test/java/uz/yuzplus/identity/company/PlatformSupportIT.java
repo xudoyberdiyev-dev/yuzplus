@@ -299,6 +299,49 @@ class PlatformSupportIT {
         throw new AssertionError("429 kelmadi");
     }
 
+    /** Egasi qarori 27.12.2026: murojaatni faqat yozgan xodim, Direktor va Bosh administrator koʻradi va yozadi. */
+    @Test
+    void visibleOnlyToRequesterDirectorAndAdmin() throws Exception {
+        Tenant a = company(true);
+        Tenant b = company(true);
+        Cookie op1 = employee(a, "OPERATOR");
+        Cookie op2 = employee(a, "OPERATOR");
+        Cookie dir = director(a);
+        Cookie adm = employee(a, "ADMIN");
+        Cookie otherDir = director(b);
+
+        long own = companyCreate(op1, "Hisobot ochilmayapti", "Kunlik sotuv hisoboti xato beradi");
+        long byDir = companyCreate(dir, "Tarif savoli", "Keyingi oy tarifi");
+
+        // boshqa oddiy xodim: roʻyxatda yoʻq, id bilan ocholmaydi, yoza olmaydi
+        mvc.perform(get("/api/support/tickets").cookie(op2)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(not(hasItem((int) own)))).andExpect(jsonPath("$[*].id").value(not(hasItem((int) byDir))));
+        mvc.perform(get("/api/support/tickets/" + own).cookie(op2)).andExpect(status().isNotFound());
+        customer(op2, own, "begona xodim").andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.support_message WHERE ticket_id = :t AND body = 'begona xodim'").param("t", own)
+                .query(Long.class).single()).isZero();
+
+        // yozgan xodim — faqat oʻziniki
+        mvc.perform(get("/api/support/tickets").cookie(op1)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(hasItem((int) own))).andExpect(jsonPath("$[*].id").value(not(hasItem((int) byDir))));
+        mvc.perform(get("/api/support/tickets/" + byDir).cookie(op1)).andExpect(status().isNotFound());
+        customer(op1, own, "Qoʻshimcha maʼlumot").andExpect(status().isOk());
+
+        // Direktor va Bosh administrator — hammasi
+        for (Cookie top : List.of(dir, adm)) {
+            mvc.perform(get("/api/support/tickets").cookie(top)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].id").value(hasItem((int) own))).andExpect(jsonPath("$[*].id").value(hasItem((int) byDir)));
+            mvc.perform(get("/api/support/tickets/" + own).cookie(top)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.messages[*].body").value(hasItem("Qoʻshimcha maʼlumot")));
+        }
+        customer(adm, own, "Admin ham koʻrdi").andExpect(status().isOk());
+
+        // boshqa kompaniya direktori — koʻrmaydi
+        mvc.perform(get("/api/support/tickets").cookie(otherDir)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(not(hasItem((int) own))));
+        mvc.perform(get("/api/support/tickets/" + own).cookie(otherDir)).andExpect(status().isNotFound());
+    }
+
     @Test
     void waitingReminderThenAutoResolve() throws Exception {
         Tenant a = company(true);
@@ -391,6 +434,16 @@ class PlatformSupportIT {
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Rustam Xolmatov', id, :h, false FROM role WHERE code = 'DIRECTOR'""")
                 .param("l", login).param("h", encoder.encode(PASSWORD)).update());
+        return erpLogin(login);
+    }
+
+    /** Berilgan roldagi xodim (filialsiz). */
+    private Cookie employee(Tenant t, String role) throws Exception {
+        String login = "sp-e" + UUID.randomUUID().toString().substring(0, 8);
+        TenantContext.runAs(t, () -> jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                SELECT :l, 'Dilnoza Karimova', id, :h, false FROM role WHERE code = :r""")
+                .param("l", login).param("h", encoder.encode(PASSWORD)).param("r", role).update());
         return erpLogin(login);
     }
 

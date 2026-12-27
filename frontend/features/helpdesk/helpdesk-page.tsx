@@ -97,6 +97,7 @@ export function HelpdeskPage() {
             {t("new")}
           </Button>
         </div>
+        <p className="text-caption text-text-secondary">{t("whoSees")}</p>
         {list.isPending ? (
           <Skeleton className="h-48 w-full" />
         ) : list.isError ? (

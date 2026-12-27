@@ -1,6 +1,7 @@
 {
   "title": "Yordam",
   "linkBody": "Savol yoki muammo boʻlsa — 100+ qoʻllab-quvvatlashga yozing. Javob shu yerda koʻrinadi.",
+  "whoSees": "Murojaatni faqat uni yozgan xodim, Direktor va Bosh administrator koʻradi.",
   "open": "Murojaatlarni ochish",
   "off": "Bu boʻlim «Yangi imkoniyatlar» yoqilganda ishlaydi. Direktor uni Sozlamalarda yoqadi.",
   "new": "Murojaat yozish",
