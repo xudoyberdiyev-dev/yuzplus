@@ -354,7 +354,8 @@ function expectSections(run: Run) {
 async function openFiles(page: Page, file: Upload) {
   await page.goto("/settings/migration");
   await expect(page.getByRole("heading", { name: "Koʻchish ustasi", level: 1 })).toBeVisible();
-  await page.getByText("100+ shabloni", { exact: true }).click();
+  // Tarix jadvalida ham «100+ shabloni» bor (avvalgi koʻchirishlar) — tanlov birinchi
+  await page.getByText("100+ shabloni", { exact: true }).first().click();
   await page.getByLabel(/^Koʻchirish sanasi\s*\*?$/).fill(uz(DATE));
   await page.getByRole("button", { name: "Davom etish" }).click();
   await page.getByLabel("Fayl tanlash").setInputFiles({ name: file.name, mimeType: XLSX_MIME, buffer: file.bytes });
@@ -508,7 +509,7 @@ test("Toʻgʻri fayl (UI): 300 mahsulot, 600 tovar qatori → «Qoʻllash» ikki
     ["Zz-10 Mijoz", "CUSTOMER", N_CUSTOMERS],
     ["Zz-10 Taʼminotchi", "SUPPLIER", N_SUPPLIERS],
   ] as const) {
-    const list = await c.get<{ items: { name: string }[] }>(`/api/counterparties?role=${role}&q=${encodeURIComponent(q)}&size=200`);
+    const list = await c.get<{ items: { name: string }[] }>(`/api/counterparties?role=${role}&q=Zz-10&size=200`);
     expect(new Set(list.items.map((x) => x.name).filter((x) => x.startsWith(q))).size, `${role} soni`).toBe(n);
   }
   await expectNothingPosted(c, i, "qoralama");
