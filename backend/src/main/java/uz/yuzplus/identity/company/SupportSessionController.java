@@ -103,6 +103,7 @@ class SupportSessionController {
         HttpSession session = request.getSession(true);
         session.setAttribute(TenantFilter.SESSION_ATTR, r.tenant().companyId());
         session.setAttribute(SupportAccess.SESSION_ATTR, r.sessionId());
+        session.setAttribute(uz.yuzplus.shared.audit.AuditLog.SUPPORT_GRANTER_ATTR, r.grantedBy());
         session.setMaxInactiveInterval(SupportAccess.IDLE_MINUTES * 60);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);

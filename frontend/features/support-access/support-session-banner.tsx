@@ -30,6 +30,16 @@ export function useSupportSession() {
   });
 }
 
+/**
+ * Nomidan kirish seansimi: `true` — seans, `false` — oddiy (yoki soʻrov yiqildi), `undefined` — hali nomaʼlum.
+ * Seansda ruxsat bergan xodimning shaxsiy xabarlari koʻrsatilmaydi (server ham rad etadi).
+ */
+export function useSupportActive(): boolean | undefined {
+  const q = useSupportSession();
+  if (q.data) return q.data.active;
+  return q.isError ? false : undefined;
+}
+
 /** Sof koʻrinish (sinov uchun): «Siz … kompaniyasini yordam xizmati sifatida koʻryapsiz · Faqat koʻrish · N daq qoldi · Chiqish». */
 export function SupportSessionBar({
   info,

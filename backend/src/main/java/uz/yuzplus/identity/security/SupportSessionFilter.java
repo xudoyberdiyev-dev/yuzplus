@@ -10,6 +10,8 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.util.UrlPathHelper;
@@ -27,8 +29,11 @@ import uz.yuzplus.shared.tenant.TenantContext;
  *       seans {@link SupportLogoutHandler} orqali «LOGOUT» sababi bilan yopiladi.</li>
  *   <li>Real vaqt oqimi ({@code /api/notifications/stream}) — 403: u ruxsat bergan xodim nomidagi shaxsiy bildirishnomalarni uzatardi va
  *       30 daqiqa ochiq turardi.</li>
+ *   <li>Ichki xabarlar ({@code /api/messages/**}) — 403 {@code supportAccess.privateMessages}; istisno — hujjat izohlari
+ *       ({@code /docs/…}, {@code /doc-cards}).</li>
  *   <li>Audit: har API guruhi (masalan {@code sales/orders}) seansda birinchi marta — kompaniya {@code audit_log} va platforma auditiga;
- *       eksport va fayl yuklab olish ({@link #isExport}) — har safar {@code supportAccess.export} (yoʻli bilan); soʻrovlar soni seans qatorida.</li>
+ *       eksport ({@link #isExport}) va har fayl yuklab olish (javobdan keyin, {@link #isDownload}) — har safar {@code supportAccess.export}
+ *       (yoʻli bilan); soʻrovlar soni seans qatorida.</li>
  *   <li>Seansni almashtirish ({@code POST /api/auth/support-session}) filtrdan oʻtkaziladi: controller oldingi seansni REPLACED bilan yopadi.</li>
  *   <li>Yoʻl qarorlari — dekodlangan va normallashtirilgan yoʻl boʻyicha ({@link #pathOf}): {@code /api/notifications/str%65am} ham oqim.</li>
  * </ul>
@@ -39,6 +44,8 @@ class SupportSessionFilter extends OncePerRequestFilter {
     private static final int MAX_GROUPS = 200;
     /** Real vaqt oqimi (SSE) — ruxsat bergan xodimning shaxsiy bildirishnomalari va uzoq ulanish; seansda rad etiladi. */
     static final String STREAM = "/api/notifications/stream";
+    /** Ichki xabarlar — ruxsat bergan xodimning shaxsiy suhbatlari; seansda faqat hujjat izohlari ochiq ({@link #isPrivateMessages}). */
+    static final String MESSAGES = "/api/messages";
 
     private final SupportAccess access;
     private final HandlerExceptionResolver resolver;
@@ -82,9 +89,14 @@ class SupportSessionFilter extends OncePerRequestFilter {
             return;
         }
         String group = group(path);
-        boolean denied = !SAFE.contains(request.getMethod().toUpperCase(java.util.Locale.ROOT));
+        if (isPrivateMessages(path)) {
+            // ruxsat bergan xodimning shaxsiy suhbatlari koʻrish doirasiga kirmaydi (hujjat izohlari — kiradi)
+            access.record(live.get(), request.getMethod(), path, group, false, true, false, ip);
+            resolver.resolveException(request, response, null, YuzplusException.forbidden("supportAccess.privateMessages"));
+            return;
+        }
+        boolean denied = !SAFE.contains(request.getMethod());
         boolean newGroup = false;
-        boolean export = !denied && isExport(path);
         if (!denied) {
             @SuppressWarnings("unchecked")
             Set<String> seen = session.getAttribute(SupportAccess.GROUPS_ATTR) instanceof Set<?> s ? (Set<String>) s : Set.of();
@@ -95,12 +107,56 @@ class SupportSessionFilter extends OncePerRequestFilter {
                 newGroup = true;
             }
         }
-        access.record(live.get(), request.getMethod(), path, group, newGroup, denied, export, ip);
         if (denied) {
+            access.record(live.get(), request.getMethod(), path, group, false, true, false, ip);
             resolver.resolveException(request, response, null, YuzplusException.forbidden("supportAccess.readOnly"));
             return;
         }
-        chain.doFilter(request, response);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            // javobdan keyin: fayl yuklab olinganini javob sarlavhalari aniqlaydi (yoʻl qanday nomlanganidan qatʼi nazar)
+            boolean export = isExport(path)
+                    || isDownload(response.getStatus(), response.getContentType(), response.getHeader("Content-Disposition"));
+            // DispatcherServlet soʻrov kontekstini tozalagan boʻlishi mumkin — audit (seans id, IP) uchun qayta oʻrnatiladi
+            var previous = RequestContextHolder.getRequestAttributes();
+            if (previous == null) {
+                RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
+            }
+            try {
+                access.record(live.get(), request.getMethod(), path, group, newGroup, false, export, ip);
+            } finally {
+                if (previous == null) {
+                    RequestContextHolder.resetRequestAttributes();
+                }
+            }
+        }
+    }
+
+    /** Ichki xabarlar ({@code /api/messages/**}) — hujjat izohlari va hujjat kartalaridan tashqari hammasi shaxsiy. */
+    static boolean isPrivateMessages(String path) {
+        if (!(path.equals(MESSAGES) || path.startsWith(MESSAGES + "/"))) {
+            return false;
+        }
+        return !(path.startsWith(MESSAGES + "/docs/") || path.equals(MESSAGES + "/doc-cards"));
+    }
+
+    /**
+     * Fayl yuklab olish: muvaffaqiyatli javob va {@code Content-Disposition} bor yoki turi JSON ham, real vaqt oqimi ham emas
+     * (xlsx, pdf, zip, rasm …). Boʻsh turdagi javob (204, HEAD) — yuklab olish emas.
+     */
+    static boolean isDownload(int status, String contentType, String disposition) {
+        if (status < 200 || status >= 300) {
+            return false;
+        }
+        if (disposition != null && !disposition.isBlank()) {
+            return true;
+        }
+        if (contentType == null || contentType.isBlank()) {
+            return false;
+        }
+        String type = contentType.toLowerCase(java.util.Locale.ROOT);
+        return !type.contains("json") && !type.startsWith(org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE);
     }
 
     private static final UrlPathHelper PATHS = UrlPathHelper.defaultInstance; // dekodlaydi, «;…» ni olib tashlaydi

@@ -111,7 +111,13 @@ public class ProfileController {
     @Transactional(readOnly = true)
     @Operation(summary = "O'z profilim")
     public Profile get() {
-        return load(me());
+        Profile p = load(me());
+        if (!uz.yuzplus.shared.audit.AuditLog.hidesPersonalOf(p.id())) {
+            return p;
+        }
+        // SA5-2: yordam seansida ruxsat bergan xodimning shaxsiy maʼlumotlari berilmaydi
+        return new Profile(p.id(), p.login(), p.fullName(), p.lastName(), p.firstName(), p.middleName(), null, null, null, p.position(),
+                p.roleCode(), p.roleName(), p.branchName(), p.pinSet(), null, null, null, p.theme(), p.favorites());
     }
 
     @PutMapping

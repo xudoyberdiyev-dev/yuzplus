@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bannerTone, minutesLeft, supportSessionUrl, tokenFromHash } from "./support-session";
+import { bannerTone, minutesLeft, navPermissions, supportSessionUrl, tokenFromHash } from "./support-session";
+import { navigationFor } from "@/components/shell/nav";
 
 describe("support session helpers", () => {
   const now = Date.parse("2026-12-27T10:00:00Z");
@@ -29,5 +30,15 @@ describe("support session helpers", () => {
 
   it("puts the token into the fragment", () => {
     expect(supportSessionUrl("https://app.example", "tok")).toBe("https://app.example/support-session#t=tok");
+  });
+
+  it("hides private messages from the menu during a support session", () => {
+    const perms = ["messages.use", "orders.view"];
+    expect(navPermissions(perms, false)).toBe(perms);
+    expect(navPermissions(perms, true)).toEqual(["orders.view"]);
+    expect(navPermissions(undefined, true)).toBeUndefined();
+    const keys = (p: string[] | undefined) => navigationFor(p, "", true).flatMap((g) => g.items.map((i) => i.key));
+    expect(keys(navPermissions(perms, false))).toContain("messages");
+    expect(keys(navPermissions(perms, true))).not.toContain("messages");
   });
 });

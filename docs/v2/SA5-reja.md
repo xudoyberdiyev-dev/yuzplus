@@ -48,6 +48,16 @@ Manba: `PLAN.md` → SA5; dizayn `design/superadmin/Qo'llab-quvvatlash.dc.html` 
     `GET /api/profile/sessions` 403 (ruxsat beruvchining shaxsiy maʼlumoti). Eksport / fayl yuklab olish (`…/export`, `…/pdf`, `.xlsx` …) har
     safar `supportAccess.export` (yoʻli bilan) auditga. `POST /api/auth/support-session` filtrdan oʻtkaziladi — shu brauzerdagi oldingi
     seans REPLACED bilan yopiladi.
+  - **Shaxsiy maʼlumot (4-tur):** ichki xabarlar (DM) **koʻrish doirasiga kirmaydi** — seansda `/api/messages/**` 403
+    `supportAccess.privateMessages` (rad etilgan sifatida auditga); istisno — hujjat izohlari (`/docs/{type}/{id}/comments`, `/count`,
+    `/doc-cards` — kompaniya maʼlumoti). Frontend seansda «Xabarlar» belgisi, menyu bandi va sahifasini koʻrsatmaydi. Ruxsat beruvchi
+    (sessiyada `yuzplus.supportSession.granter`, yordamchi `AuditLog.hidesPersonalOf`) uchun `GET /api/profile` da telefon, email,
+    tugʻilgan sana, oxirgi kirish, PIN va parol sanalari, `GET /api/me/telegram` da ulanish (linked=false, username yoʻq), xodim
+    kartasida PIN sanasi berilmaydi. **Qaror:** kirish IP manzili va qurilmasi seansda **hamma xodimlar uchun** yashiriladi
+    (`/api/employees/{id}/journal` kirishlari, `/api/audit` va `/export` — `ip` yoʻq, yangi qiymatdan `device` olib tashlanadi, qidiruv ham
+    shu qiymat boʻyicha) — bitta qoida, ruxsat beruvchini aniqlashga bogʻliq emas. Yuklab olish auditi javobdan keyin: muvaffaqiyatli
+    javobda `Content-Disposition` bor yoki turi JSON ham, `text/event-stream` ham emas boʻlsa — har safar `supportAccess.export`
+    (yoʻl va id bilan), yoʻl nomidan qatʼi nazar (fayl, rasm, zip, shablon). Metod tekshiruvi — aniq `GET/HEAD/OPTIONS`.
   - **Audit:** seans ichida yozilgan har `audit_log` yozuviga (markaziy `AuditLog`) `new_value.supportSession` = seans id qoʻshiladi.
   - **Tarix:** faolsizlik (30 daq, Spring sessiyasi oʻzi tugaydi) yoki ruxsat muddati tufayli yopilgan, lekin qatori ochiq qolgan seans tarixda
     `ended_at ?? least(ruxsat muddati, oxirgi soʻrov + 30 daq)` bilan, sabab IDLE/EXPIRED koʻrsatiladi (qator oʻzgarmaydi).

@@ -29,3 +29,12 @@ export function supportSessionUrl(origin: string, token: string): string {
 
 /** Ruxsat bera oladigan rollar (server ham tekshiradi). */
 export const GRANT_ROLES: readonly string[] = ["DIRECTOR", "ADMIN"];
+
+/** Ichki xabarlar ruxsati — nomidan kirish seansida menyudan olib tashlanadi (hujjat izohlari ruxsati alohida tekshiriladi). */
+export const CHAT_PERMISSION = "messages.use";
+
+/** Menyu uchun ruxsatlar: seansda «Xabarlar» koʻrinmaydi (ruxsat beruvchining shaxsiy suhbatlari). */
+export function navPermissions(permissions: string[] | undefined, supportActive: boolean): string[] | undefined {
+  if (!permissions || !supportActive) return permissions;
+  return permissions.filter((p) => p !== CHAT_PERMISSION);
+}

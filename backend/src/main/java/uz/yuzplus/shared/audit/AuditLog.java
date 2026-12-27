@@ -31,6 +31,29 @@ public class AuditLog {
         return currentRequest().map(AuditLog::inSupportSession).orElse(false);
     }
 
+    /** SA5-2: seansni boshlashda ruxsat bergan xodim id si (sessiya atributi, {@code identity} moduli yozadi). */
+    public static final String SUPPORT_GRANTER_ATTR = "yuzplus.supportSession.granter";
+
+    /**
+     * SA5-2: shu xodimning shaxsiy maʼlumoti (telefon, email, tugʻilgan sana, kirishlar, Telegram) joriy soʻrovda yashirilishi kerakmi —
+     * yordam seansida ruxsat bergan xodim uchun. Seansda ruxsat beruvchi nomaʼlum boʻlsa — har kim uchun (xavfsiz tomonga).
+     */
+    public static boolean hidesPersonalOf(long employeeId) {
+        return currentRequest().map(r -> hidesPersonalOf(r, employeeId)).orElse(false);
+    }
+
+    /** {@link #hidesPersonalOf(long)} — berilgan soʻrov uchun. */
+    public static boolean hidesPersonalOf(HttpServletRequest request, long employeeId) {
+        if (!inSupportSession(request)) {
+            return false;
+        }
+        try {
+            return !(request.getSession(false).getAttribute(SUPPORT_GRANTER_ATTR) instanceof Long granter) || granter == employeeId;
+        } catch (IllegalStateException | NullPointerException e) {
+            return true;
+        }
+    }
+
     /** {@link #inSupportSession()} — berilgan soʻrov uchun. */
     public static boolean inSupportSession(HttpServletRequest request) {
         jakarta.servlet.http.HttpSession s = request == null ? null : request.getSession(false);

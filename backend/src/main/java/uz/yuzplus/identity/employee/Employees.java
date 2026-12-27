@@ -288,6 +288,9 @@ public class Employees {
     @Transactional(readOnly = true)
     public Journal journal(Actor actor, long id) {
         Employee e = accessible(actor, id);
+        // SA5-2: yordam seansida hech kimning kirish IP manzili va qurilmasi koʻrsatilmaydi; ruxsat beruvchining PIN sanasi ham
+        boolean support = uz.yuzplus.shared.audit.AuditLog.inSupportSession();
+        boolean hidePersonal = uz.yuzplus.shared.audit.AuditLog.hidesPersonalOf(id);
         List<LoginEvent> logins = jdbc.sql("""
                 SELECT occurred_at, action, new_value ->> 'device' AS device, host(ip_address) AS ip FROM audit_log
                 WHERE entity_type = 'employee' AND entity_id = :id AND action IN ('auth.login', 'auth.loginFailed', 'auth.loginBlocked')
@@ -299,7 +302,7 @@ public class Employees {
                             case "auth.loginBlocked" -> "BLOCKED";
                             default -> "FAILED";
                         },
-                        rs.getString("device"), rs.getString("ip")))
+                        support ? null : rs.getString("device"), support ? null : rs.getString("ip")))
                 .list();
         List<ActionEvent> actions = jdbc.sql("""
                 SELECT occurred_at, action, entity_type, entity_id, reason FROM audit_log
@@ -313,7 +316,7 @@ public class Employees {
         return jdbc.sql("SELECT pin_hash IS NOT NULL AS pin_set, pin_set_at FROM employee WHERE id = :id")
                 .param("id", id)
                 .query((rs, n) -> new Journal(logins, actions, sessions, rs.getBoolean("pin_set"),
-                        rs.getObject("pin_set_at", OffsetDateTime.class)))
+                        hidePersonal ? null : rs.getObject("pin_set_at", OffsetDateTime.class)))
                 .single();
     }
 

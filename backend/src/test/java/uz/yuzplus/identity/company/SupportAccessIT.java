@@ -364,6 +364,100 @@ class SupportAccessIT {
     }
 
     @Test
+    void privateMessagesClosedDocumentCommentsOpen() throws Exception {
+        Tenant a = company(true);
+        Cookie director = director(a);
+        grant(director);
+        Cookie sup = staff("sa-na-xabar", "SUPPORT");
+        Cookie imp = redeem(token(sup, a, "Xabarlar"));
+        long id = sessionId(a);
+        mvc.perform(get("/api/messages/threads").cookie(director)).andExpect(status().isOk());
+        for (String path : List.of("/api/messages/threads", "/api/messages/threads/1", "/api/messages/search?q=parol", "/api/messages/unread",
+                "/api/messages/1/reads", "/api/messages/files/1", "/api/messages/tasks", "/api/m%65ssages/threads")) {
+            mvc.perform(get(java.net.URI.create(path)).cookie(imp)).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("supportAccess.privateMessages"));
+        }
+        // hujjat izohlari — kompaniya maʼlumoti, koʻrinadi
+        mvc.perform(get("/api/messages/docs/ORDER/1/count").cookie(imp))
+                .andExpect(r -> assertThat(r.getResponse().getStatus()).isNotEqualTo(403));
+        mvc.perform(get("/api/messages/doc-cards").cookie(imp))
+                .andExpect(r -> assertThat(r.getResponse().getStatus()).isNotEqualTo(403));
+        assertThat(platformAudit(a, "supportAccess.denied")).isGreaterThanOrEqualTo(8);
+        assertThat(openReason(id)).isEqualTo("-");
+    }
+
+    @Test
+    void granterPersonalDataAndLoginDevicesHidden() throws Exception {
+        Tenant a = company(true);
+        Cookie director = director(a);
+        grant(director);
+        long granter = jdbc.sql("SELECT granted_by FROM platform.support_access_grant WHERE company_id = :c").param("c", a.companyId())
+                .query(Long.class).single();
+        String login = TenantContext.callAs(a, () -> {
+            jdbc.sql("""
+                    UPDATE employee SET phone = '+998901112233', email = 'direktor@sinov.uz', birth_date = DATE '1980-05-04', pin_set_at = now()
+                    WHERE id = :e""").param("e", granter).update();
+            jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id, username) VALUES (:e, :c, 'direktor_tg')")
+                    .param("e", granter).param("c", 7_000_000_000L + granter).update();
+            return jdbc.sql("SELECT login FROM employee WHERE id = :e").param("e", granter).query(String.class).single();
+        });
+        // qurilma bilan kirish — kirishlar jurnali va auditda «device»
+        mvc.perform(post("/api/auth/login").with(csrf()).header("User-Agent", "SinovTelefon/2.0").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}")).andExpect(status().isOk());
+        // oddiy seansda — koʻrinadi
+        mvc.perform(get("/api/profile").cookie(director)).andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("+998901112233"))
+                .andExpect(jsonPath("$.lastLoginAt").exists());
+        mvc.perform(get("/api/me/telegram").cookie(director)).andExpect(jsonPath("$.linked").value(true))
+                .andExpect(jsonPath("$.username").value("direktor_tg"));
+        mvc.perform(get("/api/employees/" + granter + "/journal").cookie(director)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.logins[0].device").value("SinovTelefon/2.0"))
+                .andExpect(jsonPath("$.logins[0].ip").exists());
+        mvc.perform(get("/api/audit?q=SinovTelefon").cookie(director)).andExpect(status().isOk())
+                .andExpect(r -> assertThat((Integer) JsonPath.read(r.getResponse().getContentAsString(), "$.total")).isPositive());
+
+        Cookie sup = staff("sa-na-shaxsiy", "SUPPORT");
+        Cookie imp = redeem(token(sup, a, "Shaxsiy"));
+        mvc.perform(get("/api/profile").cookie(imp)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(granter))
+                .andExpect(jsonPath("$.phone").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.birthDate").doesNotExist())
+                .andExpect(jsonPath("$.lastLoginAt").doesNotExist())
+                .andExpect(jsonPath("$.pinSetAt").doesNotExist());
+        mvc.perform(get("/api/me/telegram").cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false))
+                .andExpect(jsonPath("$.username").doesNotExist());
+        mvc.perform(get("/api/employees/" + granter + "/journal").cookie(imp)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.logins[0].result").value("OK"))
+                .andExpect(jsonPath("$.logins[0].device").doesNotExist())
+                .andExpect(jsonPath("$.logins[0].ip").doesNotExist())
+                .andExpect(jsonPath("$.pinSetAt").doesNotExist());
+        for (String path : List.of("/api/audit?category=LOGIN", "/api/audit/export?category=LOGIN")) {
+            MvcResult r = mvc.perform(get(path).cookie(imp)).andExpect(status().isOk()).andReturn();
+            String body = r.getResponse().getContentAsString();
+            assertThat(body).contains("auth.login").doesNotContain("SinovTelefon").doesNotContain("127.0.0.1");
+        }
+        mvc.perform(get("/api/audit?q=SinovTelefon").cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void everyFileDownloadAudited() throws Exception {
+        Tenant a = company(true);
+        grant(director(a));
+        Cookie sup = staff("sa-na-fayl", "SUPPORT");
+        Cookie imp = redeem(token(sup, a, "Fayl"));
+        // yoʻl oxiri «export» emas — javob sarlavhasi boʻyicha aniqlanadi; har yuklab olish alohida yoziladi
+        mvc.perform(get("/api/products/import-template").cookie(imp)).andExpect(status().isOk());
+        mvc.perform(get("/api/products/import-template").cookie(imp)).andExpect(status().isOk());
+        assertThat(platformAudit(a, "supportAccess.export")).isEqualTo(2);
+        assertThat(TenantContext.callAs(a, () -> jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE action = 'supportAccess.export' AND new_value ->> 'path' = '/api/products/import-template'""")
+                .query(Long.class).single())).isEqualTo(2L);
+        // oddiy JSON roʻyxat — eksport emas
+        mvc.perform(get("/api/products").cookie(imp)).andExpect(status().isOk());
+        assertThat(platformAudit(a, "supportAccess.export")).isEqualTo(2);
+    }
+
+    @Test
     void redeemInSupportSessionReplacesIt() throws Exception {
         Tenant a = company(true);
         grant(director(a));
