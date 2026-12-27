@@ -157,6 +157,35 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
                 WHERE session_hash = :h AND ended_at IS NULL""").param("h", hex(sha256(key))).update());
     }
 
+    /** Sessiya atributlaridan platforma (super admin) ga tegishlilari shu prefiks bilan boshlanadi. */
+    static final String ATTR_PREFIX = "YUZPLUS_PLATFORM_";
+
+    /**
+     * Kompaniyaga (ERP) kirishda: shu brauzer sessiyasidagi platforma seansi yopiladi va platforma atributlari olib tashlanadi —
+     * bitta sessiya hech qachon ikkala kirishni birga saqlamaydi.
+     */
+    public void detach(HttpSession session) {
+        if (session == null) {
+            return;
+        }
+        endSession(session);
+        for (String name : java.util.Collections.list(session.getAttributeNames())) {
+            if (name.startsWith(ATTR_PREFIX)) {
+                session.removeAttribute(name);
+            }
+        }
+    }
+
+    /** Platformaga kirishda: shu sessiyadagi kompaniya (ERP) kirishi va uning atributlari olib tashlanadi. */
+    static void dropCompanyLogin(HttpSession session) {
+        for (String name : java.util.Collections.list(session.getAttributeNames())) {
+            if (!name.startsWith(ATTR_PREFIX)) {
+                session.removeAttribute(name);
+            }
+        }
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
     /** Joriy soʻrov seansining xeshi (xodim panelida «shu seans» belgisi uchun); sessiya yoʻq — null. */
     String currentSessionHash() {
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {

@@ -436,7 +436,8 @@ class PlatformController {
             // kompaniya «xonasi» hali tayyor emas yoki oʻqib boʻlmadi — karta baribir ochiladi
         }
         return new CompanyCard(row, meta.schema(), meta.createdBy(), branches, active,
-                auditRows(AuditFilter.company(id), null, 20, admins.can(BILLING_VIEW)));
+                // oxirgi amallar — faqat auditni koʻrish huquqi borlarga (boshqalarga boʻsh roʻyxat)
+                admins.can("audit.view") ? auditRows(AuditFilter.company(id), null, 20, admins.can(BILLING_VIEW)) : List.of());
     }
 
     @GetMapping("/audit")
@@ -591,7 +592,7 @@ class PlatformController {
     }
 
     private void establish(HttpServletRequest request, long accountId) {
-        request.getSession(true);
+        PlatformAdmins.dropCompanyLogin(request.getSession(true));
         request.changeSessionId();
         request.getSession().setAttribute(PlatformAdmins.SESSION_ATTR, accountId);
         admins.startSession(accountId, request.getSession(), request.getRemoteAddr(), request.getHeader("User-Agent"));

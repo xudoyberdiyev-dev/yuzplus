@@ -46,6 +46,8 @@ class PlatformStaffController {
 
     static final Duration INVITE_TTL = Duration.ofHours(48);
     static final Duration RESET_TTL = Duration.ofHours(1);
+    /** «Egasi» rolidan tushirilgan xodim shuncha kun Egasi hisobi kabi himoyalanadi (2FA/parolni boshqa xodim tiklay olmaydi). */
+    static final int OWNER_GUARD_DAYS = 7;
     /** Seans faol hisoblanadi: tugatilmagan va oxirgi faollik harakatsizlik chegarasidan (30 daqiqa) yangi. */
     static final String SESSION_ALIVE = PlatformAdmins.SESSION_ALIVE;
 
@@ -272,6 +274,8 @@ class PlatformStaffController {
             throw YuzplusException.conflict("platform.staff.self");
         }
         long ended = TenantContext.callPlatform(() -> tx.execute(st -> {
+            lockAll(me);
+            guardOwnerAccount(accountId);
             int n = jdbc.sql("""
                     UPDATE platform.account SET totp_secret = NULL, updated_at = now()
                     WHERE id = :a AND EXISTS (SELECT 1 FROM platform.platform_admin WHERE account_id = :a)""").param("a", accountId).update();
@@ -300,6 +304,8 @@ class PlatformStaffController {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         Instant expires = clock.instant().plus(RESET_TTL);
         TenantContext.callPlatform(() -> tx.execute(st -> {
+            lockAll(me);
+            guardOwnerAccount(accountId);
             boolean staff = jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.platform_admin WHERE account_id = :a AND status = 'ACTIVE')")
                     .param("a", accountId).query(Boolean.class).single();
             if (!staff) {
@@ -411,6 +417,24 @@ class PlatformStaffController {
             throw YuzplusException.forbidden("auth.forbidden");
         }
         return all;
+    }
+
+    /**
+     * Egasi hisobi (muhitdagi asosiy Egasi, «Egasi» rolidagi yoki yaqinda shu roldan tushirilgan xodim) — 2FA va parolni
+     * boshqa xodim tiklay olmaydi: tiklash havolasi soʻrovchiga qaytadi, parol esa shu odamning ERP hisobi bilan umumiy.
+     */
+    private void guardOwnerAccount(long accountId) {
+        boolean owner = jdbc.sql("""
+                SELECT (a.login = :owner) OR p.role = 'OWNER' OR EXISTS (
+                    SELECT 1 FROM platform.platform_audit x WHERE x.action = 'platform.staffRole'
+                      AND x.details ->> 'account' = CAST(:a AS text) AND x.details ->> 'from' = 'OWNER'
+                      AND x.occurred_at > now() - CAST(:w AS interval))
+                FROM platform.account a JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a""")
+                .param("owner", admins.ownerLogin()).param("a", accountId).param("w", OWNER_GUARD_DAYS + " days")
+                .query(Boolean.class).optional().orElse(false);
+        if (owner) {
+            throw YuzplusException.forbidden("platform.staff.ownerReset");
+        }
     }
 
     private static boolean isActiveOwner(String[] row) {

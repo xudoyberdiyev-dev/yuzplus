@@ -297,6 +297,32 @@ class CompanyScopeIT {
 
     // ===== yordamchi =====
 
+    /** Toʻxtatilgan kompaniyaga yoʻnaltirilgan mobil token — boshqa (1-) kompaniyada tekshirilmaydi, 401. */
+    @Test
+    void mobileTokenOfSuspendedCompanyFailsClosed() throws Exception {
+        Tenant b = company();
+        String raw = UUID.randomUUID() + "-" + UUID.randomUUID();
+        String hash = sha256(raw);
+        try {
+            long driverId = employee(uniq("sp-d"), "DRIVER", branch());
+            jdbc.sql("INSERT INTO mobile_device_token (employee_id, token_hash) VALUES (:e, :h)").param("e", driverId).param("h", hash).update();
+            jdbc.sql("""
+                    INSERT INTO platform.device_route (token_hash, company_id) VALUES (:h, :c)
+                    ON CONFLICT (token_hash) DO UPDATE SET company_id = EXCLUDED.company_id""").param("h", hash).param("c", b.companyId()).update();
+            assertThat(directory.forDeviceToken(hash)).isEqualTo(b);
+
+            jdbc.sql("UPDATE platform.company SET status = 'SUSPENDED' WHERE id = :c").param("c", b.companyId()).update();
+            tenants.invalidate();
+            assertThat(directory.forDeviceToken(hash)).isEqualTo(Tenant.NONE);
+            mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + raw)).andExpect(status().isUnauthorized());
+            // yoʻnaltirishsiz eski token — avvalgidek 1-kompaniya
+            assertThat(directory.forDeviceToken(sha256("yoq-" + raw))).isEqualTo(Tenant.DEFAULT);
+        } finally {
+            jdbc.sql("DELETE FROM mobile_device_token WHERE token_hash = :h").param("h", hash).update();
+            drop(b);
+        }
+    }
+
     /** Mavjud hisob B kompaniyaga: avval aʼzolik (shu xodim id si bilan), keyin xodim yozuvi (V195 talabi). */
     private long sharedEmployee(Tenant b, String login, long account, long bBranch) {
         long id = TenantContext.callAs(b, () -> jdbc.sql("SELECT nextval(pg_get_serial_sequence('employee', 'id'))")
