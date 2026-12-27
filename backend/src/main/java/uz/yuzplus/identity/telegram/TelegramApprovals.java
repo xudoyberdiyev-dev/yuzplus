@@ -354,13 +354,9 @@ public class TelegramApprovals implements TelegramNotifier {
         String text = msg.path("text").asString("");
         long chat = msg.path("chat").path("id").asLong(0);
         if (chat != 0 && text.startsWith("/start")) {
-            // Ulash faqat bot bilan shaxsiy chatda (chat = yuboruvchi); kod oʻchirilmaydi — shaxsiy chatda qayta ishlatish mumkin.
-            // Guruh/kanaldan — javobsiz (jim eʼtiborsiz).
-            if (!"private".equals(msg.path("chat").path("type").asString(""))) {
-                return;
-            }
-            if (msg.path("from").path("id").asLong(0) != chat) {
-                bot.send(chat, texts.get("telegram.privateOnly"), null);
+            // Ulash faqat bot bilan shaxsiy chatda; kod oʻchirilmaydi — shaxsiy chatda qayta ishlatish mumkin. Guruh/kanaldan yoki
+            // yuboruvchisi chatga mos kelmasa (shaxsiy chatda Telegram uchun doim chat = yuboruvchi) — jim eʼtiborsiz.
+            if (!"private".equals(msg.path("chat").path("type").asString("")) || msg.path("from").path("id").asLong(0) != chat) {
                 return;
             }
             String raw = text.substring("/start".length()).strip();

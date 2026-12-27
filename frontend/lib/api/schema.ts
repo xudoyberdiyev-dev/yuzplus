@@ -7793,7 +7793,7 @@ export interface paths {
         };
         /**
          * Kompaniyalar
-         * @description Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.
+         * @description Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik. SA-KARKAS: «sort» — ruxsat etilgan ustunlardan biri (name, tin, tariff, status, branches, users, lastActivity, createdAt), «dir» — asc/desc; boʻsh qiymatlar doim oxirida. Nomaʼlum ustun — 400.
          */
         get: operations["companies"];
         put?: never;
@@ -8086,6 +8086,26 @@ export interface paths {
          * @description Faqat «Sinov» holatida; jami sinov yaratilgandan koʻpi bilan 30 kun. Sabab majburiy, platforma auditiga yoziladi.
          */
         post: operations["extendTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA-KARKAS: platforma holati
+         * @description Versiya, baza, migratsiyalar va 24 soatlik server xatolari. Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan.
+         */
+        get: operations["health"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19378,6 +19398,29 @@ export interface components {
         HandoverResult: {
             sale: string;
         };
+        HealthError: {
+            /**
+             * Format: int32
+             * @description Taʼsirlangan kompaniyalar soni
+             */
+            companies: number;
+            /**
+             * Format: int64
+             * @description Taʼsirlangan kompaniya — faqat bitta boʻlsa
+             */
+            companyId?: number;
+            companyName?: string;
+            /** Format: int64 */
+            count: number;
+            /** @description Istisno turi (qisqa klass nomi) */
+            exception: string;
+            /** Format: date-time */
+            firstAt: string;
+            /** Format: date-time */
+            lastAt: string;
+            /** @description Soʻrov yoʻli (method + path) */
+            path: string;
+        };
         HelpfulRequest: {
             helpful: boolean;
         };
@@ -23581,6 +23624,52 @@ export interface components {
              */
             result: "done" | "denied" | "failed";
         };
+        PlatformHealth: {
+            /** Format: date-time */
+            checkedAt: string;
+            /**
+             * Format: int32
+             * @description Roʻyxatdagi kompaniyalar (sxemalar)
+             */
+            companies: number;
+            /**
+             * Format: int32
+             * @description Eng yangi migratsiyadan orqada qolgan kompaniya sxemalari
+             */
+            companiesBehind: number;
+            /** @description Kompaniya sxemalaridagi eng yangi migratsiya (V-versiya) */
+            companyMigration?: string;
+            /**
+             * Format: int64
+             * @description Baza javob vaqti, ms
+             */
+            databaseMs: number;
+            /** @description Baza soʻrovga javob berdimi */
+            databaseOk: boolean;
+            /**
+             * Format: int64
+             * @description Baza hajmi, MB
+             */
+            databaseSizeMb?: number;
+            /** @description Xato guruhlari (koʻpi bilan 10) */
+            errors: components["schemas"]["HealthError"][];
+            /**
+             * Format: int64
+             * @description Oxirgi 24 soatdagi server xatolari (barcha kompaniyalar)
+             */
+            errors24h: number;
+            /**
+             * Format: int32
+             * @description Muvaffaqiyatsiz migratsiya yozuvlari (barcha sxemalar)
+             */
+            failedMigrations: number;
+            /** @description Platforma sxemasining oxirgi migratsiyasi (P-versiya) */
+            platformMigration?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @description Dastur versiyasi — commit qisqa belgisi (7 belgi); nomaʼlum — null */
+            version?: string;
+        };
         PlatformLogin: {
             code?: string;
             login: string;
@@ -27339,6 +27428,11 @@ export interface components {
             tariff: string;
         };
         TariffRow: {
+            /**
+             * Format: int64
+             * @description SA-KARKAS: shu tarifdagi faol (ACTIVE) kompaniyalar
+             */
+            activeCompanies: number;
             code: string;
             /**
              * Format: int64
@@ -27364,6 +27458,11 @@ export interface components {
             price?: string;
             /** @enum {string} */
             status: "ACTIVE" | "ARCHIVED";
+            /**
+             * Format: int64
+             * @description SA-KARKAS: shu tarifdagi sinovdagi (TRIAL) kompaniyalar
+             */
+            trialCompanies: number;
         };
         TaskItem: {
             assignees: components["schemas"]["Assignee"][];
@@ -39949,7 +40048,10 @@ export interface operations {
     };
     companies: {
         parameters: {
-            query?: never;
+            query?: {
+                sort?: "name" | "tin" | "tariff" | "status" | "branches" | "users" | "lastActivity" | "createdAt";
+                dir?: "asc" | "desc";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -40352,6 +40454,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrialExtended"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHealth"];
                 };
             };
         };

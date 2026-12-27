@@ -76,7 +76,7 @@ jobs:
           bash -n backup/backup.sh
           bash -n backup/restore-test.sh
       - name: Caddyfile tekshiruvi
-        run: docker run --rm -e YUZPLUS_DOMAIN=yuzplus.example.uz -e YUZPLUS_TLS=internal -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+        run: docker run --rm -e YUZPLUS_DOMAIN=yuzplus.example.uz -e YUZPLUS_TLS=internal -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10.2 caddy validate --config /etc/caddy/Caddyfile
 
   smoke:
     name: Production compose — ishga tushirish, zaxira va tiklash sinovi

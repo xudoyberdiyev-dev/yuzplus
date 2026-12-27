@@ -17,6 +17,8 @@ const start: TariffRow = {
   code: "START",
   name: "Start",
   companies: 0,
+  activeCompanies: 0,
+  trialCompanies: 0,
   maxBranches: 1,
   maxUsers: 10,
   maxWarehouses: 1,

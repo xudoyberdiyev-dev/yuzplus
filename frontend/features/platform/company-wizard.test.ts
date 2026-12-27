@@ -17,6 +17,8 @@ const plan = (code: string, price: string | undefined, modules: string[], status
   code,
   name: code,
   companies: 0,
+  activeCompanies: 0,
+  trialCompanies: 0,
   maxBranches: 1,
   maxUsers: 10,
   maxWarehouses: 1,

@@ -1,6 +1,7 @@
 package uz.yuzplus.identity.company;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,8 +13,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -334,8 +338,14 @@ class PlatformController {
 
     @GetMapping("/companies")
     @PreAuthorize("@platformAdmins.can('companies.view')")
-    @Operation(summary = "Kompaniyalar", description = "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.")
-    public CompanyList companies() {
+    @Operation(summary = "Kompaniyalar", description = "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik. "
+            + "SA-KARKAS: «sort» — ruxsat etilgan ustunlardan biri (name, tin, tariff, status, branches, users, lastActivity, createdAt), "
+            + "«dir» — asc/desc; boʻsh qiymatlar doim oxirida. Nomaʼlum ustun — 400.")
+    public CompanyList companies(
+            @Parameter(schema = @Schema(allowableValues = {"name", "tin", "tariff", "status", "branches", "users", "lastActivity", "createdAt"}))
+            @RequestParam(required = false) String sort,
+            @Parameter(schema = @Schema(allowableValues = {"asc", "desc"})) @RequestParam(required = false) String dir) {
+        Comparator<CompanyRow> order = companyOrder(sort, dir);
         record Raw(CompanyRow row, String schema) {}
         boolean billing = admins.can(BILLING_VIEW);
         List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("""
@@ -360,8 +370,42 @@ class PlatformController {
             long[] counts = usage(new Tenant(c.id(), r.schema()));
             return counts == null ? c : new CompanyRow(c.id(), c.name(), c.tin(), c.industry(), c.status(), c.createdAt(), c.employees(),
                     c.lastActivity(), c.tariff(), c.trialEndsAt(), counts[0], counts[1], c.paymentOverdueDays());
-        }).toList();
+        }).sorted(order).toList();
         return new CompanyList(rows, roles.secondLayer());
+    }
+
+    /** SA-KARKAS: roʻyxatni saralash ustunlari — faqat shu roʻyxat (whitelist); qiymati yoʻqlar doim oxirida, teng boʻlsa — id boʻyicha. */
+    private static final Map<String, Function<CompanyRow, Comparable<?>>> COMPANY_SORT = Map.of(
+            "name", c -> c.name().toLowerCase(Locale.ROOT),
+            "tin", c -> c.tin(),
+            "tariff", c -> c.tariff(),
+            "status", c -> c.status(),
+            "branches", c -> c.branches(),
+            "users", c -> c.employees(),
+            "lastActivity", c -> c.lastActivity(),
+            "createdAt", c -> c.createdAt());
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static Comparator<CompanyRow> companyOrder(String sort, String dir) {
+        Comparator<CompanyRow> byId = Comparator.comparingLong(CompanyRow::id);
+        if (sort == null || sort.isBlank()) {
+            return byId;
+        }
+        Function<CompanyRow, Comparable<?>> key = COMPANY_SORT.get(sort);
+        if (key == null) {
+            throw YuzplusException.badRequest("platform.sortUnknown");
+        }
+        boolean desc;
+        if (dir == null || dir.isBlank() || "asc".equals(dir)) {
+            desc = false;
+        } else if ("desc".equals(dir)) {
+            desc = true;
+        } else {
+            throw YuzplusException.badRequest("platform.sortUnknown");
+        }
+        Comparator<Comparable> natural = desc ? Comparator.<Comparable>reverseOrder() : Comparator.<Comparable>naturalOrder();
+        Comparator<CompanyRow> main = Comparator.comparing(c -> (Comparable) key.apply(c), Comparator.nullsLast(natural));
+        return main.thenComparing(byId);
     }
 
     @PostMapping("/companies")
@@ -412,7 +456,7 @@ class PlatformController {
                     request.getRemoteAddr());
         }));
         tenants.invalidate();
-        return companies();
+        return companies(null, null);
     }
 
     @GetMapping("/companies/{id}")
@@ -420,7 +464,7 @@ class PlatformController {
     @Operation(summary = "Kompaniya kartasi", description = "Umumiy holat: xodimlar, filiallar, oxirgi faollik, platforma amallari. "
             + "Savdo, qarz, mijoz maʼlumoti yoʻq.")
     CompanyCard company(@PathVariable long id) {
-        CompanyRow row = companies().companies().stream().filter(c -> c.id() == id).findFirst()
+        CompanyRow row = companies(null, null).companies().stream().filter(c -> c.id() == id).findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         record Meta(String schema, String createdBy) {}
         Meta meta = TenantContext.callPlatform(() -> jdbc.sql("""

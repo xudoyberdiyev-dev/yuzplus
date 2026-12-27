@@ -2,7 +2,6 @@ package uz.yuzplus.identity.telegram;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -104,7 +103,7 @@ class TelegramCompanyLinkIT {
                             + chat + ",\"username\":\"g" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
                     .andExpect(status().isOk());
             verify(bot, org.mockito.Mockito.never()).send(eq(group), any(), any());
-            verify(bot).send(eq(chat + 1), contains("shaxsiy chat"), any());
+            verify(bot, org.mockito.Mockito.never()).send(eq(chat + 1), any(), any());
             mvc.perform(get("/api/me/telegram").cookie(s)).andExpect(jsonPath("$.linked").value(false));
             TenantContext.runAs(b, () -> assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram").query(Long.class).single()).isZero());
             assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM telegram_link_code").query(Long.class).single())).isOne();

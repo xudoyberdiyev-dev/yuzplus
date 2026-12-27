@@ -18,6 +18,8 @@ const plan = (code: string, name: string, b: number, u: number, w: number): Tari
   code,
   name,
   companies: 0,
+  activeCompanies: 0,
+  trialCompanies: 0,
   maxBranches: b,
   maxUsers: u,
   maxWarehouses: w,
