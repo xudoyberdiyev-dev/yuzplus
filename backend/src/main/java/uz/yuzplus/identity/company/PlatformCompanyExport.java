@@ -25,8 +25,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * SA2-3: kompaniyalar roʻyxati Excel’ga — roʻyxatdagi filtrlar bilan bir xil (nomi/STIR, holat, tarif, soha). Faqat umumiy holat
- * (kompaniya ichidagi maʼlumot yoʻq). Platforma auditiga yoziladi.
+ * SA2-3: kompaniyalar roʻyxati Excel’ga — roʻyxatdagi filtrlar bilan bir xil (nomi/STIR, holat, tarif, soha, toʻlov holati). Faqat umumiy
+ * holat (kompaniya ichidagi maʼlumot yoʻq). Platforma auditiga yoziladi.
  */
 @RestController
 @RequestMapping("/api/platform")
@@ -48,9 +48,19 @@ class PlatformCompanyExport {
         this.admins = admins;
     }
 
-    /** Roʻyxat filtri (frontend `filterCompanies` bilan bir xil qoida). */
+    /** SA-KARKAS: «Toʻlov kutilmoqda» tabi — muddati oʻtgan hisob-faktura bor va kompaniya toʻxtatilmagan. */
+    static final String PAYMENT_OVERDUE = "OVERDUE";
+    /** SA-KARKAS: «Faol» tabi — toʻlovi kechikmaganlar. */
+    static final String PAYMENT_CURRENT = "CURRENT";
+
+    /** Frontend `paymentAwaited` bilan bir xil qoida. */
+    static boolean paymentAwaited(PlatformController.CompanyRow c) {
+        return c.paymentOverdueDays() != null && c.paymentOverdueDays() > 0 && !"SUSPENDED".equals(c.status());
+    }
+
+    /** Roʻyxat filtri (frontend `filterCompanies` bilan bir xil qoida); {@code payment} — OVERDUE / CURRENT yoki boʻsh. */
     static List<PlatformController.CompanyRow> filter(List<PlatformController.CompanyRow> rows, String q, String status, String tariff,
-            String industry) {
+            String industry, String payment) {
         String query = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
         String digits = query.replaceAll("\\s+", "");
         return rows.stream()
@@ -59,6 +69,8 @@ class PlatformCompanyExport {
                 .filter(c -> blank(status) || c.status().equals(status))
                 .filter(c -> blank(tariff) || c.tariff().equals(tariff))
                 .filter(c -> blank(industry) || c.industry().equals(industry))
+                .filter(c -> !PAYMENT_OVERDUE.equals(payment) || paymentAwaited(c))
+                .filter(c -> !PAYMENT_CURRENT.equals(payment) || !paymentAwaited(c))
                 .toList();
     }
 
@@ -68,11 +80,14 @@ class PlatformCompanyExport {
 
     @GetMapping("/companies/export")
     @PreAuthorize("@platformAdmins.can('companies.export')")
-    @Operation(summary = "SA2-3: kompaniyalar .xlsx", description = "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry.")
+    @Operation(summary = "SA2-3: kompaniyalar .xlsx", description = "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry, "
+            + "payment (OVERDUE — toʻlov kutilmoqda, CURRENT — kechikmagan; faqat billing.view bilan hisobga olinadi).")
     void export(@RequestParam(required = false) String q, @RequestParam(required = false) String status,
-            @RequestParam(required = false) String tariff, @RequestParam(required = false) String industry, HttpServletRequest request,
-            HttpServletResponse response) throws IOException {
-        List<PlatformController.CompanyRow> rows = filter(companies.companies().companies(), q, status, tariff, industry);
+            @RequestParam(required = false) String tariff, @RequestParam(required = false) String industry,
+            @RequestParam(required = false) String payment, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // billing.view yoʻq — roʻyxatda paymentOverdueDays null, toʻlov filtri eʼtiborsiz (ekran bilan bir xil)
+        String pay = admins.can("billing.view") && (PAYMENT_OVERDUE.equals(payment) || PAYMENT_CURRENT.equals(payment)) ? payment : null;
+        List<PlatformController.CompanyRow> rows = filter(companies.companies().companies(), q, status, tariff, industry, pay);
         Map<String, Object> details = new HashMap<>();
         details.put("rows", rows.size());
         if (!blank(q)) {
@@ -86,6 +101,9 @@ class PlatformCompanyExport {
         }
         if (!blank(industry)) {
             details.put("industry", industry);
+        }
+        if (pay != null) {
+            details.put("payment", pay);
         }
         admins.audit(admins.currentAccountId(), "platform.companiesExport", null, details, request.getRemoteAddr());
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

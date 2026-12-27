@@ -281,7 +281,7 @@ function NotificationBell({ me, mine }: { me: PlatformMe; mine: number | undefin
       >
         <Icon icon={Bell} size={20} />
         {items.length ? (
-          <span className="absolute top-[2px] right-[2px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-danger-bg px-[4px] text-[11px] leading-[16px] font-semibold text-danger tabular-nums">
+          <span className="absolute top-[2px] right-[2px] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-danger-bg px-[4px] text-caption font-semibold text-danger tabular-nums">
             {items.length}
           </span>
         ) : null}
@@ -441,7 +441,7 @@ function TopSearch() {
           placeholder={t("topSearchPh")}
           className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-text-secondary"
         />
-        <kbd className="shrink-0 rounded-[4px] border border-border px-[4px] font-sans text-caption text-text-secondary">Ctrl K</kbd>
+        <kbd className="shrink-0 rounded-sm border border-border px-[4px] font-sans text-caption text-text-secondary">Ctrl K</kbd>
       </label>
     </form>
   );

@@ -28,7 +28,9 @@ const rows: CompanyRow[] = [
     status: "ACTIVE",
     createdAt: "2026-03-30T05:00:00Z",
     employees: 18,
+    branches: 3,
     tariff: "BUSINESS",
+    paymentOverdueDays: 12,
   },
 ];
 
@@ -91,5 +93,31 @@ describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
     render(<CompaniesScreen initialQuery="Shifo" />);
     expect(screen.getByText("Shifo-Nur Farm")).toBeInTheDocument();
     expect(screen.queryByText("Asosiy kompaniya")).not.toBeInTheDocument();
+  });
+
+  it("dizayndagi ustunlar, holat tablari va «Toʻlov kutilmoqda» belgisi", () => {
+    state.permissions = ["companies.view", "tariffs.view", "billing.view"];
+    render(<CompaniesScreen />);
+    for (const col of ["Nomi", "STIR", "Foydalanuvchilar", "Keyingi toʻlov"])
+      expect(screen.getByRole("columnheader", { name: col })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Barchasi/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Toʻlov kutilmoqda/ })).toBeInTheDocument();
+    expect(screen.getByText("12 kun kechikdi")).toBeInTheDocument();
+    expect(screen.getByText("305482917")).toBeInTheDocument();
+  });
+
+  it("«Soha» ustuni standart yashirin, «Ustunlar» menyusi va sahifalash bor", () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    expect(screen.queryByRole("columnheader", { name: "Soha" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ustunlar/ })).toBeInTheDocument();
+    expect(document.body.textContent).toMatch(/1.2\s*\/\s*2|1–2/);
+  });
+
+  it("billing.view yoʻq — «Toʻlov kutilmoqda» tabi koʻrinmaydi", () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    expect(screen.getByRole("tab", { name: /Barchasi/ })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Toʻlov kutilmoqda/ })).not.toBeInTheDocument();
   });
 });

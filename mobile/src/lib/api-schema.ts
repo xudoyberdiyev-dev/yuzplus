@@ -7672,7 +7672,7 @@ export interface paths {
         };
         /**
          * SA2-3: kompaniyalar .xlsx
-         * @description Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry.
+         * @description Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry, payment (OVERDUE — toʻlov kutilmoqda, CURRENT — kechikmagan; faqat billing.view bilan hisobga olinadi).
          */
         get: operations["export_6"];
         put?: never;
@@ -39337,6 +39337,7 @@ export interface operations {
                 status?: string;
                 tariff?: string;
                 industry?: string;
+                payment?: string;
             };
             header?: never;
             path?: never;

@@ -2,6 +2,10 @@
 
 import {
   Ban,
+  Calculator,
+  Crown,
+  LifeBuoy,
+  Store,
   CircleCheck,
   Clock,
   KeyRound,
@@ -12,6 +16,7 @@ import {
   UserCog,
   UserPlus,
   UsersRound,
+  type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -32,6 +37,7 @@ import {
   usePlatformMe,
   useStaff,
   type InviteRow,
+  type PlatformRole,
   type StaffRow,
 } from "@/features/platform/api";
 import { PlatformPage } from "@/features/platform/platform-shell";
@@ -130,7 +136,6 @@ export function StaffScreen() {
         <div className="flex flex-wrap items-end gap-[12px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
             <h1 className="text-page-title">{t("staffTitle")}</h1>
-            <p className="text-body text-text-secondary">{t("staffSub")}</p>
           </div>
           {allowed ? (
             <Button icon={UserPlus} onClick={() => setInviting(true)}>
@@ -171,11 +176,13 @@ export function StaffScreen() {
                 ) : count === 0 ? (
                   <EmptyState icon={UsersRound} title={t("staffEmptyTitle")} description={t("staffEmptyText")} />
                 ) : (
-                  <table className="w-full min-w-[960px] text-table">
+                  <table className="w-full min-w-[1120px] text-table">
                     <thead className="bg-table-header text-left text-text-secondary">
                       <tr>
                         <th className="px-[16px] py-[10px] font-medium">{t("colStaff")}</th>
                         <th className="px-[16px] py-[10px] font-medium">{t("colRole")}</th>
+                        <th className="px-[16px] py-[10px] font-medium">{t("email")}</th>
+                        <th className="px-[16px] py-[10px] font-medium">{t("phone")}</th>
                         <th className="px-[16px] py-[10px] font-medium">{t("col2fa")}</th>
                         <th className="px-[16px] py-[10px] font-medium">{t("colLastLogin")}</th>
                         <th className="px-[16px] py-[10px] font-medium">{t("colStatus")}</th>
@@ -188,9 +195,12 @@ export function StaffScreen() {
                       {list.staff.map((s) => (
                         <tr key={`s${s.accountId}`} className="border-t border-border">
                           <td className="px-[16px] py-[10px]">
-                            <Person name={s.fullName ?? s.login} sub={s.email ?? s.login} me={s.me ? t("you") : null} />
+                            <Person name={s.fullName ?? s.login} sub={s.login} me={s.me ? t("you") : null} />
                           </td>
-                          <td className="px-[16px] py-[10px]">{t(`role_${s.role}`)}</td>
+                          <td className="px-[16px] py-[10px]">
+                            <RoleBadge role={s.role} />
+                          </td>
+                          <ContactCells email={s.email} phone={s.phone} />
                           <td className="px-[16px] py-[10px]">
                             {s.totpEnabled ? (
                               <Badge tone="success" icon={ShieldCheck}>
@@ -235,7 +245,10 @@ export function StaffScreen() {
                           <td className="px-[16px] py-[10px]">
                             <Person name={i.fullName} sub={i.email} me={null} />
                           </td>
-                          <td className="px-[16px] py-[10px]">{t(`role_${i.role}`)}</td>
+                          <td className="px-[16px] py-[10px]">
+                            <RoleBadge role={i.role} />
+                          </td>
+                          <ContactCells email={i.email} phone={i.phone} />
                           <td className="px-[16px] py-[10px] text-text-secondary">—</td>
                           <td className="px-[16px] py-[10px] text-text-secondary">—</td>
                           <td className="px-[16px] py-[10px]">
@@ -305,6 +318,31 @@ export function StaffScreen() {
         <p className="text-body text-text-secondary">{t("revokeText")}</p>
       </Modal>
     </PlatformPage>
+  );
+}
+
+const ROLE_ICON: Record<PlatformRole, LucideIcon> = { OWNER: Crown, SUPPORT: LifeBuoy, SALES: Store, ACCOUNTANT: Calculator };
+
+/** Dizayn: rol — ikonka bilan neytral belgi. */
+function RoleBadge({ role }: { role: PlatformRole }) {
+  const t = useTranslations("platform");
+  return (
+    <Badge tone="neutral" icon={ROLE_ICON[role]}>
+      {t(`role_${role}`)}
+    </Badge>
+  );
+}
+
+function ContactCells({ email, phone }: { email: string | null | undefined; phone: string | null | undefined }) {
+  return (
+    <>
+      <td className="max-w-[200px] truncate px-[16px] py-[10px]" title={email ?? undefined}>
+        {email ?? <span className="text-text-secondary">—</span>}
+      </td>
+      <td className="whitespace-nowrap px-[16px] py-[10px] font-mono tabular-nums">
+        {phone ?? <span className="text-text-secondary">—</span>}
+      </td>
+    </>
   );
 }
 

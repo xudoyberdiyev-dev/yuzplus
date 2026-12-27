@@ -132,8 +132,12 @@ describe("SA3-3 /admin/billing", () => {
     refundResult = null;
   });
 
-  it("KPI, hisob-fakturalar (holat), faqat koʻrish ogohlantirishi", () => {
+  it("KPI, hisob-fakturalar (holat), faqat koʻrish ogohlantirishi", async () => {
     render(<BillingScreen />);
+    // standart tab — «Toʻlovlar» (dizayn); hisob-fakturalar ikkinchi tabda
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab")[0]).toHaveTextContent("Toʻlovlar");
+    await userEvent.click(screen.getByRole("tab", { name: /Hisob-fakturalar/ }));
     expect(screen.getByText("Toʻlovlar va hisob-fakturalar")).toBeInTheDocument();
     expect(screen.getByText(/Siz bu boʻlimni faqat koʻrasiz/)).toBeInTheDocument();
     expect(document.body.textContent).toContain(formatMoney("3900000.00"));
@@ -145,7 +149,6 @@ describe("SA3-3 /admin/billing", () => {
 
   it("toʻlovlar boʻsh holati va qarzdorlar bosqichi", async () => {
     render(<BillingScreen />);
-    await userEvent.click(screen.getByRole("tab", { name: /Toʻlovlar/ }));
     expect(screen.getByText("Bu davrda toʻlov yoʻq")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: /Qarzdorlar/ }));
     expect(screen.getByText("Ogohlantirish")).toBeInTheDocument();
@@ -175,6 +178,7 @@ describe("SA3-3 /admin/billing", () => {
     expect(screen.getByRole("button", { name: /Excelga eksport/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Toʻlovni qoʻlda kiritish/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("billing-soon")).toHaveTextContent("Tez kunda");
+    await userEvent.click(screen.getByRole("tab", { name: /Hisob-fakturalar/ }));
     await userEvent.click(screen.getByText("HF-2026-0412"));
     expect(screen.getByTestId("invoice-drawer")).toBeInTheDocument();
     // tarif nomi (kod emas)
@@ -236,6 +240,7 @@ describe("SA3-3 /admin/billing", () => {
     state.overview = { ...overview, payments: [payment] };
     const user = userEvent.setup();
     render(<BillingScreen />);
+    await user.click(screen.getByRole("tab", { name: /Hisob-fakturalar/ }));
     await user.click(screen.getByText("HF-2026-0412"));
     expect(screen.getByTestId("invoice-payments")).toHaveTextContent("PP-77");
     await user.click(screen.getByRole("button", { name: "Bekor qilish" }));

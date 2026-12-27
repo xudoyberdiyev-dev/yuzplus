@@ -1,7 +1,8 @@
 "use client";
 
-import { Inbox, Lock, MessageSquareText, Plus, Send } from "lucide-react";
+import { Building2, CircleCheck, CirclePause, Inbox, Lock, MessageSquareText, Plus, Send, Timer } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -361,8 +362,12 @@ function TicketPanel({ id, canAssign }: { id: number; canAssign: boolean }) {
       <aside className="flex flex-col gap-[12px] rounded-card border border-border bg-surface p-[16px]" aria-label={t("supContext")}>
         <h3 className="text-body font-medium text-text-primary">{t("supTicket")}</h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-[12px] gap-y-[8px] text-caption">
-          <dt className="text-text-secondary">{t("supCompany")}</dt>
-          <dd className="text-text-primary">{tk.companyName}</dd>
+          <dt className="text-text-secondary">{t("supStatus")}</dt>
+          <dd>
+            <Badge tone={STATUS_LOOK[tk.status].tone} icon={STATUS_LOOK[tk.status].icon}>
+              {t(STATUS_LOOK[tk.status].key)}
+            </Badge>
+          </dd>
           <dt className="text-text-secondary">{t("supPriority")}</dt>
           <dd>
             <Badge tone={PRIORITY_LOOK[tk.priority].tone} icon={PRIORITY_LOOK[tk.priority].icon}>
@@ -413,9 +418,47 @@ function TicketPanel({ id, canAssign }: { id: number; canAssign: boolean }) {
             </Button>
           ))}
         </div>
+        {/* Dizayn: alohida «Kompaniya» bloki — nomi, holati va kartaga havola */}
+        <div className="flex flex-col gap-[8px] border-t border-border pt-[12px]" data-testid="sup-company">
+          <h3 className="text-body font-medium text-text-primary">{t("supCompany")}</h3>
+          <Link href={`/admin/companies/${tk.companyId}`} className="text-body font-medium text-link hover:underline">
+            {tk.companyName}
+          </Link>
+          <CompanyStatusBadge status={d.companyStatus} />
+          <Link
+            href={`/admin/companies/${tk.companyId}`}
+            className="inline-flex w-fit items-center gap-[6px] text-table font-medium text-link hover:underline"
+          >
+            <Icon icon={Building2} size={16} />
+            {t("wzOpenCard")}
+          </Link>
+        </div>
       </aside>
     </>
   );
+}
+
+function CompanyStatusBadge({ status }: { status: string | undefined }) {
+  const t = useTranslations("platform");
+  if (status === "TRIAL")
+    return (
+      <Badge tone="info" icon={Timer} className="w-fit">
+        {t("statusTrial")}
+      </Badge>
+    );
+  if (status === "SUSPENDED")
+    return (
+      <Badge tone="neutral" icon={CirclePause} className="w-fit">
+        {t("statusSuspended")}
+      </Badge>
+    );
+  if (status === "ACTIVE")
+    return (
+      <Badge tone="success" icon={CircleCheck} className="w-fit">
+        {t("statusActive")}
+      </Badge>
+    );
+  return null;
 }
 
 function MessageItem({ m }: { m: SupportMessage }) {

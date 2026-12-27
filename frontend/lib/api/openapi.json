@@ -16553,7 +16553,7 @@
     },
     "/api/platform/companies/export" : {
       "get" : {
-        "description" : "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry.",
+        "description" : "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry, payment (OVERDUE — toʻlov kutilmoqda, CURRENT — kechikmagan; faqat billing.view bilan hisobga olinadi).",
         "operationId" : "export_6",
         "parameters" : [ {
           "in" : "query",
@@ -16579,6 +16579,13 @@
         }, {
           "in" : "query",
           "name" : "industry",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "payment",
           "required" : false,
           "schema" : {
             "type" : "string"

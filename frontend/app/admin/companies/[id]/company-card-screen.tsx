@@ -137,7 +137,7 @@ export function CompanyCardScreen({ id }: { id: number }) {
                 {tariffs.isError ? (
                   <ErrorState title={t("tariffsError")} error={tariffs.error} onRetry={() => void tariffs.refetch()} />
                 ) : null}
-                <CompanyOverview card={card.data} plan={plan} tariffsLoading={canTariffs && tariffs.isPending} />
+                <CompanyOverview card={card.data} plan={plan} tariffsLoading={canTariffs && tariffs.isPending} showPayment={canBilling} />
               </>
             ) : current === "billing" ? (
               <CompanyBilling
@@ -240,10 +240,12 @@ function Header({
               {t("statusActive")}
             </Badge>
           )}
+          {c.id === MAIN_COMPANY_ID ? <span className="text-caption text-text-secondary">{t("main")}</span> : null}
+        </div>
+        <div>
           <Badge tone="neutral" icon={Package}>
             {tariffName}
           </Badge>
-          {c.id === MAIN_COMPANY_ID ? <span className="text-caption text-text-secondary">{t("main")}</span> : null}
         </div>
         <p className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px] text-caption text-text-secondary">
           <span>
