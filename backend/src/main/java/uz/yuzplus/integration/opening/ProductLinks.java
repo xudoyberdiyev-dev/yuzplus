@@ -119,7 +119,7 @@ final class ProductLinks {
                     owners.add(byBarcode.get(b));
                 }
                 for (Card c : owners) {
-                    if (!OpeningImportSheets.key(c.name()).equals(OpeningImportSheets.key(r.name()))) {
+                    if (!OpeningImportSheets.normName(c.name()).equals(OpeningImportSheets.normName(r.name()))) {
                         return null; // shtrix-kod boshqa nomdagi mahsulotda
                     }
                     ids.add(c.id());
@@ -136,7 +136,8 @@ final class ProductLinks {
         });
     }
 
+    /** Nom — bazadagi dublikat qoidasi bilan bir xil ({@code product_norm_name}), ishlab chiqaruvchi — maʼlumotnoma kaliti. */
     private static String identity(String name, String maker) {
-        return OpeningImportSheets.key(name) + "|" + OpeningImportSheets.key(maker);
+        return OpeningImportSheets.normName(name) + "|" + OpeningImportSheets.key(maker);
     }
 }

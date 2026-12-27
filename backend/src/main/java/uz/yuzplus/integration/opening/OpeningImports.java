@@ -518,6 +518,11 @@ class OpeningImports {
             found = byName(p, name);
         } else {
             ProductLinks.Target byCode = code.isEmpty() ? null : p.links.code(code);
+            Long dbByCode = code.isEmpty() ? null : p.productByCode.get(code);
+            if (byCode != null && byCode.id() != null && dbByCode != null && !dbByCode.equals(byCode.id())) {
+                // Fayldagi kod bazada BOSHQA mahsulotniki (yangi karta avtomatik kod oldi) — kod ikki mahsulotga mos: taxmin qilinmaydi
+                byCode = new ProductLinks.Target(null, null);
+            }
             if (byCode == null && !code.isEmpty()) {
                 byCode = target(p.productByCode.get(code));
                 byCode = byCode != null ? byCode : byBarcode(p, code);

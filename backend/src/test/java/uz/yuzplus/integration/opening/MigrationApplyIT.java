@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -71,6 +72,9 @@ class MigrationApplyIT {
 
     @Autowired
     TransactionTemplate tx;
+
+    @Autowired
+    uz.yuzplus.catalog.CatalogImport catalog;
 
     @BeforeEach
     void on() {
@@ -482,18 +486,19 @@ class MigrationApplyIT {
     }
 
     @Test
-    void fileCodeOfNewProductWinsOverForeignCatalogCode() throws Exception {
+    void fileCodeOfNewProductEqualToForeignCatalogCodeIsAmbiguous() throws Exception {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
-        String first = tag();
-        byte[] seed = book(List.of(card("", first, "KOCH-" + first)), List.of(), false);
-        apply(director, id(startWithPlan(director, seed, CODES_PLAN)), seed, CODES_PLAN, "DRAFT").andExpect(status().isOk());
-        String taken = jdbc.sql("SELECT code FROM product WHERE name = :n").param("n", "KOʻCH dori " + first).query(String.class).single();
-
-        // Fayldagi kod bazada BOSHQA mahsulotniki: yangi karta boshqa kod oladi, qoldiq esa yangi kartaga yoziladi
+        String taken = seedProduct(director, tag());
+        // Fayldagi kod bazada BOSHQA mahsulotniki: yangi karta boshqa kod oladi; qoldiqdagi shu kod — ikki mahsulotga mos (taxmin yoʻq)
         String second = tag();
-        byte[] file = book(List.of(card(taken, second, "KOCH-" + second)), List.of(stock(p, taken, "", "SU-1", "1000", "10", "")), false);
-        apply(director, id(startWithPlan(director, file, CODES_PLAN)), file, CODES_PLAN, "DRAFT").andExpect(status().isOk());
+        blocked(director, p, book(List.of(card(taken, second, "KOCH-" + second)), List.of(stock(p, taken, "", "SU-1", "1000", "10", "")), false),
+                CODES_PLAN, "bir necha mahsulotga");
+        // Shtrix-kod yozilgan boʻlsa — u hal qiladi: qoldiq yangi kartaga
+        byte[] file = book(List.of(card(taken, second, "KOCH-" + second)), List.of(stock(p, taken, "KOCH-" + second, "SU-1", "1000", "10", "")),
+                false);
+        apply(director, id(startWithPlan(director, file, CODES_PLAN).andExpect(jsonPath("$.canApply").value(true))), file, CODES_PLAN, "DRAFT")
+                .andExpect(status().isOk());
         assertThat(jdbc.sql("""
                 SELECT p.name FROM opening_balance_line l JOIN opening_balance o ON o.id = l.opening_id JOIN product p ON p.id = l.product_id
                 WHERE o.warehouse_id = :w""").param("w", p.warehouseId()).query(String.class).list()).containsExactly("KOʻCH dori " + second);
@@ -739,24 +744,90 @@ class MigrationApplyIT {
                 CONTROLLED_PLAN, 2, "Seyf", "KOʻCH dori " + tag);
     }
 
+    // ===== Nom dublikati — bazadagi qoida (product_norm_name) bilan: tekshirish = qoʻllash =====
+
+    private static List<String> cardNamed(String makerTag, String name, String barcode) {
+        return List.of("", name, "Paracetamol", "KOʻCH zavod " + makerTag, "KOʻCH toifa " + makerTag, IKPU, "F" + barcode, barcode);
+    }
+
+    @Test
+    void sameNormalisedNameTwiceInFileIsRowErrorAtCheckLikeApply() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        String existing = tag();
+        seedProduct(director, existing); // ishlab chiqaruvchi bazada bor
+        for (String maker : List.of(existing, tag())) { // … va shu faylda yangi
+            for (String[] pair : new String[][] {{"KOʻCH tabl " + maker + " 500 mg", "KOʻCH tabl " + maker + " 500mg"},
+                {"Paracetamol KOʻCH " + maker, "Pаrаcеtаmоl KOʻCH " + maker}}) { // ikkinchisida kirill «а», «е», «о»
+                Place p = place();
+                String b1 = "KN1-" + tag();
+                String b2 = "KN2-" + tag();
+                byte[] file = book(List.of(cardNamed(maker, pair[0], b1), cardNamed(maker, pair[1], b2)),
+                        List.of(stock(p, "", b2, "N-1", "1000", "10", "")), false);
+                sameAtApply(director, p, file, CODES_PLAN, 2, "Faylda takrorlangan", pair[1]);
+                assertThat(count("SELECT count(*) FROM product WHERE name = :x", pair[0])).as(pair[0]).isZero();
+            }
+        }
+    }
+
+    @Test
+    void javaNameNormalisationMatchesDatabaseFunction() {
+        for (String n : List.of("Paracetamol 500 mg", "PARACETAMOL 500-MG", "Pаrаcеtаmоl", "Аспирин 500 мг", "Цитрамон №10", "Citramon No. 10",
+                "Citramon n10", "Oʻzbek dori", "O'zbek dori", "Нурофен таб.", "Ёд раствор 5 мл", "Ketonal 100mg/2ml №10", "Ибупрофен-Н 200 мг",
+                "Annex 5", "Snow 5", "Vitamin B₁₂", "ÄÖÜ test", "Мезим форте 10000")) {
+            String db = jdbc.sql("SELECT product_norm_name(translate(:n, 'ʻʼ''`‘’', ''))").param("n", n).query(String.class).single();
+            assertThat(OpeningImportSheets.normName(n)).as(n).isEqualTo(db);
+        }
+    }
+
     /** 20 000 qatorli mahsulot fayli: tekshirish har qatorga bir necha soʻrov qilmaydi — oqilona vaqtda tugaydi. */
     @Test
     void twentyThousandProductRowsCheckInSaneTime() throws Exception {
         Cookie director = loginAs("DIRECTOR");
         String tag = tag();
-        seedProduct(director, tag); // ishlab chiqaruvchi bazada bor — nom + ishlab chiqaruvchi dublikati ham tekshiriladi
+        String seededCode = seedProduct(director, tag); // ishlab chiqaruvchi bazada bor — nom + ishlab chiqaruvchi dublikati ham tekshiriladi
         int n = CatalogImportRows.MAX;
         List<List<String>> rows = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            rows.add(List.of(String.format("3%07d", i), "KOʻCH yuk " + tag + " " + i, "Paracetamol", "KOʻCH zavod " + tag, "KOʻCH toifa " + tag,
-                    IKPU, "F" + i, "KB" + tag + "-" + i));
+            rows.add(new ArrayList<>(List.of(String.format("3%07d", i), "KOʻCH yuk " + tag + " " + i, "Paracetamol", "KOʻCH zavod " + tag,
+                    "KOʻCH toifa " + tag, IKPU, "F" + i, "KB" + tag + "-" + i)));
         }
+        // Soʻrovlar 5 000 talik boʻlaklarda — dublikatlar 5 000-qatordan keyin ham topilsin (bazada va faylda)
+        rows.get(6_000).set(7, "KOCH-" + tag); // bazadagi shtrix-kod
+        rows.get(9_000).set(1, "KOʻCH dori " + tag); // bazadagi nom + ishlab chiqaruvchi
+        rows.get(12_000).set(0, seededCode); // bazadagi kod
+        rows.get(15_000).set(7, "KB" + tag + "-7000"); // fayldagi shtrix-kod
+        rows.get(18_000).set(1, "KOʻCH yuk " + tag + " 8 000"); // fayldagi nom («8000» bilan bir xil)
+        rows.get(19_000).set(0, String.format("3%07d", 3_000)); // fayldagi kod
         byte[] file = book(rows, List.of(), false);
         long t0 = System.nanoTime();
-        startWithPlan(director, file, CODES_PLAN).andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(true));
+        startWithPlan(director, file, CODES_PLAN).andExpect(status().isCreated());
         long ms = (System.nanoTime() - t0) / 1_000_000;
         System.out.println("KOʻCH 20k mahsulot tekshiruvi: " + ms + " ms");
         assertThat(ms).as("20 000 qator tekshiruvi, ms=" + ms).isLessThan(CatalogImportRows.BOUND_MS);
+
+        List<uz.yuzplus.catalog.CatalogImport.Row> input = new ArrayList<>(n);
+        List<String> keys = List.of("code", "name", "classifier", "maker", "cat", "ikpu", "farmId", "barcode");
+        for (int i = 0; i < n; i++) {
+            Map<String, String> v = new java.util.HashMap<>();
+            for (int k = 0; k < keys.size(); k++) {
+                v.put(keys.get(k), rows.get(i).get(k));
+            }
+            input.add(new uz.yuzplus.catalog.CatalogImport.Row(i + 1, v));
+        }
+        uz.yuzplus.catalog.CatalogImport.Outcome o = catalog.checkProducts(input);
+        Map<Integer, List<String>> byRow = new java.util.HashMap<>();
+        o.issues().stream().filter(is -> !"pNameSimilar".equals(is.key()))
+                .forEach(is -> byRow.computeIfAbsent(is.row(), r -> new ArrayList<>()).add(is.key()));
+        // Xato qatorlar — aynan shular (boshqa sinovlarning kodlari bilan tasodifiy «band kod» — faqat ogohlantirish)
+        assertThat(o.issues().stream().filter(is -> "ERROR".equals(is.tone())).map(is -> is.row()).distinct().sorted().toList())
+                .containsExactly(6_001, 9_001, 15_001, 18_001);
+        assertThat(byRow.get(6_001)).containsExactly("pBcDup");
+        assertThat(byRow.get(9_001)).containsExactly("pNameDup");
+        assertThat(byRow.get(12_001)).containsExactly("pCodeAuto");
+        assertThat(byRow.get(15_001)).containsExactly("pBcDupFile");
+        assertThat(byRow.get(18_001)).containsExactly("pNameDupFile");
+        assertThat(byRow.get(19_001)).containsExactly("pCodeAuto");
+        assertThat(o.error()).isEqualTo(4);
     }
 
     /** 20 000 qatorli sinov chegaralari. */

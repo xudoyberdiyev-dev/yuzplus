@@ -31,6 +31,7 @@ import uz.yuzplus.shared.excel.CsvReader;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * Import ustasi (prototip `ImportWizard`, turi «products»): 1) fayl o'qiladi (varaqlar → katakchalar, .xlsx/.csv);
@@ -87,9 +88,11 @@ public class ProductImport {
     private final CurrentActor actor;
     private final SystemSettings settings;
     private final java.time.Clock clock;
+    private final Texts texts;
 
     ProductImport(Products products, ProductExcel excel, JdbcClient jdbc, AuditLog audit, CurrentActor actor, SystemSettings settings,
-            java.time.Clock clock) {
+            java.time.Clock clock, Texts texts) {
+        this.texts = texts;
         this.products = products;
         this.excel = excel;
         this.jdbc = jdbc;
@@ -266,7 +269,9 @@ public class ProductImport {
             String makerKey = ProductExcel.key(v.get("maker"));
             Long makerId = manufacturers.get(makerKey);
             if (!v.get("name").isEmpty()) {
-                String same = makerId == null ? null : known.names().get(v.get("name") + "|" + makerId);
+                // Bazadagi qoida bilan aynan bir xil normallashtirish (product_norm_name: «500 mg» = «500mg», «Аспирин» = «Aspirin»)
+                String norm = known.norms().getOrDefault(v.get("name"), v.get("name"));
+                String same = makerId == null ? null : known.names().get(norm + "|" + makerId);
                 if (same != null) {
                     msgs.add(err("pNameDup", "n", same));
                 }
@@ -279,7 +284,7 @@ public class ProductImport {
                         msgs.add(warn("pNameSimilar", "n", like.getFirst().name()));
                     }
                 }
-                String nk = ProductExcel.key(v.get("name")) + "|" + makerKey;
+                String nk = norm + "|" + makerKey;
                 Integer prev = seenNames.get(nk);
                 if (prev != null) {
                     msgs.add(err("pNameDupFile", "r", String.valueOf(prev)));
@@ -313,7 +318,7 @@ public class ProductImport {
                             ProductExcel.blank(v.get("dose")), pack, pack, ProductExcel.blank(v.get("note")), null, false,
                             products.defaultLocation(ProductExcel.blank(v.get("location"))), barcodes.isEmpty() ? "Excel import" : null,
                             ProductExcel.blank(v.get("mnn")));
-                    createdCode = products.create(pr, code.isEmpty() ? null : code).code();
+                    createdCode = create(in.row(), pr, code);
                     known.codes().add(createdCode); // keyingi qatordagi shu kod — band (avvalgi har qator soʻrovi bilan bir xil)
                     created++;
                 }
@@ -328,6 +333,24 @@ public class ProductImport {
                 List.copyOf(newCats.values()), out);
     }
 
+    /**
+     * Qoʻllashda kartani yaratish. Tekshiruvdan oʻtgan qator baribir rad etilsa (masalan, parallel yaratilgan dublikat) — xato qator raqami
+     * bilan ({@code import.rowFailed}, xususiyatlarda {@code row} va {@code reason}): chaqiruvchi uni varaq va Excel qatoriga aylantiradi.
+     */
+    private String create(int row, ProductRequest pr, String code) {
+        try {
+            return products.create(pr, code.isEmpty() ? null : code).code();
+        } catch (YuzplusException e) {
+            throw rowFailed(row, e.status(), texts.getIn(Texts.requestLocale(), e.code(), e.args()));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw rowFailed(row, org.springframework.http.HttpStatus.CONFLICT, texts.getIn(Texts.requestLocale(), "import.rowConstraint"));
+        }
+    }
+
+    private static YuzplusException rowFailed(int row, org.springframework.http.HttpStatus status, String reason) {
+        return new YuzplusException(status, "import.rowFailed", String.valueOf(row), reason).withProperties(Map.of("row", row, "reason", reason));
+    }
+
     /** Oʻxshash nom (pg_trgm) qidiruvi bitta tekshirishda koʻpi bilan shuncha qatorga. */
     static final int SIMILAR_MAX = 300;
 
@@ -338,12 +361,13 @@ public class ProductImport {
      * Fayldagi qiymatlar boʻyicha bazada borlari: band kodlar (eski kodlar ham), shtrix-kod → egasi nomi, «nom|ishlab chiqaruvchi id» →
      * mavjud mahsulot nomi ({@link Products#duplicates} bilan bir xil qoidalar).
      */
-    private record Known(java.util.Set<String> codes, Map<String, String> barcodes, Map<String, String> names) {}
+    private record Known(java.util.Set<String> codes, Map<String, String> barcodes, Map<String, String> names, Map<String, String> norms) {}
 
     private Known known(List<ImportRowInput> rows, Map<String, Long> manufacturers) {
         java.util.Set<String> codes = new java.util.TreeSet<>();
         java.util.Set<String> barcodes = new java.util.TreeSet<>();
         java.util.Set<String> names = new java.util.TreeSet<>();
+        java.util.Set<String> allNames = new java.util.TreeSet<>();
         java.util.Set<Long> makers = new java.util.TreeSet<>();
         for (ImportRowInput in : rows) {
             String code = in.values().getOrDefault("code", "");
@@ -360,6 +384,9 @@ public class ProductImport {
             String name = in.values().get("name");
             String maker = in.values().get("maker");
             Long makerId = maker == null ? null : manufacturers.get(ProductExcel.key(maker.strip()));
+            if (name != null && !name.isBlank()) {
+                allNames.add(name.strip());
+            }
             if (name != null && !name.isBlank() && makerId != null) {
                 names.add(name.strip());
                 makers.add(makerId);
@@ -381,21 +408,31 @@ public class ProductImport {
                     .query((rs, n) -> owners.put(rs.getString(1), rs.getString(2)))
                     .list();
         }
+        // Nom → product_norm_name (bazadagi UNIQUE indeks va checkDuplicateName qoidasi) — Java da takrorlanmaydi, bazadan olinadi
+        Map<String, String> norms = new HashMap<>();
+        for (List<String> part : chunks(allNames)) {
+            jdbc.sql("SELECT x.n, product_norm_name(x.n) FROM unnest(CAST(ARRAY[:n] AS text[])) AS x(n)")
+                    .param("n", part)
+                    .query((rs, n) -> norms.put(rs.getString(1), rs.getString(2)))
+                    .list();
+        }
+        // «normallashtirilgan nom|ishlab chiqaruvchi id» → mavjud mahsulot (checkDuplicateName bilan bir xil: faol va nofaol)
         Map<String, String> same = new HashMap<>();
         if (!makers.isEmpty()) {
-            for (List<String> part : chunks(names)) {
+            java.util.Set<String> wanted = new java.util.TreeSet<>();
+            names.forEach(n -> wanted.add(norms.getOrDefault(n, n)));
+            for (List<String> part : chunks(wanted)) {
                 jdbc.sql("""
-                        SELECT DISTINCT ON (x.n, p.manufacturer_id) x.n, p.manufacturer_id, p.name
-                        FROM unnest(CAST(ARRAY[:n] AS text[])) AS x(n)
-                        JOIN product p ON p.norm_name = product_norm_name(x.n) AND p.manufacturer_id IN (:m)
-                        ORDER BY x.n, p.manufacturer_id, p.active DESC, p.id""")
+                        SELECT DISTINCT ON (p.norm_name, p.manufacturer_id) p.norm_name, p.manufacturer_id, p.name
+                        FROM product p WHERE p.norm_name IN (:n) AND p.manufacturer_id IN (:m)
+                        ORDER BY p.norm_name, p.manufacturer_id, p.active DESC, p.id""")
                         .param("n", part)
                         .param("m", makers)
                         .query((rs, n) -> same.put(rs.getString(1) + "|" + rs.getLong(2), rs.getString(3)))
                         .list();
             }
         }
-        return new Known(taken, owners, same);
+        return new Known(taken, owners, same, norms);
     }
 
     private static List<List<String>> chunks(java.util.Set<String> values) {

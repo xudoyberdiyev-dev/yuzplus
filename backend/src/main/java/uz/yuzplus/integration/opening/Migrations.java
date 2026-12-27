@@ -301,7 +301,18 @@ class Migrations {
                 if (productRows.size() > CatalogImport.MAX_PRODUCTS) {
                     throw YuzplusException.badRequest("import.tooManyRows", CatalogImport.MAX_PRODUCTS);
                 }
-                CatalogImport.Outcome o = catalog.products(productRows);
+                CatalogImport.Outcome o;
+                try {
+                    o = catalog.products(productRows);
+                } catch (YuzplusException e) {
+                    // Tekshiruvdan oʻtgan qator qoʻllashda rad etildi — varaq va Excel qatori bilan (butun koʻchirish qaytariladi)
+                    if (!"import.rowFailed".equals(e.code()) || !(e.properties().get("row") instanceof Integer r) || r < 1
+                            || r > productRows.size()) {
+                        throw e;
+                    }
+                    throw new YuzplusException(e.status(), "migration.productRowFailed", productSheets.get(r - 1).sheet(),
+                            String.valueOf(excelRows.get(r - 1)), String.valueOf(e.properties().get("reason")));
+                }
                 Map<Integer, Long> ids = createdIds(o.createdCodes());
                 Map<Integer, CatalogImport.Issue> errors = relocate(errorRows(o), r -> excelRows.get(r - 1));
                 for (int i = 0; i < productRows.size(); i++) {
@@ -502,8 +513,7 @@ class Migrations {
             if (c.id() == null) {
                 barcodes.addAll(c.barcodes());
                 if (!c.name().isBlank()) {
-                    names.add(c.name().strip());
-                    names.add(OpeningImportSheets.key(c.name()));
+                    names.add(c.name().strip()); // bazada product_norm_name bilan — ProductLinks dagi normName bilan bir xil
                 }
             }
         }

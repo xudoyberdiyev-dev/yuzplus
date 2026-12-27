@@ -679,6 +679,34 @@ final class OpeningImportSheets {
     }
 
     /** Taqqoslash kaliti: kichik harf, tutuq belgilarsiz, ё → е, belgilar o'rniga bo'shliq. */
+    private static final java.util.regex.Pattern NORM_NUMBER =
+            java.util.regex.Pattern.compile("(№|(?<![\\p{L}\\p{Nd}_])no\\.?|(?<![\\p{L}\\p{Nd}_])n\\.?)\\s*([0-9])");
+
+    private static final String NORM_FROM = "авекмнорстухіјё";
+
+    private static final String NORM_TO = "abekmhopctyxije";
+
+    /**
+     * Mahsulot nomi — bazadagi {@code product_norm_name(translate(nom, tutuq belgilari, ''))} bilan aynan bir xil (V131; dublikat
+     * qoidasi va UNIQUE indeks shu bilan): kichik harf, №5 → n5, мг → mg, kirill-lotin oʻxshash harflar → lotin, harf va raqamdan
+     * boshqasi olib tashlanadi. Moslik — {@code MigrationApplyIT} da bazadagi funksiya bilan solishtiriladi.
+     */
+    static String normName(String s) {
+        if (s == null) {
+            return "";
+        }
+        String t = s.replaceAll("[ʻʼ'`‘’]", "").toLowerCase(Locale.ROOT);
+        t = NORM_NUMBER.matcher(t).replaceAll("n$2");
+        t = t.replace("мг", "mg").replace("мл", "ml").replace("таб", "tab");
+        StringBuilder b = new StringBuilder(t.length());
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            int k = NORM_FROM.indexOf(c);
+            b.append(k < 0 ? c : NORM_TO.charAt(k));
+        }
+        return b.toString().replaceAll("[^\\p{L}\\p{Nd}]+", "");
+    }
+
     static String key(String s) {
         if (s == null) {
             return "";
