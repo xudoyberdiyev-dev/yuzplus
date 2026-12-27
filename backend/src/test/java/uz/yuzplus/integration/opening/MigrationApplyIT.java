@@ -903,4 +903,36 @@ class MigrationApplyIT {
         /** CI da oʻlchangan: ~3,2 s (27.12.2026); chegara — 10 barobar zaxira bilan. */
         static final long BOUND_MS = 30_000;
     }
+
+    // ===== Nofaol ishlab chiqaruvchi / kategoriya nomi — qator xatosi (UNIQUE bilan butun qoʻllash yiqilmaydi) =====
+
+    @Test
+    void inactiveMakerOrCategoryNameIsRowErrorAtCheckLikeApply() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        for (String table : List.of("manufacturer", "category")) {
+            Place p = place();
+            String tag = tag();
+            String name = (table.equals("manufacturer") ? "KOʻCH zavod " : "KOʻCH toifa ") + tag;
+            // Katta harf bilan — nom UNIQUE (lower) boʻyicha, import kaliti ham shunday
+            jdbc.sql("INSERT INTO " + table + " (name, active) VALUES (:n, false)").param("n", name.toUpperCase(java.util.Locale.ROOT)).update();
+            String key = table.equals("manufacturer") ? "pMakerInactive" : "pCatInactive";
+            // Qoldiq qatori shu mahsulotga — tekshirishda aniq qator xatosi (sababi bilan), qoʻllashda ham
+            blocked(director, p, book(List.of(card("", tag, "KOCH-" + tag)), List.of(stock(p, "", "KOCH-" + tag, "N-1", "1000", "10", "")), false),
+                    CODES_PLAN, "nofaol");
+            // Faqat katalog: qator oʻtkazib yuboriladi (izoh — shu kalit), qolgan qatorlar yaratiladi, nofaol yozuv oʻzgarmaydi
+            String other = tag();
+            byte[] file = book(List.of(card("", tag, "KOCH-" + tag), card("", other, "KOCH-" + other)), List.of(), true);
+            long run = id(startWithPlan(director, file, CODES_PLAN));
+            apply(director, run, file, CODES_PLAN, "DRAFT")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.catalog[0].created").value(1))
+                    .andExpect(jsonPath("$.catalog[0].skipped").value(1))
+                    .andExpect(jsonPath("$.issues[*].key").value(org.hamcrest.Matchers.hasItem(key)))
+                    .andExpect(jsonPath("$.issues[*].row").value(org.hamcrest.Matchers.hasItem(2)));
+            assertThat(count("SELECT count(*) FROM product WHERE name = :x", "KOʻCH dori " + tag)).isZero();
+            assertThat(count("SELECT count(*) FROM product WHERE name = :x", "KOʻCH dori " + other)).isEqualTo(1);
+            assertThat(count("SELECT count(*) FROM " + table + " WHERE lower(name) = lower(:x)", name)).isEqualTo(1);
+            assertThat(count("SELECT count(*) FROM " + table + " WHERE lower(name) = lower(:x) AND active", name)).isZero();
+        }
+    }
 }

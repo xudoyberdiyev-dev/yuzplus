@@ -499,6 +499,8 @@
       "pBcTooMany": "Shtrix-kodlar juda koʻp — bitta qatorda koʻpi bilan {n} ta",
       "pNameDup": "Katalogda bor: {n}",
       "pNameDupFile": "Faylda takrorlangan: shu nom va ishlab chiqaruvchi ({r}-qator)",
+      "pMakerInactive": "Ishlab chiqaruvchi «{n}» maʼlumotnomada nofaol — Maʼlumotnomalarda uni faollashtiring yoki boshqa nom yozing",
+      "pCatInactive": "Kategoriya «{n}» maʼlumotnomada nofaol — Maʼlumotnomalarda uni faollashtiring yoki boshqa nom yozing",
       "pNew": "Yangi · kod {c}",
       "pNewAuto": "Yangi · kod avtomatik",
       "pUnitUnknown": "Birlik topilmadi: «{t}» — maʼlumotnomadagi nom yoki qisqa yozuvni yozing",
