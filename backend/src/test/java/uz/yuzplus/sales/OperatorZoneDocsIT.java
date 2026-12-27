@@ -151,7 +151,7 @@ class OperatorZoneDocsIT {
         return order;
     }
 
-    /** Bitta faktura vazifasiga fayllar soni cheklangan — bir vaqtda yuklashda ham. */
+    /** Faktura vazifasida har turdagi fayllar soni cheklangan — bir vaqtda yuklashda ham; TTN toʻlsa ham e-faktura yuklanadi. */
     @Test
     void invoiceTaskFileCountIsLimitedAlsoInParallel() throws Exception {
         long b = branch();
@@ -171,6 +171,11 @@ class OperatorZoneDocsIT {
         mvc.perform(uz.yuzplus.TestUploads.pdf("/api/invoice-tasks/" + task + "/files?kind=TTN", accountant.cookie()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("invoiceTask.fileLimit"));
+        // Chegara har turga alohida: TTN toʻlgan vazifa qulflanib qolmaydi
+        mvc.perform(uz.yuzplus.TestUploads.pdf("/api/invoice-tasks/" + task + "/files?kind=EFAKTURA", accountant.cookie()))
+                .andExpect(status().isCreated());
+        assertThat(jdbc.sql("SELECT count(*) FROM invoice_task_file WHERE task_id = :t AND kind = 'EFAKTURA'").param("t", task)
+                .query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test

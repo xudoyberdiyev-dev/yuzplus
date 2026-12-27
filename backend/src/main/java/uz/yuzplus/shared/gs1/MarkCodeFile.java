@@ -158,7 +158,7 @@ public final class MarkCodeFile {
         }
     }
 
-    /** Hajm va qator uzunligi chegaralari — {@link CsvReader} (oshsa {@code import.tooLarge}). */
+    /** Hajm va qator uzunligi chegaralari — {@link CsvReader} (oshsa {@code import.tooLarge} / {@code import.textTooLong}). */
     private static List<List<String>> readText(InputStream in) {
         List<String> lines;
         try {

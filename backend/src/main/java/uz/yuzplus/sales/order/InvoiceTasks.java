@@ -41,7 +41,7 @@ class InvoiceTasks {
 
     static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-    /** Bitta vazifaga biriktiriladigan fayllar soni. */
+    /** Bitta vazifada har fayl turiga (e-faktura, TTN) alohida — bir tur toʻlsa ham ikkinchisini yuklab, vazifani yopib boʻladi. */
     static final int MAX_FILES = 20;
     static final Set<String> FILE_TYPES = Set.of("application/pdf", "image/jpeg", "image/png");
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
@@ -228,7 +228,8 @@ class InvoiceTasks {
             throw YuzplusException.conflict("invoiceTask.alreadySent");
         }
         // lock() dan keyin — parallel yuklashda ham chegaradan oshmaydi
-        int files = jdbc.sql("SELECT count(*) FROM invoice_task_file WHERE task_id = :t").param("t", id).query(Integer.class).single();
+        int files = jdbc.sql("SELECT count(*) FROM invoice_task_file WHERE task_id = :t AND kind = :k").param("t", id).param("k", kind.name())
+                .query(Integer.class).single();
         if (files >= MAX_FILES) {
             throw YuzplusException.conflict("invoiceTask.fileLimit", MAX_FILES);
         }

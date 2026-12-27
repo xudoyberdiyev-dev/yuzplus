@@ -14,13 +14,13 @@ import uz.yuzplus.shared.error.YuzplusException;
 
 /**
  * Yuklangan CSV/TXT faylni chegaralar bilan oʻqish — .xlsx uchun {@link ExcelUploadGuard} dagi himoyaning CSV dagi mosi. Chegaralar
- * oʻqish paytida tekshiriladi (fayl avval toʻliq xotiraga olinmaydi): fayl hajmi, qator uzunligi, katak uzunligi va kataklar soni —
- * oshsa {@code import.tooLarge}. Bir vaqtda ochiladigan fayllar soni — Excel bilan umumiy ({@link ExcelUploadGuard#permit()}).
+ * oʻqish paytida tekshiriladi (fayl avval toʻliq xotiraga olinmaydi): fayl hajmi va kataklar soni oshsa — {@code import.tooLarge},
+ * qator yoki katak uzunligi oshsa — {@code import.textTooLong}. Bir vaqtda ochiladigan fayllar soni — Excel bilan umumiy ({@link ExcelUploadGuard#permit()}).
  */
 public final class CsvReader {
 
-    /** Matn fayli hajmi chegarasi (20 000 qatorli odatiy import bundan kichik). */
-    public static final int MAX_BYTES = 5 * 1024 * 1024;
+    /** Matn fayli hajmi chegarasi — import oynalaridagi «10 MB gacha» bilan bir xil (20 000 qatorli kirillcha fayl ≈ 8,3 MB). */
+    public static final int MAX_BYTES = 10 * 1024 * 1024;
 
     /** Bitta fizik qator uzunligi (belgi). */
     static final int MAX_LINE_CHARS = 64 * 1024;
@@ -61,7 +61,7 @@ public final class CsvReader {
                     continue;
                 }
                 if (line.length() >= MAX_LINE_CHARS) {
-                    throw tooLarge();
+                    throw textTooLong();
                 }
                 line.append((char) c);
             }
@@ -148,7 +148,7 @@ public final class CsvReader {
 
     private static void append(StringBuilder cell, char c) {
         if (cell.length() >= MAX_CELL_CHARS) {
-            throw tooLarge();
+            throw textTooLong();
         }
         cell.append(c);
     }
@@ -162,6 +162,11 @@ public final class CsvReader {
 
     private static YuzplusException tooLarge() {
         return YuzplusException.badRequest("import.tooLarge", MAX_BYTES / (1024 * 1024));
+    }
+
+    /** Koʻpincha sabab — yopilmagan qoʻshtirnoq: keyingi qatorlar bitta katakka yigʻiladi. */
+    private static YuzplusException textTooLong() {
+        return YuzplusException.badRequest("import.textTooLong");
     }
 
     /** Oʻqilgan baytlarni sanaydi: {@link #MAX_BYTES} dan oshsa — oʻqish toʻxtaydi. */

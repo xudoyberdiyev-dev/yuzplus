@@ -38,9 +38,17 @@ class CsvReaderTest {
         };
     }
 
-    private static void tooLarge(InputStream in, int maxLines) {
+    private static void rejected(String code, InputStream in, int maxLines) {
         assertThatThrownBy(() -> CsvReader.rows(in, maxLines, 100))
-                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("import.tooLarge"));
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo(code));
+    }
+
+    private static void tooLarge(InputStream in, int maxLines) {
+        rejected("import.tooLarge", in, maxLines);
+    }
+
+    private static void textTooLong(InputStream in, int maxLines) {
+        rejected("import.textTooLong", in, maxLines);
     }
 
     @Test
@@ -66,8 +74,8 @@ class CsvReaderTest {
 
     @Test
     void uzunQatorOqishPaytidaRadEtiladi() {
-        tooLarge(endless("a"), 100);
-        tooLarge(endless(";"), 100);
+        textTooLong(endless("a"), 100);
+        textTooLong(endless(";"), 100);
     }
 
     @Test
@@ -75,11 +83,21 @@ class CsvReaderTest {
         tooLarge(endless("Paratsetamol 500 mg;10\n"), Integer.MAX_VALUE);
     }
 
+    /** Interfeysda «10 MB gacha»: 20 000 qatorli kirillcha fayl (≈ 8 MB) toʻliq oʻqiladi. */
+    @Test
+    void beshVaOnMbOrasidagiFaylOqiladi() {
+        String row = "Парацетамол таблеткалари 500 мг №20;" + "Ишлаб чиқарувчи ва изоҳ ".repeat(8) + ";4780011675089;1250000,00\n";
+        byte[] file = row.repeat(20_000).getBytes(StandardCharsets.UTF_8);
+        assertThat(file.length).isBetween(5 * 1024 * 1024 + 1, CsvReader.MAX_BYTES);
+        assertThat(CsvReader.rows(new ByteArrayInputStream(file), 20_051, 100)).hasSize(20_000)
+                .allSatisfy(r -> assertThat(r).hasSize(4));
+    }
+
     @Test
     void katakUzunligiVaSoniChegarasi() {
-        tooLarge(csv("a;b\n\"" + "x".repeat(CsvReader.MAX_CELL_CHARS + 1) + "\";1\n"), 100);
+        textTooLong(csv("a;b\n\"" + "x".repeat(CsvReader.MAX_CELL_CHARS + 1) + "\";1\n"), 100);
         // yopilmagan qoʻshtirnoq — hamma qator bitta katakka yigʻiladi
-        tooLarge(csv("a;b\n\"" + "uzun matn\n".repeat(CsvReader.MAX_CELL_CHARS / 5)), 100_000);
+        textTooLong(csv("a;b\n\"" + "uzun matn\n".repeat(CsvReader.MAX_CELL_CHARS / 5)), 100_000);
         String row = "1;".repeat(99) + "1\n";
         tooLarge(csv(row.repeat(CsvReader.MAX_CELLS / 100 + 1)), 20_000);
     }
@@ -87,7 +105,7 @@ class CsvReaderTest {
     @Test
     void markirovkaMatnFayliHamCheklangan() {
         assertThatThrownBy(() -> MarkCodeFile.read("kodlar.txt", endless("a")))
-                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("import.tooLarge"));
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("import.textTooLong"));
         assertThat(MarkCodeFile.read("kodlar.csv", csv("Markirovka kodi;GTIN\n0104780011675089217HTFlJLN7jbo3;4780011675089\n")))
                 .singleElement().satisfies(c -> {
                     assertThat(c.code()).isEqualTo("0104780011675089217HTFlJLN7jbo3");
