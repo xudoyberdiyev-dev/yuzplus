@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, ForbiddenState, NoResultsState, Skeleton } from
 import { Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { useMe } from "@/features/auth/session";
+import { useSupportActive } from "@/features/support-access/support-session-banner";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import {
@@ -42,7 +43,10 @@ export function MessagesPage() {
   const focusId = params.get("m") ? Number(params.get("m")) : null;
   const view: View = params.get("view") === "tasks" ? "tasks" : "chats";
   const [composing, setComposing] = useState(false);
-  const allowed = me.data?.permissions.includes(MESSAGES_USE) ?? false;
+  const permitted = me.data?.permissions.includes(MESSAGES_USE) ?? false;
+  // SA5-2: nomidan kirish seansida ruxsat bergan xodimning shaxsiy suhbatlari ochilmaydi
+  const support = useSupportActive();
+  const allowed = permitted && support === false;
   const unread = useUnread(allowed);
 
   function go(next: { thread?: number | null; view?: View; message?: number | null }) {
@@ -61,7 +65,9 @@ export function MessagesPage() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  if (me.data && !allowed) return <ForbiddenState />;
+  if (support === true) return <ForbiddenState description={t("supportPrivate")} />;
+  if (me.data && !permitted) return <ForbiddenState />;
+  if (!allowed) return null;
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">

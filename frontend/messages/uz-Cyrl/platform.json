@@ -1318,5 +1318,13 @@
   "hmTicketsEmpty": "Очиқ мурожаат йўқ",
   "hmPriority": "{p} устуворлик",
   "hmEmptyTitle": "Платформада ҳали компания йўқ",
-  "hmEmptyText": "Биринчи мижоз компаниясини қўшинг — кўрсаткичлар шу ерда пайдо бўлади."
+  "hmEmptyText": "Биринчи мижоз компаниясини қўшинг — кўрсаткичлар шу ерда пайдо бўлади.",
+  "auditSupportAccessGrant": "Ёрдам хизматига кириш рухсати берилди",
+  "auditSupportAccessRevoke": "Ёрдам хизматига кириш рухсати бекор қилинди",
+  "auditSupportAccessIssue": "Компания номидан кириш ҳаволаси олинди",
+  "auditSupportAccessStart": "Ёрдам хизмати компания номидан кирди",
+  "auditSupportAccessEnd": "Ёрдам хизмати сеанси тугади",
+  "auditSupportAccessView": "Ёрдам хизмати бўлимни кўрди",
+  "auditSupportAccessDenied": "Ёрдам хизматининг ўзгартириш уриниши рад этилди",
+  "auditSupportAccessExport": "Ёрдам хизмати файлни юклаб олди"
 }

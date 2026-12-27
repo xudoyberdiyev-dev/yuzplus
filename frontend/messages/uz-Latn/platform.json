@@ -1318,5 +1318,13 @@
   "hmTicketsEmpty": "Ochiq murojaat yoʻq",
   "hmPriority": "{p} ustuvorlik",
   "hmEmptyTitle": "Platformada hali kompaniya yoʻq",
-  "hmEmptyText": "Birinchi mijoz kompaniyasini qoʻshing — koʻrsatkichlar shu yerda paydo boʻladi."
+  "hmEmptyText": "Birinchi mijoz kompaniyasini qoʻshing — koʻrsatkichlar shu yerda paydo boʻladi.",
+  "auditSupportAccessGrant": "Yordam xizmatiga kirish ruxsati berildi",
+  "auditSupportAccessRevoke": "Yordam xizmatiga kirish ruxsati bekor qilindi",
+  "auditSupportAccessIssue": "Kompaniya nomidan kirish havolasi olindi",
+  "auditSupportAccessStart": "Yordam xizmati kompaniya nomidan kirdi",
+  "auditSupportAccessEnd": "Yordam xizmati seansi tugadi",
+  "auditSupportAccessView": "Yordam xizmati boʻlimni koʻrdi",
+  "auditSupportAccessDenied": "Yordam xizmatining oʻzgartirish urinishi rad etildi",
+  "auditSupportAccessExport": "Yordam xizmati faylni yuklab oldi"
 }
