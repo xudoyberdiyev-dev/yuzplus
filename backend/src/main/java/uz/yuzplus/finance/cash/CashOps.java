@@ -23,6 +23,8 @@ import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
@@ -31,14 +33,13 @@ import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
 
 /**
- * Kassa (KO) va bank / Terminal (BO) operatsiyalari (SPEC 5.5): kirim yoki chiqim, modda bilan. Kassadan 2 000 000 so'mdan katta
- * chiqim «Tasdiqlashda» turadi (cash.approve), qolganlari darhol o'tkaziladi. O'tkazish = bitta tranzaksiya (pul jurnali + hisob
+ * Kassa (KO) va bank / Terminal (BO) operatsiyalari (SPEC 5.5): kirim yoki chiqim, modda bilan. Kassadan Sozlamalardagi chegaradan
+ * ({@code cashBranchApprove}) katta chiqim «Tasdiqlashda» turadi (cash.approve); «Yangi imkoniyatlar» yoqilganda (egasi 27.12.2026)
+ * bank va Terminal hisoblaridan ham. Qolganlari darhol o'tkaziladi. O'tkazish = bitta tranzaksiya (pul jurnali + hisob
  * qoldig'i + audit). O'tkazilgan operatsiya faqat sababi bilan bekor qilinadi — bugungi sana bilan teskari yozuv.
  */
 @Service
 class CashOps {
-
-    /** Shu summadan katta kassa chiqimi tasdiq talab qiladi (SPEC 5.5). */
 
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
@@ -51,9 +52,11 @@ class CashOps {
     private final Clock clock;
     private final Notifications notifications;
     private final SystemSettings settings;
+    private final Features features;
 
     CashOps(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit, Clock clock,
-            Notifications notifications, SystemSettings settings) {
+            Notifications notifications, SystemSettings settings, Features features) {
+        this.features = features;
         this.notifications = notifications;
         this.settings = settings;
         this.jdbc = jdbc;
@@ -91,6 +94,11 @@ class CashOps {
         return m;
     }
 
+    /** Summa Sozlamalardagi tasdiq chegarasidan ({@code cashBranchApprove}) katta — chiqim va koʻchirma uchun bir xil qoida. */
+    boolean exceedsApprovalLimit(Money amount) {
+        return amount.compareTo(settings.money(SettingKey.cashBranchApprove)) > 0;
+    }
+
     static String blank(String s) {
         return s == null || s.isBlank() ? null : s.strip();
     }
@@ -120,7 +128,9 @@ class CashOps {
         if (date.isAfter(today())) {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
-        boolean needsApproval = acc.kind() == Accounts.Kind.CASH && r.direction() == Direction.OUT && amount.compareTo(settings.money(SettingKey.cashBranchApprove)) > 0;
+        // Egasi 27.12.2026: chegaradan katta chiqim — kalit yoqilganda istalgan hisobdan (kassa, bank, Terminal); oʻchiq — faqat kassadan
+        boolean needsApproval = r.direction() == Direction.OUT && (acc.kind() == Accounts.Kind.CASH || features.isOn(Feature.NEW_FEATURES))
+                && exceedsApprovalLimit(amount);
         long id = insert(actor, acc, r.direction(), r.itemId(), amount, date, blank(r.party()), blank(r.note()), blank(r.baseNo()), OpSource.MANUAL,
                 needsApproval ? OpStatus.PENDING : OpStatus.POSTED);
         if (!needsApproval) {

@@ -1392,7 +1392,7 @@ export interface paths {
         put?: never;
         /**
          * Kirim yoki chiqim (KO/BO)
-         * @description Kassadan 2 000 000 so'mdan katta chiqim «Tasdiqlashda» turadi, qolgani darhol o'tkaziladi.
+         * @description Kassadan Sozlamalardagi chegaradan katta chiqim «Tasdiqlashda» turadi («Yangi imkoniyatlar» yoqilganda — istalgan hisobdan), qolgani darhol o'tkaziladi.
          */
         post: operations["createOp"];
         delete?: never;
@@ -5398,7 +5398,7 @@ export interface paths {
         put?: never;
         /**
          * O'tkazma (IO)
-         * @description Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. Kassadan kassa bo'lmagan hisobga chegaradan katta o'tkazma — «Tasdiqlashda».
+         * @description Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. «Yangi imkoniyatlar» yoqilganda chegaradan katta o'tkazma (istalgan hisoblar orasida) — «Tasdiqlashda».
          */
         post: operations["createTransfer"];
         delete?: never;

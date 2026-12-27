@@ -407,6 +407,7 @@
     "after": "Amaldan keyin",
     "totalNote": "Filial puli jami: {s} soʻm — oʻtkazmada oʻzgarmaydi.",
     "rule": "Kassadan {s} soʻmdan katta chiqim — Direktor yoki Bosh administrator tasdiqlagach oʻtkaziladi.",
+    "ruleAll": "Istalgan hisobdan {s} soʻmdan katta chiqim va hisoblar orasidagi koʻchirma — Direktor yoki Bosh administrator tasdiqlagach oʻtkaziladi.",
     "short": "Hisobda pul yetmaydi: qoldiq {s} soʻm. Summani kamaytiring yoki boshqa hisobni tanlang.",
     "post": "Oʻtkazish",
     "send": "Tasdiqqa yuborish",
