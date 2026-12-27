@@ -52013,6 +52013,10 @@
             "format" : "int64",
             "description" : "SA1-3: ishlatilmagan zaxira kodlar soni (kam qolsa — ogohlantirish)"
           },
+          "fullName" : {
+            "type" : "string",
+            "description" : "Toʻliq ism (menyu va avatar uchun); kiritilmagan boʻlsa — null"
+          },
           "idleMinutes" : {
             "type" : "integer",
             "format" : "int32",

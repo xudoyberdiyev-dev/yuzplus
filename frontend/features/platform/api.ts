@@ -641,6 +641,11 @@ export function absoluteLink(path: string, origin: string): string {
   return origin.replace(/\/$/, "") + path;
 }
 
+/** Ekrandagi nom: toʻliq ism; kiritilmagan boʻlsa — login. */
+export function staffName(me: Pick<PlatformMe, "login" | "fullName">): string {
+  return me.fullName?.trim() || me.login;
+}
+
 /** Ism-familiyadan bosh harflar (avatar uchun): «Madina Ergasheva» → «ME». */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

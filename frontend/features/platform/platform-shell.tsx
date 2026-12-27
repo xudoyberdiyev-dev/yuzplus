@@ -34,7 +34,7 @@ import { cn } from "@/lib/cn";
 import { formatQuantity } from "@/lib/format";
 import { LocaleMenu } from "@/features/auth/login-layout";
 import { LOCALE_NAMES, LOCALES, writeLocaleCookie } from "@/i18n/config";
-import { BACKUP_LOW, hasPlatformPermission, initials, usePlatformLogout, usePlatformMe, type PlatformMe } from "./api";
+import { BACKUP_LOW, hasPlatformPermission, initials, staffName, usePlatformLogout, usePlatformMe, type PlatformMe } from "./api";
 import {
   navGroupOf,
   navItemOf,
@@ -159,14 +159,14 @@ function SidebarBody({
         {me ? (
           <div
             className={cn("flex items-center gap-[12px] py-[8px]", mini ? "justify-center px-0" : "px-[12px]")}
-            title={mini ? me.login : undefined}
+            title={mini ? staffName(me) : undefined}
           >
             <span className="flex size-[32px] shrink-0 items-center justify-center rounded-control bg-primary-soft text-caption font-semibold text-link">
-              {initials(me.login) || "·"}
+              {initials(staffName(me)) || "·"}
             </span>
             {mini ? null : (
               <div className="flex min-w-0 flex-col">
-                <span className="truncate text-body text-on-solid">{me.login}</span>
+                <span className="truncate text-body text-on-solid">{staffName(me)}</span>
                 <div className="flex flex-wrap items-center gap-[8px] text-caption text-sidebar-text">
                   <span>{t(`role_${me.role}` as "role_OWNER")}</span>
                   <span className="flex items-center gap-[4px]">
@@ -361,7 +361,7 @@ function ProfileMenu({ me }: { me: PlatformMe }) {
         className="flex items-center gap-[4px] rounded-control p-[2px] hover:bg-background"
       >
         <span className="flex size-[32px] items-center justify-center rounded-control bg-primary-soft text-caption font-semibold text-link">
-          {initials(me.login) || "·"}
+          {initials(staffName(me)) || "·"}
         </span>
         <Icon icon={ChevronDown} className="text-text-secondary" />
       </button>
@@ -371,7 +371,8 @@ function ProfileMenu({ me }: { me: PlatformMe }) {
           className="absolute right-0 z-20 mt-[6px] w-[240px] overflow-hidden rounded-card border border-border bg-surface py-[4px] shadow-overlay"
         >
           <div className="border-b border-border px-[14px] pt-[6px] pb-[10px]">
-            <div className="truncate text-body font-medium">{me.login}</div>
+            <div className="truncate text-body font-medium">{staffName(me)}</div>
+            {me.fullName ? <div className="truncate text-caption text-text-secondary">{me.login}</div> : null}
             <div className="text-caption text-text-secondary">{t(`role_${me.role}` as "role_OWNER")}</div>
           </div>
           <div className="px-[14px] pt-[8px] pb-[4px] text-caption text-text-secondary">{t("profileLanguage")}</div>

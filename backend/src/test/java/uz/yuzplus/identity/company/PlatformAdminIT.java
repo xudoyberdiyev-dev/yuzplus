@@ -86,7 +86,16 @@ class PlatformAdminIT {
         assertThat(jdbc.sql("SELECT totp_secret FROM platform.account WHERE login = 'sa-egasi'").query(String.class).single())
                 .startsWith("v1:").doesNotContain(secret);
 
-        mvc.perform(get("/api/platform/me").cookie(admin)).andExpect(jsonPath("$.login").value("sa-egasi"));
+        mvc.perform(get("/api/platform/me").cookie(admin))
+                .andExpect(jsonPath("$.login").value("sa-egasi"))
+                .andExpect(jsonPath("$.fullName").doesNotExist());
+        jdbc.sql("""
+                        UPDATE platform.platform_admin SET full_name = 'Dilshod Karimov'
+                         WHERE account_id = (SELECT id FROM platform.account WHERE login = 'sa-egasi')""")
+                .update();
+        mvc.perform(get("/api/platform/me").cookie(admin))
+                .andExpect(jsonPath("$.login").value("sa-egasi"))
+                .andExpect(jsonPath("$.fullName").value("Dilshod Karimov"));
         mvc.perform(get("/api/platform/companies").cookie(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.secondLayer").value(false))

@@ -8,6 +8,7 @@ import {
   absoluteLink,
   hasPlatformPermission,
   initials,
+  staffName,
   isBackupCode,
   normalizeBackupCode,
   MODULE_KEYS,
@@ -114,6 +115,12 @@ describe("SA1-4: platforma xodimlari yordamchilari", () => {
     expect(initials("Madina Ergasheva")).toBe("ME");
     expect(initials("  dilshod ")).toBe("D");
     expect(initials("Ali Vali Soli")).toBe("AV");
+  });
+
+  it("ekrandagi nom: toʻliq ism, boʻlmasa — login", () => {
+    expect(staffName({ login: "dilshod", fullName: "Dilshod Karimov" })).toBe("Dilshod Karimov");
+    expect(staffName({ login: "dilshod" })).toBe("dilshod");
+    expect(staffName({ login: "dilshod", fullName: " " })).toBe("dilshod");
   });
 
   it("zaxira kod formati", () => {
