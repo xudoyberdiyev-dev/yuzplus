@@ -123,4 +123,18 @@ describe("SA-KARKAS 3: xodimlar jadvali", () => {
     expect(within(menu).getByRole("menuitem", { name: "2FA’ni qayta oʻrnatish" })).toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: "Parolni tiklash havolasi" })).toBeInTheDocument();
   });
+
+  it("tiklash yopiq qatorda (oʻzi emas) qisqa izoh bor; boshqa xodimda va oʻz qatorida — yoʻq", () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}>
+        <StaffScreen />
+      </QueryClientProvider>,
+    );
+    const rowOf = (name: string) => screen.getByTitle(name).closest("tr") as HTMLElement;
+    const note = "Tiklash faqat texnik yordam orqali";
+    expect(within(rowOf("Aziz Egasi")).getByText(note)).toBeInTheDocument();
+    expect(within(rowOf("Sobiq Egasi")).getByText(note)).toBeInTheDocument();
+    expect(within(rowOf("Madina Yordam")).queryByText(note)).not.toBeInTheDocument();
+    expect(within(rowOf("Dilshod Karimov")).queryByText(note)).not.toBeInTheDocument();
+  });
 });

@@ -37,6 +37,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -46,6 +47,7 @@ import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
+import uz.yuzplus.reporting.moneyalert.MoneyAlerts;
 import uz.yuzplus.shared.money.Money;
 
 /**
@@ -89,6 +91,12 @@ class TelegramMorningSummaryIT {
 
     @MockitoBean
     TelegramBot bot;
+
+    @MockitoSpyBean
+    MoneyAlerts moneyAlerts;
+
+    @MockitoSpyBean
+    TelegramApprovals approvals;
 
     private final Map<Long, Long> chats = new HashMap<>();
 
@@ -632,5 +640,35 @@ class TelegramMorningSummaryIT {
     private static String onlyOne(List<String> texts) {
         assertThat(texts).hasSize(1);
         return texts.getFirst();
+    }
+
+    /**
+     * AI2-3 keyin: «Pul nazorati» boʻlimini tayyorlashda xato — xulosaning qolgani baribir yuboriladi (kun band qilinadi), boʻlim
+     * matnda yoʻq va «Pul nazoratini ochish» tugmasi qoʻshilmaydi (oddiy «Dasturda ochish» bilan yuboriladi).
+     */
+    @Test
+    void moneySectionFailureStillSendsSummaryWithoutMoneyButton() throws Exception {
+        Place a = place();
+        Emp own = employee(moneyOwnRole(), a.branchId(), true);
+        recipient(own.id());
+        alert(a.branchId(), "DEBT_OVERDUE", "CUSTOMER", "1000.00", 5, null, "BY-TX-F1", null);
+        setting("telegramMorningOn", 1);
+        LocalDate day = LocalDate.of(2142 + ThreadLocalRandom.current().nextInt(50), 6, 10);
+        jdbc.sql("DELETE FROM telegram_morning_sent WHERE report_date = :d").param("d", java.sql.Date.valueOf(day)).update();
+        org.mockito.Mockito.doThrow(new IllegalStateException("baza xatosi")).when(moneyAlerts)
+                .newSummary(any(), org.mockito.ArgumentMatchers.anyInt());
+        newFeatures(true);
+        try {
+            org.mockito.Mockito.clearInvocations(bot);
+            assertThat(morning.sendIfDue(day.plusDays(1).atTime(23, 59))).isEqualTo(1);
+            assertThat(sentRows(day)).isEqualTo(1);
+            String text = onlyOne(morningTexts(own.id()));
+            assertThat(text).contains("Filial: " + a.name()).contains("Tasdiq").doesNotContain("Pul nazorati");
+            verify(approvals, org.mockito.Mockito.never()).personalPaths(anyLong(), anyString(), any());
+            verify(approvals).personal(org.mockito.ArgumentMatchers.eq(own.id()), anyString(),
+                    org.mockito.ArgumentMatchers.eq("/reports/director"), org.mockito.ArgumentMatchers.isNull());
+        } finally {
+            newFeatures(false);
+        }
     }
 }
