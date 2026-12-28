@@ -555,17 +555,22 @@ class AvgSalesIT {
         Session director = loginAs("DIRECTOR", b);
         String tag = uid();
         List<Long> ids = jdbc.sql("""
-                INSERT INTO product (unit_id, code, name, manufacturer_id)
-                SELECT (SELECT id FROM unit ORDER BY id LIMIT 1), (:base + g)::TEXT, 'Tezlik ' || :tag || ' ' || g,
-                       CASE WHEN g <= 200 THEN :m END
+                INSERT INTO product (unit_id, code, name)
+                SELECT (SELECT id FROM unit ORDER BY id LIMIT 1), (:base + g)::TEXT, 'Tezlik ' || :tag || ' ' || g
                 FROM generate_series(1, 10000) g
                 ON CONFLICT DO NOTHING RETURNING id""")
-                .param("tag", tag).param("m", mk)
-                // tasodifiy kodlar toʻqnashsa (ON CONFLICT) birinchi 200 tadan biri tushib qolardi — bitta tasodifiy boshlanish + g
+                .param("tag", tag)
                 .param("base", 10_000_000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(8_000) * 10_000)
                 .query(Long.class).list();
         try {
             assertThat(ids.size()).isGreaterThan(9900);
+            // Ishlab chiqaruvchi — haqiqatan qoʻshilgan mahsulotlarning aniq 200 tasiga. Avval «g <= 200» edi: boshqa testlar
+            // tasodifiy kod bilan yaratgan mahsulot shu oraliqqa tushsa, ON CONFLICT bittasini tashlab yuborardi → 199 qator.
+            int marked = jdbc.sql("""
+                    UPDATE product SET manufacturer_id = :m
+                    WHERE id IN (SELECT id FROM product WHERE name LIKE :like ORDER BY id LIMIT 200)""")
+                    .param("m", mk).param("like", "Tezlik " + tag + " %").update();
+            assertThat(marked).isEqualTo(200);
             jdbc.sql("""
                     INSERT INTO product_daily_sales (product_id, branch_id, day, sold, returned, closing_stock)
                     SELECT p.id, :b, CAST(:t AS DATE) - d, (p.id % 7)::INT + (d % 3)::INT, (d % 11 = 0)::INT, CASE WHEN d % 29 = 0 THEN 0 ELSE 100 END
