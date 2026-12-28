@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -107,7 +108,12 @@ class OpeningImports {
 
     private record AccountRef(long id, long branchId, String code, String name) {}
 
-    private static final class GoodsGroup {
+    /** Qoʻllanadigan guruh (bitta BQ hujjati) — umumiy tartib kaliti bilan ({@link #ORDER}). */
+    private sealed interface Group permits GoodsGroup, FinanceGroup {
+        OrderKey key();
+    }
+
+    private static final class GoodsGroup implements Group {
         final BranchRef branch;
         final WarehouseRef warehouse;
         final String sheet;
@@ -121,9 +127,14 @@ class OpeningImports {
             this.warehouse = warehouse;
             this.sheet = sheet;
         }
+
+        @Override
+        public OrderKey key() {
+            return new OrderKey(Section.GOODS, branch.id(), warehouse.id());
+        }
     }
 
-    private static final class FinanceGroup {
+    private static final class FinanceGroup implements Group {
         final Section section;
         final BranchRef branch;
         final String sheet;
@@ -134,6 +145,11 @@ class OpeningImports {
             this.section = section;
             this.branch = branch;
             this.sheet = sheet;
+        }
+
+        @Override
+        public OrderKey key() {
+            return new OrderKey(section, branch.id(), 0);
         }
     }
 
@@ -224,24 +240,27 @@ class OpeningImports {
             throw YuzplusException.badRequest("import.empty");
         }
         String note = texts.getIn(Texts.UZ, "openingImport.note", fileName == null ? "" : fileName);
+        // Qoralamalar ham, oʻtkazish ham bitta umumiy tartibda ({@link #ORDER}) — fayldagi varaq / qator tartibiga bogʻliq emas:
+        // ikki parallel koʻchirish qulflarni (ombor, filial × tur, hisob) bir xil tartibda oladi — bir-birini kutib qolmaydi (deadlock).
+        List<Group> groups = new ArrayList<>(p.goodsGroups.values());
+        groups.addAll(p.financeGroups.values());
+        groups.sort(Comparator.comparing(Group::key, ORDER));
         List<OpeningFileDoc> docs = new ArrayList<>();
-        for (GoodsGroup g : p.goodsGroups.values()) {
-            long id = goods.replaceDraft(actor, g.branch.id(), g.warehouse.id(), cutoff, g.lines, fileName, note);
-            docs.add(new OpeningFileDoc(Section.GOODS, id, goods.number(id), g.branch.id(), g.branch.name(), g.warehouse.name(), g.lines.size(), post));
-        }
-        for (FinanceGroup g : p.financeGroups.values()) {
-            OpeningFinanceImport.Section s = OpeningFinanceImport.Section.valueOf(g.section.name());
-            long id = finance.replaceDraft(actor, s, g.branch.id(), cutoff, g.lines, note);
-            docs.add(new OpeningFileDoc(g.section, id, finance.number(id), g.branch.id(), g.branch.name(), null, g.lines.size(), post));
+        for (Group group : groups) {
+            switch (group) {
+                case GoodsGroup g -> {
+                    long id = goods.replaceDraft(actor, g.branch.id(), g.warehouse.id(), cutoff, g.lines, fileName, note);
+                    docs.add(new OpeningFileDoc(Section.GOODS, id, goods.number(id), g.branch.id(), g.branch.name(), g.warehouse.name(), g.lines.size(), post));
+                }
+                case FinanceGroup g -> {
+                    OpeningFinanceImport.Section s = OpeningFinanceImport.Section.valueOf(g.section.name());
+                    long id = finance.replaceDraft(actor, s, g.branch.id(), cutoff, g.lines, note);
+                    docs.add(new OpeningFileDoc(g.section, id, finance.number(id), g.branch.id(), g.branch.name(), null, g.lines.size(), post));
+                }
+            }
         }
         if (post) {
-            // Qulf tartibi: tovar → pul → qarz. Qarz jurnali qulfi eng oxirida olinadi — toʻlov ham uni ushlab turib hisob qatorini kutadi
-            List<OpeningFileDoc> order = docs.stream().sorted(java.util.Comparator.comparingInt(d -> switch (d.section()) {
-                case GOODS -> 0;
-                case MONEY -> 1;
-                case CUSTOMER_DEBT, SUPPLIER_DEBT -> 2;
-            })).toList();
-            for (OpeningFileDoc d : order) {
+            for (OpeningFileDoc d : docs) {
                 if (d.section() == Section.GOODS) {
                     goods.post(actor, d.id());
                 } else {
@@ -251,6 +270,26 @@ class OpeningImports {
         }
         return new OpeningFileResult(docs, post);
     }
+
+    /**
+     * Hujjatlarni yaratish va oʻtkazish tartibi. Qulf tartibi: tovar → pul → qarz (qarz jurnali qulfi eng oxirida — toʻlov ham uni
+     * ushlab turib hisob qatorini kutadi); boʻlim ichida — filial id, keyin ombor id (tovar) yoki tur (qarz: mijoz → YB).
+     */
+    static int rank(Section s) {
+        return switch (s) {
+            case GOODS -> 0;
+            case MONEY -> 1;
+            case CUSTOMER_DEBT -> 2;
+            case SUPPLIER_DEBT -> 3;
+        };
+    }
+
+    /** Tartib kaliti: boʻlim, filial, ombor (pul / qarz — 0). */
+    record OrderKey(Section section, long branchId, long warehouseId) {}
+
+    static final Comparator<OrderKey> ORDER = Comparator.<OrderKey>comparingInt(k -> rank(k.section()))
+            .thenComparingLong(OrderKey::branchId)
+            .thenComparingLong(OrderKey::warehouseId);
 
     /** Qoʻllash xatosidagi izohlar roʻyxati chegarasi. */
     private static final int APPLY_ISSUES = 50;
