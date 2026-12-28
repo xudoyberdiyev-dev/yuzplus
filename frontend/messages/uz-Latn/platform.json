@@ -1396,5 +1396,7 @@
   "changePasswordText": "Joriy parolni, yangi parolni (kamida 12 belgi) va telefon ilovasidagi kodni kiriting. Boshqa qurilmalardagi seanslaringiz yopiladi.",
   "passwordChanged": "Parol almashtirildi",
   "auditPasswordChange": "Parol almashtirildi",
-  "auditPasswordChangeDenied": "Parolni almashtirish rad etildi"
+  "auditPasswordChangeDenied": "Parolni almashtirish rad etildi",
+  "currentPasswordRequired": "Joriy parolni kiriting.",
+  "passwordChangeFailed": "Parol almashtirilmadi. Internet aloqasini tekshirib, qayta urinib koʻring."
 }

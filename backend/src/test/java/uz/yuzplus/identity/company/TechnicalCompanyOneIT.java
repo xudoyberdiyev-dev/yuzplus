@@ -153,20 +153,46 @@ class TechnicalCompanyOneIT {
                 .query(String.class).single());
         assertThat(secret).isNotNull();
         String next = "Yangi-egasi-parol-2027";
+        long accountId = TenantContext.callPlatform(() -> jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", OWNER)
+                .query(Long.class).single());
         mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
                 .content(change(PASSWORD, next, ""))).andExpect(status().isBadRequest());
+        // notoʻgʻri kod va notoʻgʻri joriy parol — bir xil javob
+        String wrongCode = mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change(PASSWORD, next, "000000"))).andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
+        String wrongPassword = mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change("Notogri-parol-2026", next, "000000"))).andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(wrongPassword).isEqualTo(wrongCode);
+        // notoʻgʻri joriy parol ham qulf hisoblagichiga yoziladi: chegarada qulf, keyin toʻgʻri maʼlumot ham — oʻsha javob
+        String key = PlatformAdmins.codeThrottleKey(accountId);
+        TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.login_throttle SET failed_count = :n, updated_at = now() WHERE login = :k")
+                .param("n", PlatformAdmins.CODE_MAX_FAILURES - 1).param("k", key).update());
         mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
-                .content(change(PASSWORD, next, "000000"))).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
-                .content(change("Notogri-parol-2026", next, "000000"))).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
-                .content(change(PASSWORD, "qwerty123456", "000000"))).andExpect(status().isBadRequest());
+                .content(change("Notogri-parol-2026", next, "000000"))).andExpect(status().isUnauthorized());
+        assertThat(TenantContext.callPlatform(() -> jdbc.sql(
+                        "SELECT locked_until > now() FROM platform.login_throttle WHERE login = :k").param("k", key)
+                .query(Boolean.class).single())).isTrue();
+        String locked = mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change(PASSWORD, next, "000000"))).andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
+        assertThat(locked).isEqualTo(wrongCode);
         assertThat(passwordIs(PASSWORD)).isTrue();
+        TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.login_throttle WHERE login = :k").param("k", key).update());
 
-        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
-                .content(change(PASSWORD, next, ownerCode()))).andExpect(status().isNoContent());
+        // ochiq tiklash havolasi — muvaffaqiyatli almashtirishda bekor qilinadi
+        TenantContext.runPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.platform_password_reset (token_hash, account_id, created_by, expires_at)
+                VALUES ('tz-sinov-havola', :a, :a, now() + interval '1 hour')""").param("a", accountId).update());
+
+        MvcResult done = mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change(PASSWORD, next, ownerCode()))).andExpect(status().isNoContent()).andReturn();
+        owner = cookieOr(done, owner);
+        ownerSession = owner;
         assertThat(passwordIs(PASSWORD)).isFalse();
         assertThat(passwordIs(next)).isTrue();
+        assertThat(TenantContext.callPlatform(() -> jdbc.sql(
+                        "SELECT revoked_at IS NOT NULL FROM platform.platform_password_reset WHERE token_hash = 'tz-sinov-havola'")
+                .query(Boolean.class).single())).isTrue();
         mvc.perform(get("/api/platform/me").cookie(owner)).andExpect(status().isOk());
         MvcResult again = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + OWNER + "\",\"password\":\"" + next + "\",\"code\":\"" + ownerCode() + "\"}"))

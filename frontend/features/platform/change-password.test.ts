@@ -18,7 +18,15 @@ describe("super admin oʻz parolini almashtirish", () => {
     expect(auditActionKey("platform.passwordChangeDenied")).toBe("auditPasswordChangeDenied");
     for (const m of Object.values(MESSAGES)) {
       const p = (m as { platform: Record<string, string> }).platform;
-      for (const k of ["changePassword", "currentPassword", "changePasswordText", "passwordChanged", "auditPasswordChange"]) {
+      for (const k of [
+        "changePassword",
+        "currentPassword",
+        "changePasswordText",
+        "passwordChanged",
+        "auditPasswordChange",
+        "currentPasswordRequired",
+        "passwordChangeFailed",
+      ]) {
         expect(p[k], k).toBeTruthy();
       }
     }

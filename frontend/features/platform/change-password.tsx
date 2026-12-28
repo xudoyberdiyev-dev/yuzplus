@@ -37,7 +37,7 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
 
   function submit() {
     if (!form.current) {
-      setError(t("passwordPh"));
+      setError(t("currentPasswordRequired"));
       return;
     }
     const key = changePasswordError(form);
@@ -55,7 +55,7 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
         },
         onError: (e) => {
           setForm((f) => ({ ...f, code: "" }));
-          setError(e instanceof ApiError ? e.message : t("codeInvalid"));
+          setError(e instanceof ApiError ? e.message : t("passwordChangeFailed"));
         },
       },
     );
