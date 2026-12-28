@@ -27,7 +27,7 @@ public class StockAvailability {
      * (partiya id emas): rekolkatsiyadan keyin shu seriya yana kirim qilinsa ham bloklanadi. Soʻrovda partiya {@code b} taxallusi bilan.
      */
     public static final String NOT_RECALLED = " NOT EXISTS (SELECT 1 FROM batch_recall rr WHERE rr.status = 'ACTIVE'"
-            + " AND rr.product_id = b.product_id AND upper(b.number) IN (upper(rr.series), upper(rr.series) || '-B')) ";
+            + " AND rr.product_id = b.product_id AND b.number_key IN (rr.series_key, rr.series_key || '-B')) ";
 
     private final JdbcClient jdbc;
 
