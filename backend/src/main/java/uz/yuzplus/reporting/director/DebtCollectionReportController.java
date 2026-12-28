@@ -20,6 +20,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** DH2 · Qarz va undirish: reports.all / reports.view (filial doirasida) + cdebt.view (mijozlar qarzini ko'rish). «Eslatma ro'yxati» — .xlsx. */
 @RestController
@@ -59,6 +60,7 @@ class DebtCollectionReportController {
         return build(branchId, limit);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/director/debt-collection/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Eslatma ro'yxati .xlsx: xavfli mijozlar (telefon, qarz, muddati o'tgani, xavf, nima qilish kerak)")

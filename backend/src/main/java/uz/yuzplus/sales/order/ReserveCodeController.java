@@ -40,6 +40,7 @@ import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O10c «Zaxira kodlar» (Ombor guruhi): ro'yxat, Excel, «Ishlatildi» / «Hisobdan chiqarish». */
 @RestController
@@ -135,6 +136,7 @@ class ReserveCodeController {
         return new ReserveBulkResult(codes.closeMany(actor(), r.ids(), r.groups(), ReserveStatus.WRITTEN_OFF, r.note()));
     }
 
+    @HeavyRequest
     @PostMapping("/export-selected")
     @PreAuthorize("hasAuthority('zcodes.view')")
     @Operation(summary = "T8-3: tanlangan kodlar .xlsx")
@@ -142,6 +144,7 @@ class ReserveCodeController {
         write(codes.selected(actor(), r.ids(), r.groups()), response);
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('zcodes.view')")
     @Operation(summary = "Zaxira kodlar .xlsx")

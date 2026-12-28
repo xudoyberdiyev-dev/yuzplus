@@ -22,6 +22,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O10f «Buxgalter natijasi»: faktura navbati bo'yicha (ko'radi — `invoices.view`), .xlsx eksport. */
 @RestController
@@ -53,6 +54,7 @@ class AccountantReportController {
         return build(branchId, from, to);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/accountants/export")
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Buxgalter natijasi .xlsx")

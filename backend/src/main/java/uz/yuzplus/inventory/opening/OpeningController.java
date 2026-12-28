@@ -31,6 +31,7 @@ import uz.yuzplus.inventory.opening.OpeningModels.Status;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * BQ — boshlang'ich qoldiq (tovar). Ruxsatlar (T12): yaratish — opening.create + opening.goods, o'tkazish — opening.approve,
@@ -125,6 +126,7 @@ class OpeningController {
         return detail(id, auth);
     }
 
+    @HeavyRequest
     @GetMapping("/import-template")
     @PreAuthorize(EDIT)
     @Operation(summary = "Import shabloni (.xlsx)")
@@ -134,6 +136,7 @@ class OpeningController {
         excel.template(response.getOutputStream());
     }
 
+    @HeavyRequest
     @PostMapping(path = "/{id}/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(EDIT)
     @Operation(summary = "Qatorlarni Excel'dan yuklash",

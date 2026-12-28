@@ -36,6 +36,7 @@ import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** TK-5 — Harorat jurnali (GDP). Ruxsatlar {@code temp.log} (oʻlchov va jurnal), {@code temp.manage} (nuqtalar); «Yangi imkoniyatlar» kaliti ortida. */
 @RestController
@@ -96,6 +97,7 @@ class TemperatureController {
         return log.journal(actor(), warehouseId, from, to);
     }
 
+    @HeavyRequest
     @GetMapping("/readings/export")
     @PreAuthorize("hasAuthority('temp.log')")
     @Operation(summary = "Harorat jurnali .xlsx", description = "TK-5: tekshiruv (GDP) uchun — sana, nuqta, harorat, meʼyor, holat, sabab, chora, xodim.")

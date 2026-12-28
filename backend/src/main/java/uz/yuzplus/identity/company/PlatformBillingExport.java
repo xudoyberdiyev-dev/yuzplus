@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.excel.ExcelCells;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * SA3-3: «Toʻlovlar va hisob-fakturalar» Excel’ga (davr boʻyicha, barcha kompaniyalar; asosiy kompaniya kirmaydi) — ikki varaq: toʻlovlar
@@ -52,6 +53,7 @@ class PlatformBillingExport {
         this.admins = admins;
     }
 
+    @HeavyRequest
     @GetMapping("/billing/export")
     @PreAuthorize("@platformAdmins.can('billing.view')")
     @Operation(summary = "SA3-3: toʻlovlar va hisob-fakturalar .xlsx", description = "Davr (from, to) — «overview» bilan bir xil qoida "

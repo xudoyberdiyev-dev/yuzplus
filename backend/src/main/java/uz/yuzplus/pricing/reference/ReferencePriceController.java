@@ -33,6 +33,7 @@ import uz.yuzplus.pricing.reference.ReferenceModels.RefProfileRequest;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Referent narxlar (O14): faylni o'qish, solishtirish, tarix, qo'lda moslash, Excel, kirim ogohlantirishi. */
 @RestController
@@ -61,6 +62,7 @@ class ReferencePriceController {
         return auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
     }
 
+    @HeavyRequest
     @PostMapping(path = "/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "Referent narxlar faylini o'qish", description = ".xlsx/.xls/.csv — varaqlar va katakchalar. Hech narsa yozilmaydi.")
@@ -112,6 +114,7 @@ class ReferencePriceController {
         return service.match(actor(), id, rowNo, request.productId(), costVisible(auth));
     }
 
+    @HeavyRequest
     @GetMapping("/{id}/export")
     @PreAuthorize(VIEW)
     @Operation(summary = "Natijani Excel'ga", description = "status bo'sh — hammasi; NOT_FOUND — topilmadi va narxi yo'qlar.")

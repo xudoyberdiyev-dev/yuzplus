@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * SA6-2: audit jurnali Excel’ga — roʻyxatdagi filtrlar bilan bir xil. Qoidalar «Audit jurnali»: koʻradi va eksport qiladi — faqat
@@ -60,6 +61,7 @@ class PlatformAuditExport {
         this.texts = texts;
     }
 
+    @HeavyRequest
     @GetMapping("/audit/export")
     @PreAuthorize("@platformAdmins.can('audit.view')")
     @Operation(summary = "SA6-2: audit jurnali .xlsx",

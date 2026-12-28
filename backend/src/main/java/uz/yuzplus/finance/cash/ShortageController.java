@@ -22,6 +22,7 @@ import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Xodim kamomadlari (KT1): ro'yxat — shortage.view; «Qaytardi» (kassa kirimi) — cash.io; «Hisobdan chiqarish» — shortage.writeOff (Direktor).
@@ -95,6 +96,7 @@ class ShortageController {
         return cashShortages.report(a, cashShortages.month(month), branchId);
     }
 
+    @HeavyRequest
     @GetMapping("/api/shortages/cash/export")
     @PreAuthorize("hasAuthority('shortage.view')")
     @Operation(summary = "Kassa kamomadlari .xlsx", description = "KASSA-KAM: sahifa bilan bir xil filtrlar va doira; kunlar va kassirlar varaqlari.")

@@ -31,6 +31,7 @@ import uz.yuzplus.catalog.product.ProductModels.SortField;
 import uz.yuzplus.catalog.product.ProductModels.Status;
 import uz.yuzplus.catalog.product.ProductModels.View;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Mahsulotlar (Ma'lumotnomalar → Mahsulotlar). Ko'rish — har bir kirgan xodim; o'zgartirish — Direktor, Bosh administrator,
@@ -83,6 +84,7 @@ class ProductController {
         return products.search(f, facets);
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('products.view')")
     @Operation(summary = "Excel'ga eksport (.xlsx)", description = "Jadvaldagi filtrlar bilan (yoki tanlanganlar — ids); ko'pi bilan 50 000 qator.")
@@ -117,6 +119,7 @@ class ProductController {
         return out;
     }
 
+    @HeavyRequest
     @GetMapping("/import-template")
     @PreAuthorize("hasAuthority('products.create')")
     @Operation(summary = "Import shabloni (.xlsx)")
@@ -125,6 +128,7 @@ class ProductController {
         excel.template(response.getOutputStream());
     }
 
+    @HeavyRequest
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(MANAGE)
     @Operation(summary = "Excel'dan import",
@@ -143,6 +147,7 @@ class ProductController {
         });
     }
 
+    @HeavyRequest
     @PostMapping(path = "/import/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(MANAGE)
     @Operation(summary = "Import ustasi: faylni o'qish",
@@ -153,6 +158,7 @@ class ProductController {
         }
     }
 
+    @HeavyRequest
     @PostMapping("/import/check")
     @PreAuthorize(MANAGE)
     @Operation(summary = "Import ustasi: qatorlarni tekshirish yoki yaratish",
@@ -160,8 +166,10 @@ class ProductController {
                     + "bitta tranzaksiyada yaratiladi, xato qatorlar o'tkazib yuboriladi.")
     ProductImport.ImportCheckResult importCheck(@Valid @RequestBody ProductImport.ImportCheckRequest request,
             @RequestParam(defaultValue = "false") boolean apply) {
-        // Eski import bilan bitta bayroq (kompaniya boʻyicha): band — darhol 409, tranzaksiya va ulanish olinmaydi
-        return ProductExcel.exclusive(() -> wizard.check(request, apply));
+        // Yaratish — eski import bilan bitta bayroq (kompaniya boʻyicha): band — darhol 409, tranzaksiya va ulanish olinmaydi.
+        // Tekshirish (apply=false) hech narsa yozmaydi va qulf olmaydi — bayroqni egallamaydi (importni bloklamasin); chastota va
+        // bir vaqtdagi soni ogʻir soʻrovlar chegarasida (HeavyRequestLimit)
+        return apply ? ProductExcel.exclusive(() -> wizard.check(request, true)) : wizard.check(request, false);
     }
 
     @GetMapping("/import/profile")

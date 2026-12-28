@@ -64,7 +64,7 @@ class CaddyfileLogFilterTest {
         Set<String> defaultLog = blocks.get(0);
         Set<String> accessLog = blocks.get(1);
         List<String> required = new ArrayList<>();
-        for (String header : new String[] {"Cookie", "Authorization", "X-Telegram-Bot-Api-Secret-Token", "X-Screen-Key",
+        for (String header : new String[] {"Cookie", "Authorization", "X-Xsrf-Token", "X-Telegram-Bot-Api-Secret-Token", "X-Screen-Key",
                 "X-Yuzplus-Signature", "Referer", "Next-Router-State-Tree", "Next-Url", "Next-Router-Segment-Prefetch"}) {
             required.add("request>headers>" + header + " delete");
         }
@@ -76,6 +76,40 @@ class CaddyfileLogFilterTest {
         }
     }
 
+    /**
+     * Go {@code textproto.CanonicalMIMEHeaderKey}: har «-» boʻlagi — birinchi harf katta, qolgani kichik. Caddy log JSON'ida
+     * sarlavhalar shu koʻrinishda chiqadi; filtr kaliti harfma-harf solishtiriladi.
+     */
+    static String goCanonical(String header) {
+        StringBuilder out = new StringBuilder(header.length());
+        boolean upper = true;
+        for (char c : header.toCharArray()) {
+            out.append(upper ? Character.toUpperCase(c) : Character.toLowerCase(c));
+            upper = c == '-';
+        }
+        return out.toString();
+    }
+
+    @Test
+    void goCanonicalMatchesGoRules() {
+        assertThat(goCanonical("x-xsrf-token")).isEqualTo("X-Xsrf-Token");
+        assertThat(goCanonical("X-XSRF-TOKEN")).isEqualTo("X-Xsrf-Token");
+        assertThat(goCanonical("x-telegram-bot-api-secret-token")).isEqualTo("X-Telegram-Bot-Api-Secret-Token");
+        assertThat(goCanonical("set-cookie")).isEqualTo("Set-Cookie");
+    }
+
+    /** Filtrdagi sarlavha nomi kanonik boʻlmasa (masalan {@code X-XSRF-TOKEN}) Caddy uni topmaydi — sir jurnalga tushadi. */
+    @Test
+    void headerFilterNamesAreGoCanonical() throws Exception {
+        Matcher m = Pattern.compile("(?m)^\\s*(?:request>headers|resp_headers)>([^\\s>]+) ").matcher(Files.readString(CADDYFILE));
+        int n = 0;
+        while (m.find()) {
+            assertThat(m.group(1)).as("Caddyfile sarlavha nomi Go kanonik shaklda").isEqualTo(goCanonical(m.group(1)));
+            n++;
+        }
+        assertThat(n).as("sarlavha filtrlari topildi").isGreaterThanOrEqualTo(20);
+    }
+
     @Test
     void uriMaskIsTheSameAsSafePaths() throws Exception {
         String[] f = regexpFilter(text(), "request>uri");
@@ -85,7 +119,8 @@ class CaddyfileLogFilterTest {
         String replacement = goToJava(f[1]);
         for (String uri : new String[] {"/api/platform/invite/abcDEF123/accept", "/api/platform/password/reset/tok_9-x", "/admin/invite/abc?x=1",
                 "/admin/reset/abc", "/api/x?token=abc&page=2", "/api/x?X-Amz-Signature=ff", "/api/orders/1",
-                "/api/platform/staff/invites/5/resend", "/api/platform/staff/7/password-reset", "/api/products?q=aspirin&code=A1"}) {
+                "/api/platform/staff/invites/5/resend", "/api/platform/staff/7/password-reset", "/api/products?q=aspirin&code=A1",
+                "/api/x?filter[token]=abc&page=2", "/api/x?filter%5Btoken%5D=abc", "/api/x?a[b][api_key][]=k", "/api/x?filter[name]=a"}) {
             assertThat(re.matcher(uri).replaceAll(replacement)).as(uri).isEqualTo(SafePaths.safeUri(uri));
         }
         assertThat(re.matcher("/api/platform/invite/abc").replaceAll(replacement)).isEqualTo("/api/platform/invite/REDACTED");

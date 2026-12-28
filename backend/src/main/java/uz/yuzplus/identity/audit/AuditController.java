@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Audit jurnali (prototip AuditLog) — Direktor va Bosh administrator. Filial doirasi qo'llanadi.
@@ -254,6 +255,7 @@ class AuditController {
         return new AuditPage(rows(actor, f, limit, offset), total, views);
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @Transactional(readOnly = true)
     @Operation(summary = "Excel eksport uchun yozuvlar (filtr boʻyicha, koʻpi bilan 5000 ta)")
