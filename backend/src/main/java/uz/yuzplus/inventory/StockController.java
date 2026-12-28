@@ -33,6 +33,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.SearchText;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Qoldiqlar va Muddat nazorati (SPEC 4). Filial doirasi serverda. Tannarx faqat {@code prices.cost} ruxsati borlarga yuboriladi
@@ -152,6 +153,7 @@ class StockController {
                 .toList();
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('stock.view', 'expiry.view')")
     @Transactional(readOnly = true)

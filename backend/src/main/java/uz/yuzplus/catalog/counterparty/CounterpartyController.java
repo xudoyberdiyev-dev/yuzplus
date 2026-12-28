@@ -46,6 +46,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.pdf.PdfFormat;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Kontragentlar (Ma'lumotnomalar → Mijozlar / Yetkazib beruvchilar). Ruxsat kartadagi rol bo'yicha (1.3):
@@ -270,6 +271,7 @@ class CounterpartyController {
         return new PriceTypeAttachResult(counterparties.attachPriceType(r));
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('clients.view', 'suppliers.view')")
     @Operation(summary = "Excel'ga eksport (.xlsx)",
@@ -330,6 +332,7 @@ class CounterpartyController {
         requireEdit(auth, role == Role.CUSTOMER, role == Role.SUPPLIER);
     }
 
+    @HeavyRequest
     @PostMapping(path = "/import/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyAuthority('clients.create', 'suppliers.create')")
     @Operation(summary = "Import ustasi: faylni o'qish",
@@ -340,6 +343,7 @@ class CounterpartyController {
         }
     }
 
+    @HeavyRequest
     @PostMapping("/import/check")
     @PreAuthorize("hasAnyAuthority('clients.create', 'suppliers.create')")
     @Operation(summary = "Import ustasi: qatorlarni tekshirish yoki yaratish",

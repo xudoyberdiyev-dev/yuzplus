@@ -29,6 +29,7 @@ import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O10g «Markirovka kodlari» hisoboti (Hisobotlar): ro'yxat va .xlsx. */
 @RestController
@@ -70,6 +71,7 @@ class MarkingCodeReportController {
                 Math.clamp(size, 1, 200));
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/marking-codes/export")
     @PreAuthorize("hasAnyAuthority('marking.view', 'zcodes.view', 'invoices.view')")
     @Operation(summary = "Markirovka kodlari hisoboti .xlsx")

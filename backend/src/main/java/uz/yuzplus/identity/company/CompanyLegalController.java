@@ -20,6 +20,7 @@ import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * SA6-6: ERP — yangi hujjat versiyasini qabul qilish oynasi. Faqat administrator ({@code settings.security}: Direktor va Bosh
@@ -66,6 +67,7 @@ class CompanyLegalController {
         legal.accept(company(), a.employeeId(), name, id, request.getRemoteAddr(), request.getHeader("User-Agent"));
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "SA6-6b: versiya PDF", description = "Eʼlon qilingan versiya toʻliq matni foydalanuvchi tilida (ommaviy hujjat). "

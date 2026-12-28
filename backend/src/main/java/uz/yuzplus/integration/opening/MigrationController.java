@@ -36,6 +36,7 @@ import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * KOʻCH — koʻchish ustasi (SmartUp / 1C / 100+ shabloni). Ruxsat — {@code migration.run} (standart: Direktor va Bosh administrator);
@@ -68,6 +69,7 @@ class MigrationController {
         return auth.getAuthorities().stream().anyMatch(a -> key.equals(a.getAuthority()));
     }
 
+    @HeavyRequest
     @PostMapping(path = "/runs", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -108,6 +110,7 @@ class MigrationController {
                 has(auth, "opening.approve"));
     }
 
+    @HeavyRequest
     @PostMapping(path = "/runs/{id}/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "Koʻchirishni qoʻllash (bitta tranzaksiya)",
@@ -134,6 +137,7 @@ class MigrationController {
         response.getOutputStream().write(body);
     }
 
+    @HeavyRequest
     @PostMapping(path = "/runs/{id}/missing-products", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "«Yetishmayotgan mahsulotlar» fayli (.xlsx)",
@@ -149,6 +153,7 @@ class MigrationController {
         send(response, "yetishmayotgan-mahsulotlar.xlsx", buf.toByteArray());
     }
 
+    @HeavyRequest
     @PostMapping(path = "/runs/{id}/errors", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "Xatolar fayli (.xlsx)",
@@ -167,6 +172,7 @@ class MigrationController {
         send(response, "kochish-xatolar.xlsx", buf.toByteArray());
     }
 
+    @HeavyRequest
     @GetMapping("/template")
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "100+ shabloni (.xlsx, 7 varaq)",

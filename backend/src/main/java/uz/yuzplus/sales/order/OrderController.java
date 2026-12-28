@@ -32,6 +32,7 @@ import uz.yuzplus.sales.order.OrderModels.PreviousOrder;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Buyurtmalar (BY). Ruxsatlar (T12): ko'rish — orders.view, yaratish — orders.create, tasdiq — approvals.branch /
@@ -122,6 +123,7 @@ class OrderController {
                 sort, desc, Math.max(page, 0), Math.clamp(size, 1, 200));
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('orders.view', 'approvals.view')")
     @Operation(summary = "Buyurtmalar .xlsx", description = "Ro'yxatdagi filtrlar bilan (holat ham), jami qatori bilan; ko'pi bilan "
@@ -192,6 +194,7 @@ class OrderController {
     static final java.util.Set<OrderStatus> WAREHOUSE_STAGES = java.util.EnumSet.of(OrderStatus.QUEUED, OrderStatus.PICKING,
             OrderStatus.MARKING, OrderStatus.CHECKING, OrderStatus.DOCUMENTING);
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/invoice/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Hisob-faktura — PDF (chop etish)", description = "Sotuv bo'lmasa — 404.")
@@ -199,6 +202,7 @@ class OrderController {
         return invoicePdf.render(actor(), id).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/invoice/xlsx")
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Hisob-faktura — Excel (.xlsx)", description = "PDF bilan bir xil ustunlar (O11). Sotuv bo'lmasa — 404.")
@@ -210,6 +214,7 @@ class OrderController {
         buf.writeTo(response.getOutputStream());
     }
 
+    @HeavyRequest
     @GetMapping(value = "/invoices/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Hisob-fakturalar — ommaviy PDF", description = "Bir nechta buyurtma (masalan, reys boʻyicha), 50 tagacha; "
@@ -218,6 +223,7 @@ class OrderController {
         return invoicePdf.renderMany(actor(), ids).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/waybill/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAnyAuthority('orders.view', 'approvals.view')")
     @Operation(summary = "Nakladnoy — PDF (chop etish)", description = "Nakladnoy raqamlanmagan bo'lsa — 409.")
@@ -225,6 +231,7 @@ class OrderController {
         return waybill.render(actor(), id).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/pick-sheet/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAnyAuthority('orders.view', 'picking.do', 'orders.queue')")
     @Operation(summary = "Terish varag'i — PDF (bir necha buyurtma, 20 tagacha)")

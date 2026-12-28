@@ -21,6 +21,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** DH1 · Foyda va zarar: reports.all / reports.view (filial doirasida) + prices.cost (tannarxsiz bu hisobot ma'nosiz). .xlsx eksport. */
 @RestController
@@ -62,6 +63,7 @@ class ProfitLossReportController {
             new Line("Boshqa xarajatlar", ProfitLossReport.PnlMonth::other, f -> f.other().mid()),
             new Line("Qoʻlimizda qoldi (sof foyda)", ProfitLossReport.PnlMonth::net, f -> f.net().mid()));
 
+    @HeavyRequest
     @GetMapping("/api/reports/director/profit-loss/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Foyda va zarar .xlsx")

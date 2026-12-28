@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O10e TTN (tovar-transport yuk xati) — PDF: buyurtma, reys, faktura vazifasi bo'yicha. */
 @RestController
@@ -34,6 +35,7 @@ class TtnController {
         return currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
     }
 
+    @HeavyRequest
     @GetMapping(value = "/orders/{id}/ttn/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAnyAuthority('orders.view', 'invoices.view')")
     @Operation(summary = "TTN — PDF (buyurtma)", description = "Nakladnoy berilmagan bo'lsa — 409.")
@@ -41,6 +43,7 @@ class TtnController {
         return ttn.order(actor(), id).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/orders/ttn/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAnyAuthority('orders.view', 'invoices.view')")
     @Operation(summary = "TTN — PDF (reysdagi barcha buyurtmalar)", description = "Har buyurtma alohida varaqda.")
@@ -48,6 +51,7 @@ class TtnController {
         return ttn.trip(actor(), tripId).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/invoice-tasks/{id}/ttn/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "TTN — PDF (faktura vazifasi)")

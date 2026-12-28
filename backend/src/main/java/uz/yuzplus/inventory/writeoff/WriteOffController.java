@@ -30,6 +30,7 @@ import uz.yuzplus.inventory.writeoff.WriteOffs.Approver;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * HC — hisobdan chiqarish. Ruxsatlar (T12): ko'rish — hc.view, yaratish — hc.create, tasdiqlash / rad etish — hc.approve; tannarx
@@ -96,6 +97,7 @@ class WriteOffController {
         return detail(id, auth);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "HC dalolatnomasi — PDF (chop etish)", description = "Tannarx ustunlari — faqat prices.cost.")

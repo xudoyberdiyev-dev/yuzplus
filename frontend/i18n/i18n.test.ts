@@ -4,7 +4,7 @@ import overrides from "@/messages/uz-Cyrl.overrides.json";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCyrillic } from "./cyrl";
-import { propertiesToCyrillic } from "./properties";
+import { OVERRIDES, propertiesToCyrillic } from "./properties";
 import { resolveLocale } from "./config";
 import { ru, uzCyrl, uzLatn } from "./messages.generated";
 import { toCyrillic, type Messages } from "./translit";
@@ -60,6 +60,25 @@ describe("lugʻatlar", () => {
     const dir = join(process.cwd(), "../backend/src/main/resources");
     const latin = readFileSync(join(dir, "messages.properties"), "utf8");
     expect(readFileSync(join(dir, "messages_uz_Cyrl.properties"), "utf8")).toBe(propertiesToCyrillic(latin));
+  });
+
+  it("backend kirill tuzatishlari (OVERRIDES) manbadagi kalitlarga mos", () => {
+    const latin = readFileSync(join(process.cwd(), "../backend/src/main/resources/messages.properties"), "utf8");
+    const source = new Map(
+      latin
+        .split("\n")
+        .filter((l) => !l.trimStart().startsWith("#") && l.includes("="))
+        .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1)] as [string, string]),
+    );
+    const args = (v: string) => [...v.matchAll(/\{(\d+)/g)].map((m) => m[1]).sort();
+    for (const [key, value] of Object.entries(OVERRIDES)) {
+      const latinValue = source.get(key);
+      // Eskirgan kalit qolmasin: manbada oʻchirilgan/oʻzgartirilgan kalitning tuzatishi jim yoʻqoladi
+      expect(latinValue, key).toBeDefined();
+      expect(args(value), key).toEqual(args(latinValue ?? ""));
+      // Tuzatish avtomatik oʻgirishdan farq qilsin (aks holda keraksiz)
+      expect(value, key).not.toBe(toCyrillic(latinValue ?? ""));
+    }
   });
 
   it("ru va uz-Latn kalitlari va oʻrinbosarlari bir xil", () => {
