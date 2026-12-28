@@ -12,6 +12,10 @@ export function FileMessages() {
       preparing: t("preparing"),
       downloadFailed: t("downloadFailed"),
       tooMany: t("tooMany"),
+      unavailable: t("unavailable"),
+      unavailableText: t("unavailableText"),
+      // Texnik ishlar soatlab choʻzilishi mumkin: daqiqadan uzoq boʻlsa — daqiqada (yuqoriga yaxlitlab)
+      unavailableRetry: (n) => (n < 60 ? t("unavailableRetry", { n }) : t("unavailableRetryMinutes", { n: Math.ceil(n / 60) })),
       unauthorized: t("unauthorized"),
       forbidden: t("forbidden"),
       retryIn: (n) => t("retryIn", { n }),

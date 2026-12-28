@@ -87,6 +87,35 @@ describe("server fayllari", () => {
     expect(saved).toEqual([]);
   });
 
+  it("503: texnik ishlar — alohida sarlavha, Wrench ikonka, Retry-After boʻyicha nima qilish kerak", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("<html>Bad gateway</html>", { status: 503, headers: { "Retry-After": "30" } }));
+    await act(() => downloadFile(XLSX));
+    let alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Xizmat vaqtincha ishlamayapti");
+    expect(alert).toHaveTextContent("30 soniyadan keyin qayta urining.");
+    expect(alert).not.toHaveTextContent("Fayl soʻrovlari juda koʻp");
+    expect(alert.querySelector(".lucide-wrench")).not.toBeNull();
+    act(() => toastStore.reset());
+    // Uzoq texnik ishlar — daqiqada, yuqoriga yaxlitlab
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503, headers: { "Retry-After": "3540" } }));
+    await act(() => downloadFile(XLSX));
+    expect(screen.getByRole("alert")).toHaveTextContent("Taxminan 59 daqiqadan keyin qayta urining.");
+    act(() => toastStore.reset());
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+    await act(() => downloadFile(XLSX));
+    expect(screen.getByRole("alert")).toHaveTextContent("Bir necha daqiqadan keyin qayta urining.");
+    act(() => toastStore.reset());
+    // Server matni (texnik ishlar tugash vaqti bilan) — ustun
+    fetchMock.mockResolvedValueOnce(
+      problem(503, { detail: "Texnik ishlar 18:30 gacha.", code: "maintenance.active" }, { "Retry-After": "600" }),
+    );
+    await act(() => downloadFile(XLSX));
+    alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Xizmat vaqtincha ishlamayapti");
+    expect(alert).toHaveTextContent("Texnik ishlar 18:30 gacha.");
+    expect(saved).toEqual([]);
+  });
+
   it("401/403: server matni, u boʻlmasa — nima qilish kerakligi", async () => {
     fetchMock.mockResolvedValueOnce(new Response("", { status: 401 }));
     await act(() => downloadFile(XLSX));

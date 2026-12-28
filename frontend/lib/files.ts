@@ -1,16 +1,21 @@
+import { Wrench, type LucideIcon } from "lucide-react";
 import { dismissToast, toast } from "@/components/ui/toast";
 import { ApiError, fallbackErrorText, networkErrorText, toApiError } from "./api/errors";
 
 /**
  * Server fayllari (PDF, Excel, rasm …) — yagona yoʻl.
  * `openFile` (PDF, rasm): yangi oyna haqiqiy `/api/…` manziliga ochiladi — koʻruvchi faylni server bergan nom bilan saqlaydi; xatoda
- * (429, 403, 401 …) server brauzer oynasiga tushunarli HTML sahifa beradi (backend `ErrorPage`).
+ * (429, 503, 403, 401 …) server brauzer oynasiga tushunarli HTML sahifa beradi (backend `ErrorPage`).
  * `downloadFile` (Excel, ZIP): `fetch` bilan olinadi, xato — toast (nima boʻldi + nima qilish kerak).
  */
 export interface FileTexts {
   preparing: string;
   downloadFailed: string;
   tooMany: string;
+  /** 503: texnik ishlar / xizmat vaqtincha ishlamayapti. */
+  unavailable: string;
+  unavailableText: string;
+  unavailableRetry: (seconds: number) => string;
   unauthorized: string;
   forbidden: string;
   retryIn: (seconds: number) => string;
@@ -45,7 +50,7 @@ export function retryAfterSeconds(header: string | null, now: number = Date.now(
   return Number.isNaN(at) ? null : Math.max(1, Math.ceil((at - now) / 1000));
 }
 
-/** 429: qancha kutish kerakligi bilan (`Retry-After`). */
+/** 429, 503: qancha kutish kerakligi bilan (`Retry-After`). */
 class FileError extends ApiError {
   constructor(
     source: ApiError,
@@ -74,9 +79,17 @@ async function load(url: string, fallbackName: string): Promise<Loaded> {
 function report(error: unknown) {
   let title = texts?.downloadFailed ?? fallbackErrorText();
   let description: string | undefined;
+  let icon: LucideIcon | undefined;
   if (error instanceof FileError) {
     description = error.message;
-    if (error.status === 429) {
+    if (error.status === 503) {
+      // Texnik ishlar: server matni (tugash vaqti bilan) bor boʻlsa — u, aks holda Retry-After boʻyicha yoki umumiy matn
+      title = texts?.unavailable ?? title;
+      icon = Wrench;
+      if (!error.hasServerText && texts) {
+        description = error.retryAfter !== null ? texts.unavailableRetry(error.retryAfter) : texts.unavailableText;
+      }
+    } else if (error.status === 429) {
       title = texts?.tooMany ?? title;
       if (error.retryAfter !== null && texts) description = texts.retryIn(error.retryAfter);
     } else if (!error.hasServerText) {
@@ -86,7 +99,7 @@ function report(error: unknown) {
   } else {
     description = networkErrorText();
   }
-  toast({ tone: "danger", title, description });
+  toast({ tone: "danger", title, description, icon });
 }
 
 /** Oxirgi yoʻl boʻlagi — server nom bermagan holat uchun. */

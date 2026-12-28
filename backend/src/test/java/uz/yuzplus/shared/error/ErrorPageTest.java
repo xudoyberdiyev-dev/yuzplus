@@ -44,6 +44,23 @@ class ErrorPageTest {
     }
 
     @Test
+    void serviceUnavailableHasOwnTitleAndUsesRetryAfter() {
+        ProblemDetail pd = problem(HttpStatus.SERVICE_UNAVAILABLE, "assistant.unavailable", "x");
+        assertThat(page.html(pd, "30", UZ)).contains("<title>Xizmat vaqtincha ishlamayapti</title>")
+                .contains("30 soniyadan keyin shu sahifani yangilang").doesNotContain("Soʻrovlar juda koʻp");
+        // 61 soniya — yuqoriga yaxlitlanadi: «taxminan 2 daqiqadan»
+        assertThat(page.html(pd, "61", UZ)).contains("Taxminan 2 daqiqadan keyin");
+        assertThat(page.html(pd, "120", Locale.forLanguageTag("ru"))).contains("Сервис временно недоступен").contains("примерно через 2 мин");
+        assertThat(page.html(pd, "5", Locale.forLanguageTag("uz-Cyrl"))).contains("Хизмат вақтинча ишламаяпти").contains("5 сониядан кейин");
+        // Sarlavha yoʻq yoki son emas — umumiy matn, qiymat sahifaga tushmaydi
+        assertThat(page.html(pd, null, UZ)).contains("Bir necha daqiqadan keyin shu sahifani yangilang");
+        assertThat(page.html(pd, "<b>", UZ)).contains("Bir necha daqiqadan keyin").doesNotContain("<b>");
+        // Texnik ishlar oynasi — server matni (tugash vaqti bilan), sarlavha 503 niki
+        ProblemDetail maintenance = problem(HttpStatus.SERVICE_UNAVAILABLE, "maintenance.active", "Texnik ishlar 18:30 gacha");
+        assertThat(page.html(maintenance, "3600", UZ)).contains("Xizmat vaqtincha ishlamayapti").contains("Texnik ishlar 18:30 gacha");
+    }
+
+    @Test
     void detailInPageLanguageAndEscaped() {
         // Filtr boshqa tilda tayyorlagan matn oʻrniga — sahifa tilidagi
         assertThat(page.html(problem(HttpStatus.UNAUTHORIZED, "auth.unauthorized", "boshqa til"), null, Locale.forLanguageTag("ru")))

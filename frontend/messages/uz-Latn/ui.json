@@ -89,6 +89,10 @@
     "downloadFailed": "Fayl yuklab olinmadi",
     "tooMany": "Fayl soʻrovlari juda koʻp",
     "retryIn": "{n} soniyadan keyin qayta urining.",
+    "unavailable": "Xizmat vaqtincha ishlamayapti",
+    "unavailableText": "Tizimda texnik ishlar yoki yangilanish ketmoqda. Bir necha daqiqadan keyin qayta urining.",
+    "unavailableRetry": "Tizimda texnik ishlar yoki yangilanish ketmoqda. {n} soniyadan keyin qayta urining.",
+    "unavailableRetryMinutes": "Tizimda texnik ishlar yoki yangilanish ketmoqda. Taxminan {n} daqiqadan keyin qayta urining.",
     "unauthorized": "Sessiya tugagan. Sahifani yangilab, dasturga qayta kiring.",
     "forbidden": "Bu faylni olishga ruxsatingiz yoʻq. Administratorga murojaat qiling."
   }

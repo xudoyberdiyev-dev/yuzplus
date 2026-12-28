@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -168,6 +169,12 @@ class PlatformMaintenanceIT {
                 .andExpect(jsonPath("$.maintenance.startsAt").exists())
                 .andExpect(jsonPath("$.maintenance.endsAt").exists());
         login(login).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("maintenance.active"));
+        // Brauzer oynasida (fayl havolasi) — 503 uchun alohida HTML sahifa
+        mvc.perform(get("/api/auth/me").cookie(session).header("Sec-Fetch-Mode", "navigate")
+                        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"))
+                .andExpect(status().isServiceUnavailable()).andExpect(header().exists("Retry-After"))
+                .andExpect(header().string("Content-Type", containsString("text/html")))
+                .andExpect(content().string(containsString("Xizmat vaqtincha ishlamayapti")));
         mvc.perform(post("/api/auth/login").with(csrf()).cookie(new Cookie("YUZPLUS_LOCALE", "ru")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isServiceUnavailable())
