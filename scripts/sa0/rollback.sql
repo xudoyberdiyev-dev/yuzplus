@@ -1,4 +1,4 @@
--- 1.01.2027 katta relizini (SA0-2…SA6, P1–P25, V158–V206) orqaga qaytarish. Tartib: yangi backend TOʻXTATILADI → platforma
+-- 1.01.2027 katta relizini (SA0-2…SA6, P1–P27, V158–V207) orqaga qaytarish. Tartib: yangi backend TOʻXTATILADI → platforma
 -- nusxasi → shu skript → 27.12 (V157) kodi ishga tushiriladi (docs/v2/reliz-2027-01-01.md → «Qaytarish rejasi»).
 -- Avval production NUSXASIDA mashq qilinadi.
 -- 1-kompaniya maʼlumotiga (pul, qarz, qoldiq, hujjatlar) tegmaydi:
@@ -19,8 +19,11 @@
 --      Aks holda bitta shunday qator butun roʻyxat sahifasini xatoga tushiradi.
 --   TOʻXTASH: birligi kasr aniqlikli (unit.scale > 0, V181) mahsulot boʻlsa skript xato bilan toʻxtaydi — 27.12 kodi aniqlikni
 --      bilmaydi, 1,5 kg ni 1 500 dona deb hisoblaydi (qoldiq va summa buziladi). Bunda yagona yoʻl — PITR.
--- Yarim yoʻlda toʻxtagan migratsiyada (V158…V206 orasida) ham ishlaydi.
--- V204 (savollar jurnali, ai_assistant kaliti), V206 (sertifikatlar) — 27.12 kodi oʻqimaydi, tegilmaydi; P25 — platforma sxemasi bilan oʻchadi.
+-- Yarim yoʻlda toʻxtagan migratsiyada (V158…V207 orasida) ham ishlaydi.
+-- V204 (savollar jurnali, ai_assistant kaliti), V206 (sertifikatlar) — 27.12 kodi oʻqimaydi, tegilmaydi; P25–P27 — platforma sxemasi bilan oʻchadi.
+-- V207 (partiya kaliti: batch.number_key, batch_recall.series_key — baza oʻzi hisoblaydi) — tegilmaydi, 27.12 kodi yozaveradi. Takror
+-- boshlangʻich qoldiq himoyasi (trigger opening_balance_goods_unique) ham ataylab QOLADI: 27.12 kodida bunday hujjat umumiy xato beradi,
+-- qoldiq ikki baravar boʻlmaydi.
 -- Qolgan V158+ jadval va ustunlar QOLADI — hammasi NULL boʻlishi mumkin yoki standart qiymatli, 27.12 kodi ularni bilmaydi.
 -- Qayta reliz qilinsa — YANGI backend ishga tushishidan OLDIN scripts/sa0/rollforward.sql.
 -- ⚠️ PLATFORMA MAʼLUMOTI YOʻQOLADI (hisoblar, aʼzoliklar, tariflar, billing, murojaatlar, platforma auditi, eʼlonlar,
