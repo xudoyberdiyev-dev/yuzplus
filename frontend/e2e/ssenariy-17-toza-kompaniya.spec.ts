@@ -24,7 +24,9 @@ test.describe.configure({ mode: "serial" });
 test.skip(process.env.E2E_TOZA !== "1", "faqat «E2E (toza)» job’ida (strict + rollar + super admin kaliti)");
 
 const PLATFORM_LOGIN = process.env.E2E_PLATFORM_LOGIN ?? "ceo";
-const PLATFORM_PASSWORD = process.env.E2E_PLATFORM_PASSWORD ?? "Boshlangich-parol-2026";
+const PLATFORM_INITIAL = process.env.E2E_PLATFORM_PASSWORD ?? "Boshlangich-parol-2026";
+/** Platforma egasi (bootstrap hisobi) ERP’da vaqtinchalik parolni almashtirmaguncha 2FA ulanmaydi (`PlatformAdmins.setupAllowed`). */
+const PLATFORM_PASSWORD = "Toza-egasi-parol-2026";
 
 const COMPANY = { name: "Zz-17 Toza Dori", tin: "317170001", director: "Toza Direktorov" };
 const DIR_PASSWORD = "Direktor-parol-2026";
@@ -149,6 +151,26 @@ const payments = (a: Api, i: Ids) => a.get<Payment[]>(`/api/payments/customer?br
 // =====================================================================================================================
 
 test("Super admin: platformaga kirish (2FA ulash) → «Yangi kompaniya» (yaratish ikki marta bosiladi → bitta)", async ({ page }) => {
+  // Egasi hisobi — vaqtinchalik parol bilan: super admin kirishi kod bosqichiga oʻtadi, lekin ilovani ulash (SETUP) berilmaydi
+  await page.context().clearCookies();
+  await page.goto("/admin/login");
+  await expect(page.locator("input:focus")).toHaveCount(1);
+  await field(page, "Login").fill(PLATFORM_LOGIN);
+  await field(page, "Parol").fill(PLATFORM_INITIAL);
+  await page.getByRole("button", { name: "Kirish", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" })).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByText("QR kodni skanerlay olmasangiz, kalitni qoʻlda kiriting:"),
+    "parol almashtirilmagan — ulash yoʻq",
+  ).toHaveCount(0);
+  // ERP’da birinchi kirish: vaqtinchalik parol → doimiy
+  await submitLogin(page, PLATFORM_LOGIN, PLATFORM_INITIAL);
+  await expect(page).toHaveURL(/\/password/, { timeout: 20_000 });
+  await field(page, "Yangi parol").fill(PLATFORM_PASSWORD);
+  await field(page, "Yangi parolni takrorlang").fill(PLATFORM_PASSWORD);
+  await page.getByRole("button", { name: "Parolni saqlash" }).click();
+  await expect(page.getByRole("heading", { name: "Parol saqlandi" })).toBeVisible();
+
   await page.context().clearCookies();
   await page.goto("/admin/login");
   await expect(page.getByRole("heading", { name: "Platformaga kirish" })).toBeVisible();
