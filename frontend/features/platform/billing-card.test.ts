@@ -6,7 +6,6 @@ import {
   addIsoMonths,
   balanceView,
   billingExportHref,
-  fileNameFrom,
   paymentsTotal,
   periodEndOf,
   suggestInvoice,
@@ -14,6 +13,7 @@ import {
   validateInvoice,
   dueAfterPeriod,
 } from "./billing";
+import { fileNameFrom } from "@/lib/files";
 
 describe("SA3-4 kartadagi billing yordamchilari", () => {
   it("balans: musbat — qarz, manfiy — avans, nol — yopiq", () => {

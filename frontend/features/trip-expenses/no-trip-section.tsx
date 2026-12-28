@@ -17,6 +17,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { expensePhotosUrl, KIND_ICON, type TripExpense } from "./api";
+import { FileLink } from "@/components/ui/file-link";
 
 type Kassa = { id: number; name: string };
 
@@ -90,17 +91,15 @@ function Photos({ expense }: { expense: TripExpense }) {
   return (
     <span className="flex gap-1">
       {(ids.data ?? []).map((p, i) => (
-        <a
+        <FileLink
           key={p}
           href={expensePhotosUrl(expense.id, p)}
-          target="_blank"
-          rel="noreferrer"
           className="inline-flex items-center gap-1 text-link underline"
           aria-label={`${t("receipt")} ${i + 1}`}
         >
           <ImageIcon size={14} strokeWidth={1.5} aria-hidden />
           {i + 1}
-        </a>
+        </FileLink>
       ))}
     </span>
   );

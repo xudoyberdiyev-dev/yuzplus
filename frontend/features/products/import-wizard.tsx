@@ -52,6 +52,7 @@ import {
   type Fix,
   type Mapping,
 } from "./import-model";
+import { FileLink } from "@/components/ui/file-link";
 
 type ImportFile = components["schemas"]["ImportFile"];
 type CheckResult = components["schemas"]["ImportCheckResult"];
@@ -416,14 +417,14 @@ export function ProductImportWizard() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-3">
-                  <a
+                  <FileLink
                     href="/api/products/import-template"
                     download
                     className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
                   >
                     <Icon icon={Download} />
                     {t("tpl")}
-                  </a>
+                  </FileLink>
                 </div>
               </>
             )

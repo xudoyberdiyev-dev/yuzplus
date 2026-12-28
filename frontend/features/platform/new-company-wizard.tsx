@@ -49,6 +49,7 @@ import { industryLabel, industryTemplate } from "./industry";
 import { platformLegalPdfUrl, sortCurrent, useLegalCurrent } from "./legal";
 import { PlatformPage } from "./platform-shell";
 import { Secret } from "./secret";
+import { FileLink } from "@/components/ui/file-link";
 
 const INDUSTRY_ICONS: Record<Industry, LucideIcon> = {
   PHARMA: Pill,
@@ -458,15 +459,13 @@ export function NewCompanyWizard() {
                           <ul className="flex flex-wrap gap-x-[16px] gap-y-[4px] pl-[24px]" data-testid="wizard-legal-docs">
                             {legalDocs.map((d) => (
                               <li key={d.id}>
-                                <a
+                                <FileLink
                                   href={platformLegalPdfUrl(d.id)}
-                                  target="_blank"
-                                  rel="noopener"
                                   className="inline-flex min-h-[32px] items-center gap-[4px] text-table text-link underline-offset-2 hover:underline"
                                 >
                                   <Icon icon={FileText} size={16} />
                                   {t("wzOfferPdf", { doc: t(`lgKind_${d.kind}`), v: d.version })}
-                                </a>
+                                </FileLink>
                               </li>
                             ))}
                           </ul>

@@ -39,6 +39,7 @@ import {
 } from "./api";
 import { WriteOffStatusBadge } from "./write-offs-page";
 import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -109,7 +110,7 @@ function View({ doc, onClose }: { doc: WriteOffDetail; onClose: () => void }) {
       status={<WriteOffStatusBadge status={doc.status} />}
       actions={
         <>
-          <Button variant="tertiary" icon={Printer} onClick={() => window.open(`/api/write-offs/${doc.id}/pdf`, "_blank", "noopener")}>
+          <Button variant="tertiary" icon={Printer} onClick={() => void openFile(`/api/write-offs/${doc.id}/pdf`)}>
             {t("view.print")}
           </Button>
           {canDecide ? (

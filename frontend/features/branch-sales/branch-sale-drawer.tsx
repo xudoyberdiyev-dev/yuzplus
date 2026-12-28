@@ -36,6 +36,7 @@ import {
 } from "./api";
 import { BranchSaleShortagePanel } from "./shortage-panel";
 import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -127,7 +128,7 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
       status={<WarehouseTransferStatusBadge status={doc.status} />}
       actions={
         <>
-          <Button variant="tertiary" icon={Printer} onClick={() => window.open(`/api/branch-sales/${doc.id}/pdf`, "_blank", "noopener")}>
+          <Button variant="tertiary" icon={Printer} onClick={() => void openFile(`/api/branch-sales/${doc.id}/pdf`)}>
             {t("view.print")}
           </Button>
           {canSend || canCancel || canReceive ? (

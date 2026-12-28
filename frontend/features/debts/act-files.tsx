@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { downloadFile, openFile } from "@/lib/files";
 
 /** O17: akt sverka hujjat tili — ru (standart, shablon kabi), uz-Latn, uz-Cyrl. */
 export const ACT_LANGS = ["ru", "uz-Latn", "uz-Cyrl"] as const;
@@ -21,7 +22,10 @@ export function actFileUrl(base: string, format: "pdf" | "xlsx", lang: ActLang, 
 export function ActFiles(props: { base: string; query?: URLSearchParams; disabled?: boolean }) {
   const t = useTranslations("debts.act");
   const [lang, setLang] = useState<ActLang>("ru");
-  const open = (format: "pdf" | "xlsx") => window.open(actFileUrl(props.base, format, lang, props.query), "_blank", "noopener");
+  const open = (format: "pdf" | "xlsx") => {
+    const url = actFileUrl(props.base, format, lang, props.query);
+    void (format === "pdf" ? openFile(url) : downloadFile(url));
+  };
   return (
     <div className="flex flex-wrap items-end gap-2">
       <div className="w-44">

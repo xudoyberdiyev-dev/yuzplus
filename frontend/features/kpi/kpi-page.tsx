@@ -37,6 +37,7 @@ import {
 } from "./api";
 import { KpiProgress, KpiToneBadge, type KpiTone } from "./kpi-tone";
 import { moneyInput } from "./money-input";
+import { downloadFile } from "@/lib/files";
 
 type OperatorRow = {
   operatorId: number;
@@ -152,7 +153,7 @@ function OperatorsTab() {
           variant="secondary"
           icon={Download}
           disabled={!valid}
-          onClick={() => valid && window.location.assign(kpiExportHref(f ?? m0, tt ?? m1))}
+          onClick={() => valid && void downloadFile(kpiExportHref(f ?? m0, tt ?? m1))}
         >
           {t("export")}
         </Button>

@@ -56,6 +56,7 @@ import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { FileLink } from "@/components/ui/file-link";
 
 const STATUS_TABS = ["TRIAL", "ACTIVE", PAYMENT_AWAITED, "SUSPENDED"] as const;
 /** «Ustunlar» menyusidagi ustunlar (Nomi va harakatlar doim koʻrinadi); «Soha» standart yashirin (dizayn M). */
@@ -359,14 +360,14 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
             </h1>
           </div>
           {canExport && companies.data && companies.data.companies.length > 0 ? (
-            <a
+            <FileLink
               href={companiesExportHref(filter)}
               download
               className="inline-flex h-control-md items-center gap-2 rounded-control border border-border bg-surface px-4 text-body font-medium hover:bg-background"
             >
               <FileDown size={16} strokeWidth={1.5} aria-hidden />
               {t("exportExcel")}
-            </a>
+            </FileLink>
           ) : null}
           {hasPlatformPermission(me.data, "companies.create") ? (
             <Button icon={Plus} onClick={() => router.push("/admin/companies/new")}>

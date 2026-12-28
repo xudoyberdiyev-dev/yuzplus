@@ -35,6 +35,7 @@ import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { BatchPanel } from "./batch-panel";
 import { EXPIRY_ACTION_PERMS, expiryActions, type ExpiryActionKey } from "./expiry-actions";
+import { FileLink } from "@/components/ui/file-link";
 
 const ACTION_ICON: Record<ExpiryActionKey, LucideIcon> = {
   qy: RotateCcw,
@@ -415,11 +416,11 @@ export function ExpiryControl() {
           onSortChange={(s) => apply({ sort: SORT_COLUMNS[s.key] ?? null, desc: s.dir === "desc" })}
           toolbar={
             <div className="flex flex-wrap items-center justify-end gap-3">
-              <a href={`/api/stock/export?${exportQs.toString()}`} download>
+              <FileLink href={`/api/stock/export?${exportQs.toString()}`} download>
                 <Button variant="secondary" icon={Download}>
                   {t("export")}
                 </Button>
-              </a>
+              </FileLink>
             </div>
           }
           emptyState={<EmptyState icon={CircleCheck} title={t("ex.noneInGroup")} description={t("ex.safeD")} />}

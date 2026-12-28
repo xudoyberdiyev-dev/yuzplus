@@ -30,6 +30,7 @@ import {
   type StockFilters,
   type StockSort,
 } from "./url-state";
+import { FileLink } from "@/components/ui/file-link";
 
 type StockRow = components["schemas"]["StockRow"];
 
@@ -281,10 +282,10 @@ export function StockPage({
                 />
               </div>
               {stock.data && stock.data.total > 0 ? (
-                <a href={exportHref} download className="inline-flex items-center gap-1 text-primary hover:underline">
+                <FileLink href={exportHref} download className="inline-flex items-center gap-1 text-primary hover:underline">
                   <Download size={16} strokeWidth={1.5} aria-hidden />
                   {t("export")}
-                </a>
+                </FileLink>
               ) : null}
             </div>
           }

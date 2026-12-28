@@ -38,7 +38,6 @@ import {
   type InvoiceStatus,
   type PaymentMethod,
   billingExportHref,
-  fileNameFrom,
   tariffLabel,
 } from "@/features/platform/billing";
 import { AppliedFilters, FilterMenu, FilterPopover, type AppliedFilter } from "@/features/platform/filter-menu";
@@ -47,6 +46,7 @@ import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { toApiError } from "@/lib/api/errors";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { fileNameFrom } from "@/lib/files";
 
 const LIMIT = 500;
 

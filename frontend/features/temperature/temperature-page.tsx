@@ -26,6 +26,7 @@ import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { exportHref, formatDegrees, outside, parseTenths, rangeLabel } from "./temperature-model";
+import { downloadFile } from "@/lib/files";
 
 type Point = components["schemas"]["TempPoint"];
 type Reading = components["schemas"]["TempReading"];
@@ -492,9 +493,7 @@ function Journal({ warehouseId }: { warehouseId: number }) {
           variant="secondary"
           size="sm"
           icon={FileSpreadsheet}
-          onClick={() =>
-            window.location.assign(exportHref(warehouseId, from ?? journal.data?.from ?? null, to ?? journal.data?.to ?? null))
-          }
+          onClick={() => void downloadFile(exportHref(warehouseId, from ?? journal.data?.from ?? null, to ?? journal.data?.to ?? null))}
         >
           {t("excel")}
         </Button>

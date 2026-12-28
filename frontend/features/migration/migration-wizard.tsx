@@ -58,6 +58,7 @@ import {
 } from "./api";
 import { emptySection, mergeSection, type Issue, type SectionSummary } from "./migration-model";
 import { guessSheet, OPENING_KINDS, SHEET_KINDS, type SheetGuess, type SheetKind } from "./sheet-kind";
+import { FileLink } from "@/components/ui/file-link";
 
 type ImportFile = components["schemas"]["ImportFile"];
 type Message = components["schemas"]["ImportMessage"];
@@ -562,10 +563,10 @@ export function MigrationWizard() {
         <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-subtitle">{t("files.title")}</h2>
-            <a href="/api/migration/template" className="inline-flex items-center gap-1 text-link hover:underline" download>
+            <FileLink href="/api/migration/template" className="inline-flex items-center gap-1 text-link hover:underline" download>
               <Download size={16} strokeWidth={1.5} aria-hidden />
               {t("files.template")}
-            </a>
+            </FileLink>
           </div>
           <p className="text-text-secondary">{t(`files.help_${source}`)}</p>
           {!canRead ? (

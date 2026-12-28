@@ -25,6 +25,7 @@ import {
   type ExpenseStatus,
   type TripExpense,
 } from "./api";
+import { FileLink } from "@/components/ui/file-link";
 
 type Tab = "rows" | "driver" | "vehicle" | "month" | "kind";
 
@@ -103,9 +104,9 @@ export function TripExpensesPage() {
       title: t("cReceipt"),
       render: (r) =>
         r.photos > 0 ? (
-          <a href={expensePhotoUrl(r.id)} target="_blank" rel="noreferrer" className="text-primary underline">
+          <FileLink href={expensePhotoUrl(r.id)} className="text-primary underline">
             {t("open")}
-          </a>
+          </FileLink>
         ) : (
           "—"
         ),
