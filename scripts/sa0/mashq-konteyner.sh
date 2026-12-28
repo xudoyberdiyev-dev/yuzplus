@@ -1,14 +1,14 @@
 #!/bin/bash
 # Production nusxasidagi mashq (docs/v2/reliz-2027-01-01.md → «Mashq»): faqat vaqtinchalik nusxa bazasi, postgres:18 konteynerida.
-# Majburiy env: NUSXA (nusxa ulanishi, Railway havolasi orqali), KUT_V / KUT_P (kutilgan oxirgi V va P raqami),
-#   YANGI / ESKI (yangi va 27.12 backend’ning ichki xost nomi).
-# Ixtiyoriy env (standart qiymat — 28.12 mashqidagi):
-#   MASHQ_PAPKA      — scripts/sa0 fayllari turgan papka (standart /tmp/sa0)
-#   MASHQ_NUSXA_XOST — nusxa bazasining ichki xosti; NUSXA shu xostga ulanmasa skript toʻxtaydi (standart postgres-7883.railway.internal)
-#   MASHQ_PORT       — backend’ning /actuator/health porti (standart 8080)
-MASHQ_PAPKA=${MASHQ_PAPKA:-/tmp/sa0}; MASHQ_NUSXA_XOST=${MASHQ_NUSXA_XOST:-postgres-7883.railway.internal}; MASHQ_PORT=${MASHQ_PORT:-8080}
+# Majburiy env: NUSXA (nusxa ulanishi, Railway havolasi orqali), MASHQ_NUSXA_XOST (nusxa bazasining ichki xosti; NUSXA shu xostga
+#   ulanmasa skript toʻxtaydi), KUT_V / KUT_P (kutilgan oxirgi V va P raqami), YANGI / ESKI (yangi va 27.12 backend’ning ichki xost nomi).
+# Ixtiyoriy env:
+#   MASHQ_PAPKA — scripts/sa0 fayllari turgan papka (standart /tmp/sa0)
+#   MASHQ_PORT  — backend’ning /actuator/health porti (standart 8080)
+MASHQ_PAPKA=${MASHQ_PAPKA:-/tmp/sa0}; MASHQ_PORT=${MASHQ_PORT:-8080}
 cd "$MASHQ_PAPKA" || exit 1; vaqt(){ TZ=Asia/Tashkent date +%H:%M:%S; }; say(){ echo "[$(vaqt)] $*"; }
-for o in NUSXA KUT_V KUT_P YANGI ESKI; do [ -n "${!o:-}" ] || { say "XATO: $o oʻzgaruvchisi berilmagan"; exit 1; }; done
+for o in NUSXA MASHQ_NUSXA_XOST KUT_V KUT_P YANGI ESKI; do [ -n "${!o:-}" ] || { say "XATO: $o oʻzgaruvchisi berilmagan"; exit 1; }; done
+for o in KUT_V KUT_P MASHQ_PORT; do [[ ${!o} =~ ^[0-9]+$ ]] || { say "XATO: $o raqam boʻlishi kerak"; exit 1; }; done
 
 export PGOPTIONS='-c default_transaction_read_only=on'
 q(){ psql "$NUSXA" -X -At -v ON_ERROR_STOP=1 "$@"; }
