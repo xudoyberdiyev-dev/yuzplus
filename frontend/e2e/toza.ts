@@ -14,6 +14,8 @@ export type TozaState = {
   platformPassword?: string;
   /** 17c: «Parolni almashtirish» ikki marta bosilganda foydalanuvchi koʻrgan natija. */
   platformDoubleClick?: { toast: boolean; dialogOpen: boolean; alert: string[] };
+  /** Oxirgi ishlatilgan 2FA oraliq raqami (worker qayta ishga tushsa ham, 17 va 17c ikkalasida). */
+  totpStep?: number;
 };
 
 const FILE = join(tmpdir(), `yuzplus-e2e-toza-${process.env.E2E_RUN_DAY ?? "kun"}.json`);
@@ -39,17 +41,16 @@ export function totpAt(secret: string, step: number): string {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-let lastStep = 0;
 /**
- * Server har kodni bir marta qabul qiladi (takror — rad). Oldingi ishlatilgan oraliqdan keyingi oraliq kelguncha kutadi va
- * oraliq oxiriga 3 soniyadan kam qolgan boʻlsa — keyingisini (17-spec’dagi 30 s chegarasi beqarorligi).
+ * Server har kodni bir marta qabul qiladi (takror — rad). Oxirgi ishlatilgan oraliqdan (holat faylida) keyingisi kelguncha kutadi
+ * va oraliq oxiriga 3 soniyadan kam qolgan boʻlsa — keyingisini (30 s chegarasi beqarorligi).
  */
 export async function freshTotp(secret: string): Promise<string> {
   for (;;) {
     const now = Date.now() / 1000;
     const step = Math.floor(now / 30);
-    if (step > lastStep && 30 - (now % 30) > 3) {
-      lastStep = step;
+    if (step > (loadToza().totpStep ?? 0) && 30 - (now % 30) > 3) {
+      saveToza({ totpStep: step });
       return totpAt(secret, step);
     }
     await new Promise((r) => setTimeout(r, 1000));

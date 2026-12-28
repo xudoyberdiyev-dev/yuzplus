@@ -55,7 +55,7 @@ import { freshTotp, loadToza, saveToza } from "./toza";
  *  6) Telegram (bot sozlanmagan — soxta muhit): ulash rad, hisobot qabul qiluvchilari faqat bogʻlaganlar, webhook yopiq;
  *  7) haydovchi ilovasi API: mobil kirish (token), reyslar tarixi, xarajat (ikki marta yuborish — bitta), chek rasmi, chiqish;
  *  8) kalit OʻCHIRILADI — maʼlumot joyida; SOLISHTIRISH tiyinigacha (ikkala filial);
- *  9) platformada super admin profil menyusidan «Parolni almashtirish» (UI): ataylab xatolar → almashtirish → eski parol rad; ikki marta bosish — alohida «XATO» testi.
+ *  9) platformada super admin profil menyusidan «Parolni almashtirish» (UI): ataylab xatolar → almashtirish → eski parol rad; ikki marta bosish — alohida test.
  *
  * Dastur xatosi topilsa — test yiqiladi (fixme emas); takrorlash qadamlari hisobotda.
  */
@@ -226,15 +226,16 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 // ===== Yordamchilar =====
 
-const tz = loadToza();
-/** Direktor logini — 17 yozgan; boʻlmasa (mahalliy) — Operator sessiyasidagi kompaniya raqamidan. */
+/** Direktor logini — 17 yozgan (holat fayli har chaqiruvda oʻqiladi); boʻlmasa — Operator sessiyasidagi kompaniya raqamidan. */
 async function directorLogin(): Promise<string> {
-  if (tz.director) return tz.director;
+  const saved = loadToza().director;
+  if (saved) return saved;
   const op = await as(OPERATOR.login, PASSWORD);
   const me = await op.get<{ company: { id: number } }>("/api/auth/me");
   await op.dispose();
-  tz.director = `direktor${me.company.id}`;
-  return tz.director;
+  const login = `direktor${me.company.id}`;
+  saveToza({ director: login });
+  return login;
 }
 const director = async () => as(await directorLogin(), DIR_PASSWORD);
 
@@ -1056,6 +1057,9 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
   page,
 }) => {
   test.setTimeout(420_000);
+  // Oldingi ishga tushirishdan qolgan natija yolgʻon xulosa bermasin
+  saveToza({ platformDoubleClick: undefined });
+  const tz = loadToza();
   const secret = tz.platformSecret;
   expect(secret, "17-ssenariy super admin 2FA kalitini yozgan (e2e/toza.ts)").toBeTruthy();
   const oldPassword = tz.platformPassword ?? process.env.E2E_PLATFORM_PASSWORD ?? "";
@@ -1178,12 +1182,10 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
 });
 
 /**
- * DASTUR XATOSI (29.12, sinovchi): «Parolni almashtirish» oynasida tugma ikki marta bosilsa — server parolni almashtiradi (bitta 204,
- * eski parol rad, yangisi ishlaydi), lekin oyna JIM yopiladi: «Parol almashtirildi» xabari chiqmaydi (bir marta bosishda chiqadi).
- * Foydalanuvchi parol almashdimi-yoʻqmi bilmaydi. Natija oldingi testda yoziladi (`e2e/toza.ts`), bu yerda tekshiriladi —
- * tuzatilgach yashil boʻladi.
+ * 29.12 da topilgan (C tuzatgan): tugma ikki marta bosilsa parol almashardi, lekin oyna jim yopilib, «Parol almashtirildi» chiqmasdi.
+ * Natija oldingi testda yoziladi (`e2e/toza.ts`), bu yerda tekshiriladi.
  */
-test("XATO (platforma, UI): «Parolni almashtirish» ikki marta bosilganda ham «Parol almashtirildi» koʻrinadi (parol almashgan)", () => {
+test("Platforma (UI): «Parolni almashtirish» ikki marta bosilganda ham «Parol almashtirildi» koʻrinadi (parol almashgan)", () => {
   const seen = loadToza().platformDoubleClick;
   expect(seen, "oldingi test natijasi yozilgan").toBeTruthy();
   expect(seen, "ikki marta bosish: parol almashdi — foydalanuvchi ham «Parol almashtirildi» ni koʻrishi kerak").toEqual({

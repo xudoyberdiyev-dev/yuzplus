@@ -140,7 +140,7 @@ jobs:
     # «toza» — 17-ssenariy «Toza kompaniya»: 2.01 dagi top-toza start yoʻli — qatʼiy rejim + kompaniya baza rollari yoqilgan BOʻSH baza,
     # 1-kompaniya texnik (xodimsiz); bootstrap «ceo» — faqat platforma egasi (aʼzoliksiz, parol platforma siyosatidan oʻtadi),
     # u yangi kompaniya ochadi; first-run ishlamaydi. 17c (3-qism: koʻchirish, kalit, sertifikat, fayllar, chat, Telegram, haydovchi
-    # ilovasi, platforma paroli) — shu kompaniyada 17 dan keyin (`e2e/ssenariy-17` ikkalasini tanlaydi; holat e2e/toza.ts).
+    # ilovasi, platforma paroli) — shu kompaniyada 17 dan keyin (`"e2e/ssenariy-17(-|c-)"` ikkalasini tanlaydi; holat e2e/toza.ts).
     # Har guruh oʻz toza bazasida (alohida runner). Playwright --shard ishlatilmaydi: fayllar bir-biriga bogʻliq (first-run → …).
     name: E2E (${{ matrix.group }})
     # XH-7: E2E faqat PR, qoʻlda va kechasi (develop) — har push’da emas
@@ -230,7 +230,7 @@ jobs:
         working-directory: frontend
         env:
           E2E_GROUP: ${{ matrix.group != 'toza' && matrix.group || '' }}
-        run: pnpm e2e ${{ matrix.group == 'toza' && 'e2e/ssenariy-17' || '' }}
+        run: pnpm e2e ${{ matrix.group == 'toza' && '"e2e/ssenariy-17(-|c-)"' || '' }}
       - name: Loglar
         if: failure()
         run: |

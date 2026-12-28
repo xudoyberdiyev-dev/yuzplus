@@ -1,9 +1,8 @@
-import { createHmac } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { as, cents, ean13, plain, problem, today, type Api } from "./kochirish";
 import { loginAs, submitLogin } from "./login";
 import { RUN_DAY } from "./run-day";
-import { saveToza } from "./toza";
+import { freshTotp, saveToza } from "./toza";
 
 /**
  * Sinovchi xodim — 17-ssenariy «Toza kompaniya» (1-qism). Hozirgacha hamma ssenariy 1-kompaniyada (`public`) yurgan; bu yerda
@@ -70,19 +69,6 @@ function money(c: bigint): string {
   const a = c < 0n ? -c : c;
   const int = (a / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   return `${c < 0n ? "-" : ""}${int},${(a % 100n).toString().padStart(2, "0")}`;
-}
-
-/** RFC 6238 (SHA-1, 30 s, 6 xona) — telefon ilovasi oʻrniga. */
-function totp(secret: string, at = Date.now()): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const ch of secret.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
-  const h = createHmac("sha1", key).update(counter).digest();
-  const o = h[h.length - 1] & 0xf;
-  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
 // ===== UI yordamchilari =====
@@ -175,7 +161,7 @@ test("Super admin: platformaga kirish (2FA ulash) → «Yangi kompaniya» (yarat
   const secret = ((await page.locator("code").first().textContent()) ?? "").trim();
   expect(secret, "qoʻlda kiritiladigan kalit (Base32)").toMatch(/^[A-Z2-7 ]{16,}$/);
   saveToza({ platformSecret: secret, platformPassword: PLATFORM_PASSWORD }); // 3-qism (17c): platformada parol almashtirish
-  await field(page, "Kod").fill(totp(secret));
+  await field(page, "Kod").fill(await freshTotp(secret));
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Zaxira kodlar" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("checkbox", { name: "Kodlarni xavfsiz joyga saqladim" }).check();
