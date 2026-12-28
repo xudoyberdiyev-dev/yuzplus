@@ -913,9 +913,18 @@ test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa pane
   const exVat = (v: bigint) => (vatPayer ? (v * 100n * 2n + 112n) / (112n * 2n) : v);
   const cogs =
     exVat(A.cost * BigInt(A.qty)) + exVat(B.cost * BigInt(SOLD_B)) - exVat(A.cost * BigInt(RET_A)) - exVat(B.cost * BigInt(RET_B));
-  type Sales = { sales: string; returns: string; net: string; cost: string; profit: string; orders: number };
+  // Yalpi foyda MUSTAQIL (hisobotdan olinmaydi): QQS narx ichida — har sotuv/qaytarish qatori (partiya) boʻyicha
+  // summa × 12 / 112, HALF_UP (sotuv: A 12, B 5; qaytarish: A 1, B 2); foyda = sof savdo − sof QQS − tannarx
+  const vatIn = (v: bigint) => (v * 12n * 2n + 112n) / (112n * 2n);
+  const VAT = vatIn(PRICE * BigInt(A.qty)) + vatIn(PRICE * BigInt(SOLD_B)) - vatIn(PRICE * BigInt(RET_A)) - vatIn(PRICE * BigInt(RET_B));
+  const PROFIT = SALE - RET - VAT - cogs;
+  type Sales = { sales: string; returns: string; net: string; vat: string; cost: string; profit: string; orders: number };
   const sales = (await c.get<{ total: Sales }>(`/api/reports/sales?branchId=${i.branch}&${period}&groupBy=CUSTOMER`)).total;
   expect([sales.sales, sales.returns, sales.net, sales.cost].map(cents), "savdo hisoboti").toEqual([SALE, RET, SALE - RET, cogs]);
+  expect([cents(sales.vat), cents(sales.profit)], "savdo hisoboti: sof QQS va yalpi foyda = qatorlardan hisoblangan").toEqual([
+    VAT,
+    PROFIT,
+  ]);
   type Product = { qtySold: number; qtyReturned: number; net: string; cost: string; profit: string };
   const prod = (await c.get<{ total: Product }>(`/api/reports/product-sales?branchId=${i.branch}&${period}`)).total;
   expect([prod.qtySold, prod.qtyReturned, cents(prod.net), cents(prod.cost), cents(prod.profit)], "mahsulotlar savdosi").toEqual([
@@ -923,7 +932,7 @@ test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa pane
     RET_A + RET_B,
     SALE - RET,
     cogs,
-    cents(sales.profit),
+    PROFIT,
   ]);
   const ret = (await c.get<{ total: { qty: number; amount: string } }>(`/api/reports/returns?branchId=${i.branch}&${period}`)).total;
   expect([ret.qty, cents(ret.amount)], "qaytarishlar hisoboti").toEqual([RET_A + RET_B, RET]);
@@ -934,9 +943,9 @@ test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa pane
     const pnl = (await c.get<Pnl>(`/api/reports/director/profit-loss?branchId=${i.branch}&months=1`)).months.at(-1)!;
     expect([pnl.cost, pnl.gross, pnl.expenses, pnl.net].map(cents), "foyda va zarar (BQ foydaga kirmaydi)").toEqual([
       cogs,
-      cents(sales.profit),
+      PROFIT,
       EXPENSE,
-      cents(sales.profit) - EXPENSE,
+      PROFIT - EXPENSE,
     ]);
   }
   await c.dispose();
