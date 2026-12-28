@@ -50,3 +50,16 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # Base image yangilanishlari (digest pin yoʻq — teg boʻyicha)
+  - package-ecosystem: docker
+    directories: [/backend, /frontend, /deploy/postgres]
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "03:40"
+      timezone: Asia/Tashkent
+    open-pull-requests-limit: 3
+    groups:
+      docker-images:
+        patterns: ["*"]

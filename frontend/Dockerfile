@@ -15,9 +15,10 @@ RUN pnpm build
 
 FROM node:24-alpine
 WORKDIR /app
-RUN corepack enable && addgroup -S yuzplus && adduser -S yuzplus -G yuzplus
+RUN addgroup -S yuzplus && adduser -S yuzplus -G yuzplus
 ENV NODE_ENV=production TZ=Asia/Tashkent NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=yuzplus:yuzplus /app ./
 USER yuzplus
 EXPOSE 3000
-CMD ["pnpm", "start"]
+# runtime’da pnpm registry’dan tortilmasin — next to‘g‘ridan-to‘g‘ri
+CMD ["node", "node_modules/next/dist/bin/next", "start"]
