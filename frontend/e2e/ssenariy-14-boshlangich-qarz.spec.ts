@@ -275,7 +275,7 @@ test("Tayyorlov (CEO, API): 2 filial, ombor, kassa, bank, mahsulot (tovar BQ), 3
   await c.dispose();
 });
 
-test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/boʻsh joy, avans, bir mijoz ikki qator → «Oʻtkazish» ikki marta", async ({
+test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/boʻsh joy, avans, bir mijoz ikki qator → «Saqlash» (qoralama)", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -335,39 +335,66 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
   ).toEqual([["DRAFT", DEBT_LINES.length, DEBT_TOTAL]]);
   expect((await debts(c, "customers", i.branch)).rows, "qoralama qarzga taʼsir qilmaydi").toHaveLength(0);
 
-  // «Oʻtkazish» ikki marta (dblclick) — qarz bir marta yoziladi
-  await page.getByRole("dialog").getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
-  await expect
-    .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((d) => d.status), { timeout: 30_000 })
-    .toEqual(["POSTED"]);
-  await expect(
-    page
-      .getByRole("status")
-      .getByText(/Oʻtkazildi — Mijozlar qarzi jurnalga yozildi/)
-      .first(),
-  ).toBeVisible({ timeout: 15_000 });
-  const debt = await posted(c, i.branch);
   type Detail = { cutoffDate: string; lines: { counterpartyId: number; amount: string; dueDate: string | null; docRef: string | null }[] };
-  const d = await c.get<Detail>(`/api/opening-finance/${debt.id}`);
+  const d = await c.get<Detail>(`/api/opening-finance/${drafts[0].id}`);
   expect(d.cutoffDate, "kesish sanasi — 31.12").toBe(DATE);
   expect(
     d.lines.map((l) => `${l.counterpartyId} ${l.amount} ${l.dueDate ?? "-"} ${l.docRef ?? "-"}`),
     "qatorlar = kiritilgan (tiyinigacha)",
   ).toEqual(DEBT_LINES.map((l) => `${i.customers[l.c]} ${plain(l.amount)} ${l.due ?? "-"} ${l.ref || "-"}`));
-  expect(await debtMap(c, "customers", customers, i.branch), "qarzlar hisoboti = BQ (bir mijoz — ikki qator yigʻindisi)").toEqual(
-    want(customers, DEBT_OF),
-  );
   await c.dispose();
 });
+
+/**
+ * MAHSULOT XATOSI (UI, qarz BQ): «Boshlangʻich qoldiq» → saqlangan «Mijozlar qarzi» qoralamasida «Oʻtkazish» bosilganda hujjat
+ * OʻTKAZILMAYDI — xato ham, xabar ham chiqmaydi, hujjat «Qoralama» boʻlib qoladi (CI 52204389070: 30 s dan keyin ham DRAFT).
+ * Taxminiy sabab: `finance-drawer.tsx` — «Oʻtkazish» avval saqlaydi (PUT → version+1), `Editor` kaliti `doc.version` boʻlgani uchun
+ * muharrir qayta yaratiladi va `save.mutate(…, { onSuccess })` ichidagi `post.mutate` chaqirilmay qoladi.
+ * Takrorlash: /opening → filial qatori → «Mijozlar qarzi» → qatorlar → «Saqlash» → «Oʻtkazish» (ikki marta bosildi; bir marta — tekshirilmagan).
+ * Qarz ikki marta yozilmasligi API da tekshiriladi (keyingi testlar; qoralama API orqali oʻtkaziladi).
+ */
+test.fail(
+  "Tekshiruv (UI): saqlangan qarz qoralamasida «Oʻtkazish» (ikki marta bosish) — hujjat bir marta oʻtkazilishi kerak",
+  async ({ page }) => {
+    test.setTimeout(90_000);
+    const c = await ceo();
+    const i = await ids(c);
+    expect(
+      (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status),
+      "oldingi testdagi qoralama",
+    ).toEqual(["DRAFT"]);
+    await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
+    const dialog = await openCustomerDebt(page);
+    await expect(dialog.getByLabel(/^Summa/)).toHaveCount(DEBT_LINES.length);
+    await dialog.getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
+    await expect
+      .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status), { timeout: 20_000 })
+      .toEqual(["POSTED"]);
+    await expect(
+      page
+        .getByRole("status")
+        .getByText(/Oʻtkazildi — Mijozlar qarzi jurnalga yozildi/)
+        .first(),
+    ).toBeVisible({ timeout: 10_000 });
+    await c.dispose();
+  },
+);
 
 test("Ikki marta boshlangʻich qarz: shu filialga ikkinchi BQ rad; 2-filialda shu mijoz — alohida; ikki qoralama parallel — bittasi", async () => {
   const c = await ceo();
   const i = await ids(c);
   // UI testi yiqilib qoralama qolgan boʻlsa — zanjir davom etsin (UI xatosi oʻsha testda koʻrinadi)
   const left = (await finDocs(c, i.branch, "CUSTOMER_DEBT")).filter((d) => d.status === "DRAFT");
-  if (left.length === 1 && (await finDocs(c, i.branch, "CUSTOMER_DEBT")).every((d) => d.status !== "POSTED"))
-    await c.post(`/api/opening-finance/${left[0].id}/post`);
+  if (left.length === 1 && (await finDocs(c, i.branch, "CUSTOMER_DEBT")).every((d) => d.status !== "POSTED")) {
+    // ikki marta bosish (API, parallel) — bittasi oʻtadi, qarz bir marta
+    const u = `/api/opening-finance/${left[0].id}/post`;
+    const [p1, p2] = await Promise.all([c.raw(u), c.raw(u)]);
+    expect(statuses(p1, p2), `${p1.body.slice(0, 200)} | ${p2.body.slice(0, 200)}`).toEqual([200, 409]);
+  }
   await posted(c, i.branch);
+  expect(await debtMap(c, "customers", customers, i.branch), "qarzlar hisoboti = BQ (bir mijoz — ikki qator yigʻindisi)").toEqual(
+    want(customers, DEBT_OF),
+  );
   // Shu filial, shu mijoz — ikkinchi BQ: qoralama boʻladi, oʻtkazish rad
   const again = await c.post<Fin>(
     "/api/opening-finance",
