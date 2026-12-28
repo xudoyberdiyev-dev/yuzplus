@@ -987,7 +987,10 @@ test("Buxgalter: Savdo hisoboti va mijozlar qarzi", async ({ page }) => {
   await expect(page.getByRole("columnheader", { name: /Jami \(QQS bilan\)/ })).toHaveCount(0);
   await page.getByRole("radio", { name: "QQS bilan" }).click();
   await expect(page.getByRole("columnheader", { name: /Jami \(QQS bilan\)/ })).toBeVisible();
-  await page.getByRole("row").nth(1).click();
+  // Yuklanish paytida jadvalda skeleton qatorlar (bosib boʻlmaydi) — maʼlumot qatorini kutib bosamiz
+  const customerRow = page.getByRole("row", { name: new RegExp(`^${CUSTOMER}`) });
+  await expect(customerRow).toBeVisible();
+  await customerRow.click();
   await expect(page.getByRole("row", { name: /Naqd|Perechisleniye|Online/ }).first()).toBeVisible();
   await page.goto("/reports/expenses");
   await expect(page.getByRole("heading", { name: "Xarajatlar", level: 1 })).toBeVisible();
