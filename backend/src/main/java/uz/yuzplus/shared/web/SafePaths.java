@@ -13,9 +13,19 @@ import java.util.regex.Pattern;
  */
 public final class SafePaths {
 
-    /** Caddyfile {@code request>uri regexp} ifodasi. */
+    /**
+     * Caddyfile {@code request>uri regexp} ifodasi.
+     *
+     * <p>Kalit soʻz parametr nomining OXIRIDA boʻlsa yetarli ({@code api_key}, {@code X-Amz-Credential}). {@code key} va
+     * {@code ticket} ataylab keng: {@code monkey=}, {@code sort_key=}, {@code ticket=} kabi oddiy parametrlar ham maskalanadi —
+     * bu faqat log yozuviga taʼsir qiladi (soʻrovning oʻzi oʻzgarmaydi), sir oqib chiqqandan koʻra ortiqcha yashirgan maʼqul.
+     *
+     * <p>Qavsli nomlar ({@code filter[token]=}, {@code a[b][api_key][]=}) va ularning kodlangan shakli ({@code filter%5Btoken%5D=})
+     * ham maskalanadi. Ifodada {@code #} va boʻsh joy yoʻq (Caddyfile izoh/token chegarasi); {@code \[ \]} — Go RE2 va Java'da
+     * bir xil maʼnoli escape.
+     */
     public static final String URI_REGEX = "(/(?:invite|reset)/)[^/?]+"
-            + "|(?i:([?&][a-z0-9_.-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)=))[^&]*";
+            + "|(?i:([?&][a-z0-9_.%\\[\\]-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)(?:[\\[\\]]|%5[bd])*=))[^&]*";
 
     /** Caddyfile dagi almashtirish (Go sintaksisi). */
     public static final String URI_REPLACEMENT_GO = "${1}${2}REDACTED";
