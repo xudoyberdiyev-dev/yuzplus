@@ -170,7 +170,7 @@ class PlatformSupport {
             throw YuzplusException.badRequest("support.channel");
         }
         return TenantContext.callPlatform(() -> tx.execute(st -> {
-            jdbc.sql("SELECT id FROM platform.company WHERE id = :c").param("c", companyId).query(Long.class).optional()
+            jdbc.sql("SELECT id FROM platform.company WHERE id = :c AND NOT technical").param("c", companyId).query(Long.class).optional()
                     .orElseThrow(() -> YuzplusException.badRequest("support.company"));
             if (assignee != null) {
                 requireStaff(assignee);

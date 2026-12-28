@@ -8563,6 +8563,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/password/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oʻz parolini almashtirish
+         * @description Joriy parol + telefon ilovasidagi kod. Shu seansdan boshqa barcha super admin seanslari va kompaniyalardagi seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.
+         */
+        post: operations["changeOwn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/password/forgot": {
         parameters: {
             query?: never;
@@ -17103,6 +17123,12 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        ChangeOwnPassword: {
+            /** @description Telefon ilovasidagi joriy kod */
+            code: string;
+            currentPassword: string;
+            newPassword: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -41100,6 +41126,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MessageSendResult"];
                 };
+            };
+        };
+    };
+    changeOwn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeOwnPassword"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -63,6 +63,8 @@ const AUDIT_ACTION_KEYS = {
   "platform.staffSessionEndAll": "auditStaffSessionEndAll",
   "platform.passwordForgot": "auditPasswordForgot",
   "platform.passwordReset": "auditPasswordReset",
+  "platform.passwordChange": "auditPasswordChange",
+  "platform.passwordChangeDenied": "auditPasswordChangeDenied",
   "platform.invoiceCreate": "auditInvoiceCreate",
   "platform.invoiceAuto": "auditInvoiceAuto",
   "platform.invoiceCancel": "auditInvoiceCancel",
@@ -392,6 +394,8 @@ export const AUDIT_GROUPS = {
     "platform.backupRegenerate",
     "platform.passwordForgot",
     "platform.passwordReset",
+    "platform.passwordChange",
+    "platform.passwordChangeDenied",
   ],
   system: ["platform.keyMissing"],
 } as const;
@@ -908,6 +912,16 @@ export function useRegenerateBackupCodes() {
       return unwrap(api.POST("/api/platform/backup-codes", { body: { code } }));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: PLATFORM_ME_KEY }),
+  });
+}
+
+/** Super admin oʻz parolini almashtiradi (joriy parol + ilova kodi); boshqa seanslar serverda tugatiladi. */
+export function useChangeOwnPassword() {
+  return useMutation({
+    mutationFn: async (body: { currentPassword: string; newPassword: string; code: string }) => {
+      await ensureCsrf();
+      await unwrap(api.POST("/api/platform/password/change", { body }));
+    },
   });
 }
 

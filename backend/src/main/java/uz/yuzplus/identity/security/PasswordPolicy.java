@@ -14,6 +14,9 @@ import uz.yuzplus.shared.settings.SystemSettings;
 @Component
 public class PasswordPolicy {
 
+    /** Platforma (super admin) paroli — kamida 12 belgi, kompaniya sozlamasidan qatʼi nazar. */
+    public static final int PLATFORM_MIN = 12;
+
     /** Sizdirilgan parollar roʻyxatlarining boshi (kichik harfda) + mahalliy oson parollar. */
     static final Set<String> COMMON = Set.of(
             "123456", "1234567", "12345678", "123456789", "1234567890", "12345678910", "0123456789", "0987654321",

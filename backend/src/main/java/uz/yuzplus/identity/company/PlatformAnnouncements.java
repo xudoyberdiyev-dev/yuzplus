@@ -109,7 +109,7 @@ class PlatformAnnouncements {
                     .list();
             record Counts(int active, int trial) {}
             Counts counts = jdbc.sql("""
-                            SELECT count(*) FILTER (WHERE status = 'ACTIVE'), count(*) FILTER (WHERE status = 'TRIAL') FROM platform.company""")
+                            SELECT count(*) FILTER (WHERE status = 'ACTIVE'), count(*) FILTER (WHERE status = 'TRIAL') FROM platform.company WHERE NOT technical""")
                     .query((rs, n) -> new Counts(rs.getInt(1), rs.getInt(2))).single();
             int all = counts.active() + counts.trial();
             Map<Long, List<AnnouncementCompany>> selected = companies(heads.stream()
@@ -182,7 +182,7 @@ class PlatformAnnouncements {
                 throw YuzplusException.badRequest("announcement.period");
             }
             if (!ids.isEmpty()) {
-                long known = jdbc.sql("SELECT count(*) FROM platform.company WHERE id IN (:ids)")
+                long known = jdbc.sql("SELECT count(*) FROM platform.company WHERE id IN (:ids) AND NOT technical")
                         .param("ids", List.copyOf(ids)).query(Long.class).single();
                 if (known != ids.size()) {
                     throw YuzplusException.badRequest("announcement.companies", COMPANIES_MAX);

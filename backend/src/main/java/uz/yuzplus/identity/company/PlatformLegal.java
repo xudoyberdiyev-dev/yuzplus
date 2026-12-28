@@ -136,7 +136,7 @@ class PlatformLegal {
                             Status.valueOf(rs.getString(4)), rs.getDate(5).toLocalDate(), instant(rs, 6), rs.getString(7), rs.getString(8),
                             rs.getString(9), rs.getInt(10)))
                     .list();
-            int companies = jdbc.sql("SELECT count(*) FROM platform.company WHERE status IN " + WORKING).query(Integer.class).single();
+            int companies = jdbc.sql("SELECT count(*) FROM platform.company WHERE NOT technical AND status IN " + WORKING).query(Integer.class).single();
             record KindDraft(Kind kind, LegalDraft draft) {}
             List<KindDraft> drafts = jdbc.sql("""
                             SELECT d.id, d.kind, d.version, d.effective_on, d.summary_latn, d.updated_at, COALESCE(pa.full_name, ac.login)
@@ -179,7 +179,7 @@ class PlatformLegal {
             exists(id);
             return jdbc.sql("""
                             SELECT c.id, c.name, c.status, c.schema_name FROM platform.company c
-                            WHERE c.status IN %s
+                            WHERE c.status IN %s AND NOT c.technical
                               AND NOT EXISTS (SELECT 1 FROM platform.legal_acceptance a WHERE a.document_id = :id AND a.company_id = c.id)
                             ORDER BY c.name, c.id LIMIT 1000""".formatted(WORKING))
                     .param("id", id)

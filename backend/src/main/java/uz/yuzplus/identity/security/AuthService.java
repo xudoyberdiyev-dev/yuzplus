@@ -61,7 +61,7 @@ public class AuthService {
     }
 
     /** Xodim logini formati (bazadagi {@code platform.account.login} cheklovi bilan bir xil). */
-    private static final java.util.regex.Pattern LOGIN_FORMAT = java.util.regex.Pattern.compile("^[a-z0-9._-]{3,64}$");
+    static final java.util.regex.Pattern LOGIN_FORMAT = java.util.regex.Pattern.compile("^[a-z0-9._-]{3,64}$");
 
     public static String normalizeLogin(String login) {
         return login.strip().toLowerCase(Locale.ROOT);

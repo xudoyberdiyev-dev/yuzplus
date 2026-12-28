@@ -33,6 +33,7 @@ import { useDialog } from "@/components/ui/use-dialog";
 import { cn } from "@/lib/cn";
 import { formatQuantity } from "@/lib/format";
 import { LocaleMenu } from "@/features/auth/login-layout";
+import { ChangePasswordModal } from "./change-password";
 import { LOCALE_NAMES, LOCALES, writeLocaleCookie } from "@/i18n/config";
 import { BACKUP_LOW, hasPlatformPermission, initials, staffName, usePlatformLogout, usePlatformMe, type PlatformMe } from "./api";
 import {
@@ -350,8 +351,10 @@ function ProfileMenu({ me }: { me: PlatformMe }) {
   const logout = usePlatformLogout();
   const [pending, startTransition] = useTransition();
   const { open, setOpen, ref } = usePopover();
+  const [changing, setChanging] = useState(false);
   return (
     <div ref={ref} className="relative">
+      <ChangePasswordModal open={changing} onClose={() => setChanging(false)} />
       <button
         type="button"
         aria-label={t("profileMenu")}
@@ -398,6 +401,18 @@ function ProfileMenu({ me }: { me: PlatformMe }) {
             </button>
           ))}
           <div className="mt-[4px] border-t border-border pt-[4px]">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setChanging(true);
+              }}
+              className="flex w-full items-center gap-[8px] px-[14px] py-[8px] text-left text-body hover:bg-table-header"
+            >
+              <Icon icon={KeyRound} className="text-text-secondary" />
+              {t("changePassword")}
+            </button>
             <button
               type="button"
               role="menuitem"
