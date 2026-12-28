@@ -27,6 +27,7 @@ import uz.yuzplus.sales.order.CustomerReturnModels.Status;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * QM — mijozdan qaytarish. Ruxsatlar: ko'rish — qm.view, yaratish — qm.create (Operator), qabul qilish / rad etish — qm.approve
@@ -78,6 +79,7 @@ class CustomerReturnController {
         return detail(id);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "QM dalolatnomasi — PDF (chop etish)")

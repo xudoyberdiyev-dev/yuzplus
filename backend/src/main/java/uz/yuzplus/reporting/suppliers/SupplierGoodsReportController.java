@@ -23,6 +23,7 @@ import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Ta'minotchi xodim / korxona tovari: tannarxda, shuning uchun reports.all yoki reports.view VA prices.cost. .xlsx eksport. */
 @RestController
@@ -54,6 +55,7 @@ class SupplierGoodsReportController {
         return build(kind, branchId, from, to);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/supplier-goods/export")
     @PreAuthorize(ACCESS)
     @Operation(summary = "Ta'minotchi xodim / korxona tovari .xlsx")

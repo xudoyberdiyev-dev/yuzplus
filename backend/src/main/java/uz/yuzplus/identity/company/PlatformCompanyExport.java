@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.excel.ExcelCells;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * SA2-3: kompaniyalar roʻyxati Excel’ga — roʻyxatdagi filtrlar bilan bir xil (nomi/STIR, holat, tarif, soha, toʻlov holati). Faqat umumiy
@@ -79,6 +80,7 @@ class PlatformCompanyExport {
         return s == null || s.isBlank();
     }
 
+    @HeavyRequest
     @GetMapping("/companies/export")
     @PreAuthorize("@platformAdmins.can('companies.export')")
     @Operation(summary = "SA2-3: kompaniyalar .xlsx", description = "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry, "

@@ -41,6 +41,7 @@ import uz.yuzplus.pricing.change.PriceChangeModels.Status;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Narxlar va NO hujjatlari. Narx o'rnatish — Direktor, Bosh administrator, Xarid, Filial rahbari (o'z filiali);
@@ -104,6 +105,7 @@ class PriceChangeController {
         return changes.grid(actor(), branchId, priceTypeId, auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority())));
     }
 
+    @HeavyRequest
     @GetMapping("/prices/export")
     @PreAuthorize("hasAuthority('prices.view')")
     @Operation(summary = "Amaldagi narxlar — Excel'ga eksport (.xlsx)",
@@ -125,6 +127,7 @@ class PriceChangeController {
                 response.getOutputStream());
     }
 
+    @HeavyRequest
     @PostMapping("/prices/grid/export")
     @PreAuthorize(SET_PRICES)
     @Operation(summary = "«Narx o'rnatish» — Excel'ga eksport (.xlsx)",
@@ -135,6 +138,7 @@ class PriceChangeController {
         excel.exportSet(r.rows(), response.getOutputStream());
     }
 
+    @HeavyRequest
     @PostMapping(path = "/prices/grid/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(SET_PRICES)
     @Operation(summary = "«Narx o'rnatish» — Excel'dan yuklash",
@@ -169,6 +173,7 @@ class PriceChangeController {
         return detail(id);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/price-changes/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('prices.view')")
     @Operation(summary = "NO hujjati — PDF (chop etish)")

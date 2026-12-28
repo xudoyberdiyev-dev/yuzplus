@@ -90,24 +90,47 @@ class TelegramCompanyLinkIT {
             assertThat(code).startsWith("c" + id + "-");
 
             long chat = 7_500_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
-            // Guruh chatidan (javobsiz) yoki boshqa yuboruvchidan — ulanmaydi, kod amalda qoladi
+            // Boshqa yuboruvchidan (shaxsiy chat) — jim eʼtiborsiz, kod amalda qoladi
+            mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"update_id\":2,\"message\":{\"message_id\":2,\"chat\":{\"id\":" + (chat + 1) + ",\"type\":\"private\"},\"from\":{\"id\":"
+                            + chat + ",\"username\":\"g" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
+                    .andExpect(status().isOk());
+            verify(bot, org.mockito.Mockito.never()).send(eq(chat + 1), any(), any());
+            assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM telegram_link_code").query(Long.class).single())).isOne();
+
+            // Guruh chatidan — kod ochiq joyda koʻrindi: jimgina bekor qilinadi, keyin shaxsiy chatdan ham ulanmaydi
             long group = -1_000_000_000_000L - chat;
             mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + group + ",\"type\":\"group\"},\"from\":{\"id\":"
                             + chat + ",\"username\":\"g" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
                     .andExpect(status().isOk());
+            verify(bot, org.mockito.Mockito.never()).send(eq(group), any(), any());
+            assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM telegram_link_code").query(Long.class).single())).isZero();
             mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"update_id\":2,\"message\":{\"message_id\":2,\"chat\":{\"id\":" + (chat + 1) + ",\"type\":\"private\"},\"from\":{\"id\":"
-                            + chat + ",\"username\":\"g" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
+                    .content("{\"update_id\":3,\"message\":{\"message_id\":3,\"chat\":{\"id\":" + chat + ",\"type\":\"private\"},\"from\":{\"id\":" + chat
+                            + ",\"username\":\"u" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
                     .andExpect(status().isOk());
-            verify(bot, org.mockito.Mockito.never()).send(eq(group), any(), any());
-            verify(bot, org.mockito.Mockito.never()).send(eq(chat + 1), any(), any());
             mvc.perform(get("/api/me/telegram").cookie(s)).andExpect(jsonPath("$.linked").value(false));
             TenantContext.runAs(b, () -> assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram").query(Long.class).single()).isZero());
-            assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM telegram_link_code").query(Long.class).single())).isOne();
+            assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM telegram_link_code").query(Long.class).single())).isZero();
 
+            // Kanal posti (channel_post) ham — kod bekor qilinadi, javob yozilmaydi
+            String channelCode = JsonPath.read(mvc.perform(post("/api/me/telegram/link").with(csrf()).cookie(s)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(), "$.code");
+            long channel = group - 1;
+            mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"update_id\":4,\"channel_post\":{\"message_id\":4,\"chat\":{\"id\":" + channel + ",\"type\":\"channel\"},"
+                            + "\"text\":\"/start " + channelCode + "\"}}"))
+                    .andExpect(status().isOk());
+            verify(bot, org.mockito.Mockito.never()).send(eq(channel), any(), any());
+            assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM telegram_link_code").query(Long.class).single())).isZero();
+
+            code = JsonPath.read(mvc.perform(post("/api/me/telegram/link").with(csrf()).cookie(s)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(), "$.code");
             mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + chat + ",\"type\":\"private\"},\"from\":{\"id\":" + chat

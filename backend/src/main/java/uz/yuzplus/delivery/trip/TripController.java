@@ -33,6 +33,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Reyslar (RS) va hujjatlashtirish. Ruxsatlar (T12): ko'rish — shipments.view, reys tuzish/bekor qilish — shipments.trip. */
 @RestController
@@ -136,6 +137,7 @@ class TripController {
         return trips.find(actor(), id);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/sheet/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('shipments.view')")
     @Operation(summary = "Yo'l varaqasi — PDF (chop etish)")

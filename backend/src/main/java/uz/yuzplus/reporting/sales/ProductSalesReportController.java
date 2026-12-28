@@ -28,6 +28,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Mahsulotlar savdosi va yalpi foyda (SPEC 8): reports.all / reports.view — filial doirasida; faqat reports.own — o'z buyurtmalari. */
 @RestController
@@ -74,6 +75,7 @@ class ProductSalesReportController {
         return build(branchId, from, to, groupBy, customerId, categoryId, manufacturerId, managerId, noManager, auth);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/product-sales/export")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view', 'reports.own')")
     @Operation(summary = "Mahsulotlar savdosi .xlsx")

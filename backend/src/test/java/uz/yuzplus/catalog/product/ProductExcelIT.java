@@ -269,7 +269,9 @@ class ProductExcelIT {
         MockMultipartFile again = xlsx(new String[][] {rows[0], {"Qulf 1 " + tag, "Qulf Zavod " + tag, "dona", "QLF2" + tag}});
         mvc.perform(multipart("/api/products/import").file(again).param("apply", "true").with(csrf()).cookie(purchaser))
                 .andExpect(jsonPath("$.applied").value(false))
-                .andExpect(jsonPath("$.errors[0].message").value("product.duplicateName"));
+                // Server xatosi foydalanuvchi tilidagi matn bilan (kalit emas)
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("Qulf 1 " + tag)))
+                .andExpect(jsonPath("$.errors[0].message").value(org.hamcrest.Matchers.not(containsString("product.duplicateName"))));
     }
 
     /** Boshqa import qulfni ushlab tursa — qoʻllash ham, koʻrib chiqish ham cheksiz kutmaydi: ≈5 s da 409; u tugagach — oʻtadi. */
@@ -410,9 +412,13 @@ class ProductExcelIT {
                 assertThat(r.getResponse().getContentAsString()).contains("product.importInProgress");
                 assertThat((System.nanoTime() - t0) / 1_000_000L).isLessThan(2_000L);
             }
-            // Import ustasi (tekshirish ham, yaratish ham) — xuddi shu bayroq: darhol 409
+            // Import ustasi: yaratish — xuddi shu bayroq (darhol 409); tekshirish (apply=false) bayroqni egallamaydi — oʻtadi
             String body = "{\"rows\":[{\"row\":1,\"values\":{\"name\":\"Usta " + tag + "\"}}]}";
-            for (String apply : new String[] {"false", "true"}) {
+            mvc.perform(post("/api/products/import/check").param("apply", "false").contentType(MediaType.APPLICATION_JSON)
+                            .content(body).with(csrf()).cookie(purchaser))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.applied").value(false));
+            for (String apply : new String[] {"true"}) {
                 long t0 = System.nanoTime();
                 MvcResult r = mvc.perform(post("/api/products/import/check").param("apply", apply).contentType(MediaType.APPLICATION_JSON)
                                 .content(body).with(csrf()).cookie(purchaser))

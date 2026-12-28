@@ -27,6 +27,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Savdo hisoboti (SPEC 8): reports.all / reports.view — filial doirasida; faqat reports.own — o'z buyurtmalari. .xlsx eksport. */
 @RestController
@@ -73,6 +74,7 @@ class SalesReportController {
         return build(branchId, from, to, groupBy, groupBy2, paymentType, regionId, managerId, noManager, auth);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/sales/export")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view', 'reports.own')")
     @Operation(summary = "Savdo hisoboti .xlsx")

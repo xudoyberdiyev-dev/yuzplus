@@ -31,6 +31,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneStockRow;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * FS — filiallararo savdo. Ruxsatlar (T12): ko'rish — transfer.view / transfer.fs / transfer.send / transfer.receive, qoralama —
@@ -87,6 +88,7 @@ class BranchSaleController {
         return detail(id, auth);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "FS va hisob-faktura — PDF (chop etish)", description = "Narx, summa va QQS — faqat prices.cost.")

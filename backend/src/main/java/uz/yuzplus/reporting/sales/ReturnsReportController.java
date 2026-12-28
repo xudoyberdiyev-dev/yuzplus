@@ -27,6 +27,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Qaytarishlar hisoboti (QM, SPEC 8): reports.all / reports.view — filial doirasida; faqat reports.own — o'z buyurtmalari. */
 @RestController
@@ -71,6 +72,7 @@ class ReturnsReportController {
         return build(branchId, from, to, groupBy, customerId, productId, managerId, noManager, auth);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/returns/export")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view', 'reports.own')")
     @Operation(summary = "Qaytarishlar .xlsx")
