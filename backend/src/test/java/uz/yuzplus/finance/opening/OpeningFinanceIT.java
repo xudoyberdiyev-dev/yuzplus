@@ -169,6 +169,13 @@ class OpeningFinanceIT {
                 .andExpect(jsonPath("$[?(@.branchId == " + b + ")].employees").value(org.hamcrest.Matchers.hasItem(1)));
         assertThat(jdbc.sql("SELECT due_date FROM party_ledger WHERE counterparty_id = :c AND doc_type = 'BQ'").param("c", c1)
                 .query(java.sql.Date.class).single().toLocalDate()).isEqualTo(today().plusDays(10));
+        // Oʻtkazilgan qarz BQ bekor qilinmaydi (teskari qarz yozuvi yoʻq — jurnal va akt sverka oʻzgarmaydi)
+        send(post("/api/opening-finance/" + id + "/cancel"), dir, "{\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.notDraft"));
+        assertThat(ledger(c1, b, "CUSTOMER")).isEqualByComparingTo("1000.50");
+        assertThat(jdbc.sql("SELECT count(*) FROM party_ledger WHERE doc_type = 'BQ' AND doc_id = :d").param("d", id).query(Long.class).single())
+                .isEqualTo(2L);
 
         // O'tkazilgan hujjat o'zgarmaydi; ikkinchi BQ shu filial va turga o'tkazilmaydi
         send(put("/api/opening-finance/" + id), dir, doc("CUSTOMER_DEBT", b, lines)).andExpect(status().isConflict());

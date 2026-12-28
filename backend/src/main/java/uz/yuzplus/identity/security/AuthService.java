@@ -160,6 +160,27 @@ public class AuthService {
         return authenticationFor(a);
     }
 
+    /** Kompaniya almashtirish — yangi kompaniya jurnaliga (qaysi kompaniyadan, qurilma); chaqiruvchi yangi kompaniya kontekstida. */
+    @Transactional
+    public void recordCompanySwitch(UsernamePasswordAuthenticationToken authentication, long fromCompanyId) {
+        var p = (YuzplusPrincipal) authentication.getPrincipal();
+        var change = new java.util.LinkedHashMap<String, Object>();
+        change.put("fromCompany", fromCompanyId);
+        var d = device();
+        if (d != null) {
+            change.putAll(d);
+        }
+        audit.record(AuditEntry.of("auth.companySwitch", "employee", p.id()).change(null, change),
+                new Actor(p.id(), p.branchId(), YuzplusPrincipal.allBranches(p.roleCode(), p.allBranchesGrant())));
+    }
+
+    /** Brauzerdan chiqish (Spring Security LogoutFilter) — xodimning oʻz kompaniyasi jurnaliga. */
+    @Transactional
+    public void recordLogout(YuzplusPrincipal p) {
+        audit.record(AuditEntry.of("auth.logout", "employee", p.id()).change(null, device()),
+                new Actor(p.id(), p.branchId(), YuzplusPrincipal.allBranches(p.roleCode(), p.allBranchesGrant())));
+    }
+
     /** Ichki chaqiruvda 4 argumentli metod sozlamasi ishlamaydi — shu yerda ham: notoʻgʻri urinishlar hisoblagichi saqlansin. */
     @Transactional(noRollbackFor = YuzplusException.class)
     public void changePassword(long employeeId, String currentPassword, String newPassword) {

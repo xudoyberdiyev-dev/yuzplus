@@ -21,4 +21,15 @@ describe("BQ summalari (float yoʻq)", () => {
     expect(duplicateKey(a)).not.toBe(duplicateKey({ ...a, bonus: true }));
     expect(duplicateKey(a)).not.toBe(duplicateKey({ ...a, zoneId: 3 }));
   });
+
+  it("takror qator kaliti — server BatchNumbers.effectiveKey bilan bir xil (boʻsh joy, kirill, tire, «-B»)", () => {
+    const a = { productId: 1, batchNumber: "AB-123", zoneId: 2, bonus: false };
+    for (const s of ["ab -123", "\u0430\u0432\u2013123", "AB\u200B-123", "\uFF21\uFF22-123"]) {
+      expect(duplicateKey({ ...a, batchNumber: s }), s).toBe(duplicateKey(a));
+    }
+    // Bonus: «X» va «X-B» — omborda bitta «X-B» partiya
+    const b = { ...a, batchNumber: "X", bonus: true };
+    expect(duplicateKey(b)).toBe(duplicateKey({ ...b, batchNumber: "x-\u0432" }));
+    expect(duplicateKey(b)).not.toBe(duplicateKey({ ...b, bonus: false }));
+  });
 });

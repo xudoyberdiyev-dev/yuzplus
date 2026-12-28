@@ -70,6 +70,7 @@ class SecurityConfig {
                 .formLogin(f -> f.disable())
                 .logout(l -> l.logoutUrl("/api/auth/logout")
                         .addLogoutHandler(new SupportLogoutHandler(supportAccess))
+                        .addLogoutHandler(new LogoutAuditHandler(authService))
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(204))
                         .deleteCookies(SESSION_COOKIE))
                 .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/auth/csrf", "/api/auth/login-info", MOBILE_LOGIN, MOBILE_PASSWORD)
