@@ -1,187 +1,118 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { configure, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderIntl } from "@/test/render";
-import { OpeningDocPage } from "./opening-drawer";
+import { renderIntl as render } from "@/test/render";
+import type { OpeningDetail } from "./api";
+import { OpeningDrawer } from "./opening-drawer";
 
-configure({ asyncUtilTimeout: 5000 });
-vi.setConfig({ testTimeout: 20_000 });
+const calls: { method: string; path: string; lines?: number }[] = [];
+const toasts: { tone: string; title: string }[] = [];
 
-const h = vi.hoisted(() => ({
-  get: vi.fn(),
-  post: vi.fn(),
-  put: vi.fn(),
-}));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  usePathname: () => "/opening/goods/5",
-  useSearchParams: () => new URLSearchParams(),
-}));
-vi.mock("@/components/ui/toast", () => ({ toast: vi.fn() }));
-vi.mock("@/features/auth/session", () => ({
-  ensureCsrf: () => Promise.resolve(),
-  useMe: () => ({
-    data: {
-      permissions: ["opening.list", "opening.view", "opening.create", "opening.goods", "opening.approve"],
-      features: [],
-      modules: undefined,
-    },
-  }),
-  useScopeBranchId: () => null,
-}));
-vi.mock("@/features/qty/use-qty-scale", async (orig) => ({
-  ...(await orig<typeof import("@/features/qty/use-qty-scale")>()),
-  useQtyScale: () => ({ of: () => 0, unit: () => "dona", ready: true, error: false, retry: () => undefined }),
-}));
-const WAREHOUSE = {
-  id: 3,
-  branchId: 1,
-  name: "Zz ombor B",
-  kind: "MAIN",
-  active: true,
-  zones: [{ id: 31, name: "Asosiy", type: "MAIN", active: true, sellable: true }],
-};
-vi.mock("@/features/organization/api", async (orig) => {
-  const o = await orig<typeof import("@/features/organization/api")>();
-  return {
-    ...o,
-    useWarehouses: () => ({ data: [WAREHOUSE] }),
-    useBranchList: () => ({ data: [{ id: 1, name: "Zz filial" }] }),
-    useWarehouseOptions: (list: { id: number; name: string; branchId: number }[]) =>
-      o.warehouseOptions(list, [{ id: 1, name: "Zz filial" }]),
-  };
-});
-vi.mock("@/lib/api/client", async () => ({
-  ApiError: (await import("@/lib/api/errors")).ApiError,
-  api: { GET: h.get, POST: h.post, PUT: h.put },
-  unwrap: (p: Promise<unknown>) => p,
-}));
-
-const line = (k: number, qty: number) => ({
-  id: 100 + k,
-  lineNo: k + 1,
-  productId: 10 + k,
-  productCode: `1000000${k}`,
-  productName: `Zz dori ${k}`,
-  zoneId: 31,
+const line = (id: number): OpeningDetail["lines"][number] => ({
+  id,
+  lineNo: id,
+  productId: 10 + id,
+  productCode: `P-${id}`,
+  productName: `Dori ${id}`,
+  zoneId: 3,
   zone: "Asosiy",
   zoneType: "MAIN",
-  batchNumber: `B-${k}`,
-  expiryDate: "2028-05-31",
+  batchNumber: `B${id}`,
+  expiryDate: "2028-01-01",
+  expired: false,
   cost: "1000.00",
   bonus: false,
-  expired: false,
-  qty,
+  qty: 5,
 });
-const docOf = (qtys: number[]) => ({
-  id: 5,
-  number: "BQ-ZZQ-000005",
-  branchId: 1,
-  warehouseId: 3,
-  warehouse: "Zz ombor B",
+
+const doc = (patch: Partial<OpeningDetail> = {}): OpeningDetail => ({
+  id: 7,
+  number: "BQ-TSH-000007",
   status: "DRAFT",
-  source: "IMPORT",
-  fileName: "zz13-b.xlsx",
+  source: "MANUAL",
+  branchId: 1,
+  warehouseId: 2,
+  warehouse: "Markaziy",
+  createdAt: "2026-12-20T05:00:00Z",
+  createdBy: "Madina",
   cutoffDate: "2026-12-01",
-  createdAt: "2026-12-01T05:00:00Z",
-  createdBy: "Sinov",
   expiredLines: 0,
-  totalQty: qtys.reduce((s, q) => s + q, 0),
-  totalCost: "0.00",
-  lines: qtys.map((q, k) => line(k, q)),
+  totalQty: 10,
+  totalCost: "10000.00",
+  lines: [line(1), line(2)],
+  ...patch,
 });
 
-describe("BQ hujjati — shu nom va shu qator soni bilan qayta yuklash", () => {
-  beforeEach(() => {
-    h.get.mockReset();
-    h.post.mockReset();
-    h.put.mockReset();
-  });
+function reply(body: unknown) {
+  return Promise.resolve({ data: body, error: undefined, response: new Response(null, { status: 200 }) });
+}
 
-  it("«Oʻtkazish» oxirgi yuklangan fayldagi qatorlarni saqlaydi (eski muharrir holatini emas)", async () => {
-    let server = docOf([1200, 300, 50]);
-    h.get.mockImplementation((url: string) => {
-      if (url === "/api/opening-balances/{id}") return Promise.resolve(server);
-      return Promise.resolve([]);
-    });
-    h.post.mockImplementation((url: string, init: { params: { query?: { apply?: boolean } } }) => {
-      if (url === "/api/opening-balances/{id}/import") {
-        if (init.params.query?.apply) {
-          server = docOf([1201, 300, 50]); // tuzatilgan fayl: nom va qator soni oʻzgarmagan
-          return Promise.resolve({ applied: true, rows: 3, errors: [] });
-        }
-        return Promise.resolve({ applied: false, rows: 3, errors: [] });
-      }
-      if (url === "/api/opening-balances/{id}/post") return Promise.resolve({ ...server, status: "POSTED" });
-      return Promise.reject(new Error(url));
-    });
-    h.put.mockImplementation((_url: string, init: { body: { lines: { qty: number }[] } }) => {
-      server = { ...server, lines: server.lines.map((l, k) => ({ ...l, qty: init.body.lines[k].qty })) };
-      return Promise.resolve(server);
-    });
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/lib/api/client", async (orig) => {
+  const real = await orig<typeof import("@/lib/api/client")>();
+  const handle = (method: string) => (path: string, init?: { body?: { lines?: unknown[] } }) => {
+    calls.push({ method, path, lines: init?.body?.lines?.length });
+    // Server saqlangan qatorlarni qaytaradi — qator olib tashlangan boʻlsa, ularning soni (muharrir `key`i) oʻzgaradi.
+    if (method === "PUT") return reply(doc({ lines: [line(1)] }));
+    if (path.endsWith("/post")) return reply(doc({ status: "POSTED", lines: [line(1)] }));
+    // Roʻyxat va qoldiq soʻrovlari — tarmoqdagidek kechikib keladi.
+    return new Promise((r) => setTimeout(r, 30)).then(() => reply([]));
+  };
+  return { ...real, api: { GET: handle("GET"), PUT: handle("PUT"), POST: handle("POST") } };
+});
+vi.mock("@/features/auth/session", () => ({
+  ensureCsrf: () => Promise.resolve(),
+  useMe: () => ({ data: { permissions: ["opening.create", "opening.goods", "opening.approve"], modules: undefined } }),
+}));
+vi.mock("@/features/qty/use-qty-scale", async (orig) => {
+  const real = await orig<typeof import("@/features/qty/use-qty-scale")>();
+  return { ...real, useQtyScale: () => ({ of: () => 1, unit: () => undefined, ready: true, error: false, retry: () => {} }) };
+});
+vi.mock("@/features/organization/api", async (orig) => {
+  const real = await orig<typeof import("@/features/organization/api")>();
+  return {
+    ...real,
+    useWarehouses: () => ({
+      data: [{ id: 2, name: "Markaziy", branchId: 1, active: true, zones: [{ id: 3, name: "Asosiy", type: "MAIN" }] }],
+    }),
+    useBranchList: () => ({ data: [{ id: 1, name: "Toshkent" }] }),
+    useWarehouseOptions: () => [{ value: "2", label: "Markaziy" }],
+  };
+});
+vi.mock("@/components/ui/toast", () => ({ toast: (t: { tone: string; title: string }) => toasts.push(t) }));
 
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    renderIntl(
-      <QueryClientProvider client={qc}>
-        <OpeningDocPage id={5} />
-      </QueryClientProvider>,
-    );
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /Excelʼdan yuklash/ }));
-    const dialog = await screen.findByRole("dialog");
-    const input = dialog.querySelector<HTMLInputElement>('input[type="file"]')!;
-    fireEvent.change(input, { target: { files: [new File(["x"], "zz13-b.xlsx")] } });
-    await user.click(within(dialog).getByRole("button", { name: "Faylni tekshirish" }));
-    await user.click(await within(dialog).findByRole("button", { name: "3 ta qatorni yuklash" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+/** BQ sahifasidagi roʻyxat — u ochiq turganda saqlashdan keyingi yangilash tarmoqni kutadi. */
+function List() {
+  useQuery({ queryKey: ["openings", "list"], queryFn: () => new Promise<never[]>((r) => setTimeout(() => r([]), 30)) });
+  return null;
+}
 
-    await user.click(screen.getAllByRole("button", { name: "Oʻtkazish" })[0]);
-    await waitFor(() => expect(h.put).toHaveBeenCalledTimes(1));
-    const sent = (h.put.mock.calls[0][1] as { body: { lines: { qty: number }[] } }).body.lines.map((l) => l.qty);
-    expect(sent).toEqual([1201, 300, 50]);
-    await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/opening-balances/{id}/post", expect.anything()));
-  });
+function renderDrawer() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  qc.setQueryData(["openings", "one", 7], doc());
+  return render(
+    <QueryClientProvider client={qc}>
+      <List />
+      <OpeningDrawer id={7} canEdit onClose={() => {}} onCreated={() => {}} />
+    </QueryClientProvider>,
+  );
+}
 
-  it("import qoʻllangach hujjatni yangilab boʻlmasa — dialog yopilmaydi, xato koʻrsatiladi, qayta yangilash ishlaydi", async () => {
-    let server = docOf([1200, 300, 50]);
-    let failGet = false;
-    h.get.mockImplementation((url: string) => {
-      if (url === "/api/opening-balances/{id}") return failGet ? Promise.reject(new Error("tarmoq")) : Promise.resolve(server);
-      return Promise.resolve([]);
-    });
-    h.post.mockImplementation((url: string, init: { params: { query?: { apply?: boolean } } }) => {
-      if (url === "/api/opening-balances/{id}/import") {
-        if (init.params.query?.apply) {
-          server = docOf([1201, 300, 50]);
-          failGet = true;
-          return Promise.resolve({ applied: true, rows: 3, errors: [] });
-        }
-        return Promise.resolve({ applied: false, rows: 3, errors: [] });
-      }
-      return Promise.reject(new Error(url));
-    });
+const posts = () => calls.filter((c) => c.method === "POST" && c.path.endsWith("/post"));
 
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    renderIntl(
-      <QueryClientProvider client={qc}>
-        <OpeningDocPage id={5} />
-      </QueryClientProvider>,
-    );
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /Excelʼdan yuklash/ }));
-    const dialog = await screen.findByRole("dialog");
-    const input = dialog.querySelector<HTMLInputElement>('input[type="file"]')!;
-    fireEvent.change(input, { target: { files: [new File(["x"], "zz13-b.xlsx")] } });
-    await user.click(within(dialog).getByRole("button", { name: "Faylni tekshirish" }));
-    await user.click(await within(dialog).findByRole("button", { name: "3 ta qatorni yuklash" }));
+beforeEach(() => {
+  calls.length = 0;
+  toasts.length = 0;
+});
 
-    expect(await within(dialog).findByText("Fayl yuklandi, lekin hujjat yangilanmadi")).toBeTruthy();
-    expect(screen.getByRole("dialog")).toBeTruthy();
-
-    failGet = false;
-    await user.click(within(dialog).getByRole("button", { name: "Qayta yangilash" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+describe("BQ tovar: «Oʻtkazish» qator soni oʻzgargan qoralamada", () => {
+  it("qator olib tashlanib oʻtkazilsa — saqlashdan keyin oʻtkazish baribir chaqiriladi", async () => {
+    renderDrawer();
+    await userEvent.click(screen.getAllByRole("button", { name: "Qatorni olib tashlash" })[1]);
+    await userEvent.click(screen.getByRole("button", { name: "Oʻtkazish" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(calls.find((c) => c.method === "PUT")?.lines).toBe(1);
+    await waitFor(() => expect(toasts.map((t) => t.title)).toContain("Qoldiq omborga kirdi"));
   });
 });

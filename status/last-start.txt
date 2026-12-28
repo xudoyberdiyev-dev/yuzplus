@@ -1,1 +1,1 @@
-▶️ 100+: 06:06 sessiya boshlandi — reja: avval tayyorini yopish (ish/b-bq-takror, ish/b-import-chegara, ish/c-log-keyin xavfsizlik/kod topilmalari), develop CI beqaror testi sababini topish, S — 14-ssenariy; xavfsizlik sohasi «bogʻliqliklar va CI»
+▶️ 100+: 11:05 sessiya boshlandi (11:00–13:55 vaqtincha oyna) — reja: tekshiruvda qolgan branch, keyin «3-yanvar» navbati

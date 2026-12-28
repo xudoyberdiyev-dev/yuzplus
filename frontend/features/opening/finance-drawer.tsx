@@ -51,6 +51,9 @@ export function FinanceDrawer(props: {
 }) {
   const t = useTranslations("opening");
   const doc = useFinOpening(props.id);
+  // Mutatsiyalar muharrirdan tashqarida: saqlash versiyani oshiradi → muharrir qayta quriladi (key), lekin
+  // «saqlash → oʻtkazish» zanjiri va uning xabarlari yoʻqolmasligi kerak (unmount boʻlgan kuzatuvchi callback chaqirmaydi).
+  const mutations = { save: useSaveFin(), post: usePostFin(), cancel: useCancelFin() };
   if (props.id !== null && !doc.data) {
     return (
       <Drawer open onClose={props.onClose} size="lg" kind="BQ" title={t("drawer.loading")}>
@@ -58,11 +61,14 @@ export function FinanceDrawer(props: {
       </Drawer>
     );
   }
-  return <Editor key={doc.data?.version ?? "new"} {...props} doc={doc.data ?? null} />;
+  return <Editor key={doc.data?.version ?? "new"} {...props} {...mutations} doc={doc.data ?? null} />;
 }
 
 function Editor(props: {
   doc: FinDetail | null;
+  save: ReturnType<typeof useSaveFin>;
+  post: ReturnType<typeof usePostFin>;
+  cancel: ReturnType<typeof useCancelFin>;
   kind: FinKind;
   branchId: number | null;
   branchName: string;
@@ -71,15 +77,12 @@ function Editor(props: {
 }) {
   const t = useTranslations("opening");
   const me = useMe();
-  const { doc } = props;
+  const { doc, save, post, cancel } = props;
   const kind = doc?.kind ?? props.kind;
   const branchId = doc?.branchId ?? props.branchId;
   const editable = (!doc || doc.status === "DRAFT") && can(me.data, OPENING_CREATE) && can(me.data, OPENING_FINANCE);
   const canPost = doc?.status === "DRAFT" && can(me.data, OPENING_APPROVE);
   const accounts = useAccounts(kind === "MONEY" ? branchId : null);
-  const save = useSaveFin();
-  const post = usePostFin();
-  const cancel = useCancelFin();
   const [date, setDate] = useState(formatIsoDate(doc?.cutoffDate ?? todayTashkent()));
   const [note, setNote] = useState(doc?.note ?? "");
   const [lines, setLines] = useState<FinDraftLine[]>(() =>
@@ -98,7 +101,9 @@ function Editor(props: {
   const seen = useRef(new Map<string, string>());
   const debt = kind !== "MONEY";
   const typeName = t(`type.${kind}`);
-  const err = local ?? describeError(save.error ?? post.error).message;
+  const err = local ?? describeError(save.error).message;
+  const postErr = post.error ? describeError(post.error).message : null;
+  const busy = save.isPending || post.isPending;
   const amounts = lines.map((l) => parseSignedMoney(l.amount)).filter((a): a is string => typeof a === "string");
   const total = sumMoney(amounts);
 
@@ -124,6 +129,7 @@ function Editor(props: {
   }
 
   function onSave(then?: (d: FinDetail) => void) {
+    if (busy) return;
     const body = request();
     if (!body) return;
     save.mutate(
@@ -146,13 +152,14 @@ function Editor(props: {
         </Button>
       ) : null}
       {editable ? (
-        <Button variant={canPost ? "secondary" : "primary"} loading={save.isPending} onClick={() => onSave()}>
+        <Button variant={canPost ? "secondary" : "primary"} loading={save.isPending} disabled={post.isPending} onClick={() => onSave()}>
           {t("fin.save")}
         </Button>
       ) : null}
       {canPost && doc ? (
         <Button
           loading={post.isPending}
+          disabled={save.isPending}
           onClick={() =>
             onSave(() =>
               post.mutate(doc.id, {
@@ -188,6 +195,11 @@ function Editor(props: {
           </Alert>
         ) : null}
         {err ? <Alert tone="danger" title={err} /> : null}
+        {post.error ? (
+          <Alert tone="danger" title={t("fin.postFailed")}>
+            {postErr}
+          </Alert>
+        ) : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <TextField label={t("fin.branch")} value={doc?.branch ?? props.branchName} onChange={() => undefined} disabled />
           <TextField

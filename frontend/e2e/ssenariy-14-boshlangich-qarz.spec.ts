@@ -346,39 +346,34 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
 });
 
 /**
- * MAHSULOT XATOSI (UI, qarz BQ): «Boshlangʻich qoldiq» → saqlangan «Mijozlar qarzi» qoralamasida «Oʻtkazish» bosilganda hujjat
- * OʻTKAZILMAYDI — xato ham, xabar ham chiqmaydi, hujjat «Qoralama» boʻlib qoladi (CI 52204389070: 30 s dan keyin ham DRAFT).
- * Taxminiy sabab: `finance-drawer.tsx` — «Oʻtkazish» avval saqlaydi (PUT → version+1), `Editor` kaliti `doc.version` boʻlgani uchun
- * muharrir qayta yaratiladi va `save.mutate(…, { onSuccess })` ichidagi `post.mutate` chaqirilmay qoladi.
- * Takrorlash: /opening → filial qatori → «Mijozlar qarzi» → qatorlar → «Saqlash» → «Oʻtkazish» (ikki marta bosildi; bir marta — tekshirilmagan).
- * Qarz ikki marta yozilmasligi API da tekshiriladi (keyingi testlar; qoralama API orqali oʻtkaziladi).
+ * Tuzatilgan xato (UI, qarz BQ): «Oʻtkazish» avval saqlardi (PUT → version+1), `Editor` qayta yaratilib `post.mutate` yoʻqolardi
+ * (CI 52204389070). Endi mutatsiyalar qayta qurilmaydigan oʻrovchida — hujjat bir marta oʻtkaziladi.
  */
-test.fail(
-  "Tekshiruv (UI): saqlangan qarz qoralamasida «Oʻtkazish» (ikki marta bosish) — hujjat bir marta oʻtkazilishi kerak",
-  async ({ page }) => {
-    test.setTimeout(90_000);
-    const c = await ceo();
-    const i = await ids(c);
-    expect(
-      (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status),
-      "oldingi testdagi qoralama",
-    ).toEqual(["DRAFT"]);
-    await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
-    const dialog = await openCustomerDebt(page);
-    await expect(dialog.getByLabel(/^Summa/)).toHaveCount(DEBT_LINES.length);
-    await dialog.getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
-    await expect
-      .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status), { timeout: 20_000 })
-      .toEqual(["POSTED"]);
-    await expect(
-      page
-        .getByRole("status")
-        .getByText(/Oʻtkazildi — Mijozlar qarzi jurnalga yozildi/)
-        .first(),
-    ).toBeVisible({ timeout: 10_000 });
-    await c.dispose();
-  },
-);
+test("Tekshiruv (UI): saqlangan qarz qoralamasida «Oʻtkazish» (ikki marta bosish) — hujjat bir marta oʻtkazilishi kerak", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const c = await ceo();
+  const i = await ids(c);
+  expect(
+    (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status),
+    "oldingi testdagi qoralama",
+  ).toEqual(["DRAFT"]);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
+  const dialog = await openCustomerDebt(page);
+  await expect(dialog.getByLabel(/^Summa/)).toHaveCount(DEBT_LINES.length);
+  await dialog.getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
+  await expect
+    .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status), { timeout: 20_000 })
+    .toEqual(["POSTED"]);
+  await expect(
+    page
+      .getByRole("status")
+      .getByText(/Oʻtkazildi — Mijozlar qarzi jurnalga yozildi/)
+      .first(),
+  ).toBeVisible({ timeout: 10_000 });
+  await c.dispose();
+});
 
 test("Ikki marta boshlangʻich qarz: shu filialga ikkinchi BQ rad; 2-filialda shu mijoz — alohida; ikki qoralama parallel — bittasi", async () => {
   const c = await ceo();
@@ -672,13 +667,11 @@ test("SOLISHTIRISH (API, tiyinigacha): mijoz qarzi = BQ + sotuv − toʻlov = ak
 });
 
 /**
- * MAHSULOT XATOSI (qarz, yil chegarasi): mijoz/YB qarzi BQ jurnalga KESISH SANASI bilan emas, OʻTKAZILGAN kun bilan yoziladi
- * (`OpeningFinances.post` → `PartyLedger.record` sanasiz, `occurred_at = now()`), kassa/bank BQ esa kesish sanasi bilan
- * (`MoneyLedger.post(…, cutoffDate, …)`). Natija: 31.12 holatidagi qarz 3.01 da kiritilsa, dekabr akti yakuni 0, yanvar aktida
- * ochilish saldosi 0 va BQ «yanvar aylanmasi» boʻlib chiqadi (kassa koʻchirmasi esa toʻgʻri — yuqoridagi 3-band).
- * Takrorlash: kesish sanasi 31.12 (oʻtgan) bilan «Mijozlar qarzi» BQ → oʻtkazish → akt sverka 01.12–31.12 va 01.01–bugun.
+ * Qarz BQ (yil chegarasi): mijoz/YB qarzi BQ jurnalga KESISH SANASI bilan yoziladi (kassa/bank BQ kabi) — tuzatildi:
+ * `OpeningFinances.post` → `PartyLedger.recordOn(cutoffDate, …)`. 31.12 holatidagi qarz 3.01 da kiritilsa ham dekabr akti yakuni = BQ,
+ * yanvar aktida ochilish saldosi = BQ.
  */
-test.fail("Tekshiruv: qarz BQ akt sverkada kesish sanasida — dekabr yakuni = BQ, 01.01 dan ochilish = BQ", async () => {
+test("Tekshiruv: qarz BQ akt sverkada kesish sanasida — dekabr yakuni = BQ, 01.01 dan ochilish = BQ", async () => {
   const c = await ceo();
   const i = await ids(c);
   const dec = await act(c, "customers", i.customers[0], i.branch, shift(DATE, -30), DATE);

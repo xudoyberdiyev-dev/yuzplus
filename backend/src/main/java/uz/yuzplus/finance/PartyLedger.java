@@ -28,12 +28,16 @@ public class PartyLedger {
         }
     }
 
+    private static final java.time.ZoneId TASHKENT = java.time.ZoneId.of("Asia/Tashkent");
+
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
+    private final java.time.Clock clock;
 
-    PartyLedger(JdbcClient jdbc, CurrentActor currentActor) {
+    PartyLedger(JdbcClient jdbc, CurrentActor currentActor, java.time.Clock clock) {
         this.jdbc = jdbc;
         this.currentActor = currentActor;
+        this.clock = clock;
     }
 
     /** Yozuv: musbat — qarz oshdi, manfiy — kamaydi. Nol summa yozilmaydi. */
@@ -48,14 +52,34 @@ public class PartyLedger {
      */
     @Transactional(propagation = Propagation.REQUIRED)
     public void record(DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note, DocRef appliesTo) {
+        insert(doc, branchId, counterpartyId, side, amount, dueDate, note, appliesTo, null);
+    }
+
+    /**
+     * Sanasi berilgan yozuv (boshlang'ich qoldiq — BQ): jurnalga o'tkazilgan kun emas, kesish sanasi bilan yoziladi (kassa BQ kabi —
+     * {@code money_move.move_date}). Vaqt — shu kunning boshi (Asia/Tashkent): akt sverka va sana bo'yicha hisobotlarda kesish kuniga
+     * tushadi va o'sha kunning boshqa yozuvlaridan oldin turadi.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void recordOn(LocalDate date, DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note) {
+        Objects.requireNonNull(date);
+        if (date.isAfter(LocalDate.now(clock.withZone(TASHKENT)))) {
+            throw uz.yuzplus.shared.error.YuzplusException.badRequest("opening.futureDate");
+        }
+        insert(doc, branchId, counterpartyId, side, amount, dueDate, note, null, date.atStartOfDay(TASHKENT).toOffsetDateTime());
+    }
+
+    private void insert(DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note, DocRef appliesTo,
+            java.time.OffsetDateTime occurredAt) {
         if (amount.isZero()) {
             return;
         }
         Long employee = currentActor.current().map(a -> a.employeeId()).orElse(null);
         jdbc.sql("""
-                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number, employee_id, note,
-                                          applies_doc_type, applies_doc_id)
-                VALUES (:b, :c, :s, :a, :due, :dt, :di, :dn, :e, :note, :at, :ai)""")
+                INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number, employee_id,
+                                          note, applies_doc_type, applies_doc_id)
+                VALUES (coalesce(CAST(:occ AS TIMESTAMPTZ), now()), :b, :c, :s, :a, :due, :dt, :di, :dn, :e, :note, :at, :ai)""")
+                .param("occ", occurredAt)
                 .param("at", appliesTo == null ? null : appliesTo.type())
                 .param("ai", appliesTo == null ? null : appliesTo.id())
                 .param("b", branchId)
