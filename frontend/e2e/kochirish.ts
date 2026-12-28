@@ -176,6 +176,30 @@ export function shift(iso: string, days: number): string {
 export type Raw = { status: number; body: string };
 export type Upload = { name: string; bytes: Buffer };
 
+/**
+ * Fayl soʻrovlari surʼati: server bitta foydalanuvchiga daqiqasiga 60 ta ogʻir soʻrov beradi, ketma-ket ssenariylar (10 → 13) esa
+ * hammasi CEO nomidan bir daqiqaga sigʻib qoladi va navbatdagi UI amali 429 oladi. API orqali daqiqasiga 35 tadan oshmaydi —
+ * qolgani brauzerdagi amallarga; oshsa — keyingi daqiqa kutiladi. Ataylab parallel yuborilgan juftlik ajratilmaydi (`active`).
+ */
+const FILES_PER_MINUTE = 35;
+const filePaces = new Map<string, { minute: number; count: number; active: number }>();
+
+async function paced<T>(login: string, send: () => Promise<T>): Promise<T> {
+  const minute = () => Math.floor(Date.now() / 60_000);
+  const pace = filePaces.get(login) ?? { minute: 0, count: 0, active: 0 };
+  filePaces.set(login, pace);
+  if (pace.minute === minute() && pace.count >= FILES_PER_MINUTE && pace.active === 0)
+    await new Promise((r) => setTimeout(r, 60_500 - (Date.now() % 60_000)));
+  if (pace.minute !== minute()) Object.assign(pace, { minute: minute(), count: 0 });
+  pace.count++;
+  pace.active++;
+  try {
+    return await send();
+  } finally {
+    pace.active--;
+  }
+}
+
 /** Rol nomidan API sessiyasi (brauzersiz, CSRF bilan). */
 export async function as(login: string, password: string) {
   const ctx: APIRequestContext = await request.newContext({ baseURL: BASE });
@@ -205,9 +229,9 @@ export async function as(login: string, password: string) {
   }
   async function multipart(url: string, form: FormData): Promise<Raw> {
     const send = async () => ctx.post(url, { headers: { "X-XSRF-TOKEN": await xsrf() }, multipart: form, timeout: 90_000 });
-    let p = await send();
-    // Ketma-ket ssenariylar bitta CEO nomidan daqiqalik fayl chegarasiga (60) yetadi: server aytgancha (Retry-After) kutib, bir marta
-    // qayta yuboriladi. Rad etilgan soʻrov bajarilmagan (chegara handlerdan oldin), «bir vaqtda band» (heavyBusy) — kutilmaydi.
+    let p = await paced(login, send);
+    // Shunda ham chegaraga yetilsa — server aytgancha (Retry-After) kutib, bir marta qayta yuboriladi: rad etilgan soʻrov bajarilmagan
+    // (chegara handlerdan oldin). «Bir vaqtda band» (heavyBusy) — kutilmaydi.
     if (p.status() === 429 && (await p.text()).includes("error.tooManyRequests")) {
       const wait = Number(p.headers()["retry-after"]);
       expect(wait, "429 — Retry-After sarlavhasi").toBeGreaterThan(0);
