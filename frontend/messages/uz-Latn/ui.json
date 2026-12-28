@@ -83,5 +83,14 @@
   "notFoundHint": "U oʻchirilgan yoki havola notoʻgʻri. Roʻyxatga qaytib, qaytadan oching.",
   "selectLoading": "Yuklanmoqda…",
   "amountInvalid": "Summa notoʻgʻri. Butun qismi koʻpi bilan 16 xona, masalan: 1 250 000,50.",
-  "back": "Ortga"
+  "back": "Ortga",
+  "file": {
+    "preparing": "Fayl tayyorlanmoqda…",
+    "openFailed": "Fayl ochilmadi",
+    "downloadFailed": "Fayl yuklab olinmadi",
+    "tooMany": "Fayl soʻrovlari juda koʻp",
+    "retryIn": "{n} soniyadan keyin qayta urining.",
+    "unauthorized": "Sessiya tugagan. Sahifani yangilab, dasturga qayta kiring.",
+    "forbidden": "Bu faylni olishga ruxsatingiz yoʻq. Administratorga murojaat qiling."
+  }
 }

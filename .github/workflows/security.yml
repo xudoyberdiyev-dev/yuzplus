@@ -5,7 +5,7 @@ name: security
 # - Semgrep (OSS qoidalar: Java, TypeScript/React, umumiy xavfsizlik) — faqat yangi topilma yiqitadi (`--baseline-commit`);
 # - haftalik toʻliq skan — maʼlumot uchun (yiqitmaydi), natija logda.
 # Bogʻliqliklar: `pnpm audit --prod` (ci.yml) va `npm audit --omit=dev` (mobile.yml) — high+ yiqitadi;
-# ishlab chiqish daraxti (dev ham) — shu faylda `pnpm audit --audit-level critical`.
+# ishlab chiqish daraxti (dev ham) — shu faylda `pnpm audit --audit-level critical` (faqat PR, haftalik va qoʻlda; push'da emas).
 # Yopiq repoda ham ishlaydi (CodeQL emas — u yopiq repoda pullik).
 
 on:
@@ -104,6 +104,8 @@ jobs:
 
   dev-audit:
     name: Bogʻliqliklar (dev ham, critical)
+    # Oddiy push'ni yiqitmaydi: faqat PR, haftalik skan va qoʻlda. Production bogʻliqliklari auditi (ci.yml, mobile.yml) har push'da yiqitadi.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

@@ -52,6 +52,7 @@ import {
   type FormRow,
   type InvoiceDoc,
 } from "./invoice-layout";
+import { downloadFile, openFile } from "@/lib/files";
 export type FormType = "WAREHOUSE" | "WAREHOUSE2" | "CLIENT_SEND" | "CLIENT1" | "CLIENT2";
 
 /** O18: 5 faktura turi — nomlari va ustunlari shablondagidek (fakturaning oʻzi kirill). */
@@ -362,8 +363,14 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
 
   async function download(format: "xlsx" | "pdf" = "xlsx") {
     if (timer.current) clearTimeout(timer.current);
-    if (dirty.current && canEdit) await save.mutateAsync(current);
-    window.open(withFefo(`/api/orders/${props.orderId}/invoice-forms/${type}/${format}`, fefoOn), "_blank", "noopener");
+    const url = withFefo(`/api/orders/${props.orderId}/invoice-forms/${type}/${format}`, fefoOn);
+    const saved = async () => {
+      if (dirty.current && canEdit) await save.mutateAsync(current);
+    };
+    // PDF: oyna bosish paytida ochiladi (saqlashdan keyin brauzer uni bloklashi mumkin)
+    if (format === "pdf") return openFile(url, saved);
+    await saved();
+    await downloadFile(url);
   }
 
   /** Excel kabi: Enter — pastdagi katak, ↑/↓ — qatorlar boʻylab; Ctrl+Z — bekor qilish. */
@@ -962,7 +969,7 @@ export function InvoiceFormsMenu({ orderIds }: { orderIds: number[] }) {
   const pref = useFefoPref(me.data?.id);
   const [pending, setPending] = useState<string | null>(null);
   if (orderIds.length === 0) return null;
-  const open = (url: string, fefo: boolean) => window.open(withFefo(url, fefo), "_blank", "noopener");
+  const open = (url: string, fefo: boolean) => void downloadFile(withFefo(url, fefo));
   return (
     <>
       {pending ? (

@@ -32,6 +32,7 @@ import {
   type ProfitLossView,
   share,
 } from "./pnl";
+import { downloadFile } from "@/lib/files";
 
 const WINDOWS = [3, 6, 12] as const;
 type Window = (typeof WINDOWS)[number];
@@ -117,10 +118,7 @@ export function ProfitLossPage() {
             <Button
               variant="secondary"
               onClick={() => {
-                const a = document.createElement("a");
-                a.href = exportHref;
-                a.download = "";
-                a.click();
+                void downloadFile(exportHref);
               }}
             >
               {t("excel")}

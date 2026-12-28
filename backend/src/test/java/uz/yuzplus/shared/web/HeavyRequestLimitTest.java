@@ -301,6 +301,31 @@ class HeavyRequestLimitTest {
         assertThat(concurrency.keys()).isZero();
     }
 
+    /** 429 da {@code Retry-After}: daqiqalik chegarada — oyna tugashigacha (sinov soati daqiqaning 40-soniyasida), bandlikda — 5. */
+    @Test
+    void rejectionTellsWhenToRetry() {
+        HeavyRequestLimit fixed = new HeavyRequestLimit(new RateLimits(() -> 1_000_000_000L), new HeavyConcurrency(1), this::admin);
+        MockHttpServletRequest first = post("/api/opening-import/apply");
+        MockHttpServletResponse ok = new MockHttpServletResponse();
+        assertThat(fixed.preHandle(first, ok, HEAVY)).isTrue();
+        assertThat(ok.getHeader("Retry-After")).isNull();
+        MockHttpServletResponse busy = new MockHttpServletResponse();
+        assertThatThrownBy(() -> fixed.preHandle(post("/api/opening-import/apply"), busy, HEAVY))
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.heavyBusy"));
+        assertThat(busy.getHeader("Retry-After")).isEqualTo("5");
+        fixed.afterCompletion(first, ok, HEAVY, null);
+
+        MockHttpServletResponse limited = new MockHttpServletResponse();
+        for (int i = 2; i < HeavyRequestLimit.PER_MINUTE; i++) {
+            MockHttpServletRequest r = post("/api/opening-import/apply");
+            assertThat(fixed.preHandle(r, limited, HEAVY)).isTrue();
+            fixed.afterCompletion(r, limited, HEAVY, null);
+        }
+        assertThatThrownBy(() -> fixed.preHandle(post("/api/opening-import/apply"), limited, HEAVY))
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.tooManyRequests"));
+        assertThat(limited.getHeader("Retry-After")).isEqualTo("20");
+    }
+
     /** Parallel holat: 16 oqim bir vaqtda — har lahzada ≤ 2 tasi ichkarida, oxirida xarita boʻsh. */
     @Test
     void parallelNeverMoreThanTwo() throws Exception {

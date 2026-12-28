@@ -40,6 +40,7 @@ import {
 } from "./api";
 import { StatusBadge } from "./prices-page";
 import { useThresholds } from "@/features/settings/thresholds";
+import { openFile } from "@/lib/files";
 
 export function PriceChangeDrawer(props: {
   id: number | null;
@@ -240,11 +241,7 @@ function Editor({
             </Button>
           ) : null}
           {doc ? (
-            <Button
-              variant="secondary"
-              icon={Printer}
-              onClick={() => window.open(`/api/price-changes/${doc.id}/pdf`, "_blank", "noopener")}
-            >
+            <Button variant="secondary" icon={Printer} onClick={() => void openFile(`/api/price-changes/${doc.id}/pdf`)}>
               {t("print")}
             </Button>
           ) : null}

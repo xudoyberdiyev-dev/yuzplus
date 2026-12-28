@@ -290,17 +290,3 @@ export function dueAfterPeriod(startIso: string | null | undefined, dueIso: stri
 export function tariffLabel(code: string, tariffs: readonly { code: string; name: string }[] | undefined): string {
   return tariffs?.find((p) => p.code === code)?.name ?? code;
 }
-
-/** Fayl nomi `Content-Disposition` sarlavhasidan (filename* yoki filename); boʻlmasa — `fallback`. */
-export function fileNameFrom(header: string | null, fallback: string): string {
-  if (!header) return fallback;
-  const star = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
-  if (star) {
-    try {
-      return decodeURIComponent(star);
-    } catch {
-      /* notoʻgʻri kodlash — oddiy nomga oʻtamiz */
-    }
-  }
-  return /filename="?([^";]+)"?/i.exec(header)?.[1] ?? fallback;
-}

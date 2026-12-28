@@ -14,6 +14,7 @@ import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { isoToDay } from "@/features/bank/model";
+import { downloadFile } from "@/lib/files";
 
 type Info = components["schemas"]["ClientDocsInfo"];
 type Contract = components["schemas"]["ContractOption"];
@@ -63,7 +64,7 @@ export function ClientDocsModal(props: { orderId: number; onClose: () => void })
   async function download(kind: ClientDocKind | "zip") {
     if (!contract) return;
     if (info.data?.contract?.id !== Number(contract)) await save.mutateAsync(Number(contract));
-    window.open(clientDocUrl(props.orderId, kind), "_blank", "noopener");
+    void downloadFile(clientDocUrl(props.orderId, kind));
   }
 
   const d = info.data;

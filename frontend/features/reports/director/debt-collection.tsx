@@ -27,6 +27,7 @@ import {
   widthOf,
 } from "./debt";
 import { formatDecimal, formatScaled, type PnlUnit, pickUnit } from "./pnl";
+import { downloadFile } from "@/lib/files";
 
 type T = ReturnType<typeof useTranslations<"director">>;
 
@@ -93,10 +94,7 @@ export function DebtCollectionPage() {
             </Button>
             <Button
               onClick={() => {
-                const a = document.createElement("a");
-                a.href = exportHref;
-                a.download = "";
-                a.click();
+                void downloadFile(exportHref);
               }}
             >
               {t("debt.remind")}

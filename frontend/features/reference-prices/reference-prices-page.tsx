@@ -55,6 +55,7 @@ import {
   type RefFile,
 } from "./api";
 import { formatPct, guessHeader, RESULT_TABS, REF_FIELDS, visibleLines, type RefField, type ResultTab } from "./model";
+import { FileLink } from "@/components/ui/file-link";
 
 const TAB_ICON: Record<ResultTab, LucideIcon> = { DEARER: TrendingUp, CHEAPER: TrendingDown, MATCH: CircleCheck, NOT_FOUND: CircleHelp };
 
@@ -570,14 +571,14 @@ function ResultView({ id, onBack }: { id: number; onBack: () => void }) {
             </p>
           ) : null}
         </div>
-        <a
+        <FileLink
           href={exportUrl(id)}
           download
           className="inline-flex h-control-md items-center gap-2 rounded-control border border-border bg-surface px-4 font-medium hover:bg-background"
         >
           <FileDown size={16} strokeWidth={1.5} aria-hidden />
           {t("exportAll")}
-        </a>
+        </FileLink>
       </div>
       {toCheck ? (
         <Alert tone="warning" title={t("toCheckTitle", { n: toCheck })} className="mb-4">
@@ -609,14 +610,14 @@ function ResultView({ id, onBack }: { id: number; onBack: () => void }) {
               <div className="w-80">
                 <TextField label={t("search")} variant="search" size="sm" value={query} onChange={setQuery} />
               </div>
-              <a
+              <FileLink
                 href={exportUrl(id, tab)}
                 download
                 className="inline-flex h-control-sm items-center gap-2 rounded-control border border-border bg-surface px-3 font-medium hover:bg-background"
               >
                 <FileDown size={16} strokeWidth={1.5} aria-hidden />
                 {t("exportTab")}
-              </a>
+              </FileLink>
             </div>
           }
           emptyState={

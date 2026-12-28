@@ -18,6 +18,7 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 import { shrinkPhoto } from "@/lib/photo-shrink";
 import { HANDOVER_MAX_PHOTOS, handoverMissing } from "./pickup-handover-model";
 import { SignatureModal } from "./signature-modal";
+import { FileLink } from "@/components/ui/file-link";
 
 export type PickupProof = components["schemas"]["PickupProof"];
 
@@ -276,14 +277,14 @@ export function PickupProofCard({ orderId, total }: { orderId: number; total: st
         {photos.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
             {photos.map((ph, i) => (
-              <a key={ph.id} href={src(ph.id)} target="_blank" rel="noopener noreferrer" className="block">
+              <FileLink key={ph.id} href={src(ph.id)} className="block">
                 {/* eslint-disable-next-line @next/next/no-img-element -- himoyalangan API rasmi (cookie bilan) */}
                 <img
                   src={src(ph.id)}
                   alt={t("handover.photoAlt", { n: i + 1 })}
                   className="aspect-[4/3] w-full rounded-card border border-border object-cover"
                 />
-              </a>
+              </FileLink>
             ))}
           </div>
         ) : null}

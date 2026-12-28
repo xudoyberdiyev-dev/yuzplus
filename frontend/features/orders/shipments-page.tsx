@@ -60,6 +60,7 @@ import {
 } from "./shipments-model";
 import type { OrdersT } from "./i18n";
 import { PickupHandoverModal } from "./pickup-handover";
+import { openFile } from "@/lib/files";
 
 export { placesText, TRIP_STATUS, type ReadyOrder, type TripStatus, type TripSummary } from "./shipments-model";
 
@@ -207,7 +208,7 @@ export function ShipmentsPage() {
   }
 
   const openOrder = (id: number) => router.push(`/orders/${id}`);
-  const printSheet = (id: number) => window.open(`/api/trips/${id}/sheet/pdf`, "_blank", "noopener");
+  const printSheet = (id: number) => void openFile(`/api/trips/${id}/sheet/pdf`);
 
   const dColumns: TableColumn<ReadyOrder>[] = [
     { key: "number", title: tr("shipments.cNo"), mono: true, width: 124 },
@@ -514,7 +515,7 @@ export function ShipmentsPage() {
                     key: "ttn",
                     label: tr("shipments.printTtn"),
                     icon: <FileText size={16} strokeWidth={1.5} />,
-                    onSelect: () => window.open(`/api/orders/ttn/pdf?tripId=${t.id}`, "_blank", "noopener"),
+                    onSelect: () => void openFile(`/api/orders/ttn/pdf?tripId=${t.id}`),
                   },
                 ];
                 if (canTrip && t.status === "PLANNED") {

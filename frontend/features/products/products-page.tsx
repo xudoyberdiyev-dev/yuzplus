@@ -48,6 +48,7 @@ import {
   type ProductSort,
   type ProductStatusFilter,
 } from "./url-state";
+import { downloadFile } from "@/lib/files";
 
 /** KS1: modulga tegishli ustunlar va koʻrinishlar — modul oʻchiq kompaniyada koʻrsatilmaydi (maʼlumot oʻchmaydi). */
 const COLUMN_MODULE: Partial<Record<string, ModuleKey>> = {
@@ -388,7 +389,7 @@ export function ProductsPage() {
                 key: "export",
                 label: t("export"),
                 icon: <Download size={16} strokeWidth={1.5} aria-hidden />,
-                onSelect: () => window.location.assign(exportHref()),
+                onSelect: () => void downloadFile(exportHref()),
               },
               ...(me.data && DUP_ROLES.includes(me.data.role.code)
                 ? [
@@ -515,7 +516,7 @@ export function ProductsPage() {
           bulkActions={
             <div className="flex items-center gap-2">
               <span className="font-medium">{t("selected", { count: formatQuantity(selected.length) })}</span>
-              <Button variant="secondary" size="sm" icon={Download} onClick={() => window.location.assign(exportHref(selIds))}>
+              <Button variant="secondary" size="sm" icon={Download} onClick={() => void downloadFile(exportHref(selIds))}>
                 {t("export")}
               </Button>
               {canEdit ? (

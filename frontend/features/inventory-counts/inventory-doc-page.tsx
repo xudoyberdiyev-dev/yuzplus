@@ -96,6 +96,7 @@ import {
 } from "./doc-model";
 import { InventoryCountStatusBadge } from "./inventory-counts-page";
 import { hasFeature, moduleShown, useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const ZONE_ICON: Record<string, LucideIcon> = {
   RECEIVING: PackageOpen,
@@ -776,7 +777,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
       key: "print",
       label: t("doc.print"),
       icon: <Printer size={16} strokeWidth={1.5} />,
-      onSelect: () => window.open(`/api/inventory-counts/${doc.id}/pdf`, "_blank", "noopener"),
+      onSelect: () => void openFile(`/api/inventory-counts/${doc.id}/pdf`),
     },
   ];
   if ((counting || isCheck) && canCreate)

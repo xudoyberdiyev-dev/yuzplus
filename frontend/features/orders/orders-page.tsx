@@ -60,6 +60,7 @@ import {
   type OrderFilters,
   type OrderSort,
 } from "./url-state";
+import { FileLink } from "@/components/ui/file-link";
 
 const STATUS_STYLE: Record<OrderStatus, { tone: "neutral" | "warning" | "info" | "success" | "danger"; icon: LucideIcon }> = {
   DRAFT: { tone: "neutral", icon: FilePen },
@@ -437,14 +438,14 @@ export function OrdersPage() {
         </h1>
         <div className="flex items-center gap-2">
           {orders.data && orders.data.total > 0 ? (
-            <a
+            <FileLink
               href={ordersExportHref(filters, branchId)}
               download
               className="inline-flex h-control-md items-center gap-2 rounded-control border border-border bg-surface px-4 font-medium hover:bg-background"
             >
               <FileDown size={16} strokeWidth={1.5} aria-hidden />
               {t("list.export")}
-            </a>
+            </FileLink>
           ) : null}
           {canCreate ? (
             <Button icon={Plus} onClick={() => openOrder(null)}>

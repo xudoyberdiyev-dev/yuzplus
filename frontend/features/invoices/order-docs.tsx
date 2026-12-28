@@ -8,6 +8,7 @@ import { formatIsoDate } from "@/features/counterparties/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { invoiceFileUrl, useOrderInvoiceTask } from "./api";
 import { InvoiceStatusBadge } from "./invoices-page";
+import { FileLink } from "@/components/ui/file-link";
 
 /** Buyurtma kartochkasi «Hujjatlar» (O10d): faktura vazifasi holati, e-faktura raqami va yuklangan fayllar. */
 export function OrderInvoiceDocs({ orderId }: { orderId: number }) {
@@ -32,15 +33,10 @@ export function OrderInvoiceDocs({ orderId }: { orderId: number }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-semibold">{t("docs.title")}</h3>
         <div className="flex items-center gap-3">
-          <a
-            href={`/api/orders/${orderId}/ttn/pdf`}
-            target="_blank"
-            rel="noopener"
-            className="inline-flex items-center gap-1.5 text-primary hover:underline"
-          >
+          <FileLink href={`/api/orders/${orderId}/ttn/pdf`} className="inline-flex items-center gap-1.5 text-primary hover:underline">
             <FileText size={16} strokeWidth={1.5} aria-hidden />
             {t("ttn")}
-          </a>
+          </FileLink>
           <InvoiceStatusBadge status={task.status} />
         </div>
       </div>
@@ -76,13 +72,14 @@ export function OrderInvoiceDocs({ orderId }: { orderId: number }) {
               <span className="hidden text-caption text-text-secondary md:inline">
                 {f.createdBy} · {formatDateTime(new Date(f.createdAt))}
               </span>
-              <a
+              <FileLink
                 href={invoiceFileUrl(f.id)}
+                download
                 className="inline-flex items-center gap-1.5 text-primary hover:underline"
                 aria-label={`${t(`docs.kind.${f.kind}`)}: ${f.fileName}`}
               >
                 <Download size={16} strokeWidth={1.5} aria-hidden />
-              </a>
+              </FileLink>
             </li>
           ))}
         </ul>
