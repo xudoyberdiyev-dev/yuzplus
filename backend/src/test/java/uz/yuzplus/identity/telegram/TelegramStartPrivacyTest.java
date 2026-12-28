@@ -38,8 +38,33 @@ class TelegramStartPrivacyTest {
     private final JsonMapper json = JsonMapper.builder().build();
 
     private void start(String chatType, long chat, long from) {
+        start(chatType, chat, from, "/start abc");
+    }
+
+    private void start(String chatType, long chat, long from, String text) {
         approvals.handle(json.readTree("{\"update_id\":1,\"message\":{\"chat\":{\"id\":" + chat + ",\"type\":\"" + chatType
-                + "\"},\"from\":{\"id\":" + from + "},\"text\":\"/start abc\"}}"));
+                + "\"},\"from\":{\"id\":" + from + "},\"text\":\"" + text + "\"}}"));
+    }
+
+    @Test
+    void startPayloadAcceptsBotMentionForm() {
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("/start abc")).contains("abc");
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("/start@Yuzplus_bot c5-abc")).contains("c5-abc");
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("/start@Yuzplus_bot")).contains("");
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("/start")).contains("");
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("  /start   abc  ")).contains("abc");
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("/started abc")).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("/start@ abc")).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(TelegramApprovals.startPayload("salom")).isEmpty();
+    }
+
+    @Test
+    void groupStartWithBotMentionAlsoRevokesCode() {
+        when(maintenance.active()).thenReturn(Optional.empty());
+        start("group", -100L, 7L, "/start@Yuzplus_bot abc");
+        verify(bot, never()).send(anyLong(), any(), any());
+        verify(jdbc).sql("DELETE FROM telegram_link_code WHERE code = :c");
+        verify(jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c")).param("c", "abc");
     }
 
     @Test

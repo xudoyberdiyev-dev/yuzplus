@@ -64,7 +64,7 @@ class CaddyfileLogFilterTest {
         Set<String> defaultLog = blocks.get(0);
         Set<String> accessLog = blocks.get(1);
         List<String> required = new ArrayList<>();
-        for (String header : new String[] {"Cookie", "Authorization", "X-XSRF-TOKEN", "X-Telegram-Bot-Api-Secret-Token", "X-Screen-Key",
+        for (String header : new String[] {"Cookie", "Authorization", "X-Xsrf-Token", "X-Telegram-Bot-Api-Secret-Token", "X-Screen-Key",
                 "X-Yuzplus-Signature", "Referer", "Next-Router-State-Tree", "Next-Url", "Next-Router-Segment-Prefetch"}) {
             required.add("request>headers>" + header + " delete");
         }
@@ -74,6 +74,40 @@ class CaddyfileLogFilterTest {
         for (String header : new String[] {"Set-Cookie", "X-Nextjs-Rewritten-Path", "X-Nextjs-Rewritten-Query"}) {
             assertThat(accessLog).contains("resp_headers>" + header + " delete");
         }
+    }
+
+    /**
+     * Go {@code textproto.CanonicalMIMEHeaderKey}: har «-» boʻlagi — birinchi harf katta, qolgani kichik. Caddy log JSON'ida
+     * sarlavhalar shu koʻrinishda chiqadi; filtr kaliti harfma-harf solishtiriladi.
+     */
+    static String goCanonical(String header) {
+        StringBuilder out = new StringBuilder(header.length());
+        boolean upper = true;
+        for (char c : header.toCharArray()) {
+            out.append(upper ? Character.toUpperCase(c) : Character.toLowerCase(c));
+            upper = c == '-';
+        }
+        return out.toString();
+    }
+
+    @Test
+    void goCanonicalMatchesGoRules() {
+        assertThat(goCanonical("x-xsrf-token")).isEqualTo("X-Xsrf-Token");
+        assertThat(goCanonical("X-XSRF-TOKEN")).isEqualTo("X-Xsrf-Token");
+        assertThat(goCanonical("x-telegram-bot-api-secret-token")).isEqualTo("X-Telegram-Bot-Api-Secret-Token");
+        assertThat(goCanonical("set-cookie")).isEqualTo("Set-Cookie");
+    }
+
+    /** Filtrdagi sarlavha nomi kanonik boʻlmasa (masalan {@code X-XSRF-TOKEN}) Caddy uni topmaydi — sir jurnalga tushadi. */
+    @Test
+    void headerFilterNamesAreGoCanonical() throws Exception {
+        Matcher m = Pattern.compile("(?m)^\\s*(?:request>headers|resp_headers)>([^\\s>]+) ").matcher(Files.readString(CADDYFILE));
+        int n = 0;
+        while (m.find()) {
+            assertThat(m.group(1)).as("Caddyfile sarlavha nomi Go kanonik shaklda").isEqualTo(goCanonical(m.group(1)));
+            n++;
+        }
+        assertThat(n).as("sarlavha filtrlari topildi").isGreaterThanOrEqualTo(20);
     }
 
     @Test

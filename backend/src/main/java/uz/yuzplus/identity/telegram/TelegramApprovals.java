@@ -354,23 +354,39 @@ public class TelegramApprovals implements TelegramNotifier {
         JsonNode msg = update.path("message").isMissingNode() ? update.path("channel_post") : update.path("message");
         String text = msg.path("text").asString("");
         long chat = msg.path("chat").path("id").asLong(0);
-        if (chat != 0 && text.startsWith("/start")) {
+        Optional<String> payload = startPayload(text);
+        if (chat != 0 && payload.isPresent()) {
             // Ulash faqat bot bilan shaxsiy chatda; kod oʻchirilmaydi — shaxsiy chatda qayta ishlatish mumkin.
             if (!"private".equals(msg.path("chat").path("type").asString(""))) {
                 // Guruh/kanal: kod ochiq joyda koʻrinib qoldi — jimgina bekor qilinadi (javob yozilmaydi).
-                revoke(text.substring("/start".length()).strip());
+                revoke(payload.get());
                 return;
             }
             // Yuboruvchi chatga mos kelmasa (shaxsiy chatda Telegram uchun doim chat = yuboruvchi) — jim eʼtiborsiz.
             if (msg.path("from").path("id").asLong(0) != chat) {
                 return;
             }
-            String raw = text.substring("/start".length()).strip();
+            String raw = payload.get();
             Routed r = route(raw, '-');
             String reply = r.tenant().isEmpty() ? "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling."
                     : TenantContext.callAs(r.tenant().get(), () -> tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), r.rest())));
             bot.send(chat, reply, null);
         }
+    }
+
+    private static final java.util.regex.Pattern START = java.util.regex.Pattern.compile("/start(?:@[A-Za-z0-9_]+)?(?:\\s+(.*))?",
+            java.util.regex.Pattern.DOTALL);
+
+    /**
+     * {@code /start}, {@code /start <kod>} va guruhdagi {@code /start@BotNomi <kod>} → kod (boʻsh boʻlishi mumkin);
+     * boshqa matn ({@code /started} kabi) — boʻsh Optional.
+     */
+    static Optional<String> startPayload(String text) {
+        java.util.regex.Matcher m = START.matcher(text.strip());
+        if (!m.matches()) {
+            return Optional.empty();
+        }
+        return Optional.of(m.group(1) == null ? "" : m.group(1).strip());
     }
 
     /** Ochiq chatda koʻringan bogʻlash kodini oʻchiradi (javobsiz). Kompaniyasi topilmasa yoki kod boʻsh boʻlsa — hech narsa. */
