@@ -591,14 +591,17 @@ class OpeningImportIT {
         assertThat(stock(hi.main(), a.id())).isEqualTo(3);
         assertThat(stock(lo.main(), b.id())).isEqualTo(4);
 
-        // Ikki fayl: biri p1 → p2, ikkinchisi p2 → p1 (boshqa mahsulotlar) — bir vaqtda
+        // Ikki fayl: biri q1 → q2, ikkinchisi q2 → q1 (boshqa mahsulotlar) — bir vaqtda. Yangi omborlar: oʻtkazilgan tovar BQ li omborga
+        // fayldan ikkinchi BQ kiritilmaydi (openingImport.goodsPosted).
+        Place q1 = place();
+        Place q2 = place();
         byte[] forward = workbook(
-                List.of(List.of(p1.code(), p1.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "5"),
-                        List.of(p2.code(), p2.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "6")),
+                List.of(List.of(q1.code(), q1.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "5"),
+                        List.of(q2.code(), q2.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "6")),
                 List.of(), List.of(), List.of());
         byte[] backward = workbook(
-                List.of(List.of(p2.code(), p2.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "7"),
-                        List.of(p1.code(), p1.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "8")),
+                List.of(List.of(q2.code(), q2.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "7"),
+                        List.of(q1.code(), q1.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "8")),
                 List.of(), List.of(), List.of());
         var pool = uz.yuzplus.TestTenants.pool(2);
         var gate = new java.util.concurrent.CyclicBarrier(2);
@@ -616,7 +619,7 @@ class OpeningImportIT {
         } finally {
             pool.shutdown();
         }
-        assertThat(List.of(stock(p1.main(), c.id()), stock(p2.main(), c.id()), stock(p2.main(), d.id()), stock(p1.main(), d.id())))
+        assertThat(List.of(stock(q1.main(), c.id()), stock(q2.main(), c.id()), stock(q2.main(), d.id()), stock(q1.main(), d.id())))
                 .containsExactly(5L, 6L, 7L, 8L);
     }
 
