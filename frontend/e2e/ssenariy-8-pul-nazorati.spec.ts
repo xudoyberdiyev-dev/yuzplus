@@ -510,13 +510,14 @@ test("Qarz (API, Samarqand): avans «250 000,25», keyin boshlangʻich qarz 1 25
   expect(cents(pay.amount), "«250 000,25» → 250 000,25").toBe(PAY_B);
   await c.post(`/api/payments/customer/${pay.id}/post`, {});
 
-  // Avval toʻlov, keyin BQ: oraliqda fon tekshiruvi ishlasa ham qarz hali yoʻq — summa birinchi aniqlashdayoq yakuniy
+  // Avval toʻlov, keyin BQ: oraliqda fon tekshiruvi ishlasa ham qarz hali yoʻq — summa birinchi aniqlashdayoq yakuniy.
+  // Kesish sanasi — kecha: bugungi toʻlov kesishdan keyin (kesishgacha hujjati bor kontragentga qarz BQ oʻtkazilmaydi)
   st.t0 = Date.now();
   st.due = shiftDay(today(), -OVERDUE_DAYS);
   const bq = await c.post<{ id: number; number: string }>("/api/opening-finance", {
     kind: "CUSTOMER_DEBT",
     branchId: i.b,
-    cutoffDate: today(),
+    cutoffDate: shiftDay(today(), -1),
     note: "Ssenariy-8: eski qarz",
     lines: [{ counterpartyId: i.customerB, amount: plain(BQ_B), dueDate: st.due, docRef: "SSN8-ESKI-1" }],
   });
