@@ -204,7 +204,16 @@ export async function as(login: string, password: string) {
     return { status: g.status(), body: await g.text() };
   }
   async function multipart(url: string, form: FormData): Promise<Raw> {
-    const p = await ctx.post(url, { headers: { "X-XSRF-TOKEN": await xsrf() }, multipart: form, timeout: 90_000 });
+    const send = async () => ctx.post(url, { headers: { "X-XSRF-TOKEN": await xsrf() }, multipart: form, timeout: 90_000 });
+    let p = await send();
+    // Ketma-ket ssenariylar bitta CEO nomidan daqiqalik fayl chegarasiga (60) yetadi: server aytgancha (Retry-After) kutib, bir marta
+    // qayta yuboriladi. Rad etilgan soʻrov bajarilmagan (chegara handlerdan oldin), «bir vaqtda band» (heavyBusy) — kutilmaydi.
+    if (p.status() === 429 && (await p.text()).includes("error.tooManyRequests")) {
+      const wait = Number(p.headers()["retry-after"]);
+      expect(wait, "429 — Retry-After sarlavhasi").toBeGreaterThan(0);
+      await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
+      p = await send();
+    }
     return { status: p.status(), body: await p.text() };
   }
   return { get, raw, rawGet, post, multipart, dispose: () => ctx.dispose() };
