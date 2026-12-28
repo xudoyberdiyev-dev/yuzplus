@@ -85,14 +85,21 @@ class CompanySwitchRolesIT {
             assertThat(rows(login)).as(describe(login)).hasSize(1);
             Cookie a2 = login(login);
             assertThat(rows(login)).as(describe(login)).hasSize(2);
-            MvcResult r = mvc.perform(post("/api/auth/company").with(csrf()).cookie(a2).contentType(MediaType.APPLICATION_JSON)
+            Cookie n3 = login(login);
+            MvcResult r = mvc.perform(post("/api/auth/company").with(csrf()).cookie(n3).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"companyId\":" + b.companyId() + "}")).andExpect(status().isOk()).andReturn();
             Cookie bs = cookie(r);
-            // eski seans (a2) bazada yoʻq; qolgani — a1 va yangi B seansi
-            assertThat(rows(login)).as(describe(login)).containsExactlyInAnyOrder(id(a1), id(bs));
-            mvc.perform(get("/api/auth/me").cookie(a2)).andExpect(status().isUnauthorized());
+            String ids = " a1=" + id(a1) + " a2=" + id(a2) + " n3=" + id(n3) + " bs=" + id(bs) + " :: ";
+            // eski seans (n3) bazada yoʻq; qolgani — a1, a2 va yangi B seansi
+            assertThat(rows(login)).as(ids + describe(login)).containsExactlyInAnyOrder(id(a1), id(a2), id(bs));
             mvc.perform(get("/api/auth/me").cookie(a1)).andExpect(status().isOk());
-            assertThat(rows(login)).as(describe(login)).containsExactlyInAnyOrder(id(a1), id(bs));
+            assertThat(rows(login)).as(ids + describe(login)).containsExactlyInAnyOrder(id(a1), id(a2), id(bs));
+            mvc.perform(get("/api/auth/me").cookie(bs)).andExpect(status().isOk());
+            assertThat(rows(login)).as(ids + describe(login)).containsExactlyInAnyOrder(id(a1), id(a2), id(bs));
+            String inA = mvc.perform(get("/api/profile/sessions").cookie(a1)).andExpect(status().isOk()).andReturn().getResponse()
+                    .getContentAsString();
+            assertThat(com.jayway.jsonpath.JsonPath.<Integer>read(inA, "$.length()")).as(ids + describe(login) + " :: " + inA).isEqualTo(2);
+            mvc.perform(get("/api/auth/me").cookie(n3)).andExpect(status().isUnauthorized());
         } finally {
             drop(b);
         }
