@@ -555,6 +555,61 @@ class MigrationApplyIT {
                 .andExpect(jsonPath("$.code").value("openingImport.noSheets"));
     }
 
+    /**
+     * Koʻp faylli koʻchirish: hujjatlar fayllar yuklanish tartibidan qatʼi nazar bitta umumiy tartibda yaratiladi va oʻtkaziladi —
+     * tovar (filial, ombor tartibida) → pul → qarz. Kassa fayli birinchi yuklansa ham, natija va hujjatlar bir xil.
+     */
+    @Test
+    void manyFilesAreAppliedInOneCommonOrder() throws Exception {
+        Place p1 = place();
+        Place p2 = place();
+        Place lo = p1.branchId() < p2.branchId() ? p1 : p2;
+        Place hi = lo == p1 ? p2 : p1;
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        byte[] seed = book(List.of(card("", tag, "KOCH-" + tag)), List.of(), false);
+        apply(director, id(startWithPlan(director, seed, CODES_PLAN)), seed, CODES_PLAN, "DRAFT").andExpect(status().isOk());
+        byte[] cash;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            sheet(wb, "Kassa va bank", List.of("Filial", "Hisob", "Summa"), List.of(List.of(lo.code(), lo.cash(), "250000")));
+            wb.write(out);
+            cash = out.toByteArray();
+        }
+        byte[] goods = book(List.of(), List.of(stock(hi, "", "KOCH-" + tag, "O-1", "1000", "3", ""),
+                stock(lo, "", "KOCH-" + tag, "O-1", "1000", "4", "")), false);
+        List<String> expected = List.of("GOODS:" + lo.warehouse(), "GOODS:" + hi.warehouse(), "MONEY:null");
+
+        List<List<Integer>> ids = new ArrayList<>();
+        for (List<byte[]> files : List.of(List.of(cash, goods), List.of(goods, cash))) {
+            var start = multipart("/api/migration/runs");
+            files.forEach(b -> start.file(xlsx(b)));
+            MvcResult r = mvc.perform(start.param("source", "SMARTUP").param("date", LocalDate.now(ZoneId.of("Asia/Tashkent")).toString())
+                    .with(csrf()).cookie(director)).andExpect(status().isCreated()).andExpect(jsonPath("$.canApply").value(true)).andReturn();
+            long run = ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
+            var applyReq = multipart("/api/migration/runs/" + run + "/apply");
+            files.forEach(b -> applyReq.file(xlsx(b)));
+            String body = mvc.perform(applyReq.file(new MockMultipartFile("plan", "plan.json", "application/json", NO_PLAN.getBytes(StandardCharsets.UTF_8)))
+                            .param("mode", ids.isEmpty() ? "DRAFT" : "POST").with(csrf()).cookie(director))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            List<String> sections = JsonPath.read(body, "$.documents[*].section");
+            List<Object> places = JsonPath.read(body, "$.documents[*].warehouse");
+            List<String> order = new ArrayList<>();
+            for (int i = 0; i < sections.size(); i++) {
+                order.add(sections.get(i) + ":" + places.get(i));
+            }
+            assertThat(order).as("fayllar: " + (files.getFirst() == cash ? "kassa, tovar" : "tovar, kassa")).isEqualTo(expected);
+            ids.add(JsonPath.read(body, "$.documents[*].id"));
+        }
+        // Ikkinchi ishga tushirish — oʻsha qoralamalar (almashtirildi), oʻsha tartib, oʻtkazildi
+        assertThat(ids.get(1)).isEqualTo(ids.get(0));
+        assertThat(count("SELECT count(*) FROM opening_balance WHERE warehouse_id = :x AND status = 'POSTED'", lo.warehouseId())).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM opening_balance WHERE warehouse_id = :x AND status = 'POSTED'", hi.warehouseId())).isEqualTo(1);
+        assertThat(count("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE warehouse_id = :x", lo.warehouseId())).isEqualTo(4);
+        assertThat(count("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE warehouse_id = :x", hi.warehouseId())).isEqualTo(3);
+        assertThat(count("SELECT count(*) FROM opening_finance WHERE branch_id = :x AND kind = 'MONEY' AND status = 'POSTED'", lo.branchId()))
+                .isEqualTo(1);
+    }
+
     @Test
     void sameWarehouseInTwoFilesIsBlockedAndNothingIsLost() throws Exception {
         Place p = place();

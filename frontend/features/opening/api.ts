@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
+import { effectiveBatchKey } from "@/lib/batch-key";
 import type { components } from "@/lib/api/schema";
 
 export type OpeningSummary = components["schemas"]["OpeningSummary"];
@@ -145,9 +146,12 @@ export function tiyinToMoney(t: bigint): string {
   return `${s.slice(0, -2)}.${s.slice(-2)}`;
 }
 
-/** Bir hujjatda (mahsulot, partiya, zona, bonus) takrorlanmaydi — serverdagi qoida bilan bir xil. */
+/**
+ * Bir hujjatda (mahsulot, omborda yaratiladigan partiya, zona) takrorlanmaydi — server `OpeningBalances` bilan bir xil kalit:
+ * `BatchNumbers.effectiveKey` (koʻzga bir xil raqamlar — bitta; bonus «X» va «X-B» — bitta bonus partiya).
+ */
 export function duplicateKey(l: Pick<DraftLine, "productId" | "batchNumber" | "zoneId" | "bonus">): string {
-  return `${l.productId}|${l.batchNumber.trim().toUpperCase()}|${l.bonus}|${l.zoneId}`;
+  return `${l.productId}|${effectiveBatchKey(l.batchNumber, l.bonus)}|${l.zoneId}`;
 }
 
 /* ── V5-3 (K2): boshlangʻich qoldiqni yakunlash (filial boʻyicha) ── */

@@ -22,7 +22,9 @@
       "login": "Tizimga kirdi",
       "loginFailed": "Notoʻgʻri parol bilan kirish urinishi",
       "loginBlocked": "Bloklangan hisob bilan kirish urinishi",
-      "passwordChanged": "Parolni almashtirdi"
+      "passwordChanged": "Parolni almashtirdi",
+      "companySwitch": "Kompaniyani almashtirdi",
+      "logout": "Tizimdan chiqdi"
     },
     "mobile": {
       "loginDenied": "Mobil ilovaga kirish rad etildi (haydovchi emas)",

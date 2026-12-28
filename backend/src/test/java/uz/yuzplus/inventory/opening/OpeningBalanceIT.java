@@ -753,6 +753,40 @@ class OpeningBalanceIT {
         assertThat(closing).isEqualTo(7L);
     }
 
+    /**
+     * Oʻtkazilgan BQ ni bekor qilish: teskari harakat ham kesish kuni boshida — kirim va chiqim bir kunda, keyingi kunlarda «sanaga
+     * qoldiq» 0 (bekor qilingan kungacha soxta qoldiq qolmaydi), joriy qoldiq 0.
+     */
+    @Test
+    void cancelMovesDatedAtCutoff() throws Exception {
+        Place p = place();
+        Product a = product("BQ bekor sana", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie director = loginAs("DIRECTOR", null);
+        ZoneId tashkent = ZoneId.of("Asia/Tashkent");
+        LocalDate cutoff = LocalDate.now(tashkent).minusDays(10);
+        String body = doc(p, line(a.id(), p.main(), "R-1", "2028-01-31", "100", false, 7)).replace("\"cutoffDate\":\"" + today() + "\"",
+                "\"cutoffDate\":\"" + cutoff + "\"");
+        long d = id(send(post("/api/opening-balances"), admin, body).andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-balances/" + d + "/post"), admin, "").andExpect(status().isOk());
+        send(post("/api/opening-balances/" + d + "/cancel"), director, "{\"reason\":\"Xato sana\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        java.time.Instant start = cutoff.atStartOfDay(tashkent).toInstant();
+        List<String> moves = jdbc.sql("SELECT qty || '@' || extract(epoch FROM occurred_at)::bigint FROM stock_move WHERE doc_type = 'BQ' AND doc_id = :d ORDER BY id")
+                .param("d", d).query(String.class).list();
+        assertThat(moves).containsExactly("7@" + start.getEpochSecond(), "-7@" + start.getEpochSecond());
+        assertThat(stock(p.main(), a.id())).isZero();
+        // «Sanaga qoldiq»: kesish kuni ham, bugun ham 0 (bekor qilish oʻtkazilgan kunda yozilsa — kesish kunida 7 qolardi)
+        List<Long> closing = jdbc.sql("SELECT closing_stock FROM product_daily_sales WHERE product_id = :p AND branch_id = :b ORDER BY day")
+                .param("p", a.id()).param("b", p.branchId()).query(Long.class).list();
+        assertThat(closing).isNotEmpty().allMatch(q -> q == 0L);
+        assertThat(jdbc.sql("SELECT coalesce(sum(qty), 0) FROM stock_move WHERE product_id = :p AND (occurred_at AT TIME ZONE 'Asia/Tashkent')::date <= :day")
+                        .param("p", a.id()).param("day", java.sql.Date.valueOf(cutoff)).query(Long.class).single())
+                .isZero();
+    }
+
     /** Bazada ikkinchi qatlam: ilovani chetlab (toʻgʻridan SQL) shu ombor + mahsulot + partiya kaliti bilan ikkinchi BQ oʻtkazilmaydi. */
     @Test
     void databaseRejectsSecondPostedSameBatch() throws Exception {

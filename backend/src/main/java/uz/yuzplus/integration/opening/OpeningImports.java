@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -107,7 +108,12 @@ class OpeningImports {
 
     private record AccountRef(long id, long branchId, String code, String name) {}
 
-    private static final class GoodsGroup {
+    /** Qoʻllanadigan guruh (bitta BQ hujjati) — umumiy tartib kaliti bilan ({@link #ORDER}). */
+    private sealed interface Group permits GoodsGroup, FinanceGroup {
+        OrderKey key();
+    }
+
+    private static final class GoodsGroup implements Group {
         final BranchRef branch;
         final WarehouseRef warehouse;
         final String sheet;
@@ -121,9 +127,14 @@ class OpeningImports {
             this.warehouse = warehouse;
             this.sheet = sheet;
         }
+
+        @Override
+        public OrderKey key() {
+            return new OrderKey(Section.GOODS, branch.id(), warehouse.id());
+        }
     }
 
-    private static final class FinanceGroup {
+    private static final class FinanceGroup implements Group {
         final Section section;
         final BranchRef branch;
         final String sheet;
@@ -134,6 +145,11 @@ class OpeningImports {
             this.section = section;
             this.branch = branch;
             this.sheet = sheet;
+        }
+
+        @Override
+        public OrderKey key() {
+            return new OrderKey(section, branch.id(), 0);
         }
     }
 
@@ -208,48 +224,106 @@ class OpeningImports {
     /** KOʻCH: {@code ctx} bilan — qoldiq varaqlari boʻsh boʻlsa hujjatsiz natija (faqat katalog koʻchirilyapti). */
     @Transactional
     OpeningFileResult apply(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, boolean post, Context ctx) {
-        if (post && !rights.approve()) {
-            throw YuzplusException.forbidden("openingImport.postForbidden");
-        }
-        Plan p = plan(actor, rights, in, cutoff, Pending.NONE, ctx);
-        if (!p.errors.isEmpty()) {
-            // Tekshirishdan keyin ham chiqsa — qayerda ekani bilan (birinchisi matnda, roʻyxat — «issues»)
-            throw YuzplusException.badRequest("openingImport.hasErrors", p.errors.size() + (p.truncated ? "+" : ""), where(p.errors.getFirst()))
-                    .withProperties(Map.of("issues", List.copyOf(p.errors.subList(0, Math.min(p.errors.size(), APPLY_ISSUES)))));
-        }
+        requirePostRight(rights, post);
+        Plan p = checkedPlan(actor, rights, in, cutoff, ctx);
         if (p.goodsGroups.isEmpty() && p.financeGroups.isEmpty()) {
             if (ctx != null) {
                 return new OpeningFileResult(List.of(), post);
             }
             throw YuzplusException.badRequest("import.empty");
         }
-        String note = texts.getIn(Texts.UZ, "openingImport.note", fileName == null ? "" : fileName);
-        List<OpeningFileDoc> docs = new ArrayList<>();
-        for (GoodsGroup g : p.goodsGroups.values()) {
-            long id = goods.replaceDraft(actor, g.branch.id(), g.warehouse.id(), cutoff, g.lines, fileName, note);
-            docs.add(new OpeningFileDoc(Section.GOODS, id, goods.number(id), g.branch.id(), g.branch.name(), g.warehouse.name(), g.lines.size(), post));
+        List<OpeningFileDoc> docs = write(actor, cutoff, post, List.of(new PlannedFile(p, fileName))).stream().map(FileDoc::doc).toList();
+        return new OpeningFileResult(docs, post);
+    }
+
+    /** KOʻCH: koʻchirishdagi bitta qoldiq fayli. */
+    record FileInput(byte[] bytes, String fileName, Context ctx) {}
+
+    /** Yaratilgan (oʻtkazilgan) hujjat va u qaysi fayldan. */
+    record FileDoc(OpeningFileDoc doc, String fileName) {}
+
+    /**
+     * KOʻCH: bir nechta qoldiq fayli — avval hammasi tekshiriladi, keyin hujjatlar BITTA umumiy tartibda ({@link #ORDER}: tovar → pul →
+     * qarz, filial, ombor) yaratiladi va oʻtkaziladi — fayllar qaysi tartibda yuklangani natijaga ham, qulflar tartibiga ham taʼsir qilmaydi.
+     * Bitta ombor (yoki filial × tur) ikki faylda boʻlsa — 400 {@code migration.sameGroup} (ikkinchisi birinchisini almashtirmasin).
+     */
+    @Transactional
+    List<FileDoc> applyAll(Actor actor, Rights rights, List<FileInput> files, LocalDate cutoff, boolean post) {
+        requirePostRight(rights, post);
+        List<PlannedFile> planned = new ArrayList<>();
+        for (FileInput f : files) {
+            planned.add(new PlannedFile(checkedPlan(actor, rights, new java.io.ByteArrayInputStream(f.bytes()), cutoff, f.ctx()), f.fileName()));
         }
-        for (FinanceGroup g : p.financeGroups.values()) {
-            OpeningFinanceImport.Section s = OpeningFinanceImport.Section.valueOf(g.section.name());
-            long id = finance.replaceDraft(actor, s, g.branch.id(), cutoff, g.lines, note);
-            docs.add(new OpeningFileDoc(g.section, id, finance.number(id), g.branch.id(), g.branch.name(), null, g.lines.size(), post));
+        return write(actor, cutoff, post, planned);
+    }
+
+    private static void requirePostRight(Rights rights, boolean post) {
+        if (post && !rights.approve()) {
+            throw YuzplusException.forbidden("openingImport.postForbidden");
+        }
+    }
+
+    /** Reja; xato boʻlsa — hech narsa yozilmaydi. */
+    private Plan checkedPlan(Actor actor, Rights rights, InputStream in, LocalDate cutoff, Context ctx) {
+        Plan p = plan(actor, rights, in, cutoff, Pending.NONE, ctx);
+        if (!p.errors.isEmpty()) {
+            // Tekshirishdan keyin ham chiqsa — qayerda ekani bilan (birinchisi matnda, roʻyxat — «issues»)
+            throw YuzplusException.badRequest("openingImport.hasErrors", p.errors.size() + (p.truncated ? "+" : ""), where(p.errors.getFirst()))
+                    .withProperties(Map.of("issues", List.copyOf(p.errors.subList(0, Math.min(p.errors.size(), APPLY_ISSUES)))));
+        }
+        return p;
+    }
+
+    private record PlannedFile(Plan plan, String fileName) {}
+
+    /**
+     * Qoralamalar ham, oʻtkazish ham bitta umumiy tartibda ({@link #ORDER}) — fayldagi varaq / qator va fayllar tartibiga bogʻliq emas:
+     * ikki parallel koʻchirish qulflarni (ombor, filial × tur, hisob, qoralama qatorlari) bir xil tartibda oladi — bir-birini kutib qolmaydi (hujjat raqami alohida
+     * ulanishda beriladi, qulf ushlamaydi).
+     */
+    private List<FileDoc> write(Actor actor, LocalDate cutoff, boolean post, List<PlannedFile> files) {
+        record Item(Group group, String fileName, String note) {}
+        List<Item> items = new ArrayList<>();
+        Map<OrderKey, String> owner = new HashMap<>();
+        for (PlannedFile f : files) {
+            String note = texts.getIn(Texts.UZ, "openingImport.note", f.fileName() == null ? "" : f.fileName());
+            List<Group> groups = new ArrayList<>(f.plan().goodsGroups.values());
+            groups.addAll(f.plan().financeGroups.values());
+            for (Group g : groups) {
+                String first = owner.putIfAbsent(g.key(), f.fileName());
+                if (first != null) {
+                    String where = g instanceof GoodsGroup gg ? gg.warehouse.name() : ((FinanceGroup) g).branch.name();
+                    throw YuzplusException.badRequest("migration.sameGroup", where, first, f.fileName());
+                }
+                items.add(new Item(g, f.fileName(), note));
+            }
+        }
+        items.sort(Comparator.comparing((Item i) -> i.group().key(), ORDER));
+        List<FileDoc> docs = new ArrayList<>();
+        for (Item item : items) {
+            OpeningFileDoc doc = switch (item.group()) {
+                case GoodsGroup g -> {
+                    long id = goods.replaceDraft(actor, g.branch.id(), g.warehouse.id(), cutoff, g.lines, item.fileName(), item.note());
+                    yield new OpeningFileDoc(Section.GOODS, id, goods.number(id), g.branch.id(), g.branch.name(), g.warehouse.name(), g.lines.size(), post);
+                }
+                case FinanceGroup g -> {
+                    OpeningFinanceImport.Section s = OpeningFinanceImport.Section.valueOf(g.section.name());
+                    long id = finance.replaceDraft(actor, s, g.branch.id(), cutoff, g.lines, item.note());
+                    yield new OpeningFileDoc(g.section, id, finance.number(id), g.branch.id(), g.branch.name(), null, g.lines.size(), post);
+                }
+            };
+            docs.add(new FileDoc(doc, item.fileName()));
         }
         if (post) {
-            // Qulf tartibi: tovar → pul → qarz. Qarz jurnali qulfi eng oxirida olinadi — toʻlov ham uni ushlab turib hisob qatorini kutadi
-            List<OpeningFileDoc> order = docs.stream().sorted(java.util.Comparator.comparingInt(d -> switch (d.section()) {
-                case GOODS -> 0;
-                case MONEY -> 1;
-                case CUSTOMER_DEBT, SUPPLIER_DEBT -> 2;
-            })).toList();
-            for (OpeningFileDoc d : order) {
-                if (d.section() == Section.GOODS) {
-                    goods.post(actor, d.id());
+            for (FileDoc d : docs) {
+                if (d.doc().section() == Section.GOODS) {
+                    goods.post(actor, d.doc().id());
                 } else {
-                    finance.post(actor, d.id());
+                    finance.post(actor, d.doc().id());
                 }
             }
         }
-        return new OpeningFileResult(docs, post);
+        return docs;
     }
 
     /** Qoʻllash xatosidagi izohlar roʻyxati chegarasi. */
@@ -265,6 +339,26 @@ class OpeningImports {
         }
         return e.message();
     }
+
+    /**
+     * Hujjatlarni yaratish va oʻtkazish tartibi. Qulf tartibi: tovar → pul → qarz (qarz jurnali qulfi eng oxirida — toʻlov ham uni
+     * ushlab turib hisob qatorini kutadi); boʻlim ichida — filial id, keyin ombor id (tovar) yoki tur (qarz: mijoz → YB).
+     */
+    static int rank(Section s) {
+        return switch (s) {
+            case GOODS -> 0;
+            case MONEY -> 1;
+            case CUSTOMER_DEBT -> 2;
+            case SUPPLIER_DEBT -> 3;
+        };
+    }
+
+    /** Tartib kaliti: boʻlim, filial, ombor (pul / qarz — 0). */
+    record OrderKey(Section section, long branchId, long warehouseId) {}
+
+    static final Comparator<OrderKey> ORDER = Comparator.<OrderKey>comparingInt(k -> rank(k.section()))
+            .thenComparingLong(OrderKey::branchId)
+            .thenComparingLong(OrderKey::warehouseId);
 
     // ===== Rejani tuzish =====
 

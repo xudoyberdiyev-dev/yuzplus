@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
+import org.springframework.session.config.SessionRepositoryCustomizer;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.session.jdbc.config.annotation.SpringSessionDataSource;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionOperations;
@@ -42,6 +44,21 @@ class PlatformSessionConfig {
         TransactionTemplate t = new TransactionTemplate(new DataSourceTransactionManager(platformSessionDataSource));
         t.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         return t;
+    }
+
+    /**
+     * Login boʻyicha seanslar roʻyxati (Profil → «Faol sessiyalar», «Boshqalarini tugatish», parol/login almashtirish): qatorlar
+     * seans boʻyicha tartiblanadi. Standart soʻrovda tartib yoʻq — atribut qatorlari aralash kelsa, bitta seans bir nechta qismga
+     * boʻlinib, oxirgi qismida kompaniya / yordam seansi atributi boʻlmay qolardi.
+     */
+    @Bean
+    SessionRepositoryCustomizer<JdbcIndexedSessionRepository> orderedSessionsByPrincipal() {
+        return repository -> repository.setListSessionsByPrincipalNameQuery("""
+                SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+                FROM %TABLE_NAME% S
+                LEFT JOIN %TABLE_NAME%_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+                WHERE S.PRINCIPAL_NAME = ?
+                ORDER BY S.PRIMARY_ID""");
     }
 
     /** Har ulanish — platforma darajasida ({@link TenantContext#callPlatform}). */
