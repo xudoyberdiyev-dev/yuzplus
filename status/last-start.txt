@@ -1,1 +1,1 @@
-▶️ 100+: 19:00 sessiya boshlandi — reja: develop CI (Maven 429 — qayta ishga tushirildi), TOP-TOZA START (boʻsh bazada yangi kompaniya, 1-kompaniyani yashirish), parallel importda BQ himoyasi, seans pastlari, toza kompaniyada ssenariy, xavfsizlik sohasi «kompaniyalar orasidagi devor»
+▶️ 100+: 00:08 sessiya boshlandi — reja: develop security (gitleaks yolgʻon topilma) tuzatish; A — tizim monitoringi strict rejimda (2.01 gacha shart), B — qarzlarda «Avans» ustuni, S — 17-ssenariy 3-qism; xavfsizlik sohasi «pul va tasdiqni chetlab oʻtish»

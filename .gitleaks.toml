@@ -13,6 +13,10 @@ regexes = [
   '''sinov-kaliti-2026''',
   '''Yangi-CEO-parol-2026''',
   '''Vaqtincha-parol-2026''',
+  '''Toza-Platforma-Egasi-2026''',
+  '''Direktor-parol-2026''',
+  '''Eski-parol-2026''',
+  '''qwerty123456''',
 ]
 paths = [
   '''frontend/lib/api/openapi\.json''',
