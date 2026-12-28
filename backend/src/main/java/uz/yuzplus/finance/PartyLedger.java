@@ -32,10 +32,12 @@ public class PartyLedger {
 
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
+    private final java.time.Clock clock;
 
-    PartyLedger(JdbcClient jdbc, CurrentActor currentActor) {
+    PartyLedger(JdbcClient jdbc, CurrentActor currentActor, java.time.Clock clock) {
         this.jdbc = jdbc;
         this.currentActor = currentActor;
+        this.clock = clock;
     }
 
     /** Yozuv: musbat — qarz oshdi, manfiy — kamaydi. Nol summa yozilmaydi. */
@@ -61,6 +63,9 @@ public class PartyLedger {
     @Transactional(propagation = Propagation.REQUIRED)
     public void recordOn(LocalDate date, DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note) {
         Objects.requireNonNull(date);
+        if (date.isAfter(LocalDate.now(clock.withZone(TASHKENT)))) {
+            throw uz.yuzplus.shared.error.YuzplusException.badRequest("opening.futureDate");
+        }
         insert(doc, branchId, counterpartyId, side, amount, dueDate, note, null, date.atStartOfDay(TASHKENT).toOffsetDateTime());
     }
 
