@@ -30,7 +30,6 @@ import { InfoRow } from "@/features/warehouse-transfers/transfer-doc-page";
 import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
-import { downloadFile } from "@/lib/files";
 import { formatMoney, formatQuantity, parseQuantity, qtyText } from "@/lib/format";
 import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
 import { fracOf, qtyTotals, useQtyScale, type QtyScaleOf } from "@/features/qty/use-qty-scale";
@@ -800,14 +799,14 @@ function ImportDialog({ id, onClose, onLoaded }: { id: number; onClose: () => vo
             {file ? t("chooseOther") : t("choose")}
           </Button>
           <span className="text-text-secondary">{file ? file.name : t("noFile")}</span>
-          <button
-            type="button"
+          <a
+            href="/api/opening-balances/import-template"
             className="ml-auto inline-flex items-center gap-1 text-primary hover:underline"
-            onClick={() => void downloadFile("/api/opening-balances/import-template", "boshlangich-qoldiq-shablon.xlsx")}
+            download
           >
             <Download size={16} strokeWidth={1.5} aria-hidden />
             {t("template")}
-          </button>
+          </a>
         </div>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
         {reloadFailed ? (
