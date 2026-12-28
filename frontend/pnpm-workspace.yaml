@@ -5,3 +5,6 @@ ignoredBuiltDependencies:
 # XV-21: faqat ishlab chiqish vositasi (eslint → cross-spawn, Windows'dagi buyruq inyeksiyasi) — tuzatilgan versiyaga majburlash
 overrides:
   cross-spawn: ^7.1.2
+  # faqat test vositalari (vitest → vite, jsdom → parse5) — tuzatilgan versiyalarga majburlash
+  vite: ^8.3.7
+  parse5: ^8.1.1
