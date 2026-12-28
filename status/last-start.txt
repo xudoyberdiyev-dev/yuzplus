@@ -1,1 +1,1 @@
-▶️ 100+: 00:08 sessiya boshlandi — reja: A — SA-KARKAS qolgani (Tariflar, Platforma holati, saralash); B — import yoʻllari ogʻir soʻrov chegarasi va foydalanuvchi semafori; C — koʻchirish kichiklari va log maxfiyligi kichiklari; S — 13-ssenariy; xavfsizlik sohasi «mobil ilova»
+▶️ 100+: 06:06 sessiya boshlandi — reja: avval tayyorini yopish (ish/b-bq-takror, ish/b-import-chegara, ish/c-log-keyin xavfsizlik/kod topilmalari), develop CI beqaror testi sababini topish, S — 14-ssenariy; xavfsizlik sohasi «bogʻliqliklar va CI»
