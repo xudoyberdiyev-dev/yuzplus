@@ -139,7 +139,7 @@ class PlatformBilling {
             record Plan(long tariffId, String code, Money price, int maxBranches, Money extraBranch, int maxUsers, Money extraUser) {}
             Plan plan = jdbc.sql("""
                             SELECT t.id, t.code, t.price, t.max_branches, t.extra_branch_price, t.max_users, t.extra_user_price
-                            FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id WHERE c.id = :c FOR NO KEY UPDATE OF c""")
+                            FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id WHERE c.id = :c AND NOT c.technical FOR NO KEY UPDATE OF c""")
                     .param("c", companyId)
                     .query((rs, n) -> new Plan(rs.getLong(1), rs.getString(2), money(rs, 3), rs.getInt(4), money(rs, 5), rs.getInt(6), money(rs, 7)))
                     .optional().orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -434,7 +434,7 @@ class PlatformBilling {
     /** Bitta suratdan (read-only {@code REPEATABLE READ}): balans, hisob-fakturalar va toʻlovlar oʻzaro mos. */
     BillingSummary summary(long companyId) {
         return TenantContext.callPlatform(() -> readTx.execute(st -> {
-            boolean exists = jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.company WHERE id = :c)").param("c", companyId)
+            boolean exists = jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.company WHERE id = :c AND NOT technical)").param("c", companyId)
                     .query(Boolean.class).single();
             if (!exists) {
                 throw YuzplusException.notFound("error.notFound");
@@ -633,13 +633,13 @@ class PlatformBilling {
     // ===== yordamchilar =====
 
     private void lockCompany(long companyId) {
-        jdbc.sql("SELECT id FROM platform.company WHERE id = :c FOR NO KEY UPDATE").param("c", companyId).query(Long.class).optional()
+        jdbc.sql("SELECT id FROM platform.company WHERE id = :c AND NOT technical FOR NO KEY UPDATE").param("c", companyId).query(Long.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
     /** Faol filiallar — kompaniya «xona»sidan (tranzaksiyadan oldin, alohida ulanishda). */
     private long activeBranches(long companyId) {
-        String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c")
+        String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c AND NOT technical")
                 .param("c", companyId).query(String.class).optional().orElseThrow(() -> YuzplusException.notFound("error.notFound")));
         return TenantContext.callAs(new Tenant(companyId, schema), () -> jdbc.sql("SELECT count(*) FROM branch WHERE active")
                 .query(Long.class).single());

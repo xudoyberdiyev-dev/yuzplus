@@ -410,7 +410,7 @@ public class SupportAccess {
     }
 
     private void lockCompany(long companyId) {
-        jdbc.sql("SELECT id FROM platform.company WHERE id = :c FOR UPDATE").param("c", companyId).query(Long.class).optional()
+        jdbc.sql("SELECT id FROM platform.company WHERE id = :c AND NOT technical FOR UPDATE").param("c", companyId).query(Long.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("support.company"));
     }
 

@@ -111,7 +111,7 @@ class PlatformMaintenance {
                             rs.getString(6), rs.getBoolean(7), Status.valueOf(rs.getString(8)), instant(rs, 9), rs.getString(10),
                             instant(rs, 11), rs.getString(12)))
                     .list();
-            int companies = jdbc.sql("SELECT count(*) FROM platform.company WHERE status IN " + WORKING).query(Integer.class).single();
+            int companies = jdbc.sql("SELECT count(*) FROM platform.company WHERE NOT technical AND status IN " + WORKING).query(Integer.class).single();
             MaintenanceRow active = rows.stream().filter(r -> r.status() == Status.ACTIVE).findFirst().orElse(null);
             List<MaintenanceRow> planned = rows.stream().filter(r -> r.status() == Status.PLANNED).toList();
             List<MaintenanceRow> recent = rows.stream().filter(r -> r.status() == Status.ENDED || r.status() == Status.CANCELLED)

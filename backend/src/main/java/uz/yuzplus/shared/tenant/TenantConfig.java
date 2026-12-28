@@ -35,13 +35,22 @@ class TenantConfig {
     /** SA0-2: platforma + har kompaniya migratsiyalari (Spring Boot’ning oddiy {@code flyway.migrate()} oʻrniga). */
     @Bean
     TenantMigrations tenantMigrations(Environment env) {
-        return new TenantMigrations(dbRoles(env));
+        return new TenantMigrations(dbRoles(env), technicalCompanyOne(env));
     }
 
     /** SA0-4: kompaniya baza rollari (ikkinchi qavat). */
     @Bean
     TenantRoles tenantRoles(DataSource dataSource, Environment env) {
         return new TenantRoles(dataSource, dbRoles(env));
+    }
+
+    /**
+     * TOP-TOZA START: toza bazada 1-kompaniya ({@code public}) — texnik joy (xodimsiz, platforma roʻyxatlarida yoʻq).
+     * {@code yuzplus.tenant.technical-company-one}; berilmagan boʻlsa — qatʼiy rejim qiymati.
+     */
+    static boolean technicalCompanyOne(Environment env) {
+        return env.getProperty("yuzplus.tenant.technical-company-one", Boolean.class,
+                env.getProperty("yuzplus.tenant.strict", Boolean.class, false));
     }
 
     static boolean dbRoles(Environment env) {
