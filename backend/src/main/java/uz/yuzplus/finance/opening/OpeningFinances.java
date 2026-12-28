@@ -32,7 +32,7 @@ import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
 
 /**
- * BQ — pul turlari. Qoralama hech narsaga ta'sir qilmaydi; o'tkazish bitta tranzaksiyada: qarz — {@link PartyLedger} (doc_type BQ,
+ * BQ — pul turlari. Qoralama hech narsaga ta'sir qilmaydi; o'tkazish bitta tranzaksiyada: qarz — {@link PartyLedger} (doc_type BQ, kesish sanasi bilan,
  * muddat bilan; musbat — qarz, manfiy — avans), pul — {@link MoneyLedger} (kesish sanasi bilan). Har (filial, tur) uchun bitta
  * o'tkazilgan BQ (bazada UNIQUE). O'tkazilgan hujjat o'zgarmaydi; qoralamani bekor qilish mumkin.
  */
@@ -195,7 +195,8 @@ class OpeningFinances {
                 money.post(l.accountId(), h.cutoffDate(), l.amount(), new MoneyLedger.DocRef(DOC_TYPE, id, h.number()), note);
             } else {
                 PartyLedger.Side side = h.kind() == Kind.CUSTOMER_DEBT ? PartyLedger.Side.CUSTOMER : PartyLedger.Side.SUPPLIER;
-                parties.record(new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), l.counterpartyId(), side, l.amount(),
+                // Kesish sanasi bilan (kassa BQ kabi) — akt sverka/qarz hisobotlarida BQ kesish kunida, keyingi davrda ochilish saldosi
+                parties.recordOn(h.cutoffDate(), new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), l.counterpartyId(), side, l.amount(),
                         l.amount().isPositive() ? l.due() : null, l.docRef() == null ? note : note + " · " + l.docRef());
             }
         }
