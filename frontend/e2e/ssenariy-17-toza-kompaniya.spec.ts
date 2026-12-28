@@ -60,6 +60,7 @@ const CASH_END = CASH0 + PAY; // 1 350 000,75
 const st = { director: "", directorTemp: "", operatorTemp: "", companyId: 0 };
 const director = () => as(st.director, DIR_PASSWORD);
 
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const uz = (iso: string) => iso.split("-").reverse().join(".");
 function money(c: bigint): string {
   const a = c < 0n ? -c : c;
@@ -454,7 +455,7 @@ test("Buyurtma (Operator, UI): 7 dona = 86 419,69 — «Navbatga oʻtkazish» ik
   await d.dispose();
 });
 
-test("Yigʻish → tekshiruv → reys → yetkazildi (har qadam oʻz roli, API; «Yetkazildi» parallel ikki marta)", async () => {
+test("Yigʻish → tekshiruv → reys → yetkazildi (har qadam oʻz roli, API; rasm, «Yetkazildi» parallel ikki marta)", async () => {
   test.setTimeout(180_000);
   const d = await director();
   const i = await ids(d);
@@ -495,6 +496,11 @@ test("Yigʻish → tekshiruv → reys → yetkazildi (har qadam oʻz roli, API; 
   const dr = await as(DRIVER.login, PASSWORD);
   await dr.post(`/api/trips/${trip.id}/load-all`);
   await dr.post(`/api/trips/${trip.id}/start`);
+  // «Yetkazildi» faqat rasm bilan — fayl yangi kompaniya omborida (strict) saqlanadi
+  const photo = new FormData();
+  photo.append("file", new File([new Uint8Array(PNG)], "yetkazildi.png", { type: "image/png" }));
+  const up = await dr.multipart(`${stop}/photos`, photo);
+  expect([200, 201], up.body.slice(0, 300)).toContain(up.status);
   const [x, y] = await Promise.all([dr.raw(`${stop}/deliver`, { cash: null }), dr.raw(`${stop}/deliver`, { cash: null })]);
   expect([x.status, y.status], `${x.body.slice(0, 200)} | ${y.body.slice(0, 200)}`).toContain(200);
   expect(Math.max(x.status, y.status), "ikkinchisi — 500 emas").toBeLessThan(500);
