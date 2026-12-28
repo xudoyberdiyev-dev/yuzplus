@@ -233,6 +233,34 @@ jobs:
             frontend/playwright-report
             frontend/test-results
 
+  sa0-tozalash:
+    # TOP-TOZA START zaxira yoʻli: scripts/sa0/tozalash.sql mashqi PostgreSQL 18 da (soxta baza). Yangi migratsiya jadvali
+    # tozalash.sql roʻyxatiga yozilmasa — shu job qizil (skript «roʻyxatda yoʻq jadval» deb toʻxtaydi).
+    name: SA0 tozalash mashqi (PostgreSQL 18)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 27.12 relizi ref’i
+        run: git fetch --no-tags --depth=1 origin +refs/heads/reliz/2026-12-27:refs/remotes/origin/reliz/2026-12-27
+      - name: PostgreSQL 18 (unix soket)
+        run: |
+          mkdir -p /tmp/pgsock && chmod 777 /tmp/pgsock
+          docker run -d --name pg -e POSTGRES_HOST_AUTH_METHOD=trust -v /tmp/pgsock:/var/run/postgresql postgres:18 > /dev/null
+          for i in $(seq 1 60); do
+            [ "$(docker logs pg 2>&1 | grep -c 'ready to accept connections')" -ge 2 ] && psql -h /tmp/pgsock -U postgres -Atc 'SELECT version()' && exit 0
+            sleep 1
+          done
+          docker logs pg | tail -20
+          exit 1
+      - name: Mashq
+        env:
+          PGHOST: /tmp/pgsock
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: scripts/sa0/tozalash-mashq.sh origin/reliz/2026-12-27
+
   e2e:
     # Agregat: eski check nomi («E2E (Playwright, backend + frontend)») saqlanadi — ikkala guruh yashil boʻlishi shart
     name: E2E (Playwright, backend + frontend)
