@@ -278,7 +278,8 @@ class OpeningImports {
 
     /**
      * Qoralamalar ham, oʻtkazish ham bitta umumiy tartibda ({@link #ORDER}) — fayldagi varaq / qator va fayllar tartibiga bogʻliq emas:
-     * ikki parallel koʻchirish qulflarni (raqamlash, ombor, filial × tur, hisob) bir xil tartibda oladi — bir-birini kutib qolmaydi.
+     * ikki parallel koʻchirish qulflarni (ombor, filial × tur, hisob, qoralama qatorlari) bir xil tartibda oladi — bir-birini kutib qolmaydi (hujjat raqami alohida
+     * ulanishda beriladi, qulf ushlamaydi).
      */
     private List<FileDoc> write(Actor actor, LocalDate cutoff, boolean post, List<PlannedFile> files) {
         record Item(Group group, String fileName, String note) {}

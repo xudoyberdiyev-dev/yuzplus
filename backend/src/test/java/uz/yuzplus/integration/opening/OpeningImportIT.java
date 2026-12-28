@@ -555,8 +555,9 @@ class OpeningImportIT {
 
     /**
      * Hujjatlar yaratish va oʻtkazish tartibi fayldagi qator / varaq tartibiga bogʻliq emas (tovar → pul → qarz, filial id, ombor id):
-     * bir xil fayl → har doim bir xil hujjatlar tartibi. Qatorlari teskari tartibdagi ikki fayl bir vaqtda oʻtkaziladi — ikkalasi ham
-     * oʻtadi (qulflar — raqamlash, ombor, filial × tur — bir xil tartibda olinadi, bir-birini kutib qolmaydi).
+     * bir xil fayl → har doim bir xil hujjatlar tartibi. Qatorlari teskari tartibdagi ikki fayl bir vaqtda oʻtkaziladi — deadlock / 500 /
+     * kutib qolish yoʻq: har biri 200 yoki (ikkinchisi birinchisi commit boʻlgach reja tuzsa) 400 {@code openingImport.goodsPosted},
+     * kamida bittasi 200, qoldiq faqat oʻtganlarniki (qulflar — ombor, filial × tur — bir xil tartibda olinadi).
      */
     @Test
     void documentsAreOrderedIndependentOfFileAndParallelImportsDoNotDeadlock() throws Exception {
@@ -605,22 +606,36 @@ class OpeningImportIT {
                 List.of(), List.of(), List.of());
         var pool = uz.yuzplus.TestTenants.pool(2);
         var gate = new java.util.concurrent.CyclicBarrier(2);
+        boolean[] ok = new boolean[2];
         try {
             var f1 = pool.submit(() -> {
                 gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
-                return upload("apply", admin, forward, true).andReturn().getResponse().getStatus();
+                return upload("apply", admin, forward, true).andReturn().getResponse();
             });
             var f2 = pool.submit(() -> {
                 gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
-                return upload("apply", admin, backward, true).andReturn().getResponse().getStatus();
+                return upload("apply", admin, backward, true).andReturn().getResponse();
             });
-            assertThat(List.of(f1.get(60, java.util.concurrent.TimeUnit.SECONDS), f2.get(60, java.util.concurrent.TimeUnit.SECONDS)))
-                    .containsExactly(200, 200);
+            var r1 = f1.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            var r2 = f2.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            for (var r : List.of(r1, r2)) {
+                if (r.getStatus() != 200) {
+                    // Faqat «omborda BQ allaqachon oʻtkazilgan» (openingImport.goodsPosted) — boshqa xato yoʻq
+                    String body = r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                    assertThat(r.getStatus()).as(body).isEqualTo(400);
+                    assertThat(JsonPath.<String>read(body, "$.code")).isEqualTo("openingImport.hasErrors");
+                    assertThat(JsonPath.<List<String>>read(body, "$.issues[*].message")).as(body).isNotEmpty()
+                            .allMatch(m -> m.contains("allaqachon oʻtkazilgan") || m.contains("уже проведён") || m.contains("аллақачон ўтказилган"));
+                }
+            }
+            ok[0] = r1.getStatus() == 200;
+            ok[1] = r2.getStatus() == 200;
+            assertThat(ok[0] || ok[1]).isTrue();
         } finally {
             pool.shutdown();
         }
-        assertThat(List.of(stock(q1.main(), c.id()), stock(q2.main(), c.id()), stock(q2.main(), d.id()), stock(q1.main(), d.id())))
-                .containsExactly(5L, 6L, 7L, 8L);
+        assertThat(List.of(stock(q1.main(), c.id()), stock(q2.main(), c.id()))).containsExactly(ok[0] ? 5L : 0L, ok[0] ? 6L : 0L);
+        assertThat(List.of(stock(q2.main(), d.id()), stock(q1.main(), d.id()))).containsExactly(ok[1] ? 7L : 0L, ok[1] ? 8L : 0L);
     }
 
     /** Natijadagi hujjatlar: «BOʻLIM:filial» tartibda. */
