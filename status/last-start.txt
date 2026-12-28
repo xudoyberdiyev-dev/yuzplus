@@ -1,1 +1,1 @@
-▶️ 100+: 11:05 sessiya boshlandi (11:00–13:55 vaqtincha oyna) — reja: tekshiruvda qolgan branch, keyin «3-yanvar» navbati
+▶️ 100+: 14:00 sessiya boshlandi — reja: develop toʻliq CI natijasi, akt sverka summasi, V207 yakuniy mashq, seans past topilmalari, xavfsizlik sohasi «rol va filial», 16-ssenariy
