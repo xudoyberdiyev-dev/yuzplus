@@ -37,7 +37,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
 class PlatformAccessController {
 
     /** Platforma xodimi paroli — kamida 12 belgi (kompaniya sozlamasidan qatʼi nazar). */
-    static final int PASSWORD_MIN = 12;
+    static final int PASSWORD_MIN = PasswordPolicy.PLATFORM_MIN;
 
     record InviteInfo(String email, String fullName, PlatformRole role, Instant expiresAt) {}
 
@@ -50,13 +50,19 @@ class PlatformAccessController {
 
     record NewPassword(@NotBlank @Size(max = 128) String password) {}
 
+    record ChangeOwnPassword(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(max = 128) String newPassword,
+            @NotBlank @Size(max = 16) @Schema(description = "Telefon ilovasidagi joriy kod") String code) {}
+
     private final PlatformAdmins admins;
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final PasswordEncoder encoder;
     private final PasswordPolicy policy;
+    private final java.time.Clock clock;
 
-    PlatformAccessController(PlatformAdmins admins, JdbcClient jdbc, TransactionTemplate tx, PasswordEncoder encoder, PasswordPolicy policy) {
+    PlatformAccessController(PlatformAdmins admins, JdbcClient jdbc, TransactionTemplate tx, PasswordEncoder encoder, PasswordPolicy policy,
+            java.time.Clock clock) {
+        this.clock = clock;
         this.admins = admins;
         this.jdbc = jdbc;
         this.tx = tx;
@@ -200,6 +206,52 @@ class PlatformAccessController {
     }
 
     // ===== ichki =====
+
+    @PostMapping("/password/change")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Oʻz parolini almashtirish", description = "Joriy parol + telefon ilovasidagi kod. Shu seansdan boshqa barcha "
+            + "super admin seanslari va kompaniyalardagi seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.")
+    void changeOwn(@Valid @RequestBody ChangeOwnPassword body, HttpServletRequest request) {
+        long id = admins.currentAccountId();
+        String ip = request.getRemoteAddr();
+        admins.throttle("password-change", ip, "id:" + id, 30, 5);
+        record Acc(String login, String hash, String secret, String email) {}
+        Acc acc = TenantContext.callPlatform(() -> jdbc.sql("""
+                        SELECT a.login, a.password_hash, a.totp_secret, p.email FROM platform.account a
+                        JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a""")
+                .param("a", id).query((rs, n) -> new Acc(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4))).single());
+        Instant now = clock.instant();
+        if (!encoder.matches(body.currentPassword(), acc.hash())) {
+            admins.audit(id, "platform.passwordChangeDenied", null, Map.of("reason", "password"), ip);
+            throw YuzplusException.badRequest("auth.currentPasswordWrong");
+        }
+        if (body.newPassword().equals(body.currentPassword())) {
+            throw YuzplusException.badRequest("auth.passwordSame");
+        }
+        // siyosat — kod sarflanishidan oldin (zaif parolda kod behuda ketmasin)
+        checkPassword(body.newPassword(), acc.login(), acc.email());
+        if (acc.secret() == null || admins.codeLocked(id, now)
+                || !admins.useTotpStep(id, Totp.matchedStep(admins.decryptSecret(acc.secret()), body.code().strip(), now.getEpochSecond()))) {
+            admins.codeFailed(id, now, ip);
+            admins.audit(id, "platform.passwordChangeDenied", null, Map.of("reason", "code"), ip);
+            throw YuzplusException.unauthorized("platform.codeWrong");
+        }
+        String keep = admins.currentSessionHash();
+        String sessionId = request.getSession(false) == null ? "" : request.getSession(false).getId();
+        TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
+            jdbc.sql("UPDATE platform.account SET password_hash = :h, must_change_password = false, updated_at = now() WHERE id = :a")
+                    .param("h", encoder.encode(body.newPassword())).param("a", id).update();
+            jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :l AND session_id <> :s")
+                    .param("l", acc.login()).param("s", sessionId).update();
+            jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'REPLACED')").param("a", id).query(Integer.class).single();
+            jdbc.sql("""
+                    UPDATE platform.platform_admin_session SET ended_at = now(), end_reason = 'ENDED'
+                    WHERE account_id = :a AND ended_at IS NULL AND session_hash IS DISTINCT FROM CAST(:k AS text)""")
+                    .param("a", id).param("k", keep).update();
+            admins.audit(id, "platform.passwordChange", null, Map.of(), ip);
+        }));
+    }
 
     private void checkPassword(String password, String login, String email) {
         if (password.length() < PASSWORD_MIN) {

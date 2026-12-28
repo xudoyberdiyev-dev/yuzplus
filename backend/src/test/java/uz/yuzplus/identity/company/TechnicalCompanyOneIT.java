@@ -88,7 +88,19 @@ class TechnicalCompanyOneIT {
                 .content("{\"tariff\":\"START\",\"reason\":\"sinov\"}")).andExpect(status().isNotFound());
         mvc.perform(post("/api/platform/companies/1/payments").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"amount\":\"1000.00\",\"method\":\"BANK\",\"paidOn\":\"2020-01-02\"}")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/platform/companies/1/trial").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"days\":5,\"reason\":\"sinov\"}")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/platform/companies/1/invoices").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"periodStart\":\"2027-01-01\",\"dueDate\":\"2027-01-10\"}")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/platform/companies/1/billing/auto-invoice").cookie(owner)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/platform/announcements").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titleLatn\":\"Sarlavha\",\"bodyLatn\":\"Matn\",\"tone\":\"INFO\",\"dismissible\":true,"
+                        + "\"audience\":\"SELECTED\",\"companyIds\":[1],\"draft\":true,\"endsAt\":\""
+                        + java.time.Instant.now().plus(java.time.Duration.ofDays(3)) + "\"}"))
+                .andExpect(status().isBadRequest());
         assertThat(tariffCompanies(owner)).isZero();
+        assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.account WHERE login = :l").param("l", OWNER)
+                .query(Long.class).single())).isEqualTo(1);
 
         // 5) «Yangi kompaniya» → c_0002; roʻyxatda faqat u
         MvcResult made = mvc.perform(post("/api/platform/companies").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
@@ -130,6 +142,61 @@ class TechnicalCompanyOneIT {
                 .param("l", director).query(Long.class).list())).isEqualTo(List.of(id));
     }
 
+    /**
+     * Oʻz parolini almashtirish (bootstrap paroli env’da qolmasin): kodsiz/notoʻgʻri kod va notoʻgʻri joriy parol — rad; toʻgʻrisi bilan —
+     * oʻtadi, shu seans ishlayveradi, eski parol endi mos emas, yangi parol bilan kirish ishlaydi.
+     */
+    @Test
+    void ownerChangesBootstrapPasswordWithCode() throws Exception {
+        Cookie owner = enrollOwner();
+        String secret = TenantContext.callPlatform(() -> jdbc.sql("SELECT totp_secret FROM platform.account WHERE login = :l").param("l", OWNER)
+                .query(String.class).single());
+        assertThat(secret).isNotNull();
+        String next = "Yangi-egasi-parol-2027";
+        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change(PASSWORD, next, ""))).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change(PASSWORD, next, "000000"))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change("Notogri-parol-2026", next, "000000"))).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change(PASSWORD, "qwerty123456", "000000"))).andExpect(status().isBadRequest());
+        assertThat(passwordIs(PASSWORD)).isTrue();
+
+        mvc.perform(post("/api/platform/password/change").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(change(PASSWORD, next, ownerCode()))).andExpect(status().isNoContent());
+        assertThat(passwordIs(PASSWORD)).isFalse();
+        assertThat(passwordIs(next)).isTrue();
+        mvc.perform(get("/api/platform/me").cookie(owner)).andExpect(status().isOk());
+        MvcResult again = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + OWNER + "\",\"password\":\"" + next + "\",\"code\":\"" + ownerCode() + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OK")).andReturn();
+        mvc.perform(get("/api/platform/me").cookie(cookie(again))).andExpect(status().isOk());
+        PASSWORD_NOW[0] = next;
+    }
+
+    @Autowired
+    org.springframework.security.crypto.password.PasswordEncoder encoder;
+
+    private boolean passwordIs(String raw) {
+        String hash = TenantContext.callPlatform(() -> jdbc.sql("SELECT password_hash FROM platform.account WHERE login = :l").param("l", OWNER)
+                .query(String.class).single());
+        return encoder.matches(raw, hash);
+    }
+
+    private String ownerCode() {
+        String stored = TenantContext.callPlatform(() -> jdbc.sql("SELECT totp_secret FROM platform.account WHERE login = :l").param("l", OWNER)
+                .query(String.class).single());
+        return TotpCodes.next(admins.decryptSecret(stored));
+    }
+
+    @Autowired
+    PlatformAdmins admins;
+
+    private static String change(String current, String next, String code) {
+        return "{\"currentPassword\":\"" + current + "\",\"newPassword\":\"" + next + "\",\"code\":\"" + code + "\"}";
+    }
+
     private long tariffCompanies(Cookie owner) throws Exception {
         String body = mvc.perform(get("/api/platform/tariffs").cookie(owner)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -144,16 +211,26 @@ class TechnicalCompanyOneIT {
     }
 
     /** Egasining birinchi kirishi: env paroli bilan SETUP (ilovani ulash), keyin kod bilan tasdiqlash. */
+    /** Seans test metodlari orasida qayta ishlatiladi (2FA bir marta ulanadi). */
+    private static Cookie ownerSession;
+
+    /** Joriy parol (ikkinchi test parolni almashtirsa). */
+    private static final String[] PASSWORD_NOW = {PASSWORD};
+
     private Cookie enrollOwner() throws Exception {
+        if (ownerSession != null) {
+            return ownerSession;
+        }
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"login\":\"" + OWNER + "\",\"password\":\"" + PASSWORD + "\"}"))
+                        .content("{\"login\":\"" + OWNER + "\",\"password\":\"" + PASSWORD_NOW[0] + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SETUP")).andReturn();
         String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
         MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).header("User-Agent", "SinovBrauzer/1.0")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + TotpCodes.next(secret) + "\"}"))
                 .andExpect(status().isOk()).andReturn();
-        return cookie(ok);
+        ownerSession = cookie(ok);
+        return ownerSession;
     }
 
     private static Cookie cookieOr(MvcResult r, Cookie fallback) {

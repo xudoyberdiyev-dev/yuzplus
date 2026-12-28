@@ -639,7 +639,7 @@ class PlatformBilling {
 
     /** Faol filiallar — kompaniya «xona»sidan (tranzaksiyadan oldin, alohida ulanishda). */
     private long activeBranches(long companyId) {
-        String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c")
+        String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c AND NOT technical")
                 .param("c", companyId).query(String.class).optional().orElseThrow(() -> YuzplusException.notFound("error.notFound")));
         return TenantContext.callAs(new Tenant(companyId, schema), () -> jdbc.sql("SELECT count(*) FROM branch WHERE active")
                 .query(Long.class).single());

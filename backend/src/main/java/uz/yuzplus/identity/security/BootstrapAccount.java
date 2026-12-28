@@ -28,6 +28,9 @@ class BootstrapAccount implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(BootstrapAccount.class);
 
+    /** Tizim yaratadigan loginlar (yangi kompaniya Direktori, qoʻllab-quvvatlash) — super admin hisobiga berilmaydi. */
+    private static final java.util.regex.Pattern SYSTEM_LOGIN = java.util.regex.Pattern.compile("^(direktor[0-9]+|support-.*)$");
+
     private final EmployeeAccounts accounts;
     private final PlatformSync platform;
     private final PasswordEncoder encoder;
@@ -76,8 +79,18 @@ class BootstrapAccount implements ApplicationRunner {
             return;
         }
         String l = AuthService.normalizeLogin(login);
+        if (!AuthService.LOGIN_FORMAT.matcher(l).matches() || SYSTEM_LOGIN.matcher(l).matches()) {
+            log.warn("1-kompaniya texnik: YUZPLUS_BOOTSTRAP_LOGIN yaroqsiz (3–64 belgi: a-z, 0-9, «.», «_», «-»; tizim loginlari emas) — "
+                    + "super admin hisobi yaratilmadi.");
+            return;
+        }
         if (ownerLogin.isEmpty() || !ownerLogin.equals(l)) {
             log.warn("1-kompaniya texnik: YUZPLUS_BOOTSTRAP_LOGIN va YUZPLUS_PLATFORM_OWNER_LOGIN bir xil emas — super admin hisobi yaratilmadi.");
+            return;
+        }
+        if (password.length() < PasswordPolicy.PLATFORM_MIN || password.length() > 128 || PasswordPolicy.isWeak(password, l)) {
+            log.warn("1-kompaniya texnik: YUZPLUS_BOOTSTRAP_PASSWORD parol siyosatiga mos emas (kamida {} belgi, oson topiladigan emas) — "
+                    + "super admin hisobi yaratilmadi.", PasswordPolicy.PLATFORM_MIN);
             return;
         }
         // jadval qulfi: bir vaqtda ishga tushgan ikki nusxa ikkita hisob yaratmasin
@@ -95,6 +108,8 @@ class BootstrapAccount implements ApplicationRunner {
         jdbc.sql("INSERT INTO platform.reserved_login (login) VALUES (:l) ON CONFLICT (login) DO NOTHING").param("l", l).update();
         jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'OWNER')").param("a", id).update();
         log.info("1-kompaniya texnik: super admin hisobi yaratildi (hisob {}); xodim yaratilmadi.", id);
+        log.warn("YUZPLUS_BOOTSTRAP_PASSWORD ni env’dan olib tashlang: u endi kerak emas. Parolni /admin → profil → «Parolni almashtirish» "
+                + "orqali yangilang.");
     }
 
     private void create() {
