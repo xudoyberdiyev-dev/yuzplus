@@ -160,17 +160,15 @@ public class AuthService {
         return authenticationFor(a);
     }
 
-    /** Kompaniya almashtirish — yangi kompaniya jurnaliga (qaysi kompaniyadan, qurilma); chaqiruvchi yangi kompaniya kontekstida. */
+    /**
+     * Kompaniya almashtirish — yangi kompaniya jurnaliga (qurilma; {@code auth.login} kabi); chaqiruvchi yangi kompaniya kontekstida.
+     * Qaysi kompaniyadan kelgani yozilmaydi — kompaniyalar orasidagi devor: bir kompaniya jurnalida boshqa kompaniya identifikatori
+     * boʻlmaydi.
+     */
     @Transactional
-    public void recordCompanySwitch(UsernamePasswordAuthenticationToken authentication, long fromCompanyId) {
+    public void recordCompanySwitch(UsernamePasswordAuthenticationToken authentication) {
         var p = (YuzplusPrincipal) authentication.getPrincipal();
-        var change = new java.util.LinkedHashMap<String, Object>();
-        change.put("fromCompany", fromCompanyId);
-        var d = device();
-        if (d != null) {
-            change.putAll(d);
-        }
-        audit.record(AuditEntry.of("auth.companySwitch", "employee", p.id()).change(null, change),
+        audit.record(AuditEntry.of("auth.companySwitch", "employee", p.id()).change(null, device()),
                 new Actor(p.id(), p.branchId(), YuzplusPrincipal.allBranches(p.roleCode(), p.allBranchesGrant())));
     }
 

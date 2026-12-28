@@ -101,11 +101,14 @@ class CompanySwitchIT {
         mvc.perform(get("/api/auth/companies").cookie(bs)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == " + b.companyId() + ")].current").value(true));
 
-        // audit — yangi kompaniya jurnalida: qaysi kompaniyadan, qurilma
+        // audit — yangi kompaniya jurnalida: qurilma; boshqa kompaniya identifikatori yozilmaydi (kompaniyalar devori)
         assertThat(TenantContext.callAs(b, () -> jdbc.sql("""
                 SELECT count(*) FROM audit_log WHERE action = 'auth.companySwitch' AND employee_id = :e
-                  AND new_value ->> 'fromCompany' = '1' AND new_value ->> 'device' = :ua""")
+                  AND new_value ->> 'fromCompany' IS NULL AND new_value ->> 'device' = :ua""")
                 .param("e", p.employeeB()).param("ua", UA).query(Long.class).single())).isEqualTo(1L);
+        assertThat(TenantContext.callAs(b, () -> jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE action = 'auth.companySwitch' AND new_value ->> 'fromCompany' IS NOT NULL""")
+                .query(Long.class).single())).isZero();
         // «Faol sessiyalar»: almashtirilgan seansda ham qurilma va IP
         mvc.perform(get("/api/profile/sessions").cookie(bs)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].current").value(true))
@@ -125,8 +128,12 @@ class CompanySwitchIT {
         mvc.perform(get("/api/auth/me").cookie(back)).andExpect(status().isOk()).andExpect(jsonPath("$.company.id").value(1));
         assertThat(jdbc.sql("""
                 SELECT count(*) FROM audit_log WHERE action = 'auth.companySwitch' AND employee_id = :e
-                  AND new_value ->> 'fromCompany' = :f""")
-                .param("e", p.employeeA()).param("f", String.valueOf(b.companyId())).query(Long.class).single()).isEqualTo(1L);
+                  AND new_value ->> 'fromCompany' IS NULL AND new_value ->> 'device' = :ua""")
+                .param("e", p.employeeA()).param("ua", UA).query(Long.class).single()).isEqualTo(1L);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE action = 'auth.companySwitch' AND employee_id = :e
+                  AND position(:b IN COALESCE(new_value::text, '')) > 0""")
+                .param("e", p.employeeA()).param("b", String.valueOf(b.companyId())).query(Long.class).single()).isZero();
     }
 
     @Test
@@ -224,6 +231,50 @@ class CompanySwitchIT {
         // seanssiz chiqish — xato emas, yozuv yoʻq
         mvc.perform(post("/api/auth/logout").with(csrf())).andExpect(status().isNoContent());
         assertThat(logouts(id)).isEqualTo(1L);
+    }
+
+    /** Almashtirish auditi yozilmasa — 5xx, yangi seans qolmaydi (auditsiz almashtirish yoʻq), B jurnalida yozuv yoʻq. */
+    @Test
+    void switchAuditFailureLeavesNoSession() throws Exception {
+        Tenant b = company("Auditsiz B");
+        Person p = member(b, "DIRECTOR");
+        Cookie a = login(p.login());
+        failAuditIn(b, "auth.companySwitch");
+        MvcResult r = switchTo(a, b.companyId()).andExpect(status().is5xxServerError()).andReturn();
+        Cookie fresh = sessionCookieOr(r, null);
+        if (fresh != null) {
+            mvc.perform(get("/api/auth/me").cookie(fresh)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(get("/api/auth/me").cookie(a)).andExpect(status().isUnauthorized());
+        assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'auth.companySwitch'")
+                .query(Long.class).single())).isZero();
+    }
+
+    /** Chiqish auditi yozilmasa ham chiqish 2xx va seans yopiladi. */
+    @Test
+    void logoutAuditFailureStillLogsOut() throws Exception {
+        Tenant b = company("Chiqish B");
+        Person p = member(b, "OPERATOR");
+        Cookie bs = sessionCookie(switchTo(login(p.login()), b.companyId()).andExpect(status().isOk()).andReturn());
+        failAuditIn(b, "auth.logout");
+        mvc.perform(post("/api/auth/logout").with(csrf()).cookie(bs).header("User-Agent", UA)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").cookie(bs)).andExpect(status().isUnauthorized());
+        assertThat(TenantContext.callAs(b, () -> jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'auth.logout'")
+                .query(Long.class).single())).isZero();
+    }
+
+    /** Faqat shu kompaniya sxemasida (test oxirida sxema oʻchiriladi): berilgan amal audit_log ga yozilmaydi. */
+    private void failAuditIn(Tenant t, String action) {
+        TenantContext.runAs(t, () -> jdbc.sql("""
+                CREATE FUNCTION sinov_audit_xato() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.action = '%s' THEN
+                        RAISE EXCEPTION 'sinov: audit yozilmadi';
+                    END IF;
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER sinov_audit_xato BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION sinov_audit_xato()"""
+                .formatted(action)).update());
     }
 
     private long logouts(long employeeId) {

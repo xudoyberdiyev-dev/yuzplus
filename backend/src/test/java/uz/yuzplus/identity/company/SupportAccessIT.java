@@ -653,6 +653,29 @@ class SupportAccessIT {
         mvc.perform(get("/api/auth/me").cookie(director)).andExpect(status().isOk());
     }
 
+    /** Yordam seansini yopish auditi yiqilsa ham chiqish 2xx va sessiya bekor (seans qatori yopiladi). */
+    @Test
+    void logoutWorksWhenSupportEndAuditFails() throws Exception {
+        Tenant a = company(true);
+        grant(director(a));
+        Cookie imp = redeem(token(staff("sa-na-chiqishxato", "SUPPORT"), a, "Chiqish xatosi"));
+        long id = sessionId(a);
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isOk());
+        TenantContext.runAs(a, () -> jdbc.sql("""
+                CREATE FUNCTION sinov_end_xato() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.action = 'supportAccess.end' THEN
+                        RAISE EXCEPTION 'sinov: audit yozilmadi';
+                    END IF;
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER sinov_end_xato BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION sinov_end_xato()""").update());
+        mvc.perform(post("/api/auth/logout").with(csrf()).cookie(imp)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isUnauthorized());
+        assertThat(endReason(id)).isEqualTo("LOGOUT");
+        assertThat(companyAudit(a, "supportAccess.end")).isZero();
+    }
+
     // ===== yordamchilar =====
 
     private static String platformPath(Tenant t) {
