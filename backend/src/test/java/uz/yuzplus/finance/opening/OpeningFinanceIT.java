@@ -190,6 +190,76 @@ class OpeningFinanceIT {
                 .andExpect(jsonPath("$.length()").value(3));
     }
 
+    /**
+     * 14-ssenariy xatosi: qarz BQ jurnalga kesish sanasi bilan yoziladi (kassa BQ kabi), o'tkazilgan kun bilan emas. Akt sverka:
+     * kesish oyida — BQ aylanmada, yakun = BQ; keyingi davrda — ochilish saldosi = BQ, aylanma bo'sh. Avans (manfiy) ham shunday.
+     */
+    @Test
+    void debtOpeningUsesCutoffDateInReconAct() throws Exception {
+        long b = branch();
+        long c1 = party(false);
+        long c2 = party(false);
+        long sup = party(true);
+        Session dir = loginAs("DIRECTOR", b);
+        LocalDate cutoff = today().withDayOfMonth(1).minusDays(1); // o'tgan oyning oxirgi kuni (masalan 31.12)
+        LocalDate monthStart = cutoff.withDayOfMonth(1);
+        String head = "\",\"branchId\":" + b + ",\"cutoffDate\":\"" + cutoff + "\",\"lines\":[";
+        long cd = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"CUSTOMER_DEBT" + head
+                        + "{\"counterpartyId\":" + c1 + ",\"amount\":\"1000.50\",\"dueDate\":\"" + today().plusDays(5) + "\"},"
+                        + "{\"counterpartyId\":" + c2 + ",\"amount\":\"-200\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + cd + "/post"), dir, "{}").andExpect(status().isOk());
+        long sd = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"SUPPLIER_DEBT" + head
+                        + "{\"counterpartyId\":" + sup + ",\"amount\":\"300\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + sd + "/post"), dir, "{}").andExpect(status().isOk());
+
+        // Jurnal sanasi (Toshkent) — kesish sanasi, uchala yozuvda
+        assertThat(jdbc.sql("""
+                SELECT DISTINCT (occurred_at AT TIME ZONE 'Asia/Tashkent')::date FROM party_ledger
+                WHERE branch_id = :b AND doc_type = 'BQ'""").param("b", b).query(java.sql.Date.class).list())
+                .extracting(java.sql.Date::toLocalDate).containsExactly(cutoff);
+
+        // Kesish oyi: ochilish 0, BQ aylanmada, yakun = BQ
+        act("customers", c1, b, monthStart, cutoff, dir).andExpect(jsonPath("$.opening").value("0.00"))
+                .andExpect(jsonPath("$.debitTotal").value("1000.50"))
+                .andExpect(jsonPath("$.closing").value("1000.50"))
+                .andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.lines[0].date").value(cutoff.toString()))
+                .andExpect(jsonPath("$.lines[0].docType").value("BQ"));
+        act("customers", c2, b, monthStart, cutoff, dir).andExpect(jsonPath("$.opening").value("0.00"))
+                .andExpect(jsonPath("$.creditTotal").value("200.00"))
+                .andExpect(jsonPath("$.closing").value("-200.00"));
+        act("suppliers", sup, b, monthStart, cutoff, dir).andExpect(jsonPath("$.opening").value("0.00"))
+                .andExpect(jsonPath("$.closing").value("300.00"))
+                .andExpect(jsonPath("$.lines.length()").value(1));
+
+        // Keyingi davr (kesishdan keyingi kun — bugun): BQ ochilish saldosida, aylanmada emas
+        LocalDate after = cutoff.plusDays(1);
+        act("customers", c1, b, after, today(), dir).andExpect(jsonPath("$.opening").value("1000.50"))
+                .andExpect(jsonPath("$.debitTotal").value("0.00"))
+                .andExpect(jsonPath("$.closing").value("1000.50"))
+                .andExpect(jsonPath("$.lines.length()").value(0));
+        act("customers", c2, b, after, today(), dir).andExpect(jsonPath("$.opening").value("-200.00"))
+                .andExpect(jsonPath("$.creditTotal").value("0.00"))
+                .andExpect(jsonPath("$.lines.length()").value(0));
+        act("suppliers", sup, b, after, today(), dir).andExpect(jsonPath("$.opening").value("300.00"))
+                .andExpect(jsonPath("$.lines.length()").value(0));
+
+        // Kesishdan oldingi davr: BQ hali yo'q
+        act("customers", c1, b, monthStart.minusMonths(1), monthStart.minusDays(1), dir).andExpect(jsonPath("$.closing").value("0.00"));
+        // Muddat o'zgarmaydi (kesish sanasi faqat yozilgan sanaga ta'sir qiladi)
+        assertThat(jdbc.sql("SELECT due_date FROM party_ledger WHERE counterparty_id = :c AND doc_type = 'BQ'").param("c", c1)
+                .query(java.sql.Date.class).single().toLocalDate()).isEqualTo(today().plusDays(5));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions act(String side, long party, long branch, LocalDate from, LocalDate to, Session s)
+            throws Exception {
+        return mvc.perform(get("/api/debts/" + side + "/" + party + "/act").param("branchId", String.valueOf(branch))
+                        .param("from", from.toString()).param("to", to.toString()).cookie(s.cookie()))
+                .andExpect(status().isOk());
+    }
+
     @Test
     void moneyPostsToCashJournalAndScope() throws Exception {
         long b = branch();
