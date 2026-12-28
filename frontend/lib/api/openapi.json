@@ -18328,6 +18328,29 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/password/change" : {
+      "post" : {
+        "description" : "Joriy parol + telefon ilovasidagi kod. Shu seansdan boshqa barcha super admin seanslari va kompaniyalardagi seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.",
+        "operationId" : "changeOwn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeOwnPassword"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Oʻz parolini almashtirish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/password/forgot" : {
       "post" : {
         "description" : "Har doim 204 (email borligi oshkor qilinmaydi). Soʻrov auditga yoziladi — pochta xizmati ulanmaguncha havolani Egasi xodim panelidan yaratadi.",
@@ -37220,6 +37243,28 @@
           }
         },
         "required" : [ "count", "id", "name" ]
+      },
+      "ChangeOwnPassword" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "Telefon ilovasidagi joriy kod",
+            "maxLength" : 16,
+            "minLength" : 0
+          },
+          "currentPassword" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code", "currentPassword", "newPassword" ]
       },
       "ChangePasswordRequest" : {
         "type" : "object",

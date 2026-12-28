@@ -1390,5 +1390,11 @@
   "healthColCompanies": "Таъсирланган компаниялар",
   "healthColFirst": "Биринчи марта",
   "healthColLast": "Охирги марта",
-  "healthNCompanies": "{n} компания"
+  "healthNCompanies": "{n} компания",
+  "changePassword": "Паролни алмаштириш",
+  "currentPassword": "Жорий парол",
+  "changePasswordText": "Жорий паролни, янги паролни (камида 12 белги) ва телефон иловасидаги кодни киритинг. Бошқа қурилмалардаги сеансларингиз ёпилади.",
+  "passwordChanged": "Парол алмаштирилди",
+  "auditPasswordChange": "Парол алмаштирилди",
+  "auditPasswordChangeDenied": "Паролни алмаштириш рад этилди"
 }
