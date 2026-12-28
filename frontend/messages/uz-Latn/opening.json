@@ -104,7 +104,10 @@
     "errorsTitle": "{count} ta qatorda xato — hech narsa oʻzgarmadi",
     "errorsHint": "Xatolarni faylda tuzatib, qayta tekshiring.",
     "row": "{row}-qator",
-    "ok": "Fayl toʻgʻri: {count} ta qator yuklashga tayyor"
+    "ok": "Fayl toʻgʻri: {count} ta qator yuklashga tayyor",
+    "reloadFailed": "Fayl yuklandi, lekin hujjat yangilanmadi",
+    "reloadFailedHint": "Qatorlar serverda saqlandi. «Qayta yangilash»ni bosing — yangi qatorlar koʻrinmaguncha oʻtkazmang.",
+    "reloadRetry": "Qayta yangilash"
   },
   "subtitle": "SMARTUP dan koʻchirish. Import faqat qoralama yaratadi — qoldiq, qarz va kassa hujjat tasdiqlanganda oʻzgaradi.",
   "newDoc": "Yangi hujjat",

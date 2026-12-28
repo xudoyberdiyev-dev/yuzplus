@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Download, FileSpreadsheet, Trash2, Upload, X } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -39,7 +39,9 @@ import {
   OPENING_CREATE,
   OPENING_GOODS,
   duplicateKey,
+  fetchOpening,
   lineTotal,
+  openingKey,
   tiyinToMoney,
   uploadOpening,
   useCancelOpening,
@@ -577,7 +579,15 @@ function Editor({
 
   const dialogs = (
     <>
-      {dialog === "import" && doc ? <ImportDialog id={doc.id} onClose={() => setDialog(null)} /> : null}
+      {dialog === "import" && doc ? (
+        <ImportDialog
+          id={doc.id}
+          onClose={() => setDialog(null)}
+          // Kalit oʻzgarmasa ham (shu nom, shu qator soni) muharrir qatorlari serverdagi yangi qatorlar bilan almashadi —
+          // aks holda «Oʻtkazish» eski qatorlarni saqlab oʻtkazadi (sinovchi 13-ssenariy)
+          onLoaded={(fresh) => setLines(toDraft(fresh, scales.of))}
+        />
+      ) : null}
       {dialog === "cancel" && doc ? (
         <DeactivateDialog
           title={t("drawer.cancelTitle", { number: doc.number })}
@@ -693,14 +703,15 @@ function Editor({
 }
 
 /** Excelʼdan qatorlar: avval tekshiriladi, xato boʻlmasa — qoralama qatorlari almashtiriladi (hammasi yoki hech narsa). */
-function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
+function ImportDialog({ id, onClose, onLoaded }: { id: number; onClose: () => void; onLoaded: (fresh: OpeningDetail) => void }) {
   const t = useTranslations("opening.import");
   const input = useRef<HTMLInputElement>(null);
-  const reload = useOpening(id);
+  const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<OpeningImportResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [reloadFailed, setReloadFailed] = useState(false);
   const err = describeError(error);
   const ready = result !== null && result.errors.length === 0 && result.rows > 0;
 
@@ -713,11 +724,34 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
       setResult(r);
       if (r.applied) {
         toast({ tone: "success", title: t("loaded"), description: t("loadedDescription", { count: formatQuantity(r.rows) }) });
-        await reload.refetch();
-        onClose();
+        await refresh();
       }
     } catch (e) {
       setError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** Qatorlar serverda almashtirildi; muharrir yangi qatorlarni olmaguncha dialog yopilmaydi (aks holda eski qatorlar oʻtkaziladi). */
+  async function refresh() {
+    let fresh: OpeningDetail;
+    try {
+      fresh = await fetchOpening(id);
+    } catch {
+      setReloadFailed(true);
+      return;
+    }
+    setReloadFailed(false);
+    qc.setQueryData(openingKey(id), fresh);
+    onLoaded(fresh);
+    onClose();
+  }
+
+  async function retryRefresh() {
+    setPending(true);
+    try {
+      await refresh();
     } finally {
       setPending(false);
     }
@@ -730,9 +764,11 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
       size="lg"
       title={t("title")}
       primaryAction={
-        ready
-          ? { label: t("apply", { count: formatQuantity(result.rows) }), loading: pending, onClick: () => run(true) }
-          : { label: t("check"), loading: pending, disabled: !file, onClick: () => run(false) }
+        reloadFailed
+          ? { label: t("reloadRetry"), loading: pending, onClick: () => void retryRefresh() }
+          : ready
+            ? { label: t("apply", { count: formatQuantity(result.rows) }), loading: pending, onClick: () => run(true) }
+            : { label: t("check"), loading: pending, disabled: !file, onClick: () => run(false) }
       }
     >
       <div className="flex flex-col gap-4">
@@ -759,6 +795,11 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
           </a>
         </div>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
+        {reloadFailed ? (
+          <Alert tone="danger" title={t("reloadFailed")}>
+            {t("reloadFailedHint")}
+          </Alert>
+        ) : null}
         {result ? (
           result.errors.length > 0 ? (
             <div className="flex flex-col gap-2">

@@ -63,7 +63,7 @@ class Certificates {
      */
     private static final String SAME_LINE = "(o.source_type = 'KR' AND b.source_type = 'KR' AND o.source_id = b.source_id)";
     private static final String ORIGINAL = " (b.bonus AND NOT o.bonus AND o.product_id = b.product_id AND (" + SAME_LINE
-            + " OR upper(b.number) IN (upper(o.number) || '-B', upper(o.number)))) ";
+            + " OR b.number_key IN (o.number_key || '-B', o.number_key))) ";
 
     /**
      * Partiya {@code b} ning amaldagi sertifikati: bonus boʻlsa — avval asl partiyaniki, boʻlmasa oʻziniki. Asl partiya faqat bonus
