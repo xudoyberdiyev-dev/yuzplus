@@ -459,7 +459,14 @@ test("Yigʻish → tekshiruv → reys → yetkazildi (har qadam oʻz roli, API; 
   await pk.post(`${url}/pick/finish`, { lines: picking.lines.map((l) => ({ lineId: l.id })) });
   await pk.dispose();
   const after = await k.get<Order>(url);
-  expect(after.status, "markirovkasiz mahsulot — markirovka bosqichi yoʻq").not.toBe("MARKING");
+  // «Biznes» tarifida markirovka moduli yoqilgan — yigʻishdan keyin doim markirovka bosqichi (OrderPicking: modul boʻyicha, mahsulot boʻyicha emas);
+  // markirovkasiz mahsulotda markirovkachi kodsiz tasdiqlaydi
+  expect(after.status, "markirovka moduli yoqilgan — markirovka bosqichi").toBe("MARKING");
+  const mk = await as(MARKER.login, PASSWORD);
+  const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${order}/start`);
+  await mk.post(`/api/marking/orders/${order}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
+  await mk.post(`/api/marking/orders/${order}/finish`, { verified: false });
+  await mk.dispose();
   await k.post(`${url}/check`, { checkedLines: after.lines.map((l) => l.id), places: 1 });
   await k.dispose();
 
