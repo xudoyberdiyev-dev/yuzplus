@@ -91,11 +91,15 @@ class ErrorPage implements ResponseBodyAdvice<Object> {
             case 401 -> text("error.page.unauthorized", locale);
             case 403 -> text("error.page.forbidden", locale);
             case 429 -> text("error.page.tooMany", locale);
+            case 503 -> text("error.page.unavailable", locale);
             default -> text("error.page.failed", locale);
         };
-        String detail = problem.getStatus() == 429 && retryAfter != null && retryAfter.matches("\\d{1,6}")
-                ? text("error.page.retryIn", locale, retryAfter)
-                : detail(problem, locale);
+        Long retry = retryAfter != null && retryAfter.matches("\\d{1,6}") ? Long.valueOf(retryAfter) : null;
+        String detail = switch (problem.getStatus()) {
+            case 429 -> retry != null ? text("error.page.retryIn", locale, retryAfter) : detail(problem, locale);
+            case 503 -> unavailable(problem, retry, locale);
+            default -> detail(problem, locale);
+        };
         return """
                 <!DOCTYPE html>
                 <html lang="%s">
@@ -113,6 +117,24 @@ class ErrorPage implements ResponseBodyAdvice<Object> {
                 </body>
                 </html>
                 """.formatted(escape(locale.toLanguageTag()), escape(title), escape(title), escape(detail));
+    }
+
+    /**
+     * 503 (texnik ishlar, xizmat vaqtincha ishlamayapti): texnik ishlar oynasida — server matni (tugash vaqti bilan);
+     * aks holda {@code Retry-After} boʻyicha («N soniyadan» / «taxminan N daqiqadan keyin yangilang»), u ham boʻlmasa — umumiy matn.
+     */
+    private String unavailable(ProblemDetail problem, Long retry, Locale locale) {
+        Map<String, Object> properties = problem.getProperties();
+        boolean maintenance = properties != null && "maintenance.active".equals(properties.get("code"));
+        if (maintenance && problem.getDetail() != null && !problem.getDetail().isBlank()) {
+            return problem.getDetail();
+        }
+        if (retry != null) {
+            return retry < 60
+                    ? text("error.page.unavailableRetrySeconds", locale, retry.toString())
+                    : text("error.page.unavailableRetryMinutes", locale, Long.toString((retry + 59) / 60));
+        }
+        return text("error.page.unavailableText", locale);
     }
 
     /** Xato matni sahifa tilida: oʻrinbosarsiz kalit qayta oʻqiladi, aks holda — ProblemDetail dagi tayyor matn. */
