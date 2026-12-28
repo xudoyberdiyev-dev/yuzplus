@@ -186,7 +186,8 @@
     "postedNote": "Oʻtkazilgan — qarz yoki kassa jurnaliga yozilgan, oʻzgartirib boʻlmaydi. Farqni oddiy hujjat bilan tuzating.",
     "needLine": "Kamida bitta qatorni toʻldiring: {what} va summa.",
     "badAmount": "{n}-qatorda summa notoʻgʻri. Masalan: 1250000,50",
-    "pickBranch": "Avval yuqoridagi filial tanlovidan filialni tanlang."
+    "pickBranch": "Avval yuqoridagi filial tanlovidan filialni tanlang.",
+    "postFailed": "Hujjat oʻtkazilmadi — qoralama saqlangan. Sababni tuzatib, «Oʻtkazish»ni qayta bosing."
   },
   "doc": {
     "info": "Hujjat maʼlumotlari",
