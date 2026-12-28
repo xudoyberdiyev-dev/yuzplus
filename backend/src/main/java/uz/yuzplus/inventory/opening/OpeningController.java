@@ -105,7 +105,7 @@ class OpeningController {
     @PreAuthorize(EDIT)
     @Operation(summary = "Qoralamani tahrirlash", description = "Qatorlar to'liq almashtiriladi.")
     OpeningDetail update(@PathVariable long id, @Valid @RequestBody OpeningRequest r, Authentication auth) {
-        openings.update(actor(), id, r);
+        openings.update(actor(), id, r, has(auth, "prices.cost"));
         return detail(id, auth);
     }
 

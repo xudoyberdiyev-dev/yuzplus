@@ -363,6 +363,74 @@ class OpeningBalanceIT {
         tx.execute(s -> warehouses.setActive(p.warehouseId(), false, "sinov"));
     }
 
+    /** Mavjud qator (id bilan), {@code cost} = null — tannarx yuborilmaydi. */
+    private static String existing(Long id, long product, long zone, String batch, String cost, int qty) {
+        return "{" + (id == null ? "" : "\"id\":" + id + ",") + "\"productId\":" + product + ",\"zoneId\":" + zone + ",\"batchNumber\":\"" + batch
+                + "\",\"producedOn\":null,\"expiryDate\":\"2028-05-31\"," + (cost == null ? "" : "\"cost\":\"" + cost + "\",")
+                + "\"bonus\":false,\"qty\":" + qty + "}";
+    }
+
+    private List<String> costs(long doc) {
+        return jdbc.sql("SELECT batch_number || '|' || qty || '|' || cost FROM opening_balance_line WHERE opening_id = :d ORDER BY line_no")
+                .param("d", doc).query(String.class).list();
+    }
+
+    private List<Long> lineIds(long doc) {
+        return jdbc.sql("SELECT id FROM opening_balance_line WHERE opening_id = :d ORDER BY line_no").param("d", doc).query(Long.class).list();
+    }
+
+    /** Tannarx ruxsati (prices.cost) yoʻq Ombor mudiri qoralamani qayta saqlasa — tannarx yoʻqolmaydi va javobda koʻrinmaydi. */
+    @Test
+    void saveWithoutCostPermissionKeepsCosts() throws Exception {
+        Place p = place();
+        Product a = product("BQ tannarx A", false);
+        Product c = product("BQ tannarx C", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        // Yangi hujjat: tannarxni oʻzi kiritadi (hozirgidek); kiritilmasa — rad etiladi
+        send(post("/api/opening-balances"), keeper, doc(p, existing(null, a.id(), p.main(), "T-1", null, 1))).andExpect(status().isBadRequest());
+        long doc = id(send(post("/api/opening-balances"), keeper, doc(p,
+                        existing(null, a.id(), p.main(), "T-1", "8000.15", 3),
+                        existing(null, a.id(), p.main(), "T-2", "9000.25", 4),
+                        existing(null, c.id(), p.main(), "T-1", "500", 5)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].cost").value(org.hamcrest.Matchers.nullValue()))
+                .andReturn());
+        List<Long> ids = lineIds(doc);
+
+        // Tartib almashgan, partiya va miqdor oʻzgargan (id boʻyicha), id siz qator (partiya boʻyicha), yangi qator — oʻz tannarxi bilan
+        send(put("/api/opening-balances/" + doc), keeper, doc(p,
+                        existing(ids.get(1), a.id(), p.main(), "T-9", null, 40),
+                        existing(null, c.id(), p.main(), "t-1", null, 5),
+                        existing(ids.get(0), a.id(), p.main(), "T-1", null, 3),
+                        existing(null, c.id(), p.main(), "T-5", "77.70", 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCost").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.lines[0].cost").value(org.hamcrest.Matchers.nullValue()));
+        assertThat(costs(doc)).containsExactly("T-9|40|9000.25", "t-1|5|500.00", "T-1|3|8000.15", "T-5|1|77.70");
+
+        // Eskirgan id (qatorlar har saqlashda qayta yoziladi) — partiya boʻyicha topiladi
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(ids.get(0), a.id(), p.main(), "T-1", null, 2)))
+                .andExpect(status().isOk());
+        assertThat(costs(doc)).containsExactly("T-1|2|8000.15");
+
+        // Mos qator yoʻq (yangi partiya, boshqa mahsulot id si bilan ham) — jim 0 yozilmaydi, qoralama oʻzgarmaydi
+        long current = lineIds(doc).getFirst();
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(null, a.id(), p.main(), "T-7", null, 2)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(current, c.id(), p.main(), "T-7", null, 2)))
+                .andExpect(status().isBadRequest());
+        // Tannarxni koʻradigan xodim uchun tannarx majburiy
+        send(put("/api/opening-balances/" + doc), admin, doc(p, existing(current, a.id(), p.main(), "T-1", null, 2)))
+                .andExpect(status().isBadRequest());
+        assertThat(costs(doc)).containsExactly("T-1|2|8000.15");
+
+        send(post("/api/opening-balances/" + doc + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT cost FROM batch WHERE product_id = :p").param("p", a.id()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("8000.15");
+    }
+
     @Test
     void permissionsAndBranchScope() throws Exception {
         Place p = place();

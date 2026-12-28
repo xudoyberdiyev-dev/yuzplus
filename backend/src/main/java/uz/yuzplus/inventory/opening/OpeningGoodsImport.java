@@ -122,7 +122,7 @@ public class OpeningGoodsImport {
     private static List<OpeningLineRequest> requests(List<Line> lines) {
         return lines.stream()
                 .map(l -> new OpeningLineRequest(l.productId(), l.zoneId(), l.batchNumber(), l.producedOn(), l.expiryDate(), l.cost(), l.bonus(),
-                        l.qty()))
+                        l.qty(), null))
                 .toList();
     }
 

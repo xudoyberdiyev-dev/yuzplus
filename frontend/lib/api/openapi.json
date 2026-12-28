@@ -49851,13 +49851,18 @@
           },
           "cost" : {
             "type" : "string",
-            "minLength" : 1,
+            "description" : "Majburiy (bonusdan tashqari). prices.cost ruxsati yoʻq xodim qoralamaning mavjud qatorini tannarxsiz yuborsa — saqlangan tannarx oʻzgarmaydi",
             "pattern" : "^\\d{1,16}(\\.\\d{1,2})?$"
           },
           "expiryDate" : {
             "type" : "string",
             "format" : "date",
             "description" : "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tahrirda: qoralamadagi mavjud qator (OpeningLine.id); yangi qatorda yuborilmaydi"
           },
           "producedOn" : {
             "type" : "string",
@@ -49878,7 +49883,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "batchNumber", "bonus", "cost", "productId", "qty", "zoneId" ]
+        "required" : [ "batchNumber", "bonus", "productId", "qty", "zoneId" ]
       },
       "OpeningLockRequest" : {
         "type" : "object",

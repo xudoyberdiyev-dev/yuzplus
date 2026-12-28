@@ -200,6 +200,12 @@ class OpeningBalances {
 
     @Transactional
     void update(Actor actor, long id, OpeningRequest r) {
+        update(actor, id, r, true);
+    }
+
+    /** {@code seesCost} = false: xodim tannarxni koʻrmaydi, shuning uchun mavjud qatorni tannarxsiz yuboradi — saqlangani qoladi. */
+    @Transactional
+    void update(Actor actor, long id, OpeningRequest r, boolean seesCost) {
         Head h = lock(id, actor);
         requireStatus(h, Status.DRAFT);
         if (h.branchId() != r.branchId()) {
@@ -218,7 +224,7 @@ class OpeningBalances {
                 .param("note", blankToNull(r.note()))
                 .param("id", id)
                 .update();
-        replaceLines(id, r.warehouseId(), r.lines(), null);
+        replaceLines(id, r.warehouseId(), seesCost ? r.lines() : keepCosts(id, r.lines()), null);
         audit.record(AuditEntry.of("opening.update", "opening_balance", id).change(null, Map.of("lines", r.lines().size())));
     }
 
@@ -431,6 +437,44 @@ class OpeningBalances {
         }
     }
 
+    /**
+     * Tannarxsiz yuborilgan qatorlarga qoralamadagi tannarx qaytariladi: avval qator id si boʻyicha (partiya, zona yoki miqdor oʻzgargan
+     * boʻlsa ham), keyin mahsulot + partiya + bonus boʻyicha (bir partiya — bitta tannarx). Mos qator topilmasa yoki moslik noaniq
+     * boʻlsa tannarx boʻsh qoladi va {@link #validate} rad etadi — 0 yozilmaydi.
+     */
+    private List<OpeningLineRequest> keepCosts(long docId, List<OpeningLineRequest> lines) {
+        if (lines.stream().allMatch(l -> l.cost() != null || l.bonus())) {
+            return lines;
+        }
+        record Saved(long id, long productId, String batchNumber, boolean bonus, String cost) {}
+        List<Saved> saved = jdbc.sql("SELECT id, product_id, batch_number, bonus, cost FROM opening_balance_line WHERE opening_id = :id")
+                .param("id", docId)
+                .query((rs, n) -> new Saved(rs.getLong("id"), rs.getLong("product_id"), rs.getString("batch_number"), rs.getBoolean("bonus"),
+                        new Money(rs.getBigDecimal("cost")).toString()))
+                .list();
+        Map<Long, Saved> byId = new HashMap<>();
+        Map<String, Set<String>> byBatch = new HashMap<>();
+        for (Saved s : saved) {
+            byId.put(s.id(), s);
+            if (!s.bonus()) {
+                byBatch.computeIfAbsent(s.productId() + "|" + BatchNumbers.effectiveKey(s.batchNumber(), false), k -> new HashSet<>()).add(s.cost());
+            }
+        }
+        Map<Long, Integer> idUses = new HashMap<>();
+        lines.stream().map(OpeningLineRequest::id).filter(Objects::nonNull).forEach(i -> idUses.merge(i, 1, Integer::sum));
+        return lines.stream().map(l -> {
+            if (l.cost() != null || l.bonus()) {
+                return l;
+            }
+            Saved own = l.id() == null || idUses.get(l.id()) > 1 ? null : byId.get(l.id());
+            if (own != null && !own.bonus() && own.productId() == l.productId()) {
+                return l.withCost(own.cost());
+            }
+            Set<String> costs = byBatch.getOrDefault(l.productId() + "|" + BatchNumbers.effectiveKey(l.batchNumber(), false), Set.of());
+            return costs.size() == 1 ? l.withCost(costs.iterator().next()) : l;
+        }).toList();
+    }
+
     private void replaceLines(long docId, long warehouseId, List<OpeningLineRequest> lines, String fileName) {
         jdbc.sql("DELETE FROM opening_balance_line WHERE opening_id = :id").param("id", docId).update();
         insertLines(docId, warehouseId, lines);
@@ -492,7 +536,7 @@ class OpeningBalances {
             return lines;
         }
         return lines.stream().map(l -> l.expiryDate() != null ? l : new OpeningLineRequest(l.productId(), l.zoneId(), l.batchNumber(),
-                l.producedOn(), Expiry.NONE, l.cost(), l.bonus(), l.qty())).toList();
+                l.producedOn(), Expiry.NONE, l.cost(), l.bonus(), l.qty(), l.id())).toList();
     }
 
     /**
@@ -555,6 +599,10 @@ class OpeningBalances {
             }
             if (l.qty() == null || l.qty() < 1 || l.qty() > OpeningModels.MAX_QTY) {
                 errors.add(no + "-qator: soni 1 dan " + OpeningModels.MAX_QTY + " gacha");
+            }
+            if (l.cost() == null && !l.bonus()) {
+                errors.add(texts.getIn(Texts.requestLocale(), "opening.costRequired", String.valueOf(no)));
+                continue;
             }
             Money cost;
             try {

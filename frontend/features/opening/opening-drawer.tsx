@@ -30,6 +30,7 @@ import { InfoRow } from "@/features/warehouse-transfers/transfer-doc-page";
 import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { downloadFile } from "@/lib/files";
 import { formatMoney, formatQuantity, parseQuantity, qtyText } from "@/lib/format";
 import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
 import { fracOf, qtyTotals, useQtyScale, type QtyScaleOf } from "@/features/qty/use-qty-scale";
@@ -124,6 +125,7 @@ export function OpeningDocPage({ id }: { id: number | null }) {
 /** KS5: miqdor matni haqiqiy birlikda («1,5» kg) — API dagi kichik birlikdan. */
 function toDraft(d: OpeningDetail, scaleOf: QtyScaleOf): DraftLine[] {
   return d.lines.map((l) => ({
+    id: l.id,
     productId: l.productId,
     productCode: l.productCode,
     productName: l.productName,
@@ -131,7 +133,7 @@ function toDraft(d: OpeningDetail, scaleOf: QtyScaleOf): DraftLine[] {
     batchNumber: l.batchNumber,
     producedOn: formatIsoDate(l.producedOn),
     expiryDate: formatIsoDate(l.expiryDate),
-    cost: l.cost ?? "0",
+    cost: l.cost ?? null,
     bonus: l.bonus,
     qty: qtyText(l.qty, scaleOf(l.productId)),
   }));
@@ -193,6 +195,10 @@ function Editor({
   const err = describeError(save.error);
   const postErr = post.error ? describeError(post.error).message : null;
   const busy = save.isPending || post.isPending;
+  // `busy` keyingi chizilishda yangilanadi — tez ikkinchi bosish undan oʻtib ketadi; ref darhol qulflaydi
+  const locked = useRef(false);
+  // Yangi hujjat saqlandi, sahifa hali almashmadi: keyingi saqlash shu hujjatga yoziladi (ikkinchi hujjat yaratilmaydi)
+  const createdId = useRef<number | undefined>(undefined);
 
   const activeWarehouses = (warehouses.data ?? []).filter((w) => w.active || String(w.id) === warehouseId);
   const warehouseOptions = useWarehouseOptions(activeWarehouses);
@@ -206,7 +212,7 @@ function Editor({
   let total = 0n;
   const counted: { productId: number; qty: number }[] = [];
   for (const l of lines) {
-    const c = l.bonus ? "0" : parseMoneyInput(l.cost);
+    const c = l.bonus ? "0" : parseMoneyInput(l.cost ?? "");
     const q = qtyOf(l.productId, l.qty);
     if (c && q !== null) {
       total += lineTotal(c, q, scales.of(l.productId));
@@ -234,17 +240,18 @@ function Editor({
       if (expiryOn && !expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
       const produced = parseUzDate(l.producedOn);
       if (produced === null) return (setLocal(t("errors.lineProduced", { where })), null);
-      const cost = l.bonus ? "0" : parseMoneyInput(l.cost);
-      if (!cost) return (setLocal(t("errors.lineCost", { where })), null);
+      const cost = l.bonus ? "0" : l.cost === null ? undefined : parseMoneyInput(l.cost);
+      if (l.cost !== null && !cost) return (setLocal(t("errors.lineCost", { where })), null);
       const qty = qtyOf(l.productId, l.qty);
       if (qty === null) return (setLocal(t("errors.lineQty", { where })), null);
       out.push({
+        id: l.id,
         productId: l.productId,
         zoneId: l.zoneId,
         batchNumber: l.batchNumber.trim(),
         producedOn: produced,
         expiryDate: expiry ?? undefined,
-        cost,
+        cost: cost ?? undefined,
         bonus: l.bonus,
         qty,
       });
@@ -253,15 +260,22 @@ function Editor({
     return { branchId: warehouse.branchId, warehouseId: warehouse.id, cutoffDate: iso, note: note.trim() || undefined, lines: out };
   }
 
+  /** `then` berilsa qulfni u ochadi (saqlash → oʻtkazish — bitta amal). */
   function saveDraft(then?: (id: number) => void) {
-    if (busy) return;
+    if (busy || locked.current) return;
     const b = body();
     if (!b) return;
+    locked.current = true;
     save.mutate(
-      { id: doc?.id, body: b },
+      { id: doc?.id ?? createdId.current, body: b },
       {
+        onError: () => {
+          locked.current = false;
+        },
         onSuccess: (d) => {
+          createdId.current = d.id;
           if (then) return then(d.id);
+          locked.current = false;
           toast({ tone: "success", title: t("drawer.draftSaved"), description: d.number });
           if (!doc) onCreated(d.id);
         },
@@ -312,6 +326,7 @@ function Editor({
           if (!doc) onCreated(d.id);
         },
         onError: () => {
+          locked.current = false;
           if (!doc) onCreated(id);
         },
       }),
@@ -554,7 +569,7 @@ function Editor({
                     </td>
                     {showCost ? (
                       <td className="px-3 py-2 text-right tabular-nums">
-                        {parseMoneyInput(l.cost) ? formatMoney(parseMoneyInput(l.cost)!) : l.cost}
+                        {parseMoneyInput(l.cost ?? "") ? formatMoney(parseMoneyInput(l.cost ?? "")!) : (l.cost ?? "—")}
                       </td>
                     ) : null}
                     {editable ? (
@@ -785,14 +800,14 @@ function ImportDialog({ id, onClose, onLoaded }: { id: number; onClose: () => vo
             {file ? t("chooseOther") : t("choose")}
           </Button>
           <span className="text-text-secondary">{file ? file.name : t("noFile")}</span>
-          <a
-            href="/api/opening-balances/import-template"
+          <button
+            type="button"
             className="ml-auto inline-flex items-center gap-1 text-primary hover:underline"
-            download
+            onClick={() => void downloadFile("/api/opening-balances/import-template", "boshlangich-qoldiq-shablon.xlsx")}
           >
             <Download size={16} strokeWidth={1.5} aria-hidden />
             {t("template")}
-          </a>
+          </button>
         </div>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
         {reloadFailed ? (

@@ -22323,12 +22323,18 @@ export interface components {
         OpeningLineRequest: {
             batchNumber: string;
             bonus: boolean;
-            cost: string;
+            /** @description Majburiy (bonusdan tashqari). prices.cost ruxsati yoʻq xodim qoralamaning mavjud qatorini tannarxsiz yuborsa — saqlangan tannarx oʻzgarmaydi */
+            cost?: string;
             /**
              * Format: date
              * @description KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)
              */
             expiryDate?: string;
+            /**
+             * Format: int64
+             * @description Tahrirda: qoralamadagi mavjud qator (OpeningLine.id); yangi qatorda yuborilmaydi
+             */
+            id?: number;
             /** Format: date */
             producedOn?: string;
             /** Format: int64 */
