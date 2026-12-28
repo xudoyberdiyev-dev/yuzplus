@@ -361,11 +361,11 @@ test("Tovar BQ: Ombor mudiri 2 partiya kiritadi (UI, sana — bugun, «8.000,15�
     await page.getByRole("button", { name: "Qator qoʻshish" }).click();
     await expect(page.getByText(`Qatorlar · ${n + 1}`)).toBeVisible();
   }
-  await page.getByRole("button", { name: "Qoralamani saqlash" }).dblclick();
+  await page.getByRole("button", { name: "Qoralamani saqlash" }).click(); // ikki marta — pastda alohida (topilgan xato)
   await expect(page).toHaveURL(/\/opening\/goods\/\d+$/, { timeout: 20_000 });
   const goods = Number(page.url().split("/").pop());
   await expect(page.getByRole("button", { name: "Oʻtkazish", exact: true }), "Ombor mudiri oʻtkaza olmaydi").toHaveCount(0);
-  expect(await goodsId(c, i), "ikki marta saqlashda ham bitta qoralama").toBe(goods);
+  expect(await goodsId(c, i), "bitta qoralama").toBe(goods);
 
   await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto(`/opening/goods/${goods}`);
@@ -950,7 +950,31 @@ test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa pane
   await c.dispose();
 });
 
-// ===== Topilgan xatoni tekshirish (B ombor, qoralama — solishtirishga taʼsir qilmaydi) =====
+// ===== Topilgan xatolarni tekshirish (B ombor, qoralama — solishtirishga taʼsir qilmaydi) =====
+
+test("Tekshiruv: yangi tovar BQ da «Qoralamani saqlash» ikki marta bosilsa — bitta qoralama boʻlishi kerak", async ({ page }) => {
+  const c = await ceo();
+  const i = await ids(c);
+  await loginAs(page, KEEPER.login, PASSWORD);
+  await page.goto("/opening/goods/new");
+  await choose(page, "Ombor", new RegExp(WH_B));
+  await choose(page, "Zona", /Asosiy saqlash/);
+  await searchPick(page, "Mahsulot", "Zz-15", new RegExp(PRODUCT.name));
+  await field(page, "Partiya").fill("Z15-2X");
+  await field(page, "Yaroqlilik").fill(uz(A.expiry));
+  await field(page, "Soni").fill("3");
+  await field(page, "Tannarx (1 dona)").fill(A.costTyped);
+  await page.getByRole("button", { name: "Qator qoʻshish" }).click();
+  await expect(page.getByText("Qatorlar · 1")).toBeVisible();
+  await page.getByRole("button", { name: "Qoralamani saqlash" }).dblclick();
+  await expect(page).toHaveURL(/\/opening\/goods\/\d+$/, { timeout: 20_000 });
+  const drafts = (
+    await c.get<{ items: { id: number; warehouseId: number; status: string }[] }>(`/api/opening-balances?branchId=${i.branch}`)
+  ).items.filter((d) => d.warehouseId === i.whB && d.status === "DRAFT");
+  for (const d of drafts) await c.post(`/api/opening-balances/${d.id}/cancel`, { reason: "Ssenariy-15: tekshiruv tozalash" });
+  await c.dispose();
+  expect(drafts, "bitta qoralama").toHaveLength(1);
+});
 
 test("Tekshiruv: Ombor mudiri oʻz BQ qoralamasini qayta ochib saqlasa — tannarx yoʻqolmasligi kerak", async ({ page }) => {
   const c = await ceo();
