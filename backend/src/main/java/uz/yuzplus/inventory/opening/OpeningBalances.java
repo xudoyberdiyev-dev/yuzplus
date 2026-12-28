@@ -289,11 +289,16 @@ class OpeningBalances {
         // Takror partiya: solishtirish SQL da emas, Java'da bitta kalit bilan ({@link BatchNumbers#effectiveKey}) — koʻrinmas belgilar,
         // boʻsh joy turlari, tirelar, harf katta-kichikligi, kirill/yunon oʻxshash harflar va «-B» qoʻshimchasi himoyani chetlab oʻtmasin.
         // Kalit — omborda yaratiladigan partiya nomi: bonus «X» va bonus «X-B» (ikkalasi «X-B» partiya) — bitta partiya.
+        // Oʻtkazilgan hujjatda ikki kalit band: hujjat qatoridagi (eski) raqam va ombor partiyasining hozirgi raqami («Partiya tahriri»
+        // uni oʻzgartirgan boʻlishi mumkin) — V207 dagi yuzplus_opening_goods_unique bilan bir xil.
         Map<String, String> postedBatches = new HashMap<>();
         jdbc.sql("""
-                SELECT p.product_id, p.bonus, p.batch_number, o.number
+                SELECT p.product_id, p.bonus, n.batch_number, o.number
                 FROM opening_balance_line p JOIN opening_balance o ON o.id = p.opening_id
+                LEFT JOIN batch b ON b.id = p.batch_id
+                CROSS JOIN LATERAL (VALUES (p.batch_number), (b.number)) AS n (batch_number)
                 WHERE o.warehouse_id = :w AND o.status = 'POSTED' AND o.id <> :id AND p.product_id IN (:ids)
+                  AND n.batch_number IS NOT NULL
                 ORDER BY o.id""")
                 .param("w", h.warehouseId())
                 .param("id", id)

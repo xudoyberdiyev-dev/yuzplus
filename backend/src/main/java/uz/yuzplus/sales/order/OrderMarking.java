@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.sales.order.MarkingModels.MarkBatch;
 import uz.yuzplus.sales.order.MarkingModels.MarkCode;
 import uz.yuzplus.sales.order.MarkingModels.MarkCodePage;
@@ -1016,10 +1017,14 @@ class OrderMarking {
         return "dona".equalsIgnoreCase(unitShortName) ? MarkKind.UNIT : MarkKind.BOX;
     }
 
+    /** Partiya: solishtirish kaliti bilan ({@link BatchKeys}); bonus partiya «-B» qoʻshimchasisiz ham mos. */
     static boolean sameBatch(String batchNumber, String scanned) {
-        String a = batchNumber.strip().toUpperCase(Locale.ROOT);
-        String b = scanned.strip().toUpperCase(Locale.ROOT);
-        return a.equals(b) || (a.endsWith("-B") && a.substring(0, a.length() - 2).equals(b));
+        if (batchNumber == null || scanned == null) {
+            return false;
+        }
+        String a = BatchKeys.key(batchNumber);
+        String b = BatchKeys.key(scanned);
+        return !b.isEmpty() && (a.equals(b) || a.equals(b + BatchKeys.BONUS_SUFFIX));
     }
 
     private static Instant deadline(Instant started, Integer minutes) {

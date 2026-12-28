@@ -764,6 +764,45 @@ class OpeningBalanceIT {
     }
 
     /**
+     * Oʻtkazilgandan keyin «Partiya tahriri» bilan raqam oʻzgargan: hujjatdagi eski raqam ham, partiyaning hozirgi raqami ham band —
+     * ikkinchi BQ ikkalasi bilan ham 409 (ilova) va bazada rad; boshqa raqam oʻtadi.
+     */
+    @Test
+    void editedBatchNumberKeepsBothOldAndNewNumbersTaken() throws Exception {
+        Place p = place();
+        Product a = product("BQ tahrirdan keyin", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie director = loginAs("DIRECTOR", null);
+        long one = id(send(post("/api/opening-balances"), admin, doc(p,
+                line(a.id(), p.main(), "E-1", "2028-01-31", "100", false, 5),
+                line(a.id(), p.main(), "E-1", "2028-01-31", "0", true, 2))).andReturn());
+        send(post("/api/opening-balances/" + one + "/post"), admin, "").andExpect(status().isOk());
+        for (String[] e : List.of(new String[] {"E-1", "N-7"}, new String[] {"E-1-B", "M-8"})) {
+            long batch = jdbc.sql("SELECT id FROM batch WHERE product_id = :p AND number = :n").param("p", a.id()).param("n", e[0])
+                    .query(Long.class).single();
+            send(put("/api/stock/batch-edit/" + batch), director, "{\"branchId\":" + p.branchId() + ",\"number\":\"" + e[1]
+                    + "\",\"producedOn\":null,\"expiryDate\":\"2028-01-31\",\"reason\":\"Qadoqdagi raqam\"}").andExpect(status().isOk());
+        }
+        for (String l : List.of(line(a.id(), p.main(), "n\\u20117", "2028-01-31", "100", false, 5),
+                line(a.id(), p.main(), "E-1", "2028-01-31", "100", false, 5),
+                line(a.id(), p.main(), "M-8", "2028-01-31", "0", true, 2),
+                line(a.id(), p.main(), "E-1", "2028-01-31", "0", true, 2))) {
+            long d = id(send(post("/api/opening-balances"), admin, doc(p, l)).andReturn());
+            send(post("/api/opening-balances/" + d + "/post"), admin, "")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"));
+            assertThatThrownBy(() -> jdbc.sql("""
+                    UPDATE opening_balance SET status = 'POSTED', posted_by = created_by, posted_at = now() WHERE id = :d""")
+                    .param("d", d).update())
+                    .hasMessageContaining("allaqachon");
+        }
+        assertThat(stock(p.main(), a.id())).isEqualTo(7);
+        long other = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "E-2", "2028-01-31", "100", false, 1))).andReturn());
+        send(post("/api/opening-balances/" + other + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isEqualTo(8);
+    }
+
+    /**
      * Xavfsizlik (bonus «-B»): bonus partiya omborda «<seriya>-B» nomi bilan yaratiladi. «X» (bonus) va «X-B» (bonus) — bitta partiya;
      * «X-B» bonus emas qatorda — rad (aks holda u bonus partiya nomini egallab, bonus cheklovini aylanib oʻtardi); «X-B-B» — rad.
      */

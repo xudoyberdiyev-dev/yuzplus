@@ -65,7 +65,8 @@ ALTER TABLE batch_recall ADD COLUMN series_key TEXT GENERATED ALWAYS AS (yuzplus
 CREATE INDEX batch_recall_series_key_idx ON batch_recall (product_id, series_key) WHERE status = 'ACTIVE';
 
 -- BQ takroriga bazada himoya (ikkinchi qatlam): tovar BQ oʻtkazilganda shu omborda shu mahsulot + partiya kaliti boshqa OʻTKAZILGAN
--- BQ da boʻlmasin. DIQQAT: trigger parallel holatdan OʻZI himoya qilmaydi — bir vaqtdagi ikki tranzaksiya bir-birining hali
+-- BQ da boʻlmasin. Oʻtkazilgan hujjatda ikki kalit band: qatordagi (eski) raqam va ombor partiyasining hozirgi raqami («Partiya
+-- tahriri» dan keyin) — ilovadagi tekshiruv bilan bir xil. DIQQAT: trigger parallel holatdan OʻZI himoya qilmaydi — bir vaqtdagi ikki tranzaksiya bir-birining hali
 -- yakunlanmagan qatorini koʻrmaydi. Parallel oʻtkazishni ilova navbatga qoʻyadi (OpeningBalances dagi qulf); trigger esa ilova
 -- tekshiruvini chetlab oʻtgan ketma-ket oʻtkazishni ushlaydi. Faqat yangi oʻtkazishlarda ishlaydi — mavjud (avvalgi qoidalar bilan
 -- oʻtkazilgan) maʼlumotdagi takror migratsiyani yiqitmaydi.
@@ -78,9 +79,11 @@ BEGIN
         SELECT o.number || ' / ' || a.batch_number INTO dup
         FROM opening_balance_line a
         JOIN opening_balance_line b ON b.product_id = a.product_id
-             AND yuzplus_batch_effective_key(b.batch_number, b.bonus) = yuzplus_batch_effective_key(a.batch_number, a.bonus)
         JOIN opening_balance o ON o.id = b.opening_id
+        LEFT JOIN batch s ON s.id = b.batch_id
         WHERE a.opening_id = NEW.id AND o.id <> NEW.id AND o.warehouse_id = NEW.warehouse_id AND o.status = 'POSTED'
+          AND yuzplus_batch_effective_key(a.batch_number, a.bonus)
+              IN (yuzplus_batch_effective_key(b.batch_number, b.bonus), yuzplus_batch_effective_key(s.number, b.bonus))
         LIMIT 1;
         IF dup IS NOT NULL THEN
             RAISE EXCEPTION 'BQ partiyasi bu omborda allaqachon oʻtkazilgan: %', dup USING ERRCODE = 'unique_violation';
