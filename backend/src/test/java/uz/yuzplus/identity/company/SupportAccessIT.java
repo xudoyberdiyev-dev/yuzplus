@@ -65,6 +65,23 @@ class SupportAccessIT {
 
     private final List<Tenant> created = new java.util.ArrayList<>();
 
+    /**
+     * Token almashtirish IP boʻyicha daqiqasiga {@link SupportSessionController#REDEEM_PER_MINUTE} ta («support-redeem» chelagi).
+     * Klassda ~25 ta almashtirish bor va MockMvc da hammasi 127.0.0.1 dan — bir daqiqaga sigʻsa 21-chisi 429 olardi (beqarorlik).
+     * Har test (JUnit har test uchun yangi nusxa) oʻz IP sidan keladi: chelaklar testlar orasida umumiy emas, production oʻzgarmaydi.
+     */
+    private static final java.util.concurrent.atomic.AtomicInteger IP_SEQ = new java.util.concurrent.atomic.AtomicInteger();
+
+    private final org.springframework.test.web.servlet.request.RequestPostProcessor ownIp = withIp(IP_SEQ.incrementAndGet());
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor withIp(int n) {
+        String ip = "10.77." + (n / 250) + "." + (n % 250 + 1);
+        return r -> {
+            r.setRemoteAddr(ip);
+            return r;
+        };
+    }
+
     @AfterEach
     void dropCompanies() {
         for (Tenant t : created) {
@@ -138,9 +155,9 @@ class SupportAccessIT {
         String token = token(sup, a, "Hisobot notoʻgʻri");
         Cookie imp = redeem(token);
         // token bir martalik
-        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"notoʻgʻri\"}")).andExpect(status().isUnauthorized());
 
         mvc.perform(get("/api/auth/support-session").cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true))
@@ -259,7 +276,7 @@ class SupportAccessIT {
         grant(director(a));
         Cookie sup = staff("sa-na-yordam2", "SUPPORT");
         String token = token(sup, a, "Shu brauzerda");
-        MvcResult r = mvc.perform(post("/api/auth/support-session").with(csrf()).cookie(sup).contentType(MediaType.APPLICATION_JSON)
+        MvcResult r = mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).cookie(sup).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}")).andExpect(status().isOk()).andReturn();
         SESSIONS.remove("sa-na-yordam2");
         Cookie imp = cookie(r);
@@ -290,7 +307,7 @@ class SupportAccessIT {
         mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isUnauthorized());
         assertThat(endReason(open)).isEqualTo("FEATURE_OFF");
         // berilgan token almashtirilmaydi
-        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + unused + "\"}")).andExpect(status().isUnauthorized());
         assertThat(jdbc.sql("""
                 SELECT end_reason FROM platform.support_session WHERE company_id = :c AND account_id = :a ORDER BY id DESC LIMIT 1""")
@@ -466,7 +483,7 @@ class SupportAccessIT {
         long first = sessionId(a);
         mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isOk());
         String token = token(sup, a, "Ikkinchi");
-        MvcResult r = mvc.perform(post("/api/auth/support-session").with(csrf()).cookie(imp).contentType(MediaType.APPLICATION_JSON)
+        MvcResult r = mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).cookie(imp).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true)).andReturn();
         Cookie imp2 = cookie(r);
         assertThat(endReason(first)).isEqualTo("REPLACED");
@@ -491,14 +508,14 @@ class SupportAccessIT {
         assertThat(endReason(id)).isEqualTo("GRANTER");
         // token: ruxsat bergan xodim Direktor emas — almashtirilmaydi
         String t = token(sup, a, "Yana");
-        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + t + "\"}")).andExpect(status().isUnauthorized());
         // bloklangan Direktor ham
         TenantContext.runAs(a, () -> jdbc.sql("""
                 UPDATE employee SET role_id = (SELECT id FROM role WHERE code = 'DIRECTOR'), status = 'BLOCKED' WHERE id = :e""")
                 .param("e", granter).update());
         String t2 = token(sup, a, "Bloklangan");
-        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + t2 + "\"}")).andExpect(status().isUnauthorized());
         assertThat(jdbc.sql("SELECT end_reason FROM platform.support_session WHERE company_id = :c ORDER BY id DESC LIMIT 1")
                 .param("c", a.companyId()).query(String.class).single()).isEqualTo("GRANTER");
@@ -657,7 +674,7 @@ class SupportAccessIT {
     }
 
     private Cookie redeem(String token) throws Exception {
-        MvcResult r = mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        MvcResult r = mvc.perform(post("/api/auth/support-session").with(csrf()).with(ownIp).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + token + "\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true)).andReturn();
         return cookie(r);
     }
