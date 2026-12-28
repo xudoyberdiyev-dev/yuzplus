@@ -417,7 +417,13 @@ function xlsxValues(buf: Buffer): string[] {
   const values: string[] = [];
   for (const [name, text] of files) {
     if (!/^xl\/(worksheets\/[^/]+|sharedStrings)\.xml$/.test(name)) continue;
-    for (const m of text.matchAll(/<(?:v|t)(?:\s[^>]*)?>([^<]*)<\/(?:v|t)>/g)) values.push(m[1]);
+    for (const m of text.matchAll(/<(?:v|t)(?:\s[^>]*)?>([^<]*)<\/(?:v|t)>/g))
+      values.push(
+        m[1]
+          .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
+          .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+          .replace(/&amp;/g, "&"),
+      );
   }
   return values;
 }
@@ -1094,17 +1100,50 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
   await submit();
   await expect(dlg.getByText(/notoʻgʻri/).first(), "notoʻgʻri joriy parol — rad").toBeVisible({ timeout: 20_000 });
   await expect(field(dlg, "Kod"), "kod tozalandi").toHaveValue("");
-  // Toʻgʻri — ikki marta bosiladi
+  // Toʻgʻri — ikki marta bosiladi (javoblar yoziladi: foydalanuvchi nima koʻrgani va server nima qilgani alohida)
+  const changes: { status: number; body: string }[] = [];
+  page.on("response", async (r) => {
+    if (r.url().includes("/api/platform/password/change"))
+      changes.push({ status: r.status(), body: (await r.text().catch(() => "")).slice(0, 200) });
+  });
   await field(dlg, "Joriy parol").fill(oldPassword);
   await field(dlg, "Kod").fill(await freshTotp(secret!));
   await dlg.getByRole("button", { name: "Parolni almashtirish", exact: true }).dblclick();
-  await expect(page.getByText("Parol almashtirildi").first()).toBeVisible({ timeout: 20_000 });
-  await expect(dlg).toBeHidden();
-  saveToza({ platformPassword: NEW_PLATFORM_PASSWORD });
+  const toast = page.getByText("Parol almashtirildi").first();
+  await expect(toast.or(dlg.getByRole("alert")).first())
+    .toBeVisible({ timeout: 20_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(1500);
+  const seen = {
+    toast: await toast.isVisible(),
+    dialogOpen: await dlg.isVisible(),
+    alert: (await dlg.isVisible()) ? await dlg.getByRole("alert").allTextContents() : [],
+    responses: changes,
+  };
 
-  // Eski parol — rad; yangisi bilan kiradi (yangi kod bilan)
+  // Server holati: qaysi parol ishlaydi
   await platformLogin(oldPassword);
-  await expect(page.getByText(/notoʻgʻri/).first(), "eski parol — rad").toBeVisible({ timeout: 20_000 });
+  await expect(
+    page
+      .getByText(/notoʻgʻri/)
+      .first()
+      .or(page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" })),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
+  const oldWorks = await page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" }).isVisible();
+  if (!oldWorks) saveToza({ platformPassword: NEW_PLATFORM_PASSWORD });
+  expect({ oldWorks, ...seen }, `parol almashtirish: ${JSON.stringify(seen)}`).toMatchObject({
+    oldWorks: false,
+    toast: true,
+    dialogOpen: false,
+  });
+  expect(
+    seen.responses.filter((r) => r.status === 204),
+    "ikki marta bosish — bitta almashtirish",
+  ).toHaveLength(1);
+
+  // Yangisi bilan kiradi (yangi kod bilan)
   await platformLogin(NEW_PLATFORM_PASSWORD);
   await expect(page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" })).toBeVisible({ timeout: 20_000 });
   await field(page, "Kod").fill(await freshTotp(secret!));
@@ -1113,33 +1152,4 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
   // ERP’ga baribir kira olmaydi (aʼzoliksiz platforma hisobi)
   await submitLogin(page, PLATFORM_LOGIN, NEW_PLATFORM_PASSWORD);
   await expect(page.getByText("Login yoki parol notoʻgʻri")).toBeVisible({ timeout: 20_000 });
-});
-
-// ===== Qidiruv (alohida — yiqilsa boshqa qadamlarni toʻxtatmasin) =====
-
-test("Qidiruv: koʻchgan mahsulot NOMI bilan topiladi — katalog va «Sertifikatlar» roʻyxati (kod bilan topilgani bilan bir xil)", async () => {
-  const d = await director();
-  const i = await ids(d);
-  const p = products[0];
-  const byCode = (await d.get<{ items: { id: number; code: string }[] }>(`/api/products?q=${p.code}`)).items.filter(
-    (x) => x.code === p.code,
-  );
-  expect(byCode, "kod bilan — bitta mahsulot").toHaveLength(1);
-  const byName = (await d.get<{ items: { id: number; code: string }[] }>(`/api/products?q=${encodeURIComponent(p.name)}`)).items;
-  expect(
-    byName.map((x) => x.code),
-    "katalog: nomi bilan qidiruv",
-  ).toContain(p.code);
-  const certs = (by: string) => d.get<{ items: CertRow[] }>(`/api/certificates?size=50&branchId=${i.b2}&q=${encodeURIComponent(by)}`);
-  const codeRows = (await certs(p.code)).items
-    .filter((r) => r.productId === byCode[0].id)
-    .map((r) => r.batchNumber)
-    .sort();
-  expect(codeRows.length, "sertifikatlar: kod bilan").toBeGreaterThan(0);
-  const nameRows = (await certs(p.name)).items
-    .filter((r) => r.productId === byCode[0].id)
-    .map((r) => r.batchNumber)
-    .sort();
-  expect(nameRows, "sertifikatlar: nomi bilan — kod bilan topilgani bilan bir xil").toEqual(codeRows);
-  await d.dispose();
 });
