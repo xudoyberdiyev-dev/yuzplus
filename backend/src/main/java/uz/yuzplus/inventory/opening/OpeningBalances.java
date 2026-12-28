@@ -277,7 +277,7 @@ class OpeningBalances {
             String batch = BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
             String prev = signatures.putIfAbsent(l.productId() + "|" + batch, sig);
             if (prev != null && !prev.equals(sig)) {
-                throw YuzplusException.badRequest("opening.lineInvalid", texts.get("opening.batch.signature", String.valueOf(l.lineNo()), l.batchNumber()));
+                throw YuzplusException.badRequest("opening.lineInvalid", texts.getIn(Texts.requestLocale(), "opening.batch.signature", String.valueOf(l.lineNo()), l.batchNumber()));
             }
         }
         // Takror partiya: solishtirish SQL da emas, Java'da bitta kalit bilan ({@link BatchNumbers#effectiveKey}) — koʻrinmas belgilar,
@@ -574,11 +574,11 @@ class OpeningBalances {
             // Kalit — omborda yaratiladigan partiya nomi (bonus: «X» va «X-B» — bitta «X-B»), solishtirish kaliti (BatchKeys) bilan
             String batch = BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
             if (!seen.add(p.id() + "|" + batch + "|" + z.id())) {
-                errors.add(texts.get("opening.batch.twice", String.valueOf(no), p.code(), BatchNumbers.display(l.batchNumber()).orElseThrow(), z.name()));
+                errors.add(texts.getIn(Texts.requestLocale(), "opening.batch.twice", String.valueOf(no), p.code(), BatchNumbers.display(l.batchNumber()).orElseThrow(), z.name()));
             }
             String prev = batchSignature.putIfAbsent(p.id() + "|" + batch, signature(l.expiryDate(), l.producedOn(), cost, l.bonus()));
             if (prev != null && !prev.equals(signature(l.expiryDate(), l.producedOn(), cost, l.bonus()))) {
-                errors.add(texts.get("opening.batch.signature", String.valueOf(no), BatchNumbers.display(l.batchNumber()).orElseThrow()));
+                errors.add(texts.getIn(Texts.requestLocale(), "opening.batch.signature", String.valueOf(no), BatchNumbers.display(l.batchNumber()).orElseThrow()));
             }
         }
         return errors;
@@ -592,7 +592,7 @@ class OpeningBalances {
         Object[] args = new Object[p.args().length + 1];
         args[0] = String.valueOf(lineNo);
         System.arraycopy(p.args(), 0, args, 1, p.args().length);
-        return texts.get(p.key(), args);
+        return texts.getIn(Texts.requestLocale(), p.key(), args);
     }
 
     /** Bir partiya — bitta yaroqlilik, ishlab chiqarilgan sana, tannarx va bonus belgisi (saqlashda ham, oʻtkazishda ham). */

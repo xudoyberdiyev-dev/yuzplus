@@ -602,7 +602,17 @@ class OpeningBalanceIT {
                         line(c.id(), p.main(), "\\u0410\\u0412 77", "2028-01-31", "100", false, 4)))
                 .andReturn());
         send(post("/api/opening-balances/" + d + "/post"), admin, "").andExpect(status().isOk());
-        for (Object[] x : new Object[][] {{a.id(), "\\u0410\\u0412 123"}, {c.id(), "ab77"}}) {
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallByKey(keeper, a.id(), c.id());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private void recallByKey(Cookie admin, long aId, long cId) throws Exception {
+        for (Object[] x : new Object[][] {{aId, "\\u0410\\u0412 123"}, {cId, "ab77"}}) {
             long product = (Long) x[0];
             mvc.perform(get("/api/recalls/trace").param("productId", String.valueOf(product)).param("series", unescape((String) x[1])).cookie(admin))
                     .andExpect(status().isOk())
