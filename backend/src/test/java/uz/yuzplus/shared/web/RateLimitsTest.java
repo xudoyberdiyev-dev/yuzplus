@@ -22,6 +22,17 @@ class RateLimitsTest {
         assertThat(limits.tryAcquire("heavy", "ali", 3)).isTrue();
     }
 
+    @Test
+    void secondsToNextWindow() {
+        AtomicLong now = new AtomicLong(60_000L * 100);
+        RateLimits limits = new RateLimits(now::get);
+        assertThat(limits.secondsToNextWindow()).isEqualTo(60);
+        now.addAndGet(17_500);
+        assertThat(limits.secondsToNextWindow()).isEqualTo(43);
+        now.addAndGet(42_499);
+        assertThat(limits.secondsToNextWindow()).isEqualTo(1);
+    }
+
     /** SA0-1: bir xil foydalanuvchi kaliti ikki kompaniyada — chegaralar alohida. */
     @Test
     void perCompany() {

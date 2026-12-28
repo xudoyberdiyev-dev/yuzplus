@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.Optional;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
@@ -23,6 +24,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * importlari, koʻchirish ustasi) — foydalanuvchiga daqiqasiga
  * {@value #PER_MINUTE} tagacha va bir vaqtda {@value #CONCURRENT} tagacha (keyingisi darhol 429 {@code error.heavyBusy}).
  * Oddiy ishda yetarli (bitta hujjatni chop etish — 1 soʻrov), lekin skript yoki parallel soʻrovlar bilan serverni band qilib boʻlmaydi.
+ * <p>429 javobida {@code Retry-After} (soniya): daqiqalik chegarada — oyna tugashigacha, bandlikda — {@value #BUSY_RETRY_SECONDS}.
  * <p>Oʻrin {@link #afterCompletion} da (xato/istisno boʻlsa ham) boʻshatiladi; async soʻrovda — async yakunida (redispatch yoki
  * {@link AsyncListener}), bir marta.
  * <p><b>Kalit</b> (kim): ERP yoʻllarida — kompaniya + kirgan foydalanuvchi; super admin yoʻllarida ({@code /api/platform/**},
@@ -33,6 +35,8 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
 
     static final int PER_MINUTE = 60;
     static final int CONCURRENT = 2;
+    /** Bir vaqtdagi oʻrinlar band: qachon boʻshashi nomaʼlum — shuncha soniyadan keyin qayta urinish tavsiya qilinadi. */
+    static final int BUSY_RETRY_SECONDS = 5;
     static final String PERMIT = HeavyRequestLimit.class.getName() + ".permit";
 
     static final String PLATFORM_PREFIX = "/api/platform";
@@ -100,10 +104,13 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
                 ? limits.tryAcquirePlatform(key.bucket(), key.who(), PER_MINUTE)
                 : limits.tryAcquire(key.bucket(), key.who(), PER_MINUTE);
         if (!ok) {
+            response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(limits.secondsToNextWindow()));
             throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "error.tooManyRequests");
         }
-        HeavyConcurrency.Permit permit = concurrency.tryAcquire(key.concurrency())
-                .orElseThrow(() -> new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "error.heavyBusy", CONCURRENT));
+        HeavyConcurrency.Permit permit = concurrency.tryAcquire(key.concurrency()).orElseThrow(() -> {
+            response.setHeader(HttpHeaders.RETRY_AFTER, Integer.toString(BUSY_RETRY_SECONDS));
+            return new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "error.heavyBusy", CONCURRENT);
+        });
         request.setAttribute(PERMIT, permit);
         return true;
     }

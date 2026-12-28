@@ -43,6 +43,12 @@ public class RateLimits {
         return acquire("platform|" + bucket + '|' + account, perMinute);
     }
 
+    /** Joriy bir daqiqalik oyna tugashigacha qolgan soniyalar (1–60) — 429 javobidagi {@code Retry-After} uchun. */
+    public long secondsToNextWindow() {
+        long left = 60_000 - Math.floorMod(millis.getAsLong(), 60_000L);
+        return (left + 999) / 1000;
+    }
+
     private boolean acquire(String key, int perMinute) {
         long minute = millis.getAsLong() / 60_000;
         if (windows.size() > MAX_KEYS) {
