@@ -81,4 +81,48 @@ class HeavyRequestRetryAfterIT {
         assertThat(limited.getContentAsString()).contains("error.tooManyRequests");
         assertThat(Integer.parseInt(limited.getHeader("Retry-After"))).isBetween(1, 60);
     }
+
+    private static final String BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+    @Test
+    void browserWindowGetsReadablePage() throws Exception {
+        Cookie session = login();
+        MockHttpServletResponse limited = null;
+        for (int i = 0; i <= HeavyRequestLimit.PER_MINUTE * 2 && limited == null; i++) {
+            MockHttpServletResponse r = mvc.perform(get(HEAVY_URL).cookie(session).header("Accept", BROWSER).header("Sec-Fetch-Mode", "navigate"))
+                    .andReturn()
+                    .getResponse();
+            assertPage(r);
+            if (r.getStatus() == 429) {
+                limited = r;
+            }
+        }
+        assertThat(limited).as("chegara ishladi").isNotNull();
+        assertThat(limited.getContentAsString()).contains(limited.getHeader("Retry-After") + " soniyadan keyin qayta urining");
+    }
+
+    @Test
+    void securityErrorPageUsesCookieLanguageAndApiKeepsJson() throws Exception {
+        MockHttpServletResponse html = mvc.perform(get(HEAVY_URL)
+                        .cookie(new Cookie("YUZPLUS_LOCALE", "ru"))
+                        .header("Accept-Language", "uz")
+                        .header("Accept", BROWSER))
+                .andExpect(status().isUnauthorized())
+                .andReturn()
+                .getResponse();
+        assertPage(html);
+        assertThat(html.getContentAsString()).contains("Войдите заново");
+        MockHttpServletResponse json = mvc.perform(get(HEAVY_URL).header("Accept", "*/*"))
+                .andExpect(status().isUnauthorized())
+                .andReturn()
+                .getResponse();
+        assertThat(json.getContentType()).startsWith("application/problem+json");
+        assertThat(json.getContentAsString()).contains("auth.unauthorized");
+    }
+
+    private static void assertPage(MockHttpServletResponse r) throws Exception {
+        assertThat(r.getContentType()).startsWith("text/html");
+        assertThat(r.getHeaders("Cache-Control")).containsExactly("no-store");
+        assertThat(r.getContentAsString()).startsWith("<!DOCTYPE html>").doesNotContain("\"code\"");
+    }
 }

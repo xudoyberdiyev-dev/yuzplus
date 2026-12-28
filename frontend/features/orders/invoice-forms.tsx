@@ -962,14 +962,22 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   );
 }
 
+interface FormFile {
+  url: string;
+  format: "xlsx" | "pdf";
+}
+
 /** Ommaviy fakturalar (reys, joʻnatishga tanlanganlar): 5 tur × Excel/PDF — bitta fayl, har buyurtma alohida varaq/sahifa. */
 export function InvoiceFormsMenu({ orderIds }: { orderIds: number[] }) {
   const t = useTranslations("orders.tripPage");
   const me = useMe();
   const pref = useFefoPref(me.data?.id);
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<FormFile | null>(null);
   if (orderIds.length === 0) return null;
-  const open = (url: string, fefo: boolean) => void downloadFile(withFefo(url, fefo));
+  const open = (file: FormFile, fefo: boolean) => {
+    const url = withFefo(file.url, fefo);
+    void (file.format === "pdf" ? openFile(url) : downloadFile(url));
+  };
   return (
     <>
       {pending ? (
@@ -995,11 +1003,11 @@ export function InvoiceFormsMenu({ orderIds }: { orderIds: number[] }) {
                 <FileText size={16} strokeWidth={1.5} aria-hidden />
               ),
             onSelect: () => {
-              const url = `/api/orders/invoice-forms/${f.type}/${fmt}?ids=${orderIds.join(",")}`;
+              const file: FormFile = { url: `/api/orders/invoice-forms/${f.type}/${fmt}?ids=${orderIds.join(",")}`, format: fmt };
               // O25: ombor fakturasida soʻrov bir marta (yigʻilgan buyurtmalarda server FEFO ni eʼtiborsiz qoldiradi)
-              if (!isWarehouseForm(f.type)) open(url, false);
-              else if (pref === "ask") setPending(url);
-              else open(url, pref === "yes");
+              if (!isWarehouseForm(f.type)) open(file, false);
+              else if (pref === "ask") setPending(file);
+              else open(file, pref === "yes");
             },
           })),
         )}

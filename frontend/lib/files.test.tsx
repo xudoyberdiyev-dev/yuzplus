@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FileLink, FileMessages } from "@/components/ui/file-link";
 import { Toaster, toastStore } from "@/components/ui/toast";
 import { renderIntl } from "@/test/render";
-import { downloadFile, fileNameFrom, openFile, retryAfterSeconds, viewable } from "./files";
+import { downloadFile, fileNameFrom, openFile, retryAfterSeconds } from "./files";
 
 const PDF = "/api/orders/7/invoice/pdf";
 const XLSX = "/api/products/export";
@@ -13,7 +13,7 @@ function fakeWindow() {
     closed: false,
     opener: window as unknown,
     document: document.implementation.createHTMLDocument(""),
-    location: { replace: vi.fn() },
+    location: { href: "about:blank", replace: vi.fn() },
     focus: vi.fn(),
     close: vi.fn(() => {
       win.closed = true;
@@ -64,17 +64,16 @@ describe("server fayllari", () => {
   });
 
   afterEach(() => {
+    win.closed = true; // ochilayotgan oynalar roʻyxati testlar orasida taʼsir qilmasin
     act(() => toastStore.reset());
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("429: oyna yopiladi, toastda Retry-After soniyasi — xom JSON koʻrinmaydi", async () => {
+  it("429: toastda Retry-After soniyasi — xom JSON koʻrinmaydi", async () => {
     fetchMock.mockResolvedValue(problem(429, { detail: "Bir daqiqadan keyin", code: "error.tooManyRequests" }, { "Retry-After": "42" }));
-    await act(() => openFile(PDF));
-    expect(win.close).toHaveBeenCalled();
-    expect(win.location.replace).not.toHaveBeenCalled();
+    await act(() => downloadFile(XLSX));
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Fayl soʻrovlari juda koʻp");
     expect(alert).toHaveTextContent("42 soniyadan keyin qayta urining.");
@@ -90,7 +89,7 @@ describe("server fayllari", () => {
 
   it("401/403: server matni, u boʻlmasa — nima qilish kerakligi", async () => {
     fetchMock.mockResolvedValueOnce(new Response("", { status: 401 }));
-    await act(() => openFile(PDF));
+    await act(() => downloadFile(XLSX));
     expect(screen.getByRole("alert")).toHaveTextContent("Sessiya tugagan. Sahifani yangilab, dasturga qayta kiring.");
     act(() => toastStore.reset());
     fetchMock.mockResolvedValueOnce(new Response("<html>", { status: 403 }));
@@ -104,40 +103,61 @@ describe("server fayllari", () => {
 
   it("tarmoq xatosi — tushunarli matn", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    await act(() => openFile(PDF));
-    expect(win.close).toHaveBeenCalled();
+    await act(() => downloadFile(XLSX));
     expect(screen.getByRole("alert")).toHaveTextContent("Server bilan aloqa yoʻq");
   });
 
-  it("PDF: oyna soʻrovdan OLDIN ochiladi, blob nomi bilan koʻrsatiladi, oyna yopilgach URL boʻshatiladi", async () => {
-    vi.useFakeTimers();
-    fetchMock.mockImplementation(async () => {
-      expect(open).toHaveBeenCalledTimes(1);
-      return file("application/pdf", 'inline; filename="HF-000012.pdf"');
-    });
+  it("PDF: oyna haqiqiy manzilga ochiladi — fetch va blob yoʻq (bitta soʻrov, nom server bergani)", async () => {
     await act(() => openFile(PDF));
+    expect(open).toHaveBeenCalledExactlyOnceWith(PDF, "_blank");
     expect(win.opener).toBeNull();
-    expect(win.location.replace).toHaveBeenCalledWith("blob:fayl-1");
-    expect((create.mock.calls[0]?.[0] as File).name).toBe("HF-000012.pdf");
-    vi.advanceTimersByTime(60_000);
-    expect(revoke).not.toHaveBeenCalled();
-    win.closed = true;
-    vi.advanceTimersByTime(2_000);
-    expect(revoke).toHaveBeenCalledWith("blob:fayl-1");
-    expect(vi.getTimerCount()).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it("popup bloklangan yoki HTML/SVG — ochilmaydi, nomi bilan yuklab olinadi", async () => {
+  it("PDF: yuklanayotganda takror bosish — oʻsha oyna; hujjat ochilgan, yopilgan yoki vaqt oʻtgan boʻlsa — yangi soʻrov", async () => {
+    vi.useFakeTimers();
+    await act(() => openFile("/api/a/pdf"));
+    await act(() => openFile("/api/a/pdf"));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(win.focus).toHaveBeenCalledTimes(1);
+    win.location.href = "http://localhost/api/a/pdf";
+    await act(() => openFile("/api/a/pdf"));
+    expect(open).toHaveBeenCalledTimes(2);
+    win.location.href = "about:blank";
+    win.closed = true;
+    await act(() => openFile("/api/a/pdf"));
+    expect(open).toHaveBeenCalledTimes(3);
+    win.closed = false;
+    vi.advanceTimersByTime(10_000);
+    await act(() => openFile("/api/a/pdf"));
+    expect(open).toHaveBeenCalledTimes(4);
+  });
+
+  it("popup bloklangan — nomi bilan yuklab olinadi", async () => {
     open.mockReturnValueOnce(null);
     fetchMock.mockResolvedValueOnce(file("application/pdf", 'inline; filename="A.pdf"'));
     await act(() => openFile(PDF));
-    fetchMock.mockResolvedValueOnce(file("image/svg+xml", 'inline; filename="b.svg"'));
-    await act(() => openFile(PDF));
-    expect(win.location.replace).not.toHaveBeenCalled();
-    expect(win.close).toHaveBeenCalled();
-    expect(saved).toEqual(["A.pdf", "b.svg"]);
-    expect(viewable("text/html")).toBe(false);
-    expect(viewable("application/pdf;charset=UTF-8")).toBe(true);
+    expect(saved).toEqual(["A.pdf"]);
+  });
+
+  it("oldin saqlash: oyna bosish paytida ochiladi, saqlangach haqiqiy manzilga oʻtadi", async () => {
+    const before = vi.fn(async () => {
+      expect(open).toHaveBeenCalledExactlyOnceWith("", "_blank");
+      expect(win.location.replace).not.toHaveBeenCalled();
+    });
+    await act(() => openFile("/api/b/pdf", before));
+    expect(before).toHaveBeenCalledTimes(1);
+    expect(win.location.replace).toHaveBeenCalledExactlyOnceWith("/api/b/pdf");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("PDF koʻruvchi yoʻq: saqlashdan keyin yuklab olinadi, boʻsh oyna ochilmaydi", async () => {
+    vi.stubGlobal("navigator", { ...navigator, pdfViewerEnabled: false });
+    fetchMock.mockResolvedValueOnce(file("application/pdf", 'inline; filename="A.pdf"'));
+    await act(() => openFile("/api/c/pdf", () => Promise.resolve()));
+    expect(open).not.toHaveBeenCalled();
+    expect(saved).toEqual(["A.pdf"]);
   });
 
   it("yuklab olish: nom Content-Disposition dan, URL boʻshatiladi, takror bosish bitta soʻrov", async () => {
@@ -157,17 +177,17 @@ describe("server fayllari", () => {
     expect(revoke).toHaveBeenCalledWith("blob:fayl-1");
   });
 
-  it("foydalanuvchi oynani yopsa — xabar yoʻq; oldingi ish (saqlash) yiqilsa — fayl soʻralmaydi", async () => {
-    fetchMock.mockImplementation(async () => {
-      win.closed = true;
-      return problem(429, {});
-    });
-    await act(() => openFile(PDF));
-    expect(screen.queryByRole("alert")).toBeNull();
-    win.closed = false;
-    fetchMock.mockClear();
-    await act(() => openFile(PDF, () => Promise.reject(new Error("saqlanmadi"))));
+  it("oldingi ish (saqlash) yiqilsa — oyna yopiladi, fayl soʻralmaydi; foydalanuvchi oynani yopsa — hech narsa", async () => {
+    await act(() => openFile("/api/d/pdf", () => Promise.reject(new Error("saqlanmadi"))));
     expect(win.close).toHaveBeenCalled();
+    expect(win.location.replace).not.toHaveBeenCalled();
+    win.closed = false;
+    await act(() =>
+      openFile("/api/d/pdf", async () => {
+        win.closed = true;
+      }),
+    );
+    expect(win.location.replace).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -179,7 +199,11 @@ describe("server fayllari", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("5 soniyadan keyin"));
     expect(open).not.toHaveBeenCalled();
     fetchMock.mockClear();
-    fireEvent.click(screen.getByRole("link", { name: "Faktura" }), { ctrlKey: true });
+    const pdf = screen.getByRole("link", { name: "Faktura" });
+    fireEvent.click(pdf, { ctrlKey: true });
+    expect(open).not.toHaveBeenCalled();
+    expect(fireEvent.click(pdf)).toBe(false);
+    expect(open).toHaveBeenCalledExactlyOnceWith(PDF, "_blank");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

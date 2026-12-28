@@ -36,3 +36,22 @@ test("429: Excel eksport — tushunarli xabar, sahifa joyida; keyingi urinishda 
   await button.click();
   expect((await download).suggestedFilename()).toBe("savdo-hisoboti.xlsx");
 });
+
+test("Brauzer oynasida fayl xatosi — oʻqiladigan sahifa; API mijoziga — JSON", async ({ page, browser }) => {
+  // Mavjud boʻlmagan buyurtma: xato haqiqiy serverdan, brauzer navigatsiyasi bilan
+  const url = "/api/orders/999999999/invoice/pdf";
+  await loginAs(page, "director.1", PASSWORD);
+  const res = await page.goto(url);
+  expect(res?.status()).toBe(404);
+  expect(res?.headers()["content-type"]).toContain("text/html");
+  expect(res?.headers()["cache-control"]).toContain("no-store");
+  await expect(page.getByRole("heading", { name: "Faylni ochib boʻlmadi" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("error.notFound");
+  expect((await page.request.get(url)).headers()["content-type"]).toContain("application/problem+json");
+
+  const guest = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const tab = await guest.newPage();
+  expect((await tab.goto(url))?.status()).toBe(401);
+  await expect(tab.getByRole("heading", { name: "Sessiya tugagan" })).toBeVisible();
+  await guest.close();
+});

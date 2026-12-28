@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { FileLink } from "@/components/ui/file-link";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -749,14 +750,14 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
             {file ? t("chooseOther") : t("choose")}
           </Button>
           <span className="text-text-secondary">{file ? file.name : t("noFile")}</span>
-          <a
+          <FileLink
             href="/api/opening-balances/import-template"
             className="ml-auto inline-flex items-center gap-1 text-primary hover:underline"
             download
           >
             <Download size={16} strokeWidth={1.5} aria-hidden />
             {t("template")}
-          </a>
+          </FileLink>
         </div>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
         {result ? (

@@ -86,7 +86,6 @@
   "back": "Ortga",
   "file": {
     "preparing": "Fayl tayyorlanmoqda…",
-    "openFailed": "Fayl ochilmadi",
     "downloadFailed": "Fayl yuklab olinmadi",
     "tooMany": "Fayl soʻrovlari juda koʻp",
     "retryIn": "{n} soniyadan keyin qayta urining.",

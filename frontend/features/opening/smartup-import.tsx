@@ -15,6 +15,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { FileLink } from "@/components/ui/file-link";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -219,10 +220,14 @@ export function SmartUpImport({ canPost, onClose }: { canPost: boolean; onClose:
                 required
               />
             </div>
-            <a href="/api/opening-import/template" className="inline-flex w-fit items-center gap-1 text-primary hover:underline" download>
+            <FileLink
+              href="/api/opening-import/template"
+              className="inline-flex w-fit items-center gap-1 text-primary hover:underline"
+              download
+            >
               <Download size={16} strokeWidth={1.5} aria-hidden />
               {t("template")}
-            </a>
+            </FileLink>
           </>
         )}
         {local ? <Alert tone="danger" title={local} /> : null}

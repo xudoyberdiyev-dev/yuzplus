@@ -10,7 +10,6 @@ export function FileMessages() {
   useEffect(() => {
     setFileTexts({
       preparing: t("preparing"),
-      openFailed: t("openFailed"),
       downloadFailed: t("downloadFailed"),
       tooMany: t("tooMany"),
       unauthorized: t("unauthorized"),
@@ -29,7 +28,7 @@ export interface FileLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEleme
 }
 
 /**
- * Server fayliga havola. Oddiy bosishda fayl `lib/files` orqali olinadi — xato (429, 403 …) xom JSON emas, bildirishnoma boʻladi.
+ * Server fayliga havola. Oddiy bosishda `lib/files` orqali: yuklab olishda xato (429, 403 …) — bildirishnoma, yangi oynada — server xato sahifasi.
  * Ctrl/Shift/oʻrta tugma — brauzerning odatdagi xatti-harakati.
  */
 export function FileLink({ href, download, onClick, children, ...rest }: FileLinkProps) {

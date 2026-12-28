@@ -2,13 +2,13 @@ import { dismissToast, toast } from "@/components/ui/toast";
 import { ApiError, fallbackErrorText, networkErrorText, toApiError } from "./api/errors";
 
 /**
- * Server fayllari (PDF, Excel, rasm …) — yagona yoʻl. `window.open("/api/…")` yoki oddiy havola xatoda (429, 403, 401 …) xom JSON
- * koʻrsatadi; bu yerda fayl `fetch` bilan olinadi: xato — toast (nima boʻldi + nima qilish kerak), muvaffaqiyat — yangi oynada
- * ochiladi (`openFile`: PDF, rasm — brauzerning oʻz koʻruvchisi va chop etishi) yoki yuklab olinadi (`downloadFile`: Excel, ZIP).
+ * Server fayllari (PDF, Excel, rasm …) — yagona yoʻl.
+ * `openFile` (PDF, rasm): yangi oyna haqiqiy `/api/…` manziliga ochiladi — koʻruvchi faylni server bergan nom bilan saqlaydi; xatoda
+ * (429, 403, 401 …) server brauzer oynasiga tushunarli HTML sahifa beradi (backend `ErrorPage`).
+ * `downloadFile` (Excel, ZIP): `fetch` bilan olinadi, xato — toast (nima boʻldi + nima qilish kerak).
  */
 export interface FileTexts {
   preparing: string;
-  openFailed: string;
   downloadFailed: string;
   tooMany: string;
   unauthorized: string;
@@ -59,26 +59,20 @@ class FileError extends ApiError {
 interface Loaded {
   blob: Blob;
   name: string;
-  attachment: boolean;
 }
 
-async function load(url: string, fallbackName: string, signal: AbortSignal): Promise<Loaded> {
-  const res = await fetch(url, { credentials: "same-origin", signal });
+async function load(url: string, fallbackName: string): Promise<Loaded> {
+  const res = await fetch(url, { credentials: "same-origin" });
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => undefined);
     const detail = typeof body === "object" && body !== null && "detail" in body && Boolean(body.detail);
     throw new FileError(toApiError(res.status, body), retryAfterSeconds(res.headers.get("Retry-After")), detail);
   }
-  const disposition = res.headers.get("Content-Disposition");
-  return {
-    blob: await res.blob(),
-    name: fileNameFrom(disposition, fallbackName),
-    attachment: /^\s*attachment/i.test(disposition ?? ""),
-  };
+  return { blob: await res.blob(), name: fileNameFrom(res.headers.get("Content-Disposition"), fallbackName) };
 }
 
-function report(error: unknown, kind: "open" | "download") {
-  let title = (kind === "open" ? texts?.openFailed : texts?.downloadFailed) ?? fallbackErrorText();
+function report(error: unknown) {
+  let title = texts?.downloadFailed ?? fallbackErrorText();
   let description: string | undefined;
   if (error instanceof FileError) {
     description = error.message;
@@ -114,82 +108,68 @@ function save(blob: Blob, name: string) {
 }
 
 const REVOKE_DELAY = 10_000;
-const CLOSED_CHECK = 2_000;
 const PREPARING_DELAY = 800;
+/** Shu vaqt ichida hali yuklanayotgan oynaga takror bosish — yangi soʻrov emas (chegara bekorga sarflanmasin). */
+const LOADING_GUARD = 10_000;
 
-/**
- * Oynada koʻrsatish mumkin boʻlgan turlar. blob: manzil dastur domenida ishlaydi — HTML/SVG kabi skript bajara oladigan
- * tur hech qachon ochilmaydi (yuklab olinadi).
- */
-export function viewable(type: string): boolean {
-  return /^(application\/pdf|image\/(png|jpe?g|gif|webp|avif|bmp|heic|heif))\s*(;|$)/i.test(type);
+/** Ochilayotgan oynalar: manzil → oyna va bosilgan vaqt. */
+const opening = new Map<string, { win: Window; at: number }>();
+
+/** Oynada hali hujjat koʻrsatilmagan (server javobi kutilmoqda). */
+function loading(win: Window): boolean {
+  if (win.closed) return false;
+  try {
+    return win.location.href === "about:blank";
+  } catch {
+    return false;
+  }
 }
 
-/** Bir faylga takror bosish — ikkinchi soʻrov yuborilmaydi (chegara bekorga sarflanmasin). */
-const running = new Map<string, { win: Window | null; abort: AbortController }>();
-
 /**
- * PDF yoki rasmni yangi oynada ochadi. Oyna bosish paytida ochiladi (popup bloklanmaydi), xatoda yopiladi.
- * `before` — fayldan oldingi ish (masalan, tuzatishni saqlash); u yiqilsa oyna yopiladi, xabarini chaqiruvchi koʻrsatadi.
+ * PDF yoki rasmni yangi oynada ochadi — oyna toʻgʻridan-toʻgʻri server manziliga boradi (bitta soʻrov, fayl nomi server bergani).
+ * `before` — fayldan oldingi ish (masalan, tuzatishni saqlash): oyna bosish paytida ochiladi (popup bloklanmaydi), ish yiqilsa
+ * yopiladi, xabarini chaqiruvchi koʻrsatadi. Oyna bloklangan boʻlsa — fayl yuklab olinadi.
  */
 export async function openFile(url: string, before?: () => Promise<void>): Promise<void> {
-  const active = running.get(url);
-  if (active) {
-    if (active.win && !active.win.closed) {
-      active.win.focus();
-      return;
-    }
-    if (!active.win) return;
-    active.abort.abort();
+  const active = opening.get(url);
+  if (active && Date.now() - active.at < LOADING_GUARD && loading(active.win)) {
+    active.win.focus();
+    return;
   }
-  const win = window.open("", "_blank");
+  opening.delete(url);
+  if (!before) {
+    const win = window.open(url, "_blank");
+    if (!win) return downloadFile(url);
+    win.opener = null;
+    opening.set(url, { win, at: Date.now() });
+    return;
+  }
+  // PDF koʻruvchi yoʻq: fayl baribir yuklanadi — «tayyorlanmoqda» oynasi ochiq qolib ketmasin
+  const win = navigator.pdfViewerEnabled === false ? null : window.open("", "_blank");
   if (win) {
     win.opener = null;
     win.document.title = texts?.preparing ?? "100+";
     win.document.body.textContent = texts?.preparing ?? "";
-  }
-  const job = { win, abort: new AbortController() };
-  running.set(url, job);
-  if (before) {
-    try {
-      await before();
-    } catch {
-      running.delete(url);
-      win?.close();
-      return;
-    }
+    opening.set(url, { win, at: Date.now() });
   }
   try {
-    const file = await load(url, nameFromUrl(url), job.abort.signal);
-    if (win?.closed) return;
-    if (!win || file.attachment || !viewable(file.blob.type)) {
-      win?.close();
-      save(file.blob, file.name);
-      return;
-    }
-    const blobUrl = URL.createObjectURL(new File([file.blob], file.name, { type: file.blob.type }));
-    win.location.replace(blobUrl);
-    // Oyna ochiq ekan manzil kerak (yangilash, koʻruvchidan saqlash); yopilgach boʻshatiladi
-    const timer = setInterval(() => {
-      if (!win.closed) return;
-      clearInterval(timer);
-      URL.revokeObjectURL(blobUrl);
-    }, CLOSED_CHECK);
-  } catch (e) {
-    // Foydalanuvchi oynani oʻzi yopgan — faylni kutmayapti
-    if (win?.closed) return;
+    await before();
+  } catch {
+    opening.delete(url);
     win?.close();
-    report(e, "open");
-  } finally {
-    if (running.get(url) === job) running.delete(url);
+    return;
   }
+  if (!win) return downloadFile(url);
+  if (!win.closed) win.location.replace(url);
 }
+
+/** Bir faylga takror bosish — ikkinchi soʻrov yuborilmaydi (chegara bekorga sarflanmasin). */
+const running = new Set<string>();
 
 /** Faylni (Excel, ZIP …) yuklab oladi. Tayyorlanishi choʻzilsa — «tayyorlanmoqda» xabari. */
 export async function downloadFile(url: string, fallbackName?: string): Promise<void> {
   if (running.has(url)) return;
-  const job = { win: null, abort: new AbortController() };
-  running.set(url, job);
+  running.add(url);
   let note: number | null = null;
   const timer = setTimeout(() => {
     if (texts) note = toast({ tone: "info", title: texts.preparing, duration: 600_000 });
@@ -199,12 +179,12 @@ export async function downloadFile(url: string, fallbackName?: string): Promise<
     if (note !== null) dismissToast(note);
   };
   try {
-    const file = await load(url, fallbackName ?? nameFromUrl(url), job.abort.signal);
+    const file = await load(url, fallbackName ?? nameFromUrl(url));
     done();
     save(file.blob, file.name);
   } catch (e) {
     done();
-    report(e, "download");
+    report(e);
   } finally {
     running.delete(url);
   }
