@@ -694,9 +694,7 @@ test("Sertifikatlar (kalit yoqiq): koʻchgan partiyalarga — soxta PDF rad; ikk
   const d = await director();
   const i = await ids(d);
   const p = products[0];
-  const list = await d.get<{ items: CertRow[] }>(
-    `/api/certificates?inStock=false&size=50&branchId=${i.b2}&q=${encodeURIComponent(p.name)}`,
-  );
+  const list = await d.get<{ items: CertRow[] }>(`/api/certificates?inStock=false&size=50&branchId=${i.b2}&q=${p.code}`);
   const rows = list.items.filter((r) => r.batchNumber.startsWith(`Z17C-0001-`));
   expect(rows.map((r) => [r.batchNumber, r.status]).sort(), "uchala partiya «Sertifikat yoʻq»").toEqual([
     ["Z17C-0001-1", "NONE"],
@@ -716,9 +714,7 @@ test("Sertifikatlar (kalit yoqiq): koʻchgan partiyalarga — soxta PDF rad; ikk
   const lost = r1.status === 201 ? r2 : r1;
   expect([lost.status, code(lost)], lost.body.slice(0, 200)).toEqual([409, "certificate.alreadyAttached"]);
 
-  const after = await d.get<{ items: CertRow[] }>(
-    `/api/certificates?inStock=false&size=50&branchId=${i.b2}&q=${encodeURIComponent(p.name)}`,
-  );
+  const after = await d.get<{ items: CertRow[] }>(`/api/certificates?inStock=false&size=50&branchId=${i.b2}&q=${p.code}`);
   const by = new Map(after.items.map((r) => [r.batchNumber, r]));
   expect(
     ["Z17C-0001-1", "Z17C-0001-2", "Z17C-0001-3"].map((b) => by.get(b)?.certificate?.number ?? null),
@@ -1101,4 +1097,34 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
   // ERP’ga baribir kira olmaydi (aʼzoliksiz platforma hisobi)
   await submitLogin(page, PLATFORM_LOGIN, NEW_PLATFORM_PASSWORD);
   await expect(page.getByText("Login yoki parol notoʻgʻri")).toBeVisible({ timeout: 20_000 });
+});
+
+// ===== Qidiruv (alohida — yiqilsa boshqa qadamlarni toʻxtatmasin) =====
+
+test("Qidiruv: koʻchgan mahsulot NOMI bilan topiladi — katalog va «Sertifikatlar» roʻyxati (kod bilan topilgani bilan bir xil)", async () => {
+  const d = await director();
+  const i = await ids(d);
+  const p = products[0];
+  const byCode = (await d.get<{ items: { id: number; code: string }[] }>(`/api/products?q=${p.code}`)).items.filter(
+    (x) => x.code === p.code,
+  );
+  expect(byCode, "kod bilan — bitta mahsulot").toHaveLength(1);
+  const byName = (await d.get<{ items: { id: number; code: string }[] }>(`/api/products?q=${encodeURIComponent(p.name)}`)).items;
+  expect(
+    byName.map((x) => x.code),
+    "katalog: nomi bilan qidiruv",
+  ).toContain(p.code);
+  const certs = (by: string) =>
+    d.get<{ items: CertRow[] }>(`/api/certificates?inStock=false&size=50&branchId=${i.b2}&q=${encodeURIComponent(by)}`);
+  const codeRows = (await certs(p.code)).items
+    .filter((r) => r.productId === byCode[0].id)
+    .map((r) => r.batchNumber)
+    .sort();
+  expect(codeRows.length, "sertifikatlar: kod bilan").toBeGreaterThan(0);
+  const nameRows = (await certs(p.name)).items
+    .filter((r) => r.productId === byCode[0].id)
+    .map((r) => r.batchNumber)
+    .sort();
+  expect(nameRows, "sertifikatlar: nomi bilan — kod bilan topilgani bilan bir xil").toEqual(codeRows);
+  await d.dispose();
 });
