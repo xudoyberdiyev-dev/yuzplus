@@ -346,14 +346,10 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
 });
 
 /**
- * MAHSULOT XATOSI (UI, qarz BQ): «Boshlangʻich qoldiq» → saqlangan «Mijozlar qarzi» qoralamasida «Oʻtkazish» bosilganda hujjat
- * OʻTKAZILMAYDI — xato ham, xabar ham chiqmaydi, hujjat «Qoralama» boʻlib qoladi (CI 52204389070: 30 s dan keyin ham DRAFT).
- * Taxminiy sabab: `finance-drawer.tsx` — «Oʻtkazish» avval saqlaydi (PUT → version+1), `Editor` kaliti `doc.version` boʻlgani uchun
- * muharrir qayta yaratiladi va `save.mutate(…, { onSuccess })` ichidagi `post.mutate` chaqirilmay qoladi.
- * Takrorlash: /opening → filial qatori → «Mijozlar qarzi» → qatorlar → «Saqlash» → «Oʻtkazish» (ikki marta bosildi; bir marta — tekshirilmagan).
- * Qarz ikki marta yozilmasligi API da tekshiriladi (keyingi testlar; qoralama API orqali oʻtkaziladi).
+ * Tuzatilgan xato (UI, qarz BQ): «Oʻtkazish» avval saqlardi (PUT → version+1), `Editor` qayta yaratilib `post.mutate` yoʻqolardi
+ * (CI 52204389070). Endi mutatsiyalar qayta qurilmaydigan oʻrovchida — hujjat bir marta oʻtkaziladi.
  */
-test.fail(
+test(
   "Tekshiruv (UI): saqlangan qarz qoralamasida «Oʻtkazish» (ikki marta bosish) — hujjat bir marta oʻtkazilishi kerak",
   async ({ page }) => {
     test.setTimeout(90_000);
