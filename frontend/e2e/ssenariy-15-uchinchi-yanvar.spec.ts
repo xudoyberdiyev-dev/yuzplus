@@ -32,7 +32,7 @@ import { RUN_DAY } from "./run-day";
  * Ataylab: «Oʻtkazish»/«Navbatga oʻtkazish»/«Tasdiqlash»/«Kunni yopish» ikki marta, brauzerda orqaga qaytish, BQ oʻtkazilgandan keyin
  * takror yuklash, summa nuqta/vergul/boʻsh joy bilan. «Yangi imkoniyatlar» kaliti OʻCHIQ (standart).
  *
- * Faqat `first-run` kerak (CEO, «Paracetamol E2E») — CI da «pul» guruhida (playwright.config.ts). Nomlar «Zz-15 …», filiali alohida.
+ * Faqat `first-run` kerak (CEO, «Paracetamol E2E») — CI da «boshqa» guruhida (playwright.config.ts). Nomlar «Zz-15 …», filiali alohida.
  */
 // «serial» emas: bitta test yiqilsa ham keyingilari ishlaydi (holat har testda API dan olinadi), tartib — fayldagidek (workers: 1)
 
