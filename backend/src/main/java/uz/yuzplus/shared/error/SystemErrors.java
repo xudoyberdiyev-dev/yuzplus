@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * P4: ushlanmagan server xatolari (5xx) jurnali — «Tizim holati» (Sozlamalar → Xavfsizlik) va kunlik Telegram xulosasi.
@@ -40,8 +41,11 @@ public class SystemErrors {
     private final String chatId;
     private final Instant startedAt = Instant.now();
 
-    SystemErrors(JdbcClient jdbc, @Value("${yuzplus.telegram.bot-token:}") String botToken,
+    private final Tenants tenants;
+
+    SystemErrors(Tenants tenants, JdbcClient jdbc, @Value("${yuzplus.telegram.bot-token:}") String botToken,
             @Value("${yuzplus.telegram.chat-id:}") String chatId) {
+        this.tenants = tenants;
         this.jdbc = jdbc;
         this.botToken = botToken;
         this.chatId = chatId;
@@ -138,6 +142,10 @@ public class SystemErrors {
     /** Har kuni 08:10 (Toshkent): oxirgi 24 soatda xato bo'lsa — Telegram'ga xulosa (soni va turlari, shaxsiy maʼlumotsiz); eskilarini tozalash. */
     @Scheduled(cron = "0 10 8 * * *", zone = "Asia/Tashkent")
     void dailySummary() {
+        tenants.forEachActive("SystemErrors.dailySummary", this::sendDailySummary);
+    }
+
+    private void sendDailySummary() {
         jdbc.sql("DELETE FROM system_error WHERE occurred_at < now() - make_interval(days => :d)").param("d", KEEP_DAYS).update();
         if (botToken.isBlank() || chatId.isBlank()) {
             return;

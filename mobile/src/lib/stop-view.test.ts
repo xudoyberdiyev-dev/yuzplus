@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cashDigits, checkCash, digitsToTiyin, groupDigits, returnedAmount, tiyinToApi, tiyinToDigits } from "./stop-view.ts";
+import { cashDigits, checkCash, digitsToTiyin, groupDigits, parseReturned, returnedAmount, stepReturned, tiyinToApi, tiyinToDigits } from "./stop-view.ts";
 
 test("naqd summa kiritish", () => {
   assert.equal(cashDigits("800.000"), "800000");
@@ -28,4 +28,16 @@ test("qaytgan qism summasi", () => {
   assert.equal(returnedAmount(lines, { 1: 10 }), 18900000n);
   assert.equal(returnedAmount(lines, { 2: 1 }), 3333n);
   assert.equal(returnedAmount(lines, { 1: 99 }), 37800000n);
+});
+
+test("qaytgan miqdor: kiritish va − / + chegaralari", () => {
+  assert.equal(parseReturned("12", 40), 12);
+  assert.equal(parseReturned("1a5", 40), 15);
+  assert.equal(parseReturned("", 40), 0);
+  assert.equal(parseReturned("99", 40), 40);
+  assert.equal(stepReturned(0, -1, 40), 0);
+  assert.equal(stepReturned(0, 1, 40), 1);
+  assert.equal(stepReturned(40, 1, 40), 40);
+  assert.equal(stepReturned(5, -1, 40), 4);
+  assert.equal(stepReturned(3, 1, 0), 0);
 });

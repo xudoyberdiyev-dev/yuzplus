@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { assignToPicker } from "./queue";
+import { saplaynFinish } from "./saplayn";
 
 /**
  * O16 (egasi 17.11.2026): markirovka haqiqiy kodlari. Butun quti uchun faqat quti (agregatsiya, SSCC) kodi skanerlanadi — mahsulotning
@@ -116,11 +117,6 @@ test("Markirovkachi: quti (SSCC) + ochiq dona → 3 / 3 → yakunlash", async ({
   await scan.press("Enter");
   await expect(page.getByText("1 quti (2 dona) + 1 dona = 3 / 3").first()).toBeVisible();
 
-  const finish = page.getByRole("button", { name: "Saplaynʼda tekshirildi — yakunlash" });
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Excelʼga chiqarish" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^saplayn-.*\.xlsx$/);
-  await page.getByRole("checkbox", { name: /Saplaynʼda tekshirdim/ }).check();
-  await finish.click();
+  await saplaynFinish(page);
   await expect(page.getByText("Markirovka yakunlandi").first()).toBeVisible();
 });

@@ -13,7 +13,27 @@ type Failed = { action: Queued; detail: string };
 let queue: Queued[] | null = null;
 let failed: Failed[] = [];
 let flushing = false;
+// HV-2: oxirgi urinishda internet yoʻq edi (yuborish chipi «Internet yoʻq» deydi)
+let offline = false;
 const listeners = new Set<() => void>();
+
+function notify(): void {
+  listeners.forEach((l) => l());
+}
+
+function setFlags(next: { flushing?: boolean; offline?: boolean }): void {
+  const f = next.flushing ?? flushing;
+  const o = next.offline ?? offline;
+  if (f === flushing && o === offline) return;
+  flushing = f;
+  offline = o;
+  notify();
+}
+
+/** HV-2: navbat yuborilyaptimi va oxirgi urinishda internet bormidi. */
+export function syncFlags(): { flushing: boolean; offline: boolean } {
+  return { flushing, offline };
+}
 
 export async function readJson<T>(name: string, fallback: T): Promise<T> {
   try {
@@ -39,7 +59,7 @@ async function load(): Promise<Queued[]> {
 async function save(): Promise<void> {
   await writeJson(QUEUE, queue ?? []);
   await writeJson(FAILED, failed);
-  listeners.forEach((l) => l());
+  notify();
 }
 
 export async function pending(): Promise<Queued[]> {
@@ -121,6 +141,10 @@ function remove(uri: string) {
 export async function flush(): Promise<void> {
   if (flushing) return;
   flushing = true;
+  // Navbat boʻsh boʻlsa (har 30 soniyada) — chip qayta chizilmaydi
+  // Oxirgi urinishda internet yoʻq edi — «Yuborilmoqda» ga oʻtib miltillamasin (chip «Internet yoʻq» da qoladi)
+  const busy = !offline && (await load().catch(() => [])).length > 0;
+  if (busy) notify();
   try {
     for (;;) {
       const q = await load();
@@ -128,8 +152,12 @@ export async function flush(): Promise<void> {
       if (!next) break;
       try {
         await send(next);
+        setFlags({ offline: false });
       } catch (e) {
-        if (isNetworkError(e)) break;
+        if (isNetworkError(e)) {
+          setFlags({ offline: true });
+          break;
+        }
         if (e instanceof ApiError && e.problem.status === 401) break; // sessiya tugagan — login ekrani
         failed.push({ action: next, detail: e instanceof ApiError ? (e.problem.detail ?? e.problem.code ?? String(e.problem.status)) : String(e) });
       }
@@ -141,6 +169,7 @@ export async function flush(): Promise<void> {
     }
   } finally {
     flushing = false;
+    if (busy) notify();
   }
 }
 
@@ -157,9 +186,11 @@ export async function sendOutcome(action: QueuedAction, direct: () => Promise<un
   }
   try {
     await direct();
+    setFlags({ offline: false });
     return true;
   } catch (e) {
     if (!isNetworkError(e)) throw e;
+    setFlags({ offline: true });
     await enqueue(action);
     return false;
   }

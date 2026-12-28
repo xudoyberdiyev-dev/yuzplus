@@ -49,3 +49,13 @@ export function returnedAmount(lines: { id: number; qty: number; amount: string 
   }
   return sum;
 }
+
+/** Qaytgan miqdor maydoni: faqat raqamlar, 0…max (eski «Qisman» oynasidagi kabi). */
+export function parseReturned(input: string, max: number): number {
+  return Math.min(Number(input.replace(/\D/g, "") || "0"), Math.max(max, 0));
+}
+
+/** − / + tugmalari: qaytgan miqdorni bittaga oʻzgartiradi, 0…max oraligʻida. */
+export function stepReturned(current: number, delta: number, max: number): number {
+  return Math.max(0, Math.min(current + delta, Math.max(max, 0)));
+}

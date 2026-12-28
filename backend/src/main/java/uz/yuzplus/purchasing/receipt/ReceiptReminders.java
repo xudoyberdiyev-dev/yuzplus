@@ -19,6 +19,7 @@ import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * Kirim eslatmalari (SPEC 5.1): Direktor, Buxgalter (ruxsat kaliti bo'yicha) va «Kim nomiga» xodimiga —
@@ -36,7 +37,10 @@ public class ReceiptReminders {
     private final PartyLedger parties;
     private final Clock clock;
 
-    ReceiptReminders(JdbcClient jdbc, Notifications notifications, PartyLedger parties, Clock clock) {
+    private final Tenants tenants;
+
+    ReceiptReminders(Tenants tenants, JdbcClient jdbc, Notifications notifications, PartyLedger parties, Clock clock) {
+        this.tenants = tenants;
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.parties = parties;
@@ -45,7 +49,7 @@ public class ReceiptReminders {
 
     @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Tashkent")
     void daily() {
-        run(LocalDate.now(clock.withZone(TASHKENT)));
+        tenants.forEachActive("ReceiptReminders.daily", () -> run(LocalDate.now(clock.withZone(TASHKENT))));
     }
 
     private static List<Long> owner(Long id) {

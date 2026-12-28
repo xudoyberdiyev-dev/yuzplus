@@ -10,9 +10,17 @@ import { useAsync } from "../../lib/use-async";
 import { ErrorState, Loading, Notice } from "../../ui/blocks";
 import { Button } from "../../ui/parts";
 import { color, radius, space, text } from "../../ui/theme";
+import { useTheme } from "../../ui/theme-context";
+import { NewChatV2 } from "../../ui/chat-v2";
 
 /** CHT-6: yangi xabar — haydovchi oʻz filialidagi Ombor mudiri, Operator yoki Filial rahbarini tanlaydi. */
+/** HV-7: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function NewChat() {
+  const { newUi } = useTheme();
+  return newUi ? <NewChatV2 /> : <NewChatV1 />;
+}
+
+function NewChatV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const people = useAsync(recipients);

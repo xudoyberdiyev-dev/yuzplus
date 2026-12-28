@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * PostgreSQL {@code LISTEN yuzplus_live} (V32 triggerlari): hujjat tranzaksiyasi yakunlangach keladigan «mavzu:filial»
@@ -41,7 +43,7 @@ class LiveSignalListener implements SmartLifecycle {
             return;
         }
         running = true;
-        thread = Thread.ofPlatform().daemon().name("live-signal-listener").start(this::loop);
+        thread = Thread.ofPlatform().daemon().name("live-signal-listener").start(() -> TenantContext.runAs(Tenant.DEFAULT, this::loop)); // SA0-1: LISTEN butun baza boʻyicha; ulanish 1-kompaniyada
     }
 
     @Override
@@ -97,7 +99,8 @@ class LiveSignalListener implements SmartLifecycle {
             return;
         }
         try {
-            stream.broadcast(payload.substring(0, i), Long.parseLong(payload.substring(i + 1)));
+            // SA0-1: signal hozircha faqat 1-kompaniyadan (payload’da sxema yoʻq); SA0-4 da payload’ga current_schema() qoʻshiladi
+            stream.broadcast(Tenant.DEFAULT.companyId(), payload.substring(0, i), Long.parseLong(payload.substring(i + 1)));
         } catch (NumberFormatException e) {
             log.debug("Noto'g'ri signal: {}", payload);
         }

@@ -721,6 +721,8 @@
     "agoH": "{n} soat oldin",
     "agoD": "{n} kun oldin",
     "hand": "Mijozga topshirish",
+    "stuck": "Yoʻlda qolib ketgan — yakunlash",
+    "finishStuck": "Yakunlash",
     "waitWaybill": "Nakladnoy kutilmoqda",
     "waybillN": "Nakladnoy {n}",
     "readyEmptyTitle": "Joʻnatishga tayyor buyurtma yoʻq",

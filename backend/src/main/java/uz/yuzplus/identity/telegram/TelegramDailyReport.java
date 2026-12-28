@@ -34,6 +34,7 @@ import uz.yuzplus.shared.money.MoneyFormat;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * Q12-5 (egasi 12.12.2026): Telegram kunlik hisobot. Qabul qiluvchilar — Sozlamalar → Telegram (Telegram bogʻlagan faol
@@ -65,8 +66,11 @@ class TelegramDailyReport {
     private final CurrentActor actor;
     private final Clock clock;
 
-    TelegramDailyReport(JdbcClient jdbc, TelegramApprovals telegram, SystemSettings settings, AuditLog audit, CurrentActor actor,
+    private final Tenants tenants;
+
+    TelegramDailyReport(Tenants tenants, JdbcClient jdbc, TelegramApprovals telegram, SystemSettings settings, AuditLog audit, CurrentActor actor,
             Clock clock) {
+        this.tenants = tenants;
         this.jdbc = jdbc;
         this.telegram = telegram;
         this.settings = settings;
@@ -122,7 +126,7 @@ class TelegramDailyReport {
     @Scheduled(cron = "0 */5 * * * *", zone = "Asia/Tashkent")
     void tick() {
         try {
-            sendIfDue();
+            tenants.forEachActive("TelegramDailyReport.tick", this::sendIfDue);
         } catch (RuntimeException e) {
             log.warn("Telegram kunlik hisobot yuborilmadi: {}", e.getMessage());
         }

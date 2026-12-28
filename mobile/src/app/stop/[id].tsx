@@ -20,9 +20,17 @@ import { OutcomeSheet } from "../../ui/outcome-sheet";
 import { PaymentCard } from "../../ui/payment-card";
 import { SignatureSheet } from "../../ui/signature-sheet";
 import { color, font, radius, space, text } from "../../ui/theme";
+import { useTheme } from "../../ui/theme-context";
+import { StopV2 } from "../../ui/stop-v2";
 
 /** Bekatda (dizayn «Bekatda — yetkazish»): rasm (majburiy), toʻlov (HD2: toʻliq / qisman / qarzga; naqd / online / aralash), Yetkazildi / Qisman / Yetkazilmadi. */
+/** HV-5: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 «Manzil» (4 qadam), aks holda eski ekran oʻzgarishsiz. */
 export default function Stop() {
+  const { newUi } = useTheme();
+  return newUi ? <StopV2 /> : <StopV1 />;
+}
+
+function StopV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();

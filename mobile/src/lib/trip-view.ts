@@ -105,3 +105,62 @@ export function paymentTotals(trip: TripDetail): { cash: bigint; onlinePending: 
   }
   return r;
 }
+
+/** HV-3: bekat holati (v2 chiplari): yetkazildi / qisman / yetkazilmadi / navbatda. */
+export type StopState = "ok" | "half" | "no" | "wait";
+
+export function stopState(stop: TripStop): StopState {
+  if (stop.outcome === "DELIVERED") return "ok";
+  if (stop.outcome === "PARTIAL") return "half";
+  if (stop.outcome === "UNDELIVERED") return "no";
+  return "wait";
+}
+
+/** HV-4: yuklash qatori holati — qabul qilindi / farq bilan qabul qilindi / kutilmoqda. */
+export type LoadRowState = "ok" | "diff" | "wait";
+
+export function loadRowState(stop: TripStop): LoadRowState {
+  if (!stop.loadedAt) return "wait";
+  return stop.loadedPlaces != null ? "diff" : "ok";
+}
+
+/** HV-3: «Bu hafta» — dushanbadan beri yakunlangan reyslar, manzillar va yetkazilganlar (bekor qilinganlar hisobga olinmaydi). */
+export function weekStats(history: readonly TripSummary[], monday: string): { trips: number; stops: number; delivered: number } {
+  const r = { trips: 0, stops: 0, delivered: 0 };
+  for (const h of history) {
+    if (h.status === "CANCELLED" || h.tripDate < monday) continue;
+    r.trips++;
+    r.stops += h.orders;
+    r.delivered += h.delivered;
+  }
+  return r;
+}
+
+/** HV-7: «Tarix» — tanlangan oy («YYYY-MM») reyslari, manzillari va reyslar summasi (bekor qilinganlar hisobga olinmaydi). */
+export function monthStats(history: readonly TripSummary[], month: string): { trips: number; stops: number; total: bigint } {
+  const r = { trips: 0, stops: 0, total: 0n };
+  for (const h of history) {
+    if (h.status === "CANCELLED" || h.tripDate.slice(0, 7) !== month) continue;
+    r.trips++;
+    r.stops += h.orders;
+    r.total += toTiyin(h.total);
+  }
+  return r;
+}
+
+/** HV-7: tarix qatori — manzillar, yetkazilgan (toʻliq yoki qisman — API ularni ajratmaydi), yetkazilmagan (belgilangan − yetkazilgan). */
+export function historyCounts(h: TripSummary): { stops: number; delivered: number; failed: number } {
+  return { stops: h.orders, delivered: h.delivered, failed: Math.max(0, h.marked - h.delivered) };
+}
+
+/** HV-7: «YYYY-MM-DD» sana → hafta kuni indeksi (0 — yakshanba), vaqt mintaqasidan qatʼi nazar. */
+export function dateWeekday(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** HV-6: «Xarita» — manzillar navbati: avval belgilanmaganlar (tartib boʻyicha, birinchisi — keyingi), keyin belgilanganlar (tartib boʻyicha). */
+export function routeOrder(trip: TripDetail): TripStop[] {
+  const all = stops(trip);
+  return [...all.filter((s) => !s.outcome), ...all.filter((s) => !!s.outcome)];
+}

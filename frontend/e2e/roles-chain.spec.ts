@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { saplaynFinish } from "./saplayn";
 
 /**
  * Rollar boʻyicha toʻliq buyurtma zanjiri (egasi ustuvorligi 06.11 — №2): har qadamni oʻz roli bajaradi.
@@ -1132,15 +1133,3 @@ test("CEO: Mijozlar — Excelʼdan yuklash (faylda takror STIR oʻtkazib yuboril
   await expect(page.getByText("1 ta mijoz yaratildi, 1 ta qator oʻtkazib yuborildi").first()).toBeVisible();
   await expect(page).toHaveURL(/\/customers$/);
 });
-
-/** O10a: kodlar boʻlsa — Excelʼga chiqarish → «Saplaynʼda tekshirdim» → yakunlash. */
-async function saplaynFinish(page: Page) {
-  const finish = page.getByRole("button", { name: "Saplaynʼda tekshirildi — yakunlash" });
-  await expect(finish).toBeDisabled();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Excelʼga chiqarish" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^saplayn-.*\.xlsx$/);
-  await expect(page.getByText(/^Yuklab olindi:/)).toBeVisible();
-  await page.getByRole("checkbox", { name: /Saplaynʼda tekshirdim/ }).check();
-  await finish.click();
-}

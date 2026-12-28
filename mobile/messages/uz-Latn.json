@@ -12,7 +12,7 @@
     "showPassword": "Parolni koʻrsatish",
     "hidePassword": "Parolni yashirish",
     "submit": "Kirish",
-    "forgot": "Parolni unutdingizmi? Ombor mudiri yoki Filial rahbariga murojaat qiling — ular yangi parol beradi.",
+    "forgot": "Parolni unutdingizmi? ombor mudiri yoki filial rahbariga murojaat qiling — ular yangi parol beradi.",
     "required": "Login va parolni kiriting.",
     "failed": "Login yoki parol notoʻgʻri. Qayta kiriting yoki Ombor mudiriga murojaat qiling.",
     "network": "Serverga ulanib boʻlmadi. Internetni tekshirib, qayta urinib koʻring.",
@@ -20,7 +20,7 @@
     "language": "Til",
     "locked": "Juda koʻp notoʻgʻri urinish. Birozdan keyin qayta urining yoki Ombor mudiriga murojaat qiling.",
     "passwordChange": "Vaqtinchalik parol bilan kirdingiz. Yangi parol oʻrnating — keyingi safar shu parol bilan kirasiz.",
-    "blocked": "Hisobingiz bloklangan. Ombor mudiri yoki Filial rahbariga murojaat qiling.",
+    "blocked": "Hisobingiz bloklangan. ombor mudiri yoki filial rahbariga murojaat qiling.",
     "newPassword": "Yangi parol",
     "repeatPassword": "Yangi parolni takrorlang",
     "passwordRules": "Kamida 8 belgi, kamida bitta harf va bitta raqam.",
@@ -364,5 +364,185 @@
     "done": "Bajarildi",
     "play": "Tinglash",
     "pause": "Toʻxtatish"
+  },
+  "hv": {
+    "brand": "Haydovchi",
+    "back": "Orqaga",
+    "sync": {
+      "ok": "Yuborildi",
+      "pending": "Navbatda · {count}",
+      "sending": "Yuborilmoqda · {count}",
+      "offline": "Internet yoʻq · {count} navbatda"
+    },
+    "tabs": {
+      "trip": "Reys",
+      "map": "Xarita",
+      "spend": "Xarajat",
+      "chat": "Chat",
+      "more": "Yana"
+    },
+    "more": {
+      "title": "Yana",
+      "history": "Reyslar tarixi",
+      "historySub": "Oʻtgan reyslar va topshirilgan pullar",
+      "language": "Til",
+      "theme": "Koʻrinish",
+      "themeSystem": "Telefon boʻyicha",
+      "themeLight": "Kunduzgi",
+      "themeDark": "Tungi",
+      "help": "Yordam",
+      "helpSub": "Muammo boʻlsa — ombor mudiri yoki filial rahbariga yozing",
+      "profile": "Profil va xavfsizlik",
+      "profileSub": "PIN kod, parol, chiqish",
+      "queue": "Yuborish navbati",
+      "queueEmpty": "Hammasi yuborilgan",
+      "queueCount": "{count} ta",
+      "pin": "PIN kodni oʻzgartirish",
+      "vehicle": "Mashina: {plate}",
+      "logout": "Chiqish",
+      "logoutHint": "Chiqqandan keyin login, parol va yangi PIN soʻraladi"
+    },
+    "home": {
+      "ready": "Bugungi reys tayyor",
+      "planned": "Rejalashtirilgan",
+      "vehicle": "Mashina {plate}",
+      "stops": "Manzillar",
+      "boxes": "Qutilar",
+      "cash": "Naqd olinadigan",
+      "startLoad": "Yuklashni boshlash",
+      "continueLoad": "Yuklashni davom ettirish",
+      "loadHint": "Qutilarni sanab qabul qilasiz — keyin reys boshlanadi",
+      "week": "Bu hafta",
+      "history": "Tarix",
+      "weekTrips": "Reys",
+      "weekStops": "Manzil",
+      "weekDelivered": "Yetkazildi"
+    },
+    "route": {
+      "title": "Reys · {done} / {total}",
+      "started": "{number} · {time} da boshlangan",
+      "next": "Keyingi manzil · {seq}",
+      "boxes": "{count} quti",
+      "cash": "Naqd {amount}",
+      "toCollect": "Yana olinadi",
+      "stops": "Manzillar",
+      "progress": "{done} bajarildi · {partial} qisman",
+      "wait": "Navbatda",
+      "restSub": "{boxes} quti · {payment}",
+      "finishHint": "Barcha manzillar belgilangach — reysni yakunlaysiz"
+    },
+    "load": {
+      "title": "Yuklash · {done} / {total}",
+      "sub": "Har buyurtmaning qutilarini sanang",
+      "hint": "Soni hujjatdagidek boʻlsa — ✓ bosing. Kam yoki koʻp boʻlsa — «Farq bor».",
+      "taken": "Olindi {count} / {total} · «{reason}»",
+      "startLeft": "Reysni boshlash · {count} ta qoldi",
+      "acceptedA11y": "{customer} — qabul qilindi",
+      "diffA11y": "{customer} — farq bilan qabul qilindi",
+      "screen": "Yuklash",
+      "loading": "Reys yuklanmoqda…"
+    },
+    "stop": {
+      "title": "Manzil",
+      "goods": "Tovar",
+      "goodsSub": "{boxes} quti · {lines} pozitsiya",
+      "contents": "Tarkibi",
+      "photoCount": "{count} ta rasm · kamida 1 ta majburiy",
+      "pay": "Toʻlov",
+      "payCash": "Naqd olinadi",
+      "payOnline": "Online olinadi",
+      "payMixed": "Naqd + online olinadi",
+      "payDebt": "Mijoz qarziga",
+      "payEnter": "Kiritish",
+      "payCheck": "Toʻlovni tekshiring",
+      "paySub": "{customer} · buyurtma {amount}",
+      "paySave": "Saqlash",
+      "signHint": "Ixtiyoriy — mijoz ekranga barmogʻi bilan imzo qoʻyadi",
+      "sign": "Imzo",
+      "step": "{n}-qadam",
+      "stepDone": "{n}-qadam bajarildi",
+      "lineSub": "{qty} dona × {price} · partiya {batch}"
+    },
+    "pay": {
+      "howMuch": "Mijoz qancha toʻlayapti?",
+      "how": "Qanday toʻlayapti?",
+      "som": "soʻm",
+      "mode": {
+        "full": "Toʻliq",
+        "partial": "Qisman",
+        "debt": "Qarzga"
+      }
+    },
+    "outcome": {
+      "partialTitle": "Qisman yetkazish",
+      "undeliveredTitle": "Yetkazilmadi",
+      "partialSub": "{customer} · mijoz olmagan miqdorni kiriting",
+      "undeliveredSub": "{customer} · sababni tanlang",
+      "qtyTitle": "Qaytadigan miqdor",
+      "qtyCol": "qaytdi",
+      "qtyInput": "Qaytgan miqdor: {product}",
+      "dec": "Kamaytirish: {product}",
+      "inc": "Koʻpaytirish: {product}",
+      "returned": "Qaytgan qism",
+      "pays": "Mijoz toʻlaydi (taxminiy)",
+      "note": "Qaytgan qism omborga karantinga qaytadi. Aniq summani tizim hisoblaydi."
+    },
+    "map": {
+      "sub": "{total} manzil · {done} bajarildi",
+      "navigate": "Navigatorda ochish",
+      "navigateA11y": "{customer} — navigatorda ochish",
+      "scheme": "Sxema",
+      "schemeHint": "Bu xarita emas — manzillar tartibi. Yoʻlni navigatorda oching.",
+      "legendNext": "Keyingi",
+      "order": "Manzillar tartibi",
+      "planned": "Reys hali boshlanmagan. Yuklash tugagach «Yetib keldim» ochiladi.",
+      "loadTrip": "Reysni ochish"
+    },
+    "summary": {
+      "returnPartial": "{customer} · qisman",
+      "returnWhole": "{customer} · butun buyurtma"
+    },
+    "exp": {
+      "given": "berilgan {amount}",
+      "liters": "{liters} l",
+      "receiptOk": "chek bor",
+      "loading": "Xarajatlar yuklanmoqda",
+      "viewTrip": "Shu reys",
+      "viewMonth": "Oy boʻyicha",
+      "monthLoading": "Oy xarajatlari yuklanmoqda"
+    },
+    "history": {
+      "sum": "Summa",
+      "row": "{stops} manzil · {delivered} ✓",
+      "failed": "{count} ✕",
+      "loading": "Tarix yuklanmoqda",
+      "monthHint": "{month} — bekor qilingan reyslarsiz",
+      "rowA11y": "{stops} manzil, {delivered} yetkazildi, {failed} yetkazilmadi"
+    },
+    "chat": {
+      "loading": "Suhbatlar yuklanmoqda",
+      "loadingThread": "Xabarlar yuklanmoqda",
+      "file": "Fayl",
+      "voice": "Ovozli xabar",
+      "photo": "Rasm",
+      "sent": "Yuborildi",
+      "read": "Oʻqildi"
+    },
+    "state": {
+      "errorTitle": "Yuklab boʻlmadi",
+      "linesLoading": "Buyurtma tarkibi yuklanmoqda…",
+      "errorHint": "Internetni tekshirib, qayta urinib koʻring."
+    },
+    "pin": {
+      "hello": "Salom, {name}",
+      "biometric": "Barmoq izi bilan kirish",
+      "biometricPrompt": "100+ Haydovchi ilovasiga kirish",
+      "biometricCancel": "PIN kodni kiritish",
+      "biometricFailed": "Barmoq izi tanilmadi. PIN kodni kiriting."
+    },
+    "remind": {
+      "title": "{customer} yonidasiz — yetkazdingizmi?",
+      "body": "Bu yerda 5 daqiqadan koʻp turibsiz, manzil hali belgilanmagan. Bosing — manzil ochiladi."
+    }
   }
 }

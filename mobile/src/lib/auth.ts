@@ -4,7 +4,7 @@ import { api, ApiError } from "./api";
 import { loginErrorKind, type LoginErrorKind } from "./api-errors";
 import { clearPin } from "./pin-store";
 import type { components } from "./api-schema";
-import { clearSession, getToken, saveSession } from "./session";
+import { clearSession, getToken, saveMe, saveSession, type Me } from "./session";
 import { unregisterPush } from "./push";
 
 // Mobil kirish (M2): POST /api/mobile/auth/login → qurilma tokeni (faqat haydovchi). Keyin ilovada PIN.
@@ -54,6 +54,18 @@ export async function loginWithNewPassword(user: string, currentPassword: string
       throw new LoginError(kind, kind === "credentials" || kind === "locked" ? e.problem.detail : undefined);
     }
     throw new LoginError("network");
+  }
+}
+
+/** Serverdan joriy maʼlumot (GET /api/auth/me) — kalitlar oʻzgarganini bilish uchun. Internet yoʻq — null. */
+export async function refreshMe(): Promise<Me | null> {
+  if ((await getToken()) === null) return null;
+  try {
+    const me = await api<Me>("/api/auth/me");
+    await saveMe(me);
+    return me;
+  } catch {
+    return null;
   }
 }
 

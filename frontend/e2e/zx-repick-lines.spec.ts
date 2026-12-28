@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { assignToPicker } from "./queue";
+import { saplaynFinish } from "./saplayn";
 
 /**
  * «Yigʻishga qaytarish» tanlangan qatorlar boʻyicha (SPEC 188): ikki qatorli buyurtma (oddiy + markirovkali) yigʻiladi va
@@ -145,15 +146,3 @@ test("Ombor mudiri: faqat oddiy qatorni yigʻishga qaytaradi; qayta yigʻishda f
   await page.getByRole("button", { name: "Hisobdan oʻtkazish" }).click();
   await expect(page.getByText("Hisobdan oʻtkazildi — hujjatlashtirishga")).toBeVisible();
 });
-
-/** O10a: kodlar boʻlsa — Excelʼga chiqarish → «Saplaynʼda tekshirdim» → yakunlash. */
-async function saplaynFinish(page: Page) {
-  const finish = page.getByRole("button", { name: "Saplaynʼda tekshirildi — yakunlash" });
-  await expect(finish).toBeDisabled();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Excelʼga chiqarish" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^saplayn-.*\.xlsx$/);
-  await expect(page.getByText(/^Yuklab olindi:/)).toBeVisible();
-  await page.getByRole("checkbox", { name: /Saplaynʼda tekshirdim/ }).check();
-  await finish.click();
-}

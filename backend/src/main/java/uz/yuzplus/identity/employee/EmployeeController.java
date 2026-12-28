@@ -131,22 +131,23 @@ class EmployeeController {
     @PostMapping("/{id}/block")
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "Xodimni bloklash", description = "Ochiq sessiyalari darhol tugatiladi.")
-    Employees.Employee block(@PathVariable long id, @Valid @RequestBody BlockRequest r) {
-        return employees.block(actor(), id, r.reason());
+    Employees.Employee block(@PathVariable long id, @Valid @RequestBody BlockRequest r, org.springframework.security.core.Authentication auth) {
+        return employees.block(actor(), id, r.reason(), grantor(auth));
     }
 
     @PostMapping("/{id}/unblock")
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "Blokdan chiqarish")
-    Employees.Employee unblock(@PathVariable long id) {
-        return employees.unblock(actor(), id);
+    Employees.Employee unblock(@PathVariable long id, org.springframework.security.core.Authentication auth) {
+        return employees.unblock(actor(), id, grantor(auth));
     }
 
     @PostMapping("/{id}/reset-password")
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "Vaqtinchalik parol berish")
-    Employees.Employee resetPassword(@PathVariable long id, @Valid @RequestBody ResetPasswordRequest r) {
-        return employees.resetPassword(actor(), id, r.temporaryPassword());
+    Employees.Employee resetPassword(@PathVariable long id, @Valid @RequestBody ResetPasswordRequest r,
+            org.springframework.security.core.Authentication auth) {
+        return employees.resetPassword(actor(), id, r.temporaryPassword(), grantor(auth));
     }
 
     @PostMapping("/{id}/all-branches")
@@ -168,15 +169,15 @@ class EmployeeController {
     @PostMapping("/{id}/end-sessions")
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "Ochiq sessiyalarni tugatish")
-    EndSessionsResult endSessions(@PathVariable long id) {
-        return new EndSessionsResult(employees.endSessions(actor(), id));
+    EndSessionsResult endSessions(@PathVariable long id, org.springframework.security.core.Authentication auth) {
+        return new EndSessionsResult(employees.endSessions(actor(), id, grantor(auth)));
     }
 
     @PostMapping("/{id}/reset-pin")
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "PIN-kodni bekor qilish (xodim yangisini oʻrnatadi)")
-    Employees.Employee resetPin(@PathVariable long id) {
-        return employees.resetPin(actor(), id);
+    Employees.Employee resetPin(@PathVariable long id, org.springframework.security.core.Authentication auth) {
+        return employees.resetPin(actor(), id, grantor(auth));
     }
 
     /** XV-2: rol beruvchi — Direktormi va oʻz ruxsatlari. */

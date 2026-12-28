@@ -18,6 +18,8 @@ import { useQueueInfo } from "../lib/use-queue";
 import { Card, Chip, ErrorState, Loading, Notice, SectionLabel, mono } from "../ui/blocks";
 import { Button } from "../ui/parts";
 import { color, font, radius, space, text } from "../ui/theme";
+import { useTheme } from "../ui/theme-context";
+import { ExpensesV2 } from "../ui/expenses-v2";
 
 const EMPTY: ExpenseDraft = { kind: "FUEL", amount: 0n, source: "ADVANCE", note: "", photo: null, liters: "", price: 0n, odometer: "" };
 
@@ -34,7 +36,13 @@ async function where(): Promise<{ lat: number; lng: number } | null> {
 }
 
 /** HD2: «Yoʻl xarajatlari» — avans qoldigʻi, yozilgan xarajatlar (holati bilan) va yangi xarajat (yoqilgʻida chek rasmi majburiy, oflayn navbat). */
+/** HV-7: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function ExpensesScreen() {
+  const { newUi } = useTheme();
+  return newUi ? <ExpensesV2 /> : <ExpensesV1 />;
+}
+
+function ExpensesV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { trip } = useLocalSearchParams<{ trip: string }>();

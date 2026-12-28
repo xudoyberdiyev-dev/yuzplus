@@ -4,29 +4,27 @@ import { router } from "expo-router";
 import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Eye, EyeOff, Info, KeyRound, Languages, Lock, UserRound } from "lucide-react-native";
-import { LOCALES, useT, type MessageKey } from "../i18n";
-import { login, LoginError, loginWithNewPassword, type LoginErrorKind } from "../lib/auth";
-import { newPasswordProblem, type PasswordProblem } from "../lib/password-rules";
+import { LOCALES, useT } from "../i18n";
+import { login, LoginError, loginWithNewPassword } from "../lib/auth";
+import { newPasswordProblem } from "../lib/password-rules";
+import { LOGIN_ERROR, PASSWORD_PROBLEM } from "../lib/login-messages";
 import { Button, Logo } from "../ui/parts";
 import { color, font, radius, space, text, touch } from "../ui/theme";
+import { useFrozenNewUi, useTheme } from "../ui/theme-context";
+import { LoginV2 } from "../ui/login-v2";
 
-const LOGIN_ERROR = {
-  credentials: "login.failed",
-  locked: "login.locked",
-  role: "login.notDriver",
-  passwordChange: "login.passwordChange",
-  blocked: "login.blocked",
-  network: "login.network",
-} as const satisfies Record<LoginErrorKind, MessageKey>;
-
-const PASSWORD_PROBLEM = {
-  short: "login.pwShort",
-  chars: "login.pwChars",
-  same: "login.pwSame",
-  mismatch: "login.pwMismatch",
-} as const satisfies Record<PasswordProblem, MessageKey>;
-
+/**
+ * HV-8: «Yangi imkoniyatlar» kaliti kirishdan oldin faqat telefondagi oxirgi nusxadan (SecureStore «yuzplus.me») maʼlum;
+ * chiqishda u oʻchiriladi — odatda bu yerda eski koʻrinish. Qiymat ekran ochilganda qotiriladi (useFrozenNewUi): muvaffaqiyatli kirishdan
+ * keyin kalit yoqilib, chiqib ketayotgan ekran boshqa koʻrinishga sakramasin.
+ */
 export default function Login() {
+  const v2 = useFrozenNewUi();
+  if (v2 === null) return null;
+  return v2 ? <LoginV2 /> : <LoginV1 />;
+}
+
+function LoginV1() {
   const { t, locale, setLocale } = useT();
   const insets = useSafeAreaInsets();
   const [user, setUser] = useState("");
@@ -39,12 +37,16 @@ export default function Login() {
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
 
+  // HV-1: yangi kirishdan keyin «Yangi imkoniyatlar» kaliti qayta oʻqiladi
+  const { refreshFeatures } = useTheme();
+
   async function submit() {
     if (!user.trim() || !pass) return setError(t("login.required"));
     setBusy(true);
     setError(null);
     try {
       await login(user.trim(), pass);
+      refreshFeatures();
       router.replace("/pin-set");
     } catch (e) {
       const err = e instanceof LoginError ? e : new LoginError("network");
@@ -67,6 +69,7 @@ export default function Login() {
     setError(null);
     try {
       await loginWithNewPassword(user.trim(), pass, next);
+      refreshFeatures();
       router.replace("/pin-set");
     } catch (e) {
       const err = e instanceof LoginError ? e : new LoginError("network");

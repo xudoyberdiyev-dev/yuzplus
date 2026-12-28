@@ -27,7 +27,12 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
 3. **Boshlanish xabari** (`status/last-start.txt` → Telegram) faqat oynaning BIRINCHI sessiyasida.
 4. **Kontekst tugay boshlasa** (ko'p ish qilingan, xotira og'irlashgan) yoki vazifa tugab kontekstning katta qismi ishlatilgan bo'lsa: ishni commit+push qiling, `PLAN.md` → «Sessiya jurnali» ga 1–3 qator yozing, `zanjir: davom` commit qiling, so'ng **keyingi sessiyani ishga tushiring**: `mcp__claude-code-remote__fire_trigger` (ToolSearch bilan yuklang), `trigger_id: trig_019P1iLSzuMPtmKdMR7if1hA`, `text: "Oyna tugashi: HH:MM"` (shu oynaning tugash vaqti). Faqat oyna tugashiga ≥ 20 daqiqa qolgan bo'lsa.
 5. **Oyna tugaganda** (yoki oxirgi sessiya): zanjirni davom ettirmang; `reports/YYYY-MM-DD-HHMM.md` hisobot yozing — butun oyna bo'yicha (shu oynadagi barcha sessiyalar, «Sessiya jurnali» qaydlaridan) — `PLAN.md` ni yangilang, commit `hisobot: …` + push (Telegram'ga ketadi).
-6a. **Oyna oxirida develop → main (egasi qarori 09.11.2026 20:12):** hisobot push qilingach, develop'dagi oxirgi CI yashil bo'lishini kuting (`gh run list --branch develop -L 3`, kerak bo'lsa `gh run watch`). Yashil bo'lsa: `gh pr create --base main --head develop --title "Oyna DD.MM HH:MM: …" --body …` (PR allaqachon ochiq bo'lsa — o'shani ishlating), PR CI yashil bo'lgach REST bilan merge: `gh api -X PUT repos/xudoyberdiyev-dev/yuzplus/pulls/<N>/merge -f merge_method=merge`. CI qizil bo'lsa — merge QILMANG, hisobotda «main'ga o'tkazilmadi — CI qizil» deb yozing. **Tez-tez push sababli develop CI bekor qilinib turaversa** (concurrency `cancel-in-progress`) yoki develop’da keyingi oynaning ishi davom etayotgan bo‘lsa: oxirgi tugallangan commit’dan snapshot branch oching — `git push origin <sha>:refs/heads/oyna/YYYY-MM-DD-HHMM` → `gh api repos/xudoyberdiyev-dev/yuzplus/pulls -f head=oyna/… -f base=main …` → PR CI (alohida concurrency guruhi) yashil bo‘lgach REST merge (egasi qarori 04.12.2026 18:10: «o‘zgarishlar main’ga o‘tmayapti — bartaraf et»). Hisobotda frontend `pnpm format:check` ham yashil ekanini tekshiring — 04.12 da shu sabab bilan main’ga o‘tmay qolgan. Hech qachon main'ga to'g'ridan-to'g'ri push / force-push yo'q.
+6a. **Reliz tartibi (egasi qarori 16.12.2026 23:31 — 09.11 dagi «har oyna oxirida main’ga» qoidasi BEKOR):** xodimlar V1 ni oʻrganyapti, production har kuni oʻzgarmasin.
+   - Oyna oxirida **develop → main merge QILINMAYDI.** Hisobot push qilingach develop CI yashil boʻlishi tekshiriladi va hisobotga yoziladi — shu bilan tamom.
+   - **Reliz — 2 haftada 1 marta, yakshanba kechqurun (21:00 dan keyin), faqat egasi chatda «chiqar» degandan keyin.** Relizdan oldin egasiga «nima oʻzgaradi» roʻyxati (rasmlar bilan) yuboriladi. Relizda: develop’dan snapshot branch `reliz/YYYY-MM-DD` → PR main’ga → PR CI yashil → REST merge (`gh api -X PUT repos/xudoyberdiyev-dev/yuzplus/pulls/<N>/merge -f merge_method=merge`) → «Nima yangi» matni + oʻqitish prezentatsiyalari yangilanadi. Birinchi reliz: 27.12.2026 (egasi tasdigʻi bilan).
+   - **Xato tuzatish (production’da xodimga xalaqit beradigan xato) — darhol:** `main` dan `tuzatish/<qisqa-nom>` branch, faqat shu tuzatish (develop’ga ham shu commit cherry-pick), PR main’ga, CI yashil → REST merge; hisobotda «tuzatish main’ga chiqdi» deb yoziladi. Yangi imkoniyat «tuzatish» deb chiqarilmaydi.
+   - **Katta oʻzgarishlar (menyu, yangi sahifa oqimi, ish tartibini oʻzgartiradigan narsa) — oʻchirilgan holda chiqadi:** kompaniya sozlamasidagi «Yangi imkoniyatlar» kaliti (feature flag, standart — oʻchiq); egasi xodimlarni oʻqitgach Sozlamalarda oʻzi yoqadi. Kalit oʻchiq boʻlsa eski koʻrinish toʻliq ishlaydi.
+   - Flyway migratsiyalar relizda qoʻllanadi — orqaga mos (eski kod ham ishlay oladigan) boʻlishi shart. CI qizil boʻlsa — hech narsa main’ga chiqmaydi. Hech qachon main’ga toʻgʻridan-toʻgʻri push / force-push yoʻq. Sinov muhiti hozircha yoʻq (egasi 16.12).
 6. Limit tugasa sessiya o'zi yopiladi — zaxira ishga tushirishlar (har oyna ichida soatlik :30 da) zanjirni qayta ulaydi.
 
 ## Kontekstni tejash (sessiyani uzoqroq ishlatish uchun)
@@ -44,7 +49,7 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
 3. Oldingi CI natijasini tekshiring: `gh run list --branch develop -L 3`. Yiqilgan bo'lsa — **birinchi navbatda shuni tuzating** (`gh run view <id> --log-failed`).
 4. Keyingi vazifani bajaring: kod → testlar → tekshiruv (pastga qarang) → commit → push. **Har tugagan kichik vazifadan keyin darhol commit va push** — limit tugasa ham ish yo'qolmasin.
 5. Sessiya oxirida: «Zanjir rejimi» 4–5-qoidalari (davom ettirish yoki oyna hisoboti).
-6. Bosqich to'liq tugasa — `develop → main` PR oching (`gh pr create`), sarlavha «N-bosqich: …», tavsifda nima qilindi va qanday tekshirildi. Merge — oyna oxirida avtomatik (6a-qoida).
+6. Bosqich tugasa — hisobotda yozing; production’ga faqat relizda yoki tuzatish sifatida chiqadi (6a-qoida, egasi 16.12.2026).
 
 **Egasining qarori (01.11.2026):** SPEC 17-bo'limidagi «har vazifa uchun egasi tasdiqlaydi» o'rniga — vazifalar avtonom bajariladi, egasi bosqich oxirida PR orqali ko'rib chiqadi. Kichik qarorlarni o'zingiz qabul qiling va hisobotda yozing.
 
@@ -103,7 +108,7 @@ docs/  design/  reports/  PLAN.md
 
 ## Commit va branch
 - Ish branch'i: `develop`. Commit xabari o'zbekcha, qisqa: `backend: hujjat raqamlash servisi`, `frontend: login sahifasi`.
-- `main` — faqat PR orqali: oyna oxirida CI yashil bo'lsa avtomatik merge (6a-qoida), aks holda egasi. Vercel `main` ni production, `develop` ni preview sifatida joylaydi.
+- `main` — faqat PR orqali va faqat relizda (2 haftada 1, egasi «chiqar» degandan keyin) yoki `tuzatish/` branch orqali (6a-qoida). `main` — production (Railway).
 
 ## Hisobot formati (`reports/YYYY-MM-DD-HHMM.md`, Telegram'ga avtomatik ketadi, ≤ 3500 belgi)
 ```
