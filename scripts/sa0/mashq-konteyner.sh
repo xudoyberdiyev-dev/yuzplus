@@ -1,10 +1,18 @@
 #!/bin/bash
-# mashq 28.12: faqat vaqtinchalik nusxa bazasi
-cd /tmp/sa0; vaqt(){ TZ=Asia/Tashkent date +%H:%M:%S; }; say(){ echo "[$(vaqt)] $*"; }
+# Production nusxasidagi mashq (docs/v2/reliz-2027-01-01.md → «Mashq»): faqat vaqtinchalik nusxa bazasi, postgres:18 konteynerida.
+# Majburiy env: NUSXA (nusxa ulanishi, Railway havolasi orqali), KUT_V / KUT_P (kutilgan oxirgi V va P raqami),
+#   YANGI / ESKI (yangi va 27.12 backend’ning ichki xost nomi).
+# Ixtiyoriy env (standart qiymat — 28.12 mashqidagi):
+#   MASHQ_PAPKA      — scripts/sa0 fayllari turgan papka (standart /tmp/sa0)
+#   MASHQ_NUSXA_XOST — nusxa bazasining ichki xosti; NUSXA shu xostga ulanmasa skript toʻxtaydi (standart postgres-7883.railway.internal)
+#   MASHQ_PORT       — backend’ning /actuator/health porti (standart 8080)
+MASHQ_PAPKA=${MASHQ_PAPKA:-/tmp/sa0}; MASHQ_NUSXA_XOST=${MASHQ_NUSXA_XOST:-postgres-7883.railway.internal}; MASHQ_PORT=${MASHQ_PORT:-8080}
+cd "$MASHQ_PAPKA" || exit 1; vaqt(){ TZ=Asia/Tashkent date +%H:%M:%S; }; say(){ echo "[$(vaqt)] $*"; }
+for o in NUSXA KUT_V KUT_P YANGI ESKI; do [ -n "${!o:-}" ] || { say "XATO: $o oʻzgaruvchisi berilmagan"; exit 1; }; done
 
 export PGOPTIONS='-c default_transaction_read_only=on'
 q(){ psql "$NUSXA" -X -At -v ON_ERROR_STOP=1 "$@"; }
-case "$NUSXA" in *@postgres-7883.railway.internal:*) ;; *) say "XATO: manzil nusxaniki emas"; sleep 3600; exit 1;; esac
+case "$NUSXA" in *@"$MASHQ_NUSXA_XOST":*) ;; *) say "XATO: manzil nusxaniki emas ($MASHQ_NUSXA_XOST emas)"; sleep 3600; exit 1;; esac
 until [ "$(q -c 'select pg_is_in_recovery()' 2>/dev/null)" = f ]; do sleep 5; done
 say "BAZA TAYYOR, boshlangan: $(q -c 'select pg_postmaster_start_time()') PG $(q -c 'show server_version')"
 V(){ q -c "SELECT max(version::int) FROM flyway_schema_history WHERE success"; }
@@ -14,7 +22,7 @@ say "--- jadvallar (qatorlar soni)"; grep '^jadval' oldin.txt | awk '$3>0{printf
 for t in sales_order counterparty employee audit_log party_ledger money_move stock_move; do say "$t: $(q -c "select count(*)||' | '||min(created_at)::date||' .. '||max(created_at)::date from $t" 2>&1 | head -1)"; done
 say "KUTYAPMAN: yangi backend"
 P(){ q -c "SELECT max(version::int) FROM platform.flyway_history WHERE success" 2>/dev/null; }
-health(){ exec 3<>/dev/tcp/$1/8080 || return 1; printf 'GET /actuator/health HTTP/1.0\r\nHost: x\r\n\r\n' >&3; timeout 10 cat <&3 | tr -d '\r' | sed -n '1p;$p' | tr '\n' ' '; exec 3>&-; }
+health(){ exec 3<>/dev/tcp/$1/$MASHQ_PORT || return 1; printf 'GET /actuator/health HTTP/1.0\r\nHost: x\r\n\r\n' >&3; timeout 10 cat <&3 | tr -d '\r' | sed -n '1p;$p' | tr '\n' ' '; exec 3>&-; }
 ulan(){ q -c "select count(*) from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() and backend_type='client backend'"; }
 OX=$(V); until [ "$(V)" = "$KUT_V" ] && [ "$(P)" = "$KUT_P" ]; do n=$(V); [ "$n" != "$OX" ] && { say "V=$n"; OX=$n; }; sleep 2; done
 say "MIGRATSIYA TUGADI V=$(V) P=$(P)"
