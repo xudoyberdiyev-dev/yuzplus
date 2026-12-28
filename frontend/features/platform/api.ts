@@ -929,6 +929,8 @@ export function useChangeOwnPassword(handlers: MutationHandlers<ChangeOwnPasswor
       await ensureCsrf();
       await unwrap(api.POST("/api/platform/password/change", { body }));
     },
+    // Parol (oʻzgaruvchilar) mutatsiya keshida qolmasin: tugashi bilan oʻchiriladi.
+    gcTime: 0,
     ...handlers,
   });
 }

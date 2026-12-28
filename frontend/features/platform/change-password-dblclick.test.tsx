@@ -28,8 +28,7 @@ vi.mock("@/components/ui/toast", async (orig) => ({
 
 const { ChangePasswordModal } = await import("./change-password");
 
-function wrap(ui: ReactNode) {
-  const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+function wrap(ui: ReactNode, qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } })) {
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
@@ -88,5 +87,20 @@ describe("super admin parolini almashtirish — ikki marta bosish", () => {
     act(() => fireEvent.click(screen.getByRole("button", { name: "Parolni almashtirish" })));
     await vi.waitFor(() => expect(pending).toHaveLength(2));
     expect(toasts).toEqual([]);
+  });
+
+  it("javob kelguncha oyna yopilib, xato qaytsa: yashirin oynaga matn yozilmaydi, «danger» xabari chiqadi", async () => {
+    const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const view = renderIntl(wrap(<ChangePasswordModal open onClose={() => {}} />, qc));
+    await fill();
+    act(() => fireEvent.click(screen.getByRole("button", { name: "Parolni almashtirish" })));
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    view.rerender(wrap(<ChangePasswordModal open={false} onClose={() => {}} />, qc));
+    await act(async () => pending[0]!.reject(new Error("tarmoq")));
+    await vi.waitFor(() =>
+      expect(toasts).toEqual([{ tone: "danger", title: "Parol almashtirilmadi. Internet aloqasini tekshirib, qayta urinib koʻring." }]),
+    );
+    view.rerender(wrap(<ChangePasswordModal open onClose={() => {}} />, qc));
+    expect(screen.queryByRole("alert"), "qayta ochilganda eski xato yoʻq").toBeNull();
   });
 });

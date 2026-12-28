@@ -74,6 +74,8 @@ export function useChangePassword(handlers: MutationHandlers<ChangePasswordBody>
       await ensureCsrf();
       await unwrap(api.POST("/api/auth/password", { body }));
     },
+    // Parol (oʻzgaruvchilar) mutatsiya keshida qolmasin: tugashi bilan oʻchiriladi.
+    gcTime: 0,
     onError: handlers.onError,
     onSettled: handlers.onSettled,
     // Keshni darhol yangilaymiz: aks holda AuthGate eski `mustChangePassword` ni koʻrib, /password ga qaytaradi.

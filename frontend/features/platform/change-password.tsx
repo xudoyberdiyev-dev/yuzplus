@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
@@ -29,14 +29,24 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
   // Soʻrov ketayotganda takror yuborilmaydi: `isPending` keyingi chizishgacha yangilanmaydi — ikki marta bosish ikkala
   // bosishda ham shu yerga yetadi (sinovchi, 29.12). Natija mutatsiya darajasida: oyna yopilsa ham xabar chiqadi.
   const sending = useRef(false);
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
   const change = useChangeOwnPassword({
     onSuccess: () => {
       toast({ tone: "success", title: t("passwordChanged") });
       close();
     },
     onError: (e) => {
+      const message = e instanceof ApiError ? e.message : t("passwordChangeFailed");
+      // Javob kelguncha oyna yopilgan boʻlsa — yashirin oynaga matn yozilmaydi (keyingi ochilishda eski xato chiqmasin), xabar beriladi.
+      if (!openRef.current) {
+        toast({ tone: "danger", title: t("passwordChangeFailed"), description: e instanceof ApiError ? e.message : undefined });
+        return;
+      }
       setForm((f) => ({ ...f, code: "" }));
-      setError(e instanceof ApiError ? e.message : t("passwordChangeFailed"));
+      setError(message);
     },
     onSettled: () => {
       sending.current = false;
