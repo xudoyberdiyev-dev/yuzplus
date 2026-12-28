@@ -1000,6 +1000,7 @@ Bu javoblar SPEC/T12 dan ustun. Har birini kod + test + e2e bilan joriy qiling, 
 - Ofis sahifasi (3D koʻrinish, jonli holat) — egasi soʻradi; ERP’dan ALOHIDA repo va alohida xizmat. ERP bazasiga, mijoz maʼlumotiga va sirlarga ulanmaydi. Qolgan tafsilot (hosting xarajati, buyruq berish) — egasi bilan 3.01 dan keyin.
 
 ## Egasiga savollar
+- **(28.12 14:00 oyna)** 1) «Boshqa seanslarni tugatish» hozir faqat joriy kompaniyadagi seanslarni yopadi — xodimning boshqa kompaniyalardagi seanslari ham yopilsinmi? 2) Login almashtirilganda haydovchi ilovasidagi kirish ham bekor qilinsinmi (parol almashtirishda bekor qilinadi)? 3) Haydovchi ilovasida «soʻnggi ilovalar» oynasida ekran rasmini butunlay taqiqlash (Android himoya bayrogʻi) qoʻshilsinmi?
 - **(28.12 11:00 oyna)** 1) Asl seriya raqami «-B» bilan tugasa (bonus emas), Boshlangʻich qoldiq uni rad etadi, chunki «-B» bonus partiya belgisi. Haqiqiy dorilarda shunday seriya uchraydimi? Shuningdek `*`, `&`, `;` kabi belgilar ham rad etiladi.
   2) Akt sverka tuzilgach shu davrga hujjat kiritilsa, «Yuborildi» bosilganda summa avtomatik yangilansinmi yoki «akt eskirgan, qayta tuzing» deb toʻxtatilsinmi?
   3) Xodim oʻz loginini almashtirishda joriy parol soʻralsinmi (hozir soʻralmaydi)?
