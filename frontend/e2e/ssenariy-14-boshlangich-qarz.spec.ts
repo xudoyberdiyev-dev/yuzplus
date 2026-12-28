@@ -667,13 +667,11 @@ test("SOLISHTIRISH (API, tiyinigacha): mijoz qarzi = BQ + sotuv − toʻlov = ak
 });
 
 /**
- * MAHSULOT XATOSI (qarz, yil chegarasi): mijoz/YB qarzi BQ jurnalga KESISH SANASI bilan emas, OʻTKAZILGAN kun bilan yoziladi
- * (`OpeningFinances.post` → `PartyLedger.record` sanasiz, `occurred_at = now()`), kassa/bank BQ esa kesish sanasi bilan
- * (`MoneyLedger.post(…, cutoffDate, …)`). Natija: 31.12 holatidagi qarz 3.01 da kiritilsa, dekabr akti yakuni 0, yanvar aktida
- * ochilish saldosi 0 va BQ «yanvar aylanmasi» boʻlib chiqadi (kassa koʻchirmasi esa toʻgʻri — yuqoridagi 3-band).
- * Takrorlash: kesish sanasi 31.12 (oʻtgan) bilan «Mijozlar qarzi» BQ → oʻtkazish → akt sverka 01.12–31.12 va 01.01–bugun.
+ * Qarz BQ (yil chegarasi): mijoz/YB qarzi BQ jurnalga KESISH SANASI bilan yoziladi (kassa/bank BQ kabi) — tuzatildi:
+ * `OpeningFinances.post` → `PartyLedger.recordOn(cutoffDate, …)`. 31.12 holatidagi qarz 3.01 da kiritilsa ham dekabr akti yakuni = BQ,
+ * yanvar aktida ochilish saldosi = BQ.
  */
-test.fail("Tekshiruv: qarz BQ akt sverkada kesish sanasida — dekabr yakuni = BQ, 01.01 dan ochilish = BQ", async () => {
+test("Tekshiruv: qarz BQ akt sverkada kesish sanasida — dekabr yakuni = BQ, 01.01 dan ochilish = BQ", async () => {
   const c = await ceo();
   const i = await ids(c);
   const dec = await act(c, "customers", i.customers[0], i.branch, shift(DATE, -30), DATE);
