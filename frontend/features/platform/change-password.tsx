@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
@@ -24,18 +24,34 @@ export function changePasswordError(f: Form): "pwShort" | "pwMismatch" | "codeIn
 /** Super admin oʻz parolini almashtiradi: joriy parol, yangi parol (2 marta) va telefon ilovasidagi kod. */
 export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("platform");
-  const change = useChangeOwnPassword();
   const [form, setForm] = useState<Form>(EMPTY);
   const [error, setError] = useState<string | null>(null);
+  // Soʻrov ketayotganda takror yuborilmaydi: `isPending` keyingi chizishgacha yangilanmaydi — ikki marta bosish ikkala
+  // bosishda ham shu yerga yetadi (sinovchi, 29.12). Natija mutatsiya darajasida: oyna yopilsa ham xabar chiqadi.
+  const sending = useRef(false);
+  const change = useChangeOwnPassword({
+    onSuccess: () => {
+      toast({ tone: "success", title: t("passwordChanged") });
+      close();
+    },
+    onError: (e) => {
+      setForm((f) => ({ ...f, code: "" }));
+      setError(e instanceof ApiError ? e.message : t("passwordChangeFailed"));
+    },
+    onSettled: () => {
+      sending.current = false;
+    },
+  });
 
   function close() {
     setForm(EMPTY);
     setError(null);
-    change.reset();
+    if (!sending.current) change.reset();
     onClose();
   }
 
   function submit() {
+    if (sending.current) return;
     if (!form.current) {
       setError(t("currentPasswordRequired"));
       return;
@@ -46,19 +62,8 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
       return;
     }
     setError(null);
-    change.mutate(
-      { currentPassword: form.current, newPassword: form.next, code: form.code },
-      {
-        onSuccess: () => {
-          toast({ tone: "success", title: t("passwordChanged") });
-          close();
-        },
-        onError: (e) => {
-          setForm((f) => ({ ...f, code: "" }));
-          setError(e instanceof ApiError ? e.message : t("passwordChangeFailed"));
-        },
-      },
-    );
+    sending.current = true;
+    change.mutate({ currentPassword: form.current, newPassword: form.next, code: form.code });
   }
 
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: k === "code" ? normalizeCode(v) : v }));
