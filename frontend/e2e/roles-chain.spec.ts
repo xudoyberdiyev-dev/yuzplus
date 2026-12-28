@@ -1023,8 +1023,20 @@ test("Buxgalter: «Fakturalar» navbati va hisobotlari (O10d, f, g)", async ({ p
   await expect(page.getByRole("heading", { name: "Fakturalar" }).first()).toBeVisible();
   await expect(page.getByText(/^Integratsiya hali ulanmagan/)).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Yuborilishi kerak/ })).toHaveAttribute("aria-selected", "true");
-  // Naqd buyurtmalar navbatga tushmaydi; Perechisleniye boʻlsa — qator
-  await expect(page.getByText("Navbatda faktura yoʻq").or(page.getByRole("row").nth(1)).first()).toBeVisible();
+  // Naqd buyurtmalar navbatga tushmaydi; Perechisleniye boʻlsa — qator. Skeleton va «boʻsh» qatori ham `row`, shuning uchun
+  // kutilgan holat serverdan olinadi va jadvalda aynan shu buyurtmalar borligi tekshiriladi
+  const queueRes = await page.request.get("/api/invoice-tasks?status=PENDING&page=0&size=50");
+  expect(queueRes.status()).toBe(200);
+  const queue = (await queueRes.json()) as { items: { orderNumber: string }[]; pending: number };
+  const queueTable = page.getByRole("table", { name: "Fakturalar" });
+  await expect(queueTable).not.toHaveAttribute("aria-busy", "true");
+  if (queue.pending === 0) {
+    await expect(queueTable.getByText("Navbatda faktura yoʻq", { exact: true })).toBeVisible();
+  } else {
+    // sarlavha qatori + maʼlumot qatorlari
+    await expect(queueTable.getByRole("row")).toHaveCount(queue.items.length + 1);
+    for (const { orderNumber } of queue.items) await expect(queueTable.getByText(orderNumber, { exact: true })).toBeVisible();
+  }
   // O10f / O10g hisobotlari
   await page.goto("/reports/accountants");
   await expect(page.getByRole("heading", { name: "Buxgalter natijasi" }).first()).toBeVisible();
