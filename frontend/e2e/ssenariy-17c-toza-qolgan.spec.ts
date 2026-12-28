@@ -68,6 +68,7 @@ const DIR_PASSWORD = "Direktor-parol-2026";
 const PASSWORD = "Rol-parol-2026";
 const PLATFORM_LOGIN = process.env.E2E_PLATFORM_LOGIN ?? "ceo";
 const NEW_PLATFORM_PASSWORD = "Toza-Platforma-Yangi-2027";
+const THIRD_PLATFORM_PASSWORD = "Toza-Platforma-Uchinchi-2027";
 const B1 = { name: "Toza Samarqand", wh: "Toza ombor", kassa: "Toza kassa" };
 const OPERATOR = { login: "operator.s17" };
 const KEEPER = { login: "keeper.s17" };
@@ -1054,7 +1055,7 @@ test("SOLISHTIRISH (tiyinigacha): 2-filial qoldiq = jurnal = fayl, qarz = fayl (
 test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos emas, notoʻgʻri joriy parol rad; toʻgʻri → eski parol bilan kirib boʻlmaydi", async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const secret = tz.platformSecret;
   expect(secret, "17-ssenariy super admin 2FA kalitini yozgan (e2e/toza.ts)").toBeTruthy();
   const oldPassword = tz.platformPassword ?? process.env.E2E_PLATFORM_PASSWORD ?? "";
@@ -1068,6 +1069,39 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
     await field(page, "Parol").fill(password);
     await expect(field(page, "Login")).toHaveValue(PLATFORM_LOGIN);
     await page.getByRole("button", { name: "Kirish", exact: true }).click();
+  }
+
+  /** Parol + yangi kod bilan oxirigacha: kirdimi. */
+  async function platformWorks(password: string): Promise<boolean> {
+    await platformLogin(password);
+    await expect(
+      page
+        .getByText(/notoʻgʻri/)
+        .first()
+        .or(page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" })),
+    ).toBeVisible({
+      timeout: 20_000,
+    });
+    if (!(await page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" }).isVisible())) return false;
+    await field(page, "Kod").fill(await freshTotp(secret!));
+    await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
+    await expect(
+      page
+        .getByText(/notoʻgʻri/)
+        .first()
+        .or(page.getByRole("button", { name: "Profil menyusi" })),
+    ).toBeVisible({ timeout: 20_000 });
+    return page.getByRole("button", { name: "Profil menyusi" }).isVisible();
+  }
+  /** Bosgandan keyin foydalanuvchi nimani koʻrdi. */
+  async function outcome(dialog: Locator) {
+    const toast = page.getByText("Parol almashtirildi").first();
+    await expect(toast.or(dialog.getByRole("alert")).first())
+      .toBeVisible({ timeout: 15_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(1000);
+    const open = await dialog.isVisible();
+    return { toast: await toast.isVisible(), dialogOpen: open, alert: open ? await dialog.getByRole("alert").allTextContents() : [] };
   }
 
   await platformLogin(oldPassword);
@@ -1101,55 +1135,48 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
   await expect(dlg.getByText(/notoʻgʻri/).first(), "notoʻgʻri joriy parol — rad").toBeVisible({ timeout: 20_000 });
   await expect(field(dlg, "Kod"), "kod tozalandi").toHaveValue("");
   // Toʻgʻri — ikki marta bosiladi (javoblar yoziladi: foydalanuvchi nima koʻrgani va server nima qilgani alohida)
-  const changes: { status: number; body: string }[] = [];
-  page.on("response", async (r) => {
-    if (r.url().includes("/api/platform/password/change"))
-      changes.push({ status: r.status(), body: (await r.text().catch(() => "")).slice(0, 200) });
+  const changes: number[] = [];
+  page.on("response", (r) => {
+    if (r.url().includes("/api/platform/password/change")) changes.push(r.status());
   });
   await field(dlg, "Joriy parol").fill(oldPassword);
   await field(dlg, "Kod").fill(await freshTotp(secret!));
   await dlg.getByRole("button", { name: "Parolni almashtirish", exact: true }).dblclick();
-  const toast = page.getByText("Parol almashtirildi").first();
-  await expect(toast.or(dlg.getByRole("alert")).first())
-    .toBeVisible({ timeout: 20_000 })
-    .catch(() => undefined);
-  await page.waitForTimeout(1500);
-  const seen = {
-    toast: await toast.isVisible(),
-    dialogOpen: await dlg.isVisible(),
-    alert: (await dlg.isVisible()) ? await dlg.getByRole("alert").allTextContents() : [],
-    responses: changes,
-  };
+  const doubleClick = await outcome(dlg);
+  const firstChanges = [...changes];
 
-  // Server holati: qaysi parol ishlaydi
-  await platformLogin(oldPassword);
-  await expect(
-    page
-      .getByText(/notoʻgʻri/)
-      .first()
-      .or(page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" })),
-  ).toBeVisible({
-    timeout: 20_000,
-  });
-  const oldWorks = await page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" }).isVisible();
-  if (!oldWorks) saveToza({ platformPassword: NEW_PLATFORM_PASSWORD });
-  expect({ oldWorks, ...seen }, `parol almashtirish: ${JSON.stringify(seen)}`).toMatchObject({
-    oldWorks: false,
-    toast: true,
-    dialogOpen: false,
-  });
+  // Server holati (kod bilan oxirigacha): eski parol — rad, yangisi — kiradi
+  expect(await platformWorks(oldPassword), "eski parol bilan platformaga kirib boʻlmaydi").toBe(false);
+  expect(await platformWorks(NEW_PLATFORM_PASSWORD), "yangi parol bilan kiradi").toBe(true);
+  saveToza({ platformPassword: NEW_PLATFORM_PASSWORD });
   expect(
-    seen.responses.filter((r) => r.status === 204),
-    "ikki marta bosish — bitta almashtirish",
+    firstChanges.filter((x) => x === 204),
+    `ikki marta bosish — bitta almashtirish: ${JSON.stringify(firstChanges)}`,
   ).toHaveLength(1);
 
-  // Yangisi bilan kiradi (yangi kod bilan)
-  await platformLogin(NEW_PLATFORM_PASSWORD);
-  await expect(page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" })).toBeVisible({ timeout: 20_000 });
-  await field(page, "Kod").fill(await freshTotp(secret!));
-  await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
-  await expect(page).not.toHaveURL(/\/admin\/login/, { timeout: 20_000 });
+  // Taqqoslash uchun: bir marta bosish (yangi → uchinchi parol)
+  await page.getByRole("button", { name: "Profil menyusi" }).click();
+  await page.getByRole("menuitem", { name: "Parolni almashtirish" }).click();
+  await field(dlg, "Joriy parol").fill(NEW_PLATFORM_PASSWORD);
+  await field(dlg, "Yangi parol").fill(THIRD_PLATFORM_PASSWORD);
+  await field(dlg, "Parolni takrorlang").fill(THIRD_PLATFORM_PASSWORD);
+  await field(dlg, "Kod").fill(await freshTotp(secret!));
+  await dlg.getByRole("button", { name: "Parolni almashtirish", exact: true }).click();
+  const singleClick = await outcome(dlg);
+  if (await platformWorks(THIRD_PLATFORM_PASSWORD)) saveToza({ platformPassword: THIRD_PLATFORM_PASSWORD });
+
   // ERP’ga baribir kira olmaydi (aʼzoliksiz platforma hisobi)
-  await submitLogin(page, PLATFORM_LOGIN, NEW_PLATFORM_PASSWORD);
+  await submitLogin(page, PLATFORM_LOGIN, loadToza().platformPassword ?? THIRD_PLATFORM_PASSWORD);
   await expect(page.getByText("Login yoki parol notoʻgʻri")).toBeVisible({ timeout: 20_000 });
+
+  expect(singleClick, "bir marta bosish: «Parol almashtirildi» koʻrinadi, oyna yopiladi").toEqual({
+    toast: true,
+    dialogOpen: false,
+    alert: [],
+  });
+  expect(doubleClick, "ikki marta bosish: parol almashdi — foydalanuvchi ham «Parol almashtirildi» ni koʻrishi kerak").toEqual({
+    toast: true,
+    dialogOpen: false,
+    alert: [],
+  });
 });
