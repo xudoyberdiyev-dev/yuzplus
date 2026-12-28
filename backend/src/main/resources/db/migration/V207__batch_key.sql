@@ -59,3 +59,17 @@ $$;
 
 CREATE TRIGGER opening_balance_goods_unique AFTER UPDATE OF status ON opening_balance
     FOR EACH ROW EXECUTE FUNCTION yuzplus_opening_goods_unique();
+
+-- Mahsulot birlashtirish qoʻriqchisi (V143): BEFORE trigger da hisoblanadigan ustun NEW da hali NULL — uni solishtirmaymiz
+-- (u product_id emas, raqamdan hisoblanadi; raqam oʻzgarsa baribir farq chiqadi).
+CREATE OR REPLACE FUNCTION yuzplus_merge_only_product_id() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF TG_OP <> 'UPDATE'
+        OR (to_jsonb(NEW) - 'product_id' - 'number_key' - 'series_key') IS DISTINCT FROM (to_jsonb(OLD) - 'product_id' - 'number_key' - 'series_key') THEN
+        RAISE EXCEPTION 'Birlashtirishda %: faqat mahsulot bogʻlamasi oʻzgaradi', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
