@@ -59,7 +59,8 @@ import { freshTotp, loadToza, saveToza } from "./toza";
  *
  * Dastur xatosi topilsa — test yiqiladi (fixme emas); takrorlash qadamlari hisobotda.
  */
-test.describe.configure({ mode: "serial" });
+// Ketma-ket (workers: 1, fayl tartibida), lekin serial EMAS: bitta yoʻl yiqilsa qolganlari baribir tekshiriladi (koʻchirish zanjiri
+// testlari oʻzaro bogʻliq — biri yiqilsa keyingilari ham yiqiladi; qolganlari 1–2-qism maʼlumotiga tayanadi).
 test.skip(process.env.E2E_TOZA !== "1", "faqat «E2E (toza)» job’ida (17-ssenariydan keyin)");
 
 // ===== 17-ssenariy (1–2-qism) bilan bir xil =====
@@ -398,12 +399,12 @@ function unzip(buf: Buffer): Map<string, string> {
   }
   return out;
 }
-/** Katakdagi qiymatni tiyinga: «124074.27», «124 074,27», «124074.26999999» (Excel soni) — yaxlitlab (satr bilan, float’siz). */
+/** Katakdagi qiymatni tiyinga: «124074.27», «124.074,27», «124 074,27», «124074.26999999» (Excel soni) — yaxlitlab (satr bilan, float’siz). */
 function cellCents(v: string): bigint | null {
-  const t = v
-    .replace(/[\s\u00a0\u202f]/g, "")
-    .replace(/soʻm$/i, "")
-    .replace(",", ".");
+  // «1.250.000,00» (server Excel’i — Money.format), «1 250 000,00», «1250000.00», Excel soni
+  let t = v.replace(/[\s\u00a0\u202f]/g, "").replace(/soʻm$/i, "");
+  if (t.includes(",")) t = t.replaceAll(".", "").replace(",", ".");
+  else if ((t.match(/\./g) ?? []).length > 1) t = t.replaceAll(".", "");
   const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(t);
   if (!m) return null;
   const frac = (m[3] ?? "").padEnd(3, "0");
@@ -411,14 +412,23 @@ function cellCents(v: string): bigint | null {
   if (Number(frac[2]) >= 5) c += 1n;
   return m[1] ? -c : c;
 }
-function xlsxAmounts(buf: Buffer): bigint[] {
+function xlsxValues(buf: Buffer): string[] {
   const files = unzip(buf);
   const values: string[] = [];
   for (const [name, text] of files) {
-    if (!/^xl\/(worksheets\/sheet\d+|sharedStrings)\.xml$/.test(name)) continue;
+    if (!/^xl\/(worksheets\/[^/]+|sharedStrings)\.xml$/.test(name)) continue;
     for (const m of text.matchAll(/<(?:v|t)(?:\s[^>]*)?>([^<]*)<\/(?:v|t)>/g)) values.push(m[1]);
   }
-  return values.map(cellCents).filter((x): x is bigint => x !== null);
+  return values;
+}
+/** Excel’da shu summa bormi; yoʻq boʻlsa — xabarda fayl ichidagi qiymatlar (sababni koʻrish uchun). */
+function expectAmountIn(buf: Buffer, amount: bigint, what: string) {
+  const values = xlsxValues(buf);
+  const names = [...unzip(buf).keys()].join(", ");
+  expect(
+    values.map(cellCents).filter((x) => x === amount),
+    `${what}: ${plain(amount)} yoʻq. Fayllar: ${names}; qiymatlar: ${JSON.stringify(values.slice(0, 120))}`,
+  ).not.toHaveLength(0);
 }
 
 /** Brauzer sessiyasi orqali faylni bayt sifatida olish. */
@@ -752,16 +762,12 @@ test("Chop etish / Excel / PDF: hisob-faktura, yoʻl varaqasi, reys, qaytarish, 
   ])
     await download(page, url, "pdf");
 
-  const invoice = xlsxAmounts(await download(page, `/api/orders/${order}/invoice/xlsx`, "xlsx"));
-  expect(invoice, "hisob-faktura Excel: jami = 7 × 12 345,67").toContain(SALE1);
-  const act = xlsxAmounts(
+  expectAmountIn(await download(page, `/api/orders/${order}/invoice/xlsx`, "xlsx"), SALE1, "hisob-faktura Excel: jami = 7 × 12 345,67");
+  expectAmountIn(
     await download(page, `/api/debts/customers/${i.customer1}/act/xlsx?branchId=${i.b1}&from=${RUN_DAY}&to=${today()}`, "xlsx"),
+    DEBT1,
+    "akt sverka Excel: yakuniy qarz",
   );
-  expect(act, "akt sverka Excel: yakuniy qarz").toContain(DEBT1);
-  const report = xlsxAmounts(
-    await download(page, `/api/reports/sales/export?branchId=${i.b1}&from=${RUN_DAY}&to=${today()}&groupBy=CUSTOMER`, "xlsx"),
-  );
-  expect(report, "savdo hisoboti Excel: sotuv").toContain(SALE1);
   await download(page, `/api/stock/export?branchId=${i.b1}`, "xlsx");
 
   // UI: hisobot sahifasidagi tugma — fayl yuklanadi
@@ -770,6 +776,16 @@ test("Chop etish / Excel / PDF: hisob-faktura, yoʻl varaqasi, reys, qaytarish, 
   await page.getByRole("button", { name: "Excelʼga yuklab olish" }).click();
   expect((await dl).suggestedFilename(), "Excel fayl nomi").toMatch(/\.xlsx$/);
   await expect(page.getByRole("alert").filter({ hasText: /juda koʻp|xato/i })).toHaveCount(0);
+  // JSON hisobot (17-ssenariyda tekshirilgan) va uning Excel’i — bir xil soʻrov
+  const json = await d.get<{ total: { sales: string } }>(
+    `/api/reports/sales?branchId=${i.b1}&from=${RUN_DAY}&to=${today()}&groupBy=CUSTOMER`,
+  );
+  expect(cents(json.total.sales), "savdo hisoboti (JSON)").toBe(SALE1);
+  expectAmountIn(
+    await download(page, `/api/reports/sales/export?branchId=${i.b1}&from=${RUN_DAY}&to=${today()}&groupBy=CUSTOMER`, "xlsx"),
+    SALE1,
+    "savdo hisoboti Excel: sotuv (JSON bilan bir xil soʻrov)",
+  );
   await d.dispose();
 });
 
