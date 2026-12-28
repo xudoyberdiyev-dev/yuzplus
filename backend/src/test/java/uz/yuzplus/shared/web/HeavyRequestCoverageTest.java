@@ -212,7 +212,8 @@ class HeavyRequestCoverageTest {
         assertThat(exempted).as("BINARY_NOT_HEAVY").containsExactlyInAnyOrderElementsOf(BINARY_NOT_HEAVY);
         // Yoʻl nomi naqshiga tushmaydigan Excel shablonlari va 1C kodlari
         assertThat(all).containsEntry("GET /api/products/import-template", true)
-                .containsEntry("GET /api/opening-import/template", true);
+                .containsEntry("GET /api/opening-import/template", true)
+                .containsEntry("GET /api/migration/template", true);
         assertThat(all).hasSizeGreaterThan(100);
         assertThat(all.values().stream().filter(Boolean::booleanValue).count()).isGreaterThanOrEqualTo(87);
         // Excel/CSV/PDF oʻqiydigan yoki yasaydigan, avval roʻyxatdan tashqarida qolganlar

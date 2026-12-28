@@ -172,6 +172,7 @@ class MigrationController {
         send(response, "kochish-xatolar.xlsx", buf.toByteArray());
     }
 
+    @HeavyRequest
     @GetMapping("/template")
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "100+ shabloni (.xlsx, 7 varaq)",
