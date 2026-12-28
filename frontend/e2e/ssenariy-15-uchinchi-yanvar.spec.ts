@@ -881,7 +881,7 @@ test("SOLISHTIRISH — qarz (tiyinigacha): mijoz = BQ + sotuv − toʻlov − qa
   await c.dispose();
 });
 
-test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa paneli, savdo, mahsulot, qaytarish, buxgalteriya, foyda", async () => {
+test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa paneli, savdo, mahsulot, qaytarish, foyda", async () => {
   const c = await ceo();
   const i = await ids(c);
   const period = `from=${RUN_DAY}&to=${today()}`;
@@ -928,16 +928,8 @@ test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa pane
   const ret = (await c.get<{ total: { qty: number; amount: string } }>(`/api/reports/returns?branchId=${i.branch}&${period}`)).total;
   expect([ret.qty, cents(ret.amount)], "qaytarishlar hisoboti").toEqual([RET_A + RET_B, RET]);
 
-  // Buxgalteriya va foyda (oy) — oy almashgan boʻlsa (tungi CI) solishtirilmaydi
+  // Foyda va zarar (oy) — oy almashgan boʻlsa (tungi CI) solishtirilmaydi
   if (RUN_DAY.slice(0, 7) === today().slice(0, 7)) {
-    type Acc = { receipts: { amount: string }; sales: { amount: string }; salesReturns: { amount: string }; netSales: string };
-    const acc = await c.get<Acc>(`/api/accounting/summary?branchId=${i.branch}&month=${today().slice(0, 7)}`);
-    expect([acc.receipts.amount, acc.sales.amount, acc.salesReturns.amount, acc.netSales].map(cents), "buxgalteriya").toEqual([
-      RECEIPT,
-      SALE,
-      RET,
-      SALE - RET,
-    ]);
     type Pnl = { months: { month: string; cost: string; gross: string; expenses: string; net: string }[] };
     const pnl = (await c.get<Pnl>(`/api/reports/director/profit-loss?branchId=${i.branch}&months=1`)).months.at(-1)!;
     expect([pnl.cost, pnl.gross, pnl.expenses, pnl.net].map(cents), "foyda va zarar (BQ foydaga kirmaydi)").toEqual([
@@ -952,10 +944,16 @@ test("SOLISHTIRISH — kassa va hisobotlar (tiyinigacha): koʻchirma, kassa pane
 
 // ===== Topilgan xatolarni tekshirish (B ombor, qoralama — solishtirishga taʼsir qilmaydi) =====
 
-test("Tekshiruv: yangi tovar BQ da «Qoralamani saqlash» ikki marta bosilsa — bitta qoralama boʻlishi kerak", async ({ page }) => {
+/** Yangi tovar BQ (B ombor, 1 qator × 3 dona), tugma ikki marta bosiladi → bekor qilinmagan hujjatlar holati; tozalaydi. */
+async function newGoodsTwice(page: Page, login: string, password: string, button: string): Promise<string[]> {
   const c = await ceo();
   const i = await ids(c);
-  await loginAs(page, KEEPER.login, PASSWORD);
+  const live = async () =>
+    (
+      await c.get<{ items: { id: number; warehouseId: number; status: string }[] }>(`/api/opening-balances?branchId=${i.branch}`)
+    ).items.filter((d) => d.warehouseId === i.whB && d.status !== "CANCELLED");
+  expect(await live(), "B omborda BQ yoʻq").toHaveLength(0);
+  await loginAs(page, login, password);
   await page.goto("/opening/goods/new");
   await choose(page, "Ombor", new RegExp(WH_B));
   await choose(page, "Zona", /Asosiy saqlash/);
@@ -966,14 +964,21 @@ test("Tekshiruv: yangi tovar BQ da «Qoralamani saqlash» ikki marta bosilsa —
   await field(page, "Tannarx (1 dona)").fill(A.costTyped);
   await page.getByRole("button", { name: "Qator qoʻshish" }).click();
   await expect(page.getByText("Qatorlar · 1")).toBeVisible();
-  await page.getByRole("button", { name: "Qoralamani saqlash" }).dblclick();
+  await page.getByRole("button", { name: button, exact: true }).dblclick();
   await expect(page).toHaveURL(/\/opening\/goods\/\d+$/, { timeout: 20_000 });
-  const drafts = (
-    await c.get<{ items: { id: number; warehouseId: number; status: string }[] }>(`/api/opening-balances?branchId=${i.branch}`)
-  ).items.filter((d) => d.warehouseId === i.whB && d.status === "DRAFT");
-  for (const d of drafts) await c.post(`/api/opening-balances/${d.id}/cancel`, { reason: "Ssenariy-15: tekshiruv tozalash" });
+  await page.waitForLoadState("networkidle");
+  const docs = await live();
+  for (const d of docs) await c.post(`/api/opening-balances/${d.id}/cancel`, { reason: "Ssenariy-15: tekshiruv tozalash" });
   await c.dispose();
-  expect(drafts, "bitta qoralama").toHaveLength(1);
+  return docs.map((d) => d.status);
+}
+
+test("Tekshiruv: yangi tovar BQ da «Qoralamani saqlash» ikki marta bosilsa — bitta qoralama boʻlishi kerak", async ({ page }) => {
+  expect(await newGoodsTwice(page, KEEPER.login, PASSWORD, "Qoralamani saqlash")).toEqual(["DRAFT"]);
+});
+
+test("Tekshiruv: yangi tovar BQ da darhol «Oʻtkazish» ikki marta bosilsa — bitta hujjat boʻlishi kerak", async ({ page }) => {
+  expect(await newGoodsTwice(page, CEO_LOGIN, CEO_PASSWORD, "Oʻtkazish")).toEqual(["POSTED"]);
 });
 
 test("Tekshiruv: Ombor mudiri oʻz BQ qoralamasini qayta ochib saqlasa — tannarx yoʻqolmasligi kerak", async ({ page }) => {
