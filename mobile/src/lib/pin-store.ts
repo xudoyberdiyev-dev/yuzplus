@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { afterFailure, pinMaterial } from "./pin";
+import { makeCheckPin, pinMaterial } from "./pin";
 
 const K = { hash: "yuzplus.pin.hash", salt: "yuzplus.pin.salt", failed: "yuzplus.pin.failed" } as const;
 
@@ -19,24 +19,22 @@ export async function savePin(pin: string): Promise<void> {
   await SecureStore.setItemAsync(K.failed, "0");
 }
 
-export type PinCheck = { ok: true } | { ok: false; left: number; locked: boolean };
+export type { PinCheck } from "./pin";
 
-export async function checkPin(pin: string): Promise<PinCheck> {
-  const [hash, salt, failedRaw] = await Promise.all([
-    SecureStore.getItemAsync(K.hash),
-    SecureStore.getItemAsync(K.salt),
-    SecureStore.getItemAsync(K.failed),
-  ]);
-  if (!hash || !salt) return { ok: false, left: 0, locked: true };
-  if ((await digest(pin, salt)) === hash) {
-    await SecureStore.setItemAsync(K.failed, "0");
-    return { ok: true };
-  }
-  const next = afterFailure({ failed: Number(failedRaw ?? "0") || 0 });
-  await SecureStore.setItemAsync(K.failed, String(next.state.failed));
-  if (next.locked) await clearPin();
-  return { ok: false, left: next.left, locked: next.locked };
-}
+/** Modul darajasida bitta zanjir: ikki ekran/bosish bir vaqtda chaqirsa ham tekshiruvlar navbat bilan. */
+export const checkPin = makeCheckPin({
+  read: async () => {
+    const [hash, salt, failed] = await Promise.all([
+      SecureStore.getItemAsync(K.hash),
+      SecureStore.getItemAsync(K.salt),
+      SecureStore.getItemAsync(K.failed),
+    ]);
+    return { hash, salt, failed };
+  },
+  setFailed: (failed) => SecureStore.setItemAsync(K.failed, String(failed)),
+  digest,
+  clear: () => clearPin(),
+});
 
 /** HV-8: barmoq izi bilan muvaffaqiyatli kirish — toʻgʻri PIN kabi xato urinishlar hisoblagichi nolga tushadi. */
 export async function resetPinFailures(): Promise<void> {

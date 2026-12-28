@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterFailure, isComplete, pinMaterial, popDigit, pushDigit, PIN_MAX_ATTEMPTS } from "./pin.ts";
+import { afterFailure, isComplete, makeCheckPin, pinMaterial, popDigit, pushDigit, PIN_MAX_ATTEMPTS, serialized } from "./pin.ts";
 
 test("faqat raqam va 4 tadan oshmaydi", () => {
   let p = "";
@@ -25,4 +25,47 @@ test("5 marta xato — bloklanadi", () => {
 
 test("xesh materiali tuz va PIN ni oʻz ichiga oladi", () => {
   assert.notEqual(pinMaterial("1234", "a"), pinMaterial("1234", "b"));
+});
+
+function fakeStore(hash: string) {
+  const mem: { hash: string | null; salt: string | null; failed: string | null } = { hash, salt: "s", failed: "0" };
+  const tick = () => new Promise((r) => setTimeout(r, 1));
+  const checkPin = makeCheckPin({
+    read: async () => {
+      await tick();
+      return { ...mem };
+    },
+    setFailed: async (n) => {
+      await tick();
+      mem.failed = String(n);
+    },
+    digest: async (pin, salt) => `${salt}:${pin}`,
+    clear: async () => {
+      mem.hash = mem.salt = mem.failed = null;
+    },
+  });
+  return { mem, checkPin };
+}
+
+test("ikki parallel notoʻgʻri checkPin — hisoblagich +2", async () => {
+  const { mem, checkPin } = fakeStore("s:1234");
+  const [a, b] = await Promise.all([checkPin("0000"), checkPin("1111")]);
+  assert.equal(mem.failed, "2");
+  assert.deepEqual(a, { ok: false, left: PIN_MAX_ATTEMPTS - 1, locked: false });
+  assert.deepEqual(b, { ok: false, left: PIN_MAX_ATTEMPTS - 2, locked: false });
+});
+
+test("toʻgʻri PIN hisoblagichni nolga tushiradi, xato zanjirni toʻxtatmaydi", async () => {
+  const { mem, checkPin } = fakeStore("s:1234");
+  await checkPin("0000");
+  assert.deepEqual(await checkPin("1234"), { ok: true });
+  assert.equal(mem.failed, "0");
+  let n = 0;
+  const run = serialized(async () => {
+    n++;
+    if (n === 1) throw new Error("x");
+    return n;
+  });
+  await assert.rejects(run());
+  assert.equal(await run(), 2);
 });

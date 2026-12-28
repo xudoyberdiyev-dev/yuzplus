@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +40,15 @@ class PlatformHealthController {
     /** Sxema nomi SQL’ga qoʻyilishidan oldin tekshiriladi (platform.company dan, lekin baribir). */
     private static final Pattern SCHEMA = Pattern.compile("^[a-z_][a-z0-9_]{0,62}$");
     static final int TOP_ERRORS = 10;
+    /** Javob keshi: sahifa yangilanishi/bir nechta admin har safar barcha sxemalarni aylanib chiqmasin (bitta JVM — oddiy kesh yetarli). */
+    static final long CACHE_NANOS = 30_000_000_000L;
+    /** Bitta kompaniya sxemasi soʻroviga chegara — qulflangan/ogʻir sxema butun sahifani osib qoʻymasin. */
+    static final String SCHEMA_TIMEOUT = "2000";
+    private static final Pattern NUMERIC_SEGMENT = Pattern.compile("/\\d+(?=/|$|\\?)");
+
+    private record Cached(long at, PlatformHealth value) {}
+
+    private volatile Cached cached;
 
     record HealthError(@Schema(description = "Istisno turi (qisqa klass nomi)") String exception,
             @Schema(description = "Soʻrov yoʻli (method + path)") String path, long count,
@@ -60,12 +70,15 @@ class PlatformHealthController {
             @Schema(description = "Xato guruhlari (koʻpi bilan 10)") List<HealthError> errors) {}
 
     private final JdbcClient jdbc;
+    private final TransactionTemplate readTx;
     private final Clock clock;
     private final String version;
 
-    PlatformHealthController(JdbcClient jdbc, Clock clock,
+    PlatformHealthController(JdbcClient jdbc, TransactionTemplate tx, Clock clock,
             @Value("${yuzplus.version:${RAILWAY_GIT_COMMIT_SHA:}}") String version) {
         this.jdbc = jdbc;
+        this.readTx = new TransactionTemplate(tx.getTransactionManager());
+        this.readTx.setReadOnly(true);
         this.clock = clock;
         String v = version == null ? "" : version.strip();
         this.version = v.isEmpty() ? null : v.substring(0, Math.min(7, v.length()));
@@ -74,8 +87,21 @@ class PlatformHealthController {
     @GetMapping("/health")
     @PreAuthorize("@platformAdmins.can('system.health')")
     @Operation(summary = "SA-KARKAS: platforma holati", description = "Versiya, baza, migratsiyalar va 24 soatlik server xatolari. "
-            + "Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan.")
+            + "Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan. "
+            + "Javob serverda 30 soniya keshlanadi (checkedAt — haqiqiy tekshiruv vaqti).")
     PlatformHealth health() {
+        Cached c = cached;
+        if (c != null && System.nanoTime() - c.at() < CACHE_NANOS) {
+            return c.value();
+        }
+        PlatformHealth fresh = compute();
+        if (fresh.databaseOk()) { // baza javob bermagani keshlanmaydi — tiklangach darhol koʻrinsin
+            cached = new Cached(System.nanoTime(), fresh);
+        }
+        return fresh;
+    }
+
+    private PlatformHealth compute() {
         Instant now = Instant.now(clock);
         Instant started = Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime());
         long t0 = System.nanoTime();
@@ -117,28 +143,35 @@ class PlatformHealthController {
                 continue;
             }
             String s = c.schema();
+            record Mig(String version, int rank, long failed) {}
+            record Row(String exception, String path, long n, Instant first, Instant last) {}
+            record Read(Mig mig, List<Row> rows) {}
             try {
-                record Mig(String version, int rank, long failed) {}
-                Mig mig = TenantContext.callPlatform(() -> jdbc.sql("SELECT (SELECT version FROM " + s + ".flyway_schema_history "
-                                + "WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1), "
-                                + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE success AND version IS NOT NULL), "
-                                + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE NOT success)")
-                        .query((rs, n) -> new Mig(rs.getString(1), rs.getInt(2), rs.getLong(3))).single());
+                // har sxema — alohida qisqa tranzaksiya, SET LOCAL statement_timeout bilan (faqat shu tranzaksiyaga taʼsir qiladi)
+                Read read = TenantContext.callPlatform(() -> readTx.execute(st -> {
+                    jdbc.sql("SELECT set_config('statement_timeout', :t, true)").param("t", SCHEMA_TIMEOUT).query(String.class).single();
+                    Mig mig = jdbc.sql("SELECT (SELECT version FROM " + s + ".flyway_schema_history "
+                                    + "WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1), "
+                                    + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE success AND version IS NOT NULL), "
+                                    + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE NOT success)")
+                            .query((rs, n) -> new Mig(rs.getString(1), rs.getInt(2), rs.getLong(3))).single();
+                    List<Row> rows = jdbc.sql("SELECT exception, method || ' ' || path, count(*), "
+                                    + "min(occurred_at), max(occurred_at) FROM " + s + ".system_error "
+                                    + "WHERE occurred_at > now() - interval '24 hours' GROUP BY exception, method, path")
+                            .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getTimestamp(4).toInstant(),
+                                    rs.getTimestamp(5).toInstant())).list();
+                    return new Read(mig, rows);
+                }));
+                Mig mig = read.mig();
                 versions.put(c.id(), mig.rank());
                 failed += (int) mig.failed();
                 if (mig.rank() > best) {
                     best = mig.rank();
                     bestText = mig.version();
                 }
-                record Row(String exception, String path, long n, Instant first, Instant last) {}
-                List<Row> rows = TenantContext.callPlatform(() -> jdbc.sql("SELECT exception, method || ' ' || path, count(*), "
-                                + "min(occurred_at), max(occurred_at) FROM " + s + ".system_error "
-                                + "WHERE occurred_at > now() - interval '24 hours' GROUP BY exception, method, path")
-                        .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getTimestamp(4).toInstant(),
-                                rs.getTimestamp(5).toInstant())).list());
-                for (Row r : rows) {
+                for (Row r : read.rows()) {
                     errors24h += r.n();
-                    Key k = new Key(shortName(r.exception()), r.path());
+                    Key k = new Key(shortName(r.exception()), normalizePath(r.path()));
                     Agg a = groups.get(k);
                     Set<Long> ids = a == null ? new HashSet<>() : a.companies();
                     ids.add(c.id());
@@ -147,6 +180,8 @@ class PlatformHealthController {
                                     a.last().isAfter(r.last()) ? a.last() : r.last()));
                 }
             } catch (RuntimeException e) {
+                // sxemasi oʻqilmagan (vaqt chegarasi, sxema yoʻq/buzilgan) kompaniyaning versiyasi nomaʼlum — u quyida «orqada qolgan»
+                // deb sanaladi (versions’da yoʻq → -1): ogohlantirish yashirinmasin; xatolari esa bu javobga kirmaydi
                 log.warn("Platforma holati: kompaniya {} sxemasi oʻqilmadi: {}", c.id(), e.getClass().getSimpleName());
             }
         }
@@ -167,6 +202,11 @@ class PlatformHealthController {
                 });
         return new PlatformHealth(now, started, version, dbOk, ms, sizeMb, platformMig, bestText, companies.size(), behind, failed,
                 errors24h, errors);
+    }
+
+    /** «GET /api/orders/123/lines/7» → «GET /api/orders/{id}/lines/{id}»: bir xil xato turli yozuvlarda bitta guruhga tushadi. */
+    static String normalizePath(String path) {
+        return path == null ? null : NUMERIC_SEGMENT.matcher(path).replaceAll("/{id}");
     }
 
     /** «org.springframework.dao.DataAccessException» → «DataAccessException» (paket nomlari kerak emas). */
