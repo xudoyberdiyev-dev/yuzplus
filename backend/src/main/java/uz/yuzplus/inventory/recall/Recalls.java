@@ -4,13 +4,13 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.inventory.BatchRecalled;
 import uz.yuzplus.inventory.recall.RecallModels.RecallBatch;
 import uz.yuzplus.inventory.recall.RecallModels.RecallCreateRequest;
@@ -70,11 +70,12 @@ class Recalls {
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         Map<String, Object> params = new HashMap<>();
         params.put("p", productId);
-        params.put("s", series.toUpperCase(Locale.ROOT));
+        // Solishtirish — kalit bilan (BatchKeys): xatdagi «АВ 123» (kirill, boʻsh joy) BQ / kirimdagi «AB123» partiyasini topadi
+        params.put("s", BatchKeys.key(series));
         params.put("all", actor.allBranches());
         params.put("own", actor.branchId() == null ? -1L : actor.branchId());
         // boʻsh joylar bilan — matn bloklari chekkadagi boʻsh joyni olib tashlaydi
-        String batchFilter = " b.product_id = :p AND (upper(b.number) = :s OR upper(b.number) = :s || '-B') ";
+        String batchFilter = " b.product_id = :p AND b.number_key IN (:s, :s || '-B') ";
 
         List<RecallBatch> batches = jdbc.sql("SELECT b.id, b.number, b.expiry_date, b.produced_on, b.bonus FROM batch b WHERE "
                         + batchFilter + " ORDER BY b.expiry_date, b.id")
@@ -134,7 +135,7 @@ class Recalls {
         int returned = customers.stream().mapToInt(RecallCustomer::returned).sum();
         int at = customers.stream().mapToInt(RecallCustomer::remaining).sum();
         int buyers = (int) customers.stream().filter(c -> c.remaining() > 0).map(RecallCustomer::customerId).distinct().count();
-        RecallSummary active = summaries(" r.status = 'ACTIVE' AND r.product_id = :p AND upper(r.series) = :s ", params).stream()
+        RecallSummary active = summaries(" r.status = 'ACTIVE' AND r.product_id = :p AND r.series_key = :s ", params).stream()
                 .findFirst().orElse(null);
         return new RecallTrace(productId, product, series, batches, stock, reservations, customers,
                 new RecallTotals(total, sellable, quarantine, sold, returned, at, buyers), active);
@@ -162,21 +163,24 @@ class Recalls {
         // Bir mahsulotga parallel ikki rekolkatsiya — navbat bilan (takror 409 boʻlsin, unique xatosi emas)
         jdbc.sql("SELECT pg_advisory_xact_lock(" + RECALL_LOCK_KEY + ")").param("p", productId)
                 .query((rs, n) -> 1).list();
-        String typed = input.toUpperCase(Locale.ROOT);
+        String typed = BatchKeys.key(input);
         record Found(long id, String number) {}
         List<Found> found = jdbc.sql("""
-                SELECT b.id, b.number FROM batch b WHERE b.product_id = :p AND (upper(b.number) = :s OR upper(b.number) = :s || '-B')
+                SELECT b.id, b.number FROM batch b WHERE b.product_id = :p AND b.number_key IN (:s, :s || '-B')
                 ORDER BY b.id""")
                 .param("p", productId).param("s", typed)
                 .query((rs, n) -> new Found(rs.getLong("id"), rs.getString("number"))).list();
         if (found.isEmpty()) throw YuzplusException.badRequest("recall.seriesUnknown", input);
         List<Long> batchIds = found.stream().map(Found::id).toList();
         // Hujjatda seriya — partiyadagi yozilishi (bonus «-B» siz)
-        String series = found.stream().map(Found::number).filter(n -> n.toUpperCase(Locale.ROOT).equals(typed)).findFirst()
-                .orElseGet(() -> found.getFirst().number().substring(0, typed.length()));
+        String series = found.stream().map(Found::number).filter(n -> BatchKeys.key(n).equals(typed)).findFirst()
+                .orElseGet(() -> {
+                    String n = found.getFirst().number().strip();
+                    return n.endsWith(BatchKeys.BONUS_SUFFIX) ? n.substring(0, n.length() - BatchKeys.BONUS_SUFFIX.length()).strip() : input;
+                });
         boolean already = jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM batch_recall WHERE status = 'ACTIVE' AND product_id = :p AND upper(series) = upper(:s))""")
-                .param("p", productId).param("s", series).query(Boolean.class).single();
+                SELECT EXISTS (SELECT 1 FROM batch_recall WHERE status = 'ACTIVE' AND product_id = :p AND series_key = :s)""")
+                .param("p", productId).param("s", typed).query(Boolean.class).single();
         if (already) throw YuzplusException.conflict("recall.alreadyActive", series);
         // (1) qulf: avval bogʻliq buyurtmalar (savdo moduli, id tartibida), keyin qoldiq satrlari — zahira/yigʻish bilan bir xil
         // «buyurtma → qoldiq» va (zona, partiya) tartibi
@@ -333,7 +337,7 @@ class Recalls {
      */
     private static final String SERIES_BATCHES = """
              (SELECT b2.id FROM batch b2 JOIN batch_recall r2 ON r2.id = :id
-              WHERE b2.product_id = r2.product_id AND upper(b2.number) IN (upper(r2.series), upper(r2.series) || '-B'))\s""";
+              WHERE b2.product_id = r2.product_id AND b2.number_key IN (r2.series_key, r2.series_key || '-B'))\s""";
 
     private RecallReport report(Actor actor, long id) {
         return report(id, actor.allBranches(), actor.branchId() == null ? -1L : actor.branchId());

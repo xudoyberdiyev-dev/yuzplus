@@ -1055,13 +1055,13 @@ class Receipts {
             return List.of();
         }
         List<Long> products = lines.stream().map(ReceiptLineRequest::productId).toList();
-        List<String> keys = lines.stream().map(l -> l.productId() + "|" + normInvoice(l.batchNumber())).distinct().toList();
+        List<String> keys = lines.stream().map(l -> l.productId() + "|" + uz.yuzplus.inventory.BatchKeys.key(l.batchNumber())).distinct().toList();
         int days = settings.intValue(SettingKey.receiptDupDays);
         return jdbc.sql("""
                 SELECT DISTINCT r.number FROM receipt r JOIN receipt_line l ON l.receipt_id = r.id
                 WHERE r.branch_id = :b AND r.supplier_id = :s AND r.status <> 'CANCELLED' AND r.id <> :self
                   AND r.receipt_date >= :from AND l.product_id IN (:p)
-                  AND (l.product_id || '|' || upper(regexp_replace(l.batch_number, '\\s', '', 'g'))) IN (:k)
+                  AND (l.product_id || '|' || yuzplus_batch_key(l.batch_number)) IN (:k)
                 ORDER BY r.number""")
                 .param("b", branchId)
                 .param("s", supplierId)
