@@ -46,7 +46,10 @@
     "locked": "PIN 5 марта хато киритилди. Логин ва парол билан қайта киринг.",
     "forgot": "PIN кодни унутдим",
     "delete": "Ўчириш",
-    "progress": "PIN: {count} та рақам киритилди"
+    "progress": "PIN: {count} та рақам киритилди",
+    "currentStep": "Жорий PIN",
+    "currentTitle": "Жорий PIN кодни киритинг",
+    "currentIntro": "PIN кодни алмаштириш учун аввал ҳозиргисини киритинг."
   },
   "lang": {
     "uz-Latn": "Oʻzbekcha",

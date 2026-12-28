@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { isComplete, popDigit, pushDigit } from "../lib/pin";
 import { logout } from "../lib/auth";
 import { checkPin } from "../lib/pin-store";
+import { finishUnlock } from "../lib/lock";
 import { Keypad, PinDots } from "../ui/parts";
 import { useFrozenNewUi } from "../ui/theme-context";
 import { PinEnterV2 } from "../ui/pin-v2";
@@ -24,20 +25,28 @@ function PinEnterV1() {
   const insets = useSafeAreaInsets();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
 
   function digit(d: string) {
+    // checkPin bajarilayotganda bosishlar eʼtiborsiz (use-pin-set.ts dagidek)
+    if (busy.current) return;
     const next = pushDigit(pin, d);
     setPin(next);
     if (!isComplete(next)) return;
+    busy.current = true;
     void checkPin(next).then((r) => {
+      busy.current = false;
       setPin("");
-      if (r.ok) return router.replace("/home");
+      if (r.ok) return finishUnlock();
       if (r.locked) {
         setError(t("pin.locked"));
         void logout().then(() => router.replace("/login"));
         return;
       }
       setError(t("pin.wrong", { left: r.left }));
+    }, () => {
+      busy.current = false;
+      setPin("");
     });
   }
 
@@ -53,7 +62,7 @@ function PinEnterV1() {
         {error ?? t("pin.limit")}
       </Text>
       <View style={{ flex: 1 }} />
-      <Keypad onDigit={digit} onDelete={() => setPin(popDigit(pin))} deleteLabel={t("pin.delete")} />
+      <Keypad onDigit={digit} onDelete={() => !busy.current && setPin(popDigit(pin))} deleteLabel={t("pin.delete")} />
       <Pressable
         accessibilityRole="button"
         onPress={() => void logout().then(() => router.replace("/login"))}

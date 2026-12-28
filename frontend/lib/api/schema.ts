@@ -8101,7 +8101,7 @@ export interface paths {
         };
         /**
          * SA-KARKAS: platforma holati
-         * @description Versiya, baza, migratsiyalar va 24 soatlik server xatolari. Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan.
+         * @description Versiya, baza, migratsiyalar va 24 soatlik server xatolari. Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan. Javob serverda 30 soniya keshlanadi (checkedAt — haqiqiy tekshiruv vaqti).
          */
         get: operations["health"];
         put?: never;

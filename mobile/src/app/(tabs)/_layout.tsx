@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { useT } from "../../i18n";
 import { registerPush } from "../../lib/push";
 import { useArrivalReminder } from "../../lib/arrival";
+import { openWhenUnlocked } from "../../lib/lock";
 import { color, font } from "../../ui/theme";
 import { useTheme } from "../../ui/theme-context";
 
@@ -25,12 +26,15 @@ export default function TabsLayout() {
       const data = r.notification.request.content.data as { link?: string; stopId?: number; tripId?: number } | undefined;
       // HV-9: «… yonidasiz» eslatmasi — manzil ochiladi
       if (typeof data?.stopId === "number" && typeof data.tripId === "number") {
-        router.push({ pathname: "/stop/[id]", params: { id: String(data.stopId), trip: String(data.tripId) } });
+        const params = { id: String(data.stopId), trip: String(data.tripId) };
+        // Qulf paytida — PIN ustiga ikkinchi PIN qoʻyilmaydi: ochilgandan keyin
+        openWhenUnlocked(() => router.push({ pathname: "/stop/[id]", params }));
         return;
       }
       const link = data?.link ?? "";
       const m = /\/messages\?thread=(\d+)/.exec(link);
-      if (m) router.push(`/chat/${m[1]}`);
+      const id = m?.[1];
+      if (id) openWhenUnlocked(() => router.push(`/chat/${id}`));
     };
     const sub = Notifications.addNotificationResponseReceivedListener(open);
     // Ilova bildirishnoma bosilib (yopiq holatdan) ochilgan boʻlsa — oʻsha javob ham ishlanadi (bir marta)
