@@ -210,13 +210,13 @@ class TechnicalCompanyOneIT {
         return sum;
     }
 
-    /** Egasining birinchi kirishi: env paroli bilan SETUP (ilovani ulash), keyin kod bilan tasdiqlash. */
     /** Seans test metodlari orasida qayta ishlatiladi (2FA bir marta ulanadi). */
     private static Cookie ownerSession;
 
     /** Joriy parol (ikkinchi test parolni almashtirsa). */
     private static final String[] PASSWORD_NOW = {PASSWORD};
 
+    /** Egasining birinchi kirishi: env paroli bilan SETUP (ilovani ulash), keyin kod bilan tasdiqlash. */
     private Cookie enrollOwner() throws Exception {
         if (ownerSession != null) {
             return ownerSession;
