@@ -17514,7 +17514,7 @@
     },
     "/api/platform/health" : {
       "get" : {
-        "description" : "Versiya, baza, migratsiyalar va 24 soatlik server xatolari. Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan.",
+        "description" : "Versiya, baza, migratsiyalar va 24 soatlik server xatolari. Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan. Javob serverda 30 soniya keshlanadi (checkedAt — haqiqiy tekshiruv vaqti).",
         "operationId" : "health",
         "responses" : {
           "200" : {

@@ -4,6 +4,7 @@ import { api, ApiError } from "./api";
 import { loginErrorKind, type LoginErrorKind } from "./api-errors";
 import { runLogout, type LogoutOptions } from "./logout-core";
 import { clearPin } from "./pin-store";
+import { lockApp, markUnlocked } from "./lock";
 import type { components } from "./api-schema";
 import { clearSession, getToken, saveMe, saveSession, type Me } from "./session";
 import { unregisterPush } from "./push";
@@ -66,7 +67,10 @@ export async function unsentCount(): Promise<number> {
  * Boshqa xodimniki (masalan, sessiyasi tugagan A) oʻchirilmaydi: A qayta kirsa, uning nomidan yuboriladi.
  */
 async function startSession(token: string, me: Me): Promise<void> {
+  // Yangi kirish — yangi PIN (oldingi seansdan qolgan PIN bilan ochib boʻlmasin); login/parol oʻtdi — ilova ochiq
+  await clearPin();
   await saveSession(token, me);
+  markUnlocked();
   reloadQueue();
   reloadOutbox();
 }
@@ -127,5 +131,5 @@ export function logout(opts: LogoutOptions = {}): Promise<void> {
   return runLogout(
     { unregisterPush, revoke: () => api("/api/mobile/auth/logout", { method: "POST" }), clearSession, clearPin, wipeLocal },
     opts,
-  );
+  ).finally(lockApp);
 }
