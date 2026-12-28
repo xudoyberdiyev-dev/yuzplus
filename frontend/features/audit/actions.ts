@@ -4,6 +4,8 @@ export const AUDIT_ACTIONS = [
   "auth.loginFailed",
   "auth.loginBlocked",
   "auth.passwordChanged",
+  "auth.companySwitch",
+  "auth.logout",
   "employee.create",
   "employee.block",
   "employee.unblock",

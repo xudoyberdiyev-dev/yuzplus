@@ -81,6 +81,8 @@ class AuthController {
         Tenant company = directory.forLogin(login);
         return TenantContext.callAs(company, () -> {
             UsernamePasswordAuthenticationToken authentication = auth.login(body.login(), body.password());
+            // shu brauzerdagi oldingi seans (boshqa xodim, boshqa kompaniya) atributlari yangi kirishga oʻtmasin — yangi seans
+            discardSession(request);
             establish(authentication, request, response);
             request.getSession().setAttribute(TenantFilter.SESSION_ATTR, company.companyId());
             directory.touch(login, company.companyId());
@@ -112,7 +114,8 @@ class AuthController {
         String login = auth.currentLogin(principal.id());
         var target = directory.memberships(login).stream().filter(m -> m.tenant().companyId() == body.companyId()).findFirst()
                 .orElseThrow(() -> uz.yuzplus.shared.error.YuzplusException.forbidden("auth.companyDenied"));
-        if (target.tenant().companyId() == TenantContext.effective().companyId()) {
+        long from = TenantContext.effective().companyId();
+        if (target.tenant().companyId() == from) {
             // joriy kompaniyaning oʻzi — seans oʻzgarmaydi
             return meFactory.of(principal);
         }
@@ -127,6 +130,7 @@ class AuthController {
                 SecurityContextHolder.clearContext();
                 throw uz.yuzplus.shared.error.YuzplusException.unauthorized("auth.unauthorized");
             }
+            auth.recordCompanySwitch(authentication, from);
             // XV-4: mutlaq muddat dastlabki kirishdan — yangi seansga oldingi seans yoshi oʻtadi
             long age = old == null ? 0L : SessionAge.ageMs(old, clock.millis());
             if (old != null) {
@@ -137,6 +141,7 @@ class AuthController {
             establish(authentication, request, response);
             request.getSession().setAttribute(TenantFilter.SESSION_ATTR, target.tenant().companyId());
             SessionAge.inherit(request.getSession(), age);
+            rememberDevice(request);
             directory.touch(login, target.tenant().companyId());
             return meFactory.of((YuzplusPrincipal) authentication.getPrincipal());
         });
@@ -172,13 +177,32 @@ class AuthController {
         context.setAuthentication(updated);
         SecurityContextHolder.setContext(context);
         contextRepository.saveContext(context, request, response);
-        // Profil → «Faol sessiyalar»: qurilma va IP sessiya atributida (sessiya identifikatori foydalanuvchiga berilmaydi)
+        rememberDevice(request);
+    }
+
+    /** Profil → «Faol sessiyalar»: qurilma va IP sessiya atributida (sessiya identifikatori foydalanuvchiga berilmaydi). */
+    private static void rememberDevice(HttpServletRequest request) {
         var session = request.getSession();
         String ua = request.getHeader("User-Agent");
         if (ua != null && !ua.isBlank()) {
             session.setAttribute(SESSION_DEVICE, ua.strip().length() > 160 ? ua.strip().substring(0, 160) : ua.strip());
         }
         session.setAttribute(SESSION_IP, request.getRemoteAddr());
+    }
+
+    /** Mavjud seans butunlay yopiladi (identifikatorini almashtirish emas — atributlari bilan birga). */
+    private void discardSession(HttpServletRequest request) {
+        var old = request.getSession(false);
+        if (old == null) {
+            return;
+        }
+        platformAdmins.detach(old);
+        try {
+            old.invalidate();
+        } catch (IllegalStateException ignored) {
+            // allaqachon bekor qilingan
+        }
+        SecurityContextHolder.clearContext();
     }
 
     /** Sessiya atributlari (Profil → Faol sessiyalar). */
