@@ -50,7 +50,7 @@ const SUP_FIRST = { typed: "4 500 000,75", amount: 450_000_075n }; // birinchi s
 const SUP0 = 460_000_070n; // qayta tahrirdan keyin: «4.600.000,70»
 const SUP_TYPED = "4.600.000,70";
 const BANK0 = 5_000_000_000n; // bank BQ: 50 000 000,00
-const PAY = 15_000_025n; // mijoz toʻlovi «150 000,25» — BQ qarzini yopadi, qolgani sotuvga
+const PAY = 11_000_025n; // mijoz toʻlovi «110 000,25» — BQ qarzini (100 000,50) yopadi, qolgani (9 999,75) sotuvga; qarz qoladi 14 197,71
 const SUP_PAY = 100_000_000n; // YB ga 1 000 000,00 (bankdan)
 const CUST_END = DEBT0 + SALE - PAY;
 const SUP_END = SUP0 - SUP_PAY;
@@ -504,7 +504,7 @@ test("YB qarzi BQ (UI): «4 500 000,7,5» — rad → saqlash → qayta ochib «
   await c.dispose();
 });
 
-test("Mijoz qarzi va bank BQ (API) → sotuv 7 dona → mijoz toʻlovi «150 000,25» (rad: 0, «abc», manfiy; ikki parallel) → YB ga toʻlov", async () => {
+test("Mijoz qarzi va bank BQ (API) → sotuv 7 dona → mijoz toʻlovi «110 000,25» (rad: 0, «abc», manfiy; ikki parallel) → YB ga toʻlov", async () => {
   test.setTimeout(180_000);
   const c = await ceo();
   const i = await ids(c);
@@ -571,12 +571,12 @@ test("Mijoz qarzi va bank BQ (API) → sotuv 7 dona → mijoz toʻlovi «150 000
   expect(await debtOf(c, "customers", i, i.customer), "qarz = BQ + sotuv").toBe(DEBT0 + SALE);
 
   const pay = (amount: string) => ({ branchId: i.branch, customerId: i.customer, accountId: i.kassa, amount });
-  for (const bad of ["0", "0,00", "abc", "-150 000,25", "99999999999999999999"]) {
+  for (const bad of ["0", "0,00", "abc", "-110 000,25", "99999999999999999999"]) {
     const r = await c.raw("/api/payments/customer", pay(bad));
     expect(r.status, `toʻlov «${bad}»: ${r.body.slice(0, 200)}`).toBe(400);
   }
-  const p = await c.post<{ id: number; amount: string }>("/api/payments/customer", pay("150 000,25"));
-  expect(cents(p.amount), "«150 000,25» = 150000.25").toBe(PAY);
+  const p = await c.post<{ id: number; amount: string }>("/api/payments/customer", pay("110 000,25"));
+  expect(cents(p.amount), "«110 000,25» = 110000.25").toBe(PAY);
   const [x, y] = await Promise.all([c.raw(`/api/payments/customer/${p.id}/post`, {}), c.raw(`/api/payments/customer/${p.id}/post`, {})]);
   expect([x.status, y.status], "kamida bittasi oʻtdi").toContain(200);
   expect(Math.max(x.status, y.status), "ikkinchisi — 500 emas").toBeLessThan(500);
