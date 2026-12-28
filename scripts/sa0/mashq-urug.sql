@@ -40,6 +40,20 @@ SET session_replication_role=replica;
 INSERT INTO sales_return_pending (order_id, sale_id, batch_id, product_id, warehouse_id, qty)
 SELECT s.order_id, l.sale_id, l.batch_id, l.product_id, sa.warehouse_id, l.qty FROM trip_stop s JOIN sale sa ON sa.order_id=s.order_id JOIN LATERAL (SELECT * FROM sale_line x WHERE x.sale_id=sa.id ORDER BY id LIMIT 1) l ON true WHERE s.id%5=0;
 SET session_replication_role=origin;
+-- V207 (partiya kaliti): bitta mahsulotda bir xil koʻrinadigan raqamlar (lotin/kirill, boʻsh joy, uzilmaydigan boʻsh joy, kichik harf, uzun
+-- tire, bonus «-B») va bitta omborda ikki marta oʻtkazilgan BQ — 27.12 bunga yoʻl qoʻyadi, migratsiya yiqilmasligi kerak.
+INSERT INTO batch (id, product_id, number, expiry_date, cost, bonus, source_type) OVERRIDING SYSTEM VALUE VALUES
+ (900001,1,'AB-123','2029-01-01',100,false,'BQ'), (900002,1,U&'\0410\0412-123','2029-01-01',100,false,'BQ'), (900003,1,' ab-123 ','2029-01-01',100,false,'BQ'),
+ (900004,1,U&'AB\2013123','2029-01-01',100,false,'BQ'), (900005,1,U&'AB\00A0-123','2029-01-01',100,false,'BQ'), (900006,1,'AB-123-B','2029-01-01',0,true,'BQ'),
+ (900007,1,U&'\200B','2029-01-01',100,false,'BQ');
+SET session_replication_role=replica;
+INSERT INTO opening_balance (id, number, branch_id, warehouse_id, cutoff_date, status, created_by, posted_by, posted_at) OVERRIDING SYSTEM VALUE VALUES
+ (900001,'BQ-1',1,1,current_date-3,'POSTED',1,1,now()), (900002,'BQ-2',1,1,current_date-3,'POSTED',1,1,now()),
+ (900003,'BQ-3',1,1,current_date-3,'DRAFT',1,NULL,NULL), (900004,'BQ-4',1,1,current_date-3,'DRAFT',1,NULL,NULL), (900005,'BQ-5',1,2,current_date-3,'DRAFT',1,NULL,NULL);
+INSERT INTO opening_balance_line (opening_id, line_no, product_id, zone_id, batch_number, expiry_date, cost, qty, batch_id) VALUES
+ (900001,1,1,1,'AB-123','2029-01-01',100,5,900001), (900002,1,1,1,U&'\0410\0412-123','2029-01-01',100,5,900002),
+ (900003,1,1,1,'ab-123','2029-01-01',100,5,NULL), (900004,1,1,1,'YANGI-1','2029-01-01',100,5,NULL), (900005,1,1,4,'ab-123','2029-01-01',100,5,NULL);
+SET session_replication_role=origin;
 -- gen.sql id’larni qoʻlda beradi — ketma-ketliklar siljitiladi (rollback’dan keyingi yozish tekshiruvi uchun)
 SELECT setval(pg_get_serial_sequence('employee','id'), 100000), setval(pg_get_serial_sequence('stock_move','id'), 9000000000),
-       setval(pg_get_serial_sequence('customer_return','id'), 1000);
+       setval(pg_get_serial_sequence('customer_return','id'), 1000), setval(pg_get_serial_sequence('batch','id'), 1000000);

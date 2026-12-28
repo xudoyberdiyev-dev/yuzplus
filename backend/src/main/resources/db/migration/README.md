@@ -17,4 +17,4 @@ qoʻllangan bazalarda bunday fayl qoʻshilsa, Flyway uni qoʻllamaydi (yoki teks
 | V193 | band edi, develop’ga kelmagan — ishlatilmaydi |
 | V194 | band edi, develop’ga kelmagan — ishlatilmaydi |
 
-Platforma (`P`) raqamlari ketma-ket (P1–P25); keyingi raqamlar boshqaruvchi beradi.
+Platforma (`P`) raqamlari ketma-ket (P1–P27); keyingi raqamlar boshqaruvchi beradi.

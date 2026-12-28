@@ -2,7 +2,7 @@
 -- qayta yoqadi. YANGI backend ishga tushishidan OLDIN (u P-migratsiyalarni va 1-kompaniya sinxronini oʻzi qayta bajaradi).
 -- Rollback INTEGER ga qaytargan 6 ustunni yana BIGINT qiladi (V182 holati; Flyway V182 ni qayta bajarmaydi) va rekolkatsiya
 -- qaytarishlarining sababini tiklaydi (audit_log ga yoziladi, rollback.sql dagi kabi). Rollback bekor qilgan koʻchirmalar (tasdiq kutayotgan / rad etilgan) CANCELLED boʻlib qoladi.
--- Yarim yoʻlda toʻxtagan migratsiyadan (V158…V206 orasida) keyin ham ishlaydi.
+-- Yarim yoʻlda toʻxtagan migratsiyadan (V158…V207 orasida) keyin ham ishlaydi.
 -- ⚠️ 27.12 kodi ishlagan oraliqda javobgarlik va markirovka kodlari jurnali yozilmagan — scripts/sa0/oraliq-tekshiruv.sql.
 -- Pul, qarz, qoldiqqa tegmaydi. Takror ishlatilsa ham xavfsiz (yangi backend ishga tushguncha).
 -- Faqat rollback.sql dan keyingi bazada ishlaydi (boshidagi tekshiruv): 27.12 (V157) bazasida va platform sxemasi bor bazada
