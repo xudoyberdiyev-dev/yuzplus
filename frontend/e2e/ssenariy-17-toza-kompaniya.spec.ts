@@ -18,7 +18,8 @@ import { RUN_DAY } from "./run-day";
  *
  * CI: alohida «E2E (toza)» job’i (oʻz bazasi, strict + rollar, texnik 1-kompaniya, vaqtinchalik super admin kaliti; `.github/workflows/ci.yml`).
  * Boshqa guruhlarda (`zanjir`) bu fayl oʻtkazib yuboriladi — u yerda super admin kaliti yoʻq va 1-kompaniya maʼlumoti bor.
- * Qolgan qism (keyingi oyna): markirovka, haydovchi ilovasi UI, qaytarish, kassa yopish, Koʻchish ustasi (Excel), chop etish/Excel/PDF,
+ * 2-qism: mijoz qaytarishi (Operator → Ombor mudiri, Karantin) va kassa kunini yopish (Kassir → Direktor, yopilgan kunga MT rad).
+ * Qolgan qism (keyingi oyna): haydovchi ilovasi UI, Koʻchish ustasi (Excel), chop etish/Excel/PDF,
  * chat, Telegram, «Yangi imkoniyatlar» kaliti, Sertifikatlar.
  */
 test.describe.configure({ mode: "serial" });
@@ -53,7 +54,9 @@ const SALE = PRICE * BigInt(SOLD); // 86 419,69
 const DEBT0 = 15_000_050n; // mijoz qarzi BQ: 150 000,50
 const CASH0 = 125_000_050n; // kassa BQ: 1 250 000,50
 const PAY = 10_000_025n; // 100 000,25 — BQ qarzi (150 000,50) dan kam: hammasi BQ ga
-const DEBT_END = DEBT0 + SALE - PAY; // 136 419,94
+const DEBT_PAID = DEBT0 + SALE - PAY; // 136 419,94 — toʻlovdan keyin
+const RET = PRICE; // mijoz 1 dona qaytaradi: 12 345,67
+const DEBT_END = DEBT_PAID - RET; // 124 074,27
 const CASH_END = CASH0 + PAY; // 1 350 000,75
 
 /** Testlar ketma-ket (serial, workers: 1) — 1-testda super admin bergan Direktor logini. */
@@ -517,7 +520,7 @@ test("Kassir (UI): toʻlov «100 000,25» / «100000.25» / «100.000,25» — �
   }
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).first().click();
   const dlg = page.getByRole("dialog", { name: "Toʻlovni tasdiqlaysizmi?" });
-  await expect(dlg.getByText(`${money(DEBT0 + SALE)} → ${money(DEBT_END)}`)).toBeVisible();
+  await expect(dlg.getByText(`${money(DEBT0 + SALE)} → ${money(DEBT_PAID)}`)).toBeVisible();
   await dlg.getByRole("button", { name: "Tasdiqlash", exact: true }).dblclick();
   await expect(page).toHaveURL(/\/payments\/mt\/\d+$/);
   await expect(page.getByText(/Tasdiqlangan toʻlov tahrirlanmaydi/)).toBeVisible();
@@ -543,12 +546,102 @@ test("Kassir (UI): toʻlov «100 000,25» / «100000.25» / «100.000,25» — �
   await d.dispose();
 });
 
-test("SOLISHTIRISH (tiyinigacha): qoldiq = jurnal; mijoz qarzi = BQ + sotuv − toʻlov; kassa = BQ + tushum; hisobotlar", async () => {
+// ===== 2-qism: qaytarish va kassa kunini yopish =====
+
+test("Mijoz qaytarishi: Operator (UI) 1 dona → «Qabul qilishga yuborish» ikki marta → Ombor mudiri qabul qiladi (ikki marta) → Karantin", async ({
+  page,
+}) => {
+  const d = await director();
+  const i = await ids(d);
+  const sale = (await d.get<Order>(`/api/orders/${await orderId(d, i)}`)).documents?.saleNumber ?? "";
+  expect(sale).toMatch(/^SV-/);
+  await loginAs(page, OPERATOR.login, PASSWORD);
+  await page.goto("/customer-returns/new");
+  const main = page.getByRole("main");
+  await main.getByRole("combobox", { name: "Mijoz", exact: true }).click();
+  await page.getByPlaceholder("Qidirish").fill(CUSTOMER.name);
+  await page.getByRole("option", { name: new RegExp(CUSTOMER.name) }).click();
+  await main.getByRole("combobox", { name: "Asos — sotuv hujjati", exact: true }).click();
+  await page
+    .getByRole("option", { name: new RegExp(sale) })
+    .first()
+    .click();
+  await main.getByLabel(new RegExp(`${PRODUCT.name}, ${LOT.batch}: qaytarilayotgan miqdor`)).fill("1");
+  await main
+    .getByRole("combobox", { name: new RegExp(`${PRODUCT.name}.*: sabab`) })
+    .first()
+    .click();
+  await page.getByRole("option", { name: "Mijoz rad etdi" }).click();
+  await main.getByRole("button", { name: "Qabul qilishga yuborish" }).dblclick();
+  await expect(page.getByText("Hujjat ombor mudiriga yuborildi").first()).toBeVisible();
+  expect(await debtOf(d, i), "qabulgacha qarz oʻzgarmaydi").toBe(DEBT_PAID);
+
+  await loginAs(page, KEEPER.login, PASSWORD);
+  await page.goto("/customer-returns");
+  const rows = page.getByRole("row", { name: /QM-/ }).filter({ hasText: CUSTOMER.name });
+  await expect(rows, "ikki marta yuborishda ham bitta QM").toHaveCount(1);
+  await rows.first().click();
+  await expect(page).toHaveURL(/\/customer-returns\/\d+$/);
+  await page.getByRole("button", { name: "Qabul qilish va tasdiqlash" }).click();
+  await page
+    .getByRole("dialog", { name: "Qaytarishni tasdiqlaysizmi?" })
+    .getByRole("button", { name: "Qabul qilish va tasdiqlash" })
+    .dblclick();
+  await expect(page.getByText("Hujjat tasdiqlangan").first()).toBeVisible();
+
+  expect(stockMap(await stock(d, i)), "qaytgan tovar — oʻz partiyasida, Karantinda").toEqual(STOCK_END);
+  expect(await debtOf(d, i), "qarz = BQ + sotuv − toʻlov − qaytarish").toBe(DEBT_END);
+  await d.dispose();
+});
+
+const STOCK_END = [`${LOT.batch} MAIN ${LOT.qty - SOLD}`, `${LOT.batch} QUARANTINE 1`].sort();
+
+test("Kassa kunini yopish (UI): «1.350.000,75» = BQ + toʻlov — «Kunni yopish» ikki marta → Direktor tasdiqlaydi; yopilgan kunga MT rad", async ({
+  page,
+}) => {
+  const d = await director();
+  const i = await ids(d);
+  await loginAs(page, CASHIER.login, PASSWORD);
+  await page.goto(`/cash/close?acct=${i.kassa}`);
+  await expect(page.getByRole("heading", { name: "Kassa kunini yopish" })).toBeVisible();
+  await page.getByRole("radio", { name: "Jami summa" }).click();
+  await field(page, "Sanoq jami").fill("1.350.000,75");
+  await field(page, "Sanoq jami").press("Tab");
+  await expect(page.getByText("Mos keldi — sanoq tizim qoldigʻiga teng")).toBeVisible();
+  await page.getByRole("button", { name: "Kunni yopish" }).last().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Kunni yopish" }).dblclick();
+  await expect(page.getByText(/tasdiqqa yuborildi/).first()).toBeVisible();
+
+  await loginAs(page, st.director, DIR_PASSWORD);
+  await page.goto(`/cash/close?acct=${i.kassa}`);
+  await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
+  await expect(page.getByText(/kassa kuni yopildi/).first()).toBeVisible();
+  type Close = { status: string; counted: string; expected: string; diff: string };
+  const closes = await d.get<Close[]>(`/api/cash-close?branchId=${i.branch}&accountId=${i.kassa}`);
+  expect(
+    closes.map((x) => [x.status, cents(x.expected), cents(x.counted), cents(x.diff)]),
+    "bitta yopilgan kun, farq 0",
+  ).toEqual([["CLOSED", CASH_END, CASH_END, 0n]]);
+
+  const late = await d.raw("/api/payments/customer", {
+    branchId: i.branch,
+    customerId: i.customer,
+    accountId: i.kassa,
+    amount: "1 000,00",
+  });
+  const r = late.status < 300 ? await d.raw(`/api/payments/customer/${(JSON.parse(late.body) as { id: number }).id}/post`) : late;
+  expect(r.status, `yopilgan kunga MT: ${r.body.slice(0, 200)}`).toBeGreaterThanOrEqual(400);
+  expect(r.status).toBeLessThan(500);
+  expect(await balance(d, i)).toBe(CASH_END);
+  await d.dispose();
+});
+
+test("SOLISHTIRISH (tiyinigacha): qoldiq = jurnal; mijoz qarzi = BQ + sotuv − toʻlov − qaytarish; kassa = BQ + tushum; hisobotlar", async () => {
   const d = await director();
   const i = await ids(d);
   // Tovar
   const rows = await stock(d, i);
-  expect(stockMap(rows)).toEqual([`${LOT.batch} MAIN ${LOT.qty - SOLD}`]);
+  expect(stockMap(rows)).toEqual(STOCK_END);
   type Move = { qty: number };
   for (const r of rows) {
     const b = await d.get<{ qty: number; moves: Move[] }>(`/api/stock/batch?batchId=${r.batchId}&zoneId=${r.zoneId}`);
@@ -561,9 +654,13 @@ test("SOLISHTIRISH (tiyinigacha): qoldiq = jurnal; mijoz qarzi = BQ + sotuv − 
   type Card = { total: number; moves: { docType: string; in: number; out: number }[] };
   const card = await d.get<Card>(`/api/stock/product-card/${i.product}?branchId=${i.branch}`);
   const by = (t: string) => card.moves.filter((m) => m.docType === t).reduce((s, m) => s + m.in - m.out, 0);
-  expect({ BQ: by("BQ"), SV: by("SV") }).toEqual({ BQ: LOT.qty, SV: -SOLD });
-  expect(card.total).toBe(LOT.qty - SOLD);
-  const value = LOT.cost * BigInt(LOT.qty - SOLD);
+  expect({ BQ: by("BQ"), SV: by("SV"), QM: by("QM") }).toEqual({ BQ: LOT.qty, SV: -SOLD, QM: 1 });
+  expect(
+    card.moves.reduce((t, m) => t + m.in - m.out, 0),
+    "jurnal = kartochka",
+  ).toBe(card.total);
+  expect(card.total).toBe(LOT.qty - SOLD + 1);
+  const value = LOT.cost * BigInt(LOT.qty - SOLD + 1);
   expect(
     rows.reduce((s, r) => s + cents(r.costSum), 0n),
     "partiya tannarxi",
@@ -580,7 +677,16 @@ test("SOLISHTIRISH (tiyinigacha): qoldiq = jurnal; mijoz qarzi = BQ + sotuv − 
   };
   const a = await d.get<Act>(`/api/debts/customers/${i.customer}/act?branchId=${i.branch}&from=${RUN_DAY}&to=${today()}`);
   const net = (t: string) => a.lines.filter((l) => l.docType === t).reduce((s, l) => s + cents(l.debit) - cents(l.credit), 0n);
-  expect({ BQ: net("BQ"), SV: net("SV"), MT: net("MT") }, JSON.stringify(a.lines)).toEqual({ BQ: DEBT0, SV: SALE, MT: -PAY });
+  expect({ BQ: net("BQ"), SV: net("SV"), MT: net("MT"), QM: net("QM") }, JSON.stringify(a.lines)).toEqual({
+    BQ: DEBT0,
+    SV: SALE,
+    MT: -PAY,
+    QM: -RET,
+  });
+  expect(
+    a.lines.every((l) => ["BQ", "SV", "MT", "QM"].includes(l.docType)),
+    "ortiqcha hujjat yoʻq",
+  ).toBe(true);
   expect(cents(a.closing)).toBe(DEBT_END);
   expect(cents(a.opening) + cents(a.debitTotal) - cents(a.creditTotal), "akt arifmetikasi").toBe(DEBT_END);
   expect(await debtOf(d, i), "qarzlar hisoboti").toBe(DEBT_END);
@@ -606,6 +712,6 @@ test("SOLISHTIRISH (tiyinigacha): qoldiq = jurnal; mijoz qarzi = BQ + sotuv − 
       `/api/reports/sales?branchId=${i.branch}&from=${RUN_DAY}&to=${today()}&groupBy=CUSTOMER`,
     )
   ).total;
-  expect([cents(sales.sales), cents(sales.returns)], "savdo hisoboti").toEqual([SALE, 0n]);
+  expect([cents(sales.sales), cents(sales.returns)], "savdo hisoboti").toEqual([SALE, RET]);
   await d.dispose();
 });
