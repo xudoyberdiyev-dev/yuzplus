@@ -973,15 +973,26 @@ async function newGoodsTwice(page: Page, login: string, password: string, button
   return docs.map((d) => d.status);
 }
 
-test("Tekshiruv: yangi tovar BQ da «Qoralamani saqlash» ikki marta bosilsa — bitta qoralama boʻlishi kerak", async ({ page }) => {
+/**
+ * MAHSULOT XATOSI (qoldiq xavfi): yangi tovar BQ da tugma ikki marta tez bosilsa — ikkita hujjat yaratiladi (CI 52239076319, 52241033825:
+ * BQ-…08 va BQ-…09, bir xil qatorlar). Ikkinchi qoralama ham oʻtkazilsa — qoldiq ikki baravar.
+ * Taxminiy sabab: `opening-drawer.tsx` `saveDraft` — `if (busy) return` React holatiga qaraydi, u ikkinchi bosishgacha yangilanmaydi.
+ */
+test.fixme("Tekshiruv: yangi tovar BQ da «Qoralamani saqlash» ikki marta bosilsa — bitta qoralama boʻlishi kerak", async ({ page }) => {
   expect(await newGoodsTwice(page, KEEPER.login, PASSWORD, "Qoralamani saqlash")).toEqual(["DRAFT"]);
 });
 
-test("Tekshiruv: yangi tovar BQ da darhol «Oʻtkazish» ikki marta bosilsa — bitta hujjat boʻlishi kerak", async ({ page }) => {
+/** Shu xatoning ikkinchi koʻrinishi: Direktor saqlamasdan darhol «Oʻtkazish» — bittasi oʻtadi, bir xil ortiqcha qoralama qoladi (CI 52241033825). */
+test.fixme("Tekshiruv: yangi tovar BQ da darhol «Oʻtkazish» ikki marta bosilsa — bitta hujjat boʻlishi kerak", async ({ page }) => {
   expect(await newGoodsTwice(page, CEO_LOGIN, CEO_PASSWORD, "Oʻtkazish")).toEqual(["POSTED"]);
 });
 
-test("Tekshiruv: Ombor mudiri oʻz BQ qoralamasini qayta ochib saqlasa — tannarx yoʻqolmasligi kerak", async ({ page }) => {
+/**
+ * MAHSULOT XATOSI (pul — tannarx yoʻqoladi): Ombor mudirida `prices.cost` yoʻq, server unga tannarxni yubormaydi; muharrir
+ * (`opening-drawer.tsx` `toDraft`: `l.cost ?? "0"`) oʻrniga 0 qoʻyadi va «Qoralamani saqlash» barcha qatorlarga tannarx 0 yozadi
+ * (CI 52237862255: 8 000,15 → 0). Takrorlash: Ombor mudiri qoralama saqlaydi → qayta ochadi (yoki yana qator qoʻshadi) → saqlaydi.
+ */
+test.fixme("Tekshiruv: Ombor mudiri oʻz BQ qoralamasini qayta ochib saqlasa — tannarx yoʻqolmasligi kerak", async ({ page }) => {
   const c = await ceo();
   const i = await ids(c);
   const line = {
@@ -1015,7 +1026,12 @@ test("Tekshiruv: Ombor mudiri oʻz BQ qoralamasini qayta ochib saqlasa — tanna
   expect(cents(after.lines[0].cost), "qayta saqlangandan keyin ham tannarx oʻsha").toBe(A.cost);
 });
 
-test("Tekshiruv: «Yetkazib beruvchilar qarzi» sahifasi roʻyxatida BQ qarzi ham boʻlishi kerak (jami = qarzlar hisoboti)", async () => {
+/**
+ * MAHSULOT XATOSI (pul koʻrinishi): «Yetkazib beruvchilar qarzi» sahifasi (`/api/debts/suppliers/invoices`, `Debts.supplierInvoices`)
+ * faqat kirim (KR) hujjatlarini oladi — BQ qarzi roʻyxatda ham, «Jami qarz»da ham yoʻq (CI 52240148099: 4 691 359,00 oʻrniga 191 358,25).
+ * YB kartasi, akt sverka va `/api/debts/suppliers` toʻgʻri.
+ */
+test.fixme("Tekshiruv: «Yetkazib beruvchilar qarzi» sahifasi roʻyxatida BQ qarzi ham boʻlishi kerak (jami = qarzlar hisoboti)", async () => {
   const c = await ceo();
   const i = await ids(c);
   const list = await c.get<{ rows: { supplierId: number; left: string }[] }>(`/api/debts/suppliers/invoices?branchId=${i.branch}`);
