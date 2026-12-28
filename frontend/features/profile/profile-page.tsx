@@ -16,7 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { LanguageRadios } from "@/components/shell/language-switcher";
 import { Alert } from "@/components/ui/alert";
@@ -332,9 +332,19 @@ function PasswordCard({ profile }: { profile: Profile }) {
   );
 }
 
-function PasswordDrawer({ onClose }: { onClose: () => void }) {
+export function PasswordDrawer({ onClose }: { onClose: () => void }) {
   const t = useTranslations("profile.password");
-  const change = useChangePassword();
+  // Takror yuborilmaydi (`isPending` keyingi chizishgacha yangilanmaydi); natija mutatsiya darajasida — panel yopilsa ham xabar chiqadi.
+  const sending = useRef(false);
+  const change = useChangePassword({
+    onSuccess: () => {
+      toast({ tone: "success", title: t("changed") });
+      onClose();
+    },
+    onSettled: () => {
+      sending.current = false;
+    },
+  });
   const [form, setForm] = useState({ currentPassword: "", newPassword: "", repeat: "" });
   const [repeatError, setRepeatError] = useState<string>();
   const err = describeError(change.error);
@@ -344,10 +354,9 @@ function PasswordDrawer({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (form.newPassword !== form.repeat) return setRepeatError(t("mismatch"));
     setRepeatError(undefined);
-    change.mutate(
-      { currentPassword: form.currentPassword, newPassword: form.newPassword },
-      { onSuccess: () => (toast({ tone: "success", title: t("changed") }), onClose()) },
-    );
+    if (sending.current) return;
+    sending.current = true;
+    change.mutate({ currentPassword: form.currentPassword, newPassword: form.newPassword });
   }
 
   return (

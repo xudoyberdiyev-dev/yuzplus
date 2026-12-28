@@ -6,6 +6,7 @@ import { ApiError, api, unwrap } from "@/lib/api/client";
 import { toApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import type { ModuleKey } from "@/features/auth/use-feature";
+import type { MutationHandlers } from "@/lib/api/mutation-handlers";
 
 /** Super admin paneli (SA0-5): faqat `/api/platform/*` — kompaniya ichki API’siga tegmaydi. */
 export type PlatformLoginResult = components["schemas"]["PlatformLoginResult"];
@@ -916,12 +917,21 @@ export function useRegenerateBackupCodes() {
 }
 
 /** Super admin oʻz parolini almashtiradi (joriy parol + ilova kodi); boshqa seanslar serverda tugatiladi. */
-export function useChangeOwnPassword() {
+export type ChangeOwnPasswordBody = { currentPassword: string; newPassword: string; code: string };
+
+/**
+ * Natija mutatsiya darajasida (`handlers`): `mutate(…, { onSuccess })` dagi chaqiruv callback’lari keyingi `mutate` yoki `reset()` da
+ * yoʻqoladi — ikki marta bosishda parol almashib, xabar chiqmasdi (sinovchi, 29.12).
+ */
+export function useChangeOwnPassword(handlers: MutationHandlers<ChangeOwnPasswordBody> = {}) {
   return useMutation({
-    mutationFn: async (body: { currentPassword: string; newPassword: string; code: string }) => {
+    mutationFn: async (body: ChangeOwnPasswordBody) => {
       await ensureCsrf();
       await unwrap(api.POST("/api/platform/password/change", { body }));
     },
+    // Parol (oʻzgaruvchilar) mutatsiya keshida qolmasin: tugashi bilan oʻchiriladi.
+    gcTime: 0,
+    ...handlers,
   });
 }
 
