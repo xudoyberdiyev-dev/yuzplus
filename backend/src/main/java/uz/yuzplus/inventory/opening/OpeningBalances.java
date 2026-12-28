@@ -259,8 +259,27 @@ class OpeningBalances {
         if (lines.isEmpty()) {
             throw YuzplusException.badRequest("opening.noLines");
         }
-        // Takror partiya: solishtirish SQL da emas, Java'da bitta kalit bilan ({@link BatchNumbers#batchKey}) — koʻrinmas belgilar,
-        // boʻsh joy turlari, tirelar, harf katta-kichikligi va kirill/lotin oʻxshash harflar himoyani chetlab oʻtmasin.
+        // Saqlashdagi qoidalar oʻtkazishda qayta tekshiriladi (qoralama qoidalar kuchaytirilishidan oldin saqlangan boʻlishi mumkin):
+        // partiya raqami oq roʻyxatda, «-B» faqat bonusda, bir partiya — bitta yaroqlilik / sana / tannarx / bonus (imzo). Aks holda bir
+        // partiyaga turli imzoli qatorlar birinchi qator imzosi bilan jimgina qoʻshilib ketardi.
+        Map<String, String> signatures = new HashMap<>();
+        for (LineRow l : lines) {
+            String bad = BatchNumbers.problem(l.batchNumber(), l.bonus());
+            if (bad != null) {
+                throw YuzplusException.badRequest("opening.lineInvalid", l.lineNo() + "-qator: " + bad);
+            }
+            String sig = signature(l.expiryDate().toLocalDate(), l.producedOn() == null ? null : l.producedOn().toLocalDate(),
+                    new Money(l.cost()), l.bonus());
+            String batch = BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
+            String prev = signatures.putIfAbsent(l.productId() + "|" + batch, sig);
+            if (prev != null && !prev.equals(sig)) {
+                throw YuzplusException.badRequest("opening.lineInvalid",
+                        l.lineNo() + "-qator: partiya " + batch + " boshqa qatorda boshqa yaroqlilik / tannarx / bonus belgisi bilan");
+            }
+        }
+        // Takror partiya: solishtirish SQL da emas, Java'da bitta kalit bilan ({@link BatchNumbers#effectiveKey}) — koʻrinmas belgilar,
+        // boʻsh joy turlari, tirelar, harf katta-kichikligi, kirill/yunon oʻxshash harflar va «-B» qoʻshimchasi himoyani chetlab oʻtmasin.
+        // Kalit — omborda yaratiladigan partiya nomi: bonus «X» va bonus «X-B» (ikkalasi «X-B» partiya) — bitta partiya.
         Map<String, String> postedBatches = new HashMap<>();
         jdbc.sql("""
                 SELECT p.product_id, p.bonus, p.batch_number, o.number
@@ -270,12 +289,12 @@ class OpeningBalances {
                 .param("w", h.warehouseId())
                 .param("id", id)
                 .param("ids", lines.stream().map(LineRow::productId).distinct().toList())
-                .query((rs, n) -> List.of(rs.getLong("product_id") + "|" + rs.getBoolean("bonus") + "|"
-                        + BatchNumbers.batchKey(rs.getString("batch_number")), rs.getString("number")))
+                .query((rs, n) -> List.of(rs.getLong("product_id") + "|" + BatchNumbers.effectiveKey(rs.getString("batch_number"),
+                        rs.getBoolean("bonus")), rs.getString("number")))
                 .list()
                 .forEach(r -> postedBatches.putIfAbsent(r.get(0), r.get(1)));
         for (LineRow l : lines) {
-            String number = postedBatches.get(l.productId() + "|" + l.bonus() + "|" + BatchNumbers.batchKey(l.batchNumber()));
+            String number = postedBatches.get(l.productId() + "|" + BatchNumbers.effectiveKey(l.batchNumber(), l.bonus()));
             if (number != null) {
                 throw YuzplusException.conflict("opening.batchAlreadyPosted", String.valueOf(l.lineNo()), l.batchNumber(), number);
             }
@@ -292,10 +311,11 @@ class OpeningBalances {
         Map<String, Long> batches = new LinkedHashMap<>();
         List<Move> moves = new ArrayList<>();
         for (LineRow l : lines) {
-            String key = l.productId() + "|" + BatchNumbers.batchKey(l.batchNumber()) + "|" + l.bonus();
+            String key = l.productId() + "|" + BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
             Long batchId = batches.get(key);
             if (batchId == null) {
-                batchId = ledger.createBatch(l.productId(), l.batchNumber(), l.producedOn() == null ? null : l.producedOn().toLocalDate(),
+                // Ombor partiyasi kanonik nom bilan: bonus — «<asl seriya>-B» (createBatch qoʻshadi), sertifikat / chaqirib olish asl seriyaga bogʻlaydi
+                batchId = ledger.createBatch(l.productId(), BatchNumbers.seriesKey(l.batchNumber(), l.bonus()), l.producedOn() == null ? null : l.producedOn().toLocalDate(),
                         l.expiryDate().toLocalDate(), new Money(l.cost()), l.bonus(), DOC_TYPE, id);
                 batches.put(key, batchId);
             }
@@ -450,7 +470,7 @@ class OpeningBalances {
                     .param("no", no)
                     .param("p", l.productId())
                     .param("z", l.zoneId())
-                    .param("bn", BatchNumbers.clean(l.batchNumber()))
+                    .param("bn", BatchNumbers.canonical(l.batchNumber()).orElseThrow())
                     .param("prod", l.producedOn() == null ? null : Date.valueOf(l.producedOn()))
                     .param("exp", Date.valueOf(l.expiryDate()))
                     .param("cost", l.bonus() ? Money.ZERO.amount() : Money.of(l.cost()).amount())
@@ -540,21 +560,27 @@ class OpeningBalances {
             if (cost.isNegative()) {
                 errors.add(no + "-qator: tannarx manfiy bo'lmaydi");
             }
-            String batch = BatchNumbers.batchKey(l.batchNumber());
-            if (batch.isEmpty()) {
-                errors.add(no + "-qator: partiya raqami kiritilmagan");
+            String bad = BatchNumbers.problem(l.batchNumber(), l.bonus());
+            if (bad != null) {
+                errors.add(no + "-qator: " + bad);
                 continue;
             }
-            if (!seen.add(p.id() + "|" + batch + "|" + l.bonus() + "|" + z.id())) {
-                errors.add(no + "-qator: " + p.code() + " / " + BatchNumbers.clean(l.batchNumber()) + " / " + z.name() + " ikki marta kiritilgan");
+            // Kalit — omborda yaratiladigan partiya nomi (bonus: «X» va «X-B» — bitta «X-B»), kanonik (oq roʻyxat) shaklda
+            String batch = BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
+            if (!seen.add(p.id() + "|" + batch + "|" + z.id())) {
+                errors.add(no + "-qator: " + p.code() + " / " + batch + " / " + z.name() + " ikki marta kiritilgan");
             }
-            String signature = l.expiryDate() + "|" + l.producedOn() + "|" + cost;
-            String prev = batchSignature.putIfAbsent(p.id() + "|" + batch + "|" + l.bonus(), signature);
-            if (prev != null && !prev.equals(signature)) {
-                errors.add(no + "-qator: partiya " + BatchNumbers.clean(l.batchNumber()) + " boshqa qatorda boshqa yaroqlilik / tannarx bilan");
+            String prev = batchSignature.putIfAbsent(p.id() + "|" + batch, signature(l.expiryDate(), l.producedOn(), cost, l.bonus()));
+            if (prev != null && !prev.equals(signature(l.expiryDate(), l.producedOn(), cost, l.bonus()))) {
+                errors.add(no + "-qator: partiya " + batch + " boshqa qatorda boshqa yaroqlilik / tannarx / bonus belgisi bilan");
             }
         }
         return errors;
+    }
+
+    /** Bir partiya — bitta yaroqlilik, ishlab chiqarilgan sana, tannarx va bonus belgisi (saqlashda ham, oʻtkazishda ham). */
+    private static String signature(LocalDate expiry, LocalDate produced, Money cost, boolean bonus) {
+        return expiry + "|" + produced + "|" + cost.amount().stripTrailingZeros().toPlainString() + "|" + bonus;
     }
 
     Map<Long, ProductRef> products(List<Long> ids) {
