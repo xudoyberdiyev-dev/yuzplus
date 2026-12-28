@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
 
@@ -37,8 +38,26 @@ class HealthAlertsIT {
     @Autowired
     Tenants tenants;
 
+    /** Boshlangʻich son — tekshiruvning oʻzi bilan bir yoʻldan (barcha faol kompaniyalar, kontekstsiz oqim). */
     private long recent() {
-        return jdbc.sql("SELECT count(*) FROM system_error WHERE occurred_at > now() - interval '10 minutes'").query(Long.class).single();
+        HealthAlerts.ErrorCount c = bare(alerts(Long.MAX_VALUE, 0)::recentErrors);
+        assertThat(c.failed()).isZero();
+        return c.total();
+    }
+
+    /** Faol kompaniyalar roʻyxatini test oʻzi boshqaradi (sanab boʻlmaydigan kompaniyani qoʻshish uchun). */
+    static final class FixedTenants extends Tenants {
+        volatile List<Tenant> list;
+
+        FixedTenants(List<Tenant> list) {
+            super(null);
+            this.list = list;
+        }
+
+        @Override
+        public List<Tenant> active() {
+            return list;
+        }
     }
 
     /** Rejali oqim kabi: kompaniya konteksti yoʻq (test metodi oqimidagi 1-kompaniya uzatilmaydi). */
@@ -110,6 +129,37 @@ class HealthAlertsIT {
         assertThat(check(alerts(Long.MAX_VALUE, 0))).isEmpty();
     }
 
+    @Test
+    void companyCountFailureIsNotDbDownAndKeepsErrorsOpen() {
+        String marker = "mon-it-" + UUID.randomUUID();
+        FixedTenants fixed = new FixedTenants(List.of(Tenant.DEFAULT));
+        HealthAlerts alerts = new HealthAlerts(jdbc, errors, fixed, true, 10, recent() + 3, 0, 85);
+        try {
+            for (int i = 0; i < 3; i++) {
+                jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/x', 'java.lang.IllegalStateException', :m)")
+                        .param("m", marker)
+                        .update();
+            }
+            assertThat(check(alerts)).singleElement().asString().startsWith("🔴").contains("server xatosi");
+
+            // ikkinchi kompaniya sanalmaydi (sxemasi/roli yoʻq) va 1-kompaniyadagi xatolar oʻchdi — chala son: «✅» YOʻQ
+            jdbc.sql("DELETE FROM system_error WHERE message = :m").param("m", marker).update();
+            fixed.list = List.of(Tenant.DEFAULT, new Tenant(999_999, Tenant.schemaFor(999_999)));
+            List<String> partial = check(alerts);
+            assertThat(partial).singleElement().asString().startsWith("🟠").contains("1 ta kompaniyada").contains("sanalmadi")
+                    .doesNotContain("999999").doesNotContain("baza javob bermayapti");
+            assertThat(check(alerts)).isEmpty();
+
+            // sanash tiklandi — avval «count» yopiladi, keyin haqiqiy son bilan «errors» ham
+            fixed.list = List.of(Tenant.DEFAULT);
+            assertThat(check(alerts)).hasSize(2).allMatch(m -> m.startsWith("✅"));
+            assertThat(check(alerts)).isEmpty();
+        } finally {
+            jdbc.sql("DELETE FROM system_error WHERE message = :m").param("m", marker).update();
+        }
+    }
+
+    /** Haqiqiy uzilish (platforma soʻrovining oʻzi yiqiladi) — «baza javob bermayapti» hali ham ketadi. */
     @Test
     void realDbOutageStillAlerts() {
         DriverManagerDataSource dead = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:1/yoq?connectTimeout=2", "x", "x");

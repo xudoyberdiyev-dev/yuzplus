@@ -84,14 +84,21 @@ class HealthAlerts {
             dbDown = true;
             log.warn("Monitoring: bazaga soʻrov xatosi: {}", e.getMessage());
         }
-        long recent = dbDown ? 0 : recentErrors();
         latch.update("db", dbDown, "🔴 100+: baza javob bermayapti (dastur bazaga ulana olmadi). Railway → Postgres holatini tekshiring.",
                 "✅ 100+: baza yana javob bermoqda.").ifPresent(out::add);
         if (!dbDown) {
-            latch.update("errors", recent >= errorsThreshold,
-                    "🔴 100+: oxirgi " + windowMinutes + " daqiqada " + recent + " ta server xatosi (chegara " + errorsThreshold
-                            + "). Tafsilot: Sozlamalar → Xavfsizlik → Tizim holati.",
-                    "✅ 100+: server xatolari odatdagi holatga qaytdi.").ifPresent(out::add);
+            ErrorCount count = recentErrors();
+            latch.update("count", count.failed() > 0,
+                    "🟠 100+: " + count.failed() + " ta kompaniyada server xatolari sanalmadi (monitoring). Tafsilot: server logi.",
+                    "✅ 100+: server xatolari yana barcha kompaniyalarda sanalmoqda.").ifPresent(out::add);
+            String errorsText = "🔴 100+: oxirgi " + windowMinutes + " daqiqada " + count.total() + " ta server xatosi (chegara "
+                    + errorsThreshold + "). Tafsilot: Sozlamalar → Xavfsizlik → Tizim holati.";
+            boolean over = count.total() >= errorsThreshold;
+            // Sanash toʻliq boʻlmasa — «errors» holati saqlanadi: chala son bilan yolgʻon «✅ tuzaldi» yoʻq; chala son ham
+            // chegaradan oshsa — ogohlantirish baribir ochiladi.
+            if (count.failed() == 0 || over) {
+                latch.update("errors", over, errorsText, "✅ 100+: server xatolari odatdagi holatga qaytdi.").ifPresent(out::add);
+            }
             if (dbSizeLimitMb > 0) {
                 long limit = dbSizeLimitMb * dbSizePercent / 100;
                 latch.update("disk", sizeMb >= limit,
@@ -103,9 +110,14 @@ class HealthAlerts {
         return out;
     }
 
-    /** Oxirgi oynadagi 5xx — barcha faol kompaniyalar boʻyicha jami (har biri oʻz kontekstida). */
-    private long recentErrors() {
+    /** Oxirgi oynadagi 5xx: jami va sanab boʻlmagan kompaniyalar soni. */
+    record ErrorCount(long total, int failed) {}
+
+    /** Oxirgi oynadagi 5xx — barcha faol kompaniyalar boʻyicha jami (har biri oʻz kontekstida; testlar uchun ochiq). */
+    ErrorCount recentErrors() {
         long total = 0;
+        int failed = 0;
+        List<String> causes = new ArrayList<>();
         for (Tenant t : tenants.active()) {
             try {
                 total += TenantContext.callAs(t, () -> jdbc.sql(
@@ -114,9 +126,13 @@ class HealthAlerts {
                         .query(Long.class)
                         .single());
             } catch (RuntimeException e) {
-                log.warn("Monitoring: kompaniya {} xatolari sanalmadi: {}", t.companyId(), e.getMessage());
+                failed++;
+                causes.add(t.companyId() + ":" + e.getClass().getSimpleName());
             }
         }
-        return total;
+        if (failed > 0) {
+            log.warn("Monitoring: {} ta kompaniyada server xatolari sanalmadi: {}", failed, causes);
+        }
+        return new ErrorCount(total, failed);
     }
 }
