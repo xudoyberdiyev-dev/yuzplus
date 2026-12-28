@@ -14,12 +14,13 @@ process.env.E2E_RUN_DAY ??= tashkentDay();
  *  - `zanjir` — sinovchi ssenariylari (`ssenariy-*`, bir-biriga bogʻliq, alifbo tartibida) va `zv-role-sweep` (vaqt muvozanati uchun);
  *  - `boshqa` — qolgan hamma fayllar (ssenariylar maʼlumotiga bogʻliq emas);
  *  - `pul` — 8-ssenariy («Pul nazorati»): fon tekshiruvini (har 15 daqiqada) kutadi — «zanjir» 25 daqiqadan oshmasligi uchun alohida
- *    (oʻz xodimlari va maʼlumotini yaratadi, faqat `first-run` kerak).
+ *    (oʻz xodimlari va maʼlumotini yaratadi, faqat `first-run` kerak). 15-ssenariy («3-yanvar kuni») ham shu yerda — unga ham
+ *    faqat `first-run` kerak, «zanjir» uzaymaydi.
  * `E2E_GROUP` berilmasa (mahalliy) — hamma fayl, avvalgidek.
  */
 const BASE_FILES = /\/(first-run|roles-chain)\.spec\.ts$/;
 const CHAIN_FILES = /\/(ssenariy-[^/]*|zv-role-sweep)\.spec\.ts$/;
-const MONEY_FILES = /\/ssenariy-8-pul-nazorati\.spec\.ts$/;
+const MONEY_FILES = /\/ssenariy-(8-pul-nazorati|15-uchinchi-yanvar)\.spec\.ts$/;
 const FIRST_RUN = /\/first-run\.spec\.ts$/;
 const group = process.env.E2E_GROUP;
 if (group !== undefined && group !== "" && group !== "zanjir" && group !== "boshqa" && group !== "pul") {
