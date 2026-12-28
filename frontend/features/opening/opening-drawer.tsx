@@ -52,10 +52,20 @@ import {
 } from "./api";
 import { OpeningStatusBadge } from "./opening-page";
 
+/**
+ * Mutatsiyalar muharrirdan tashqarida: saqlash qatorlar sonini (yoki holatni) oʻzgartirsa muharrir qayta quriladi (key),
+ * lekin «saqlash → oʻtkazish» zanjiri, uning xabarlari va `isPending` yoʻqolmasligi kerak.
+ */
+function useOpeningMutations() {
+  return { save: useSaveOpening(), post: usePostOpening(), cancel: useCancelOpening() };
+}
+type OpeningMutations = ReturnType<typeof useOpeningMutations>;
+
 export function OpeningDrawer(props: { id: number | null; canEdit: boolean; onClose: () => void; onCreated: (id: number) => void }) {
   const t = useTranslations("opening");
   const KIND = t("title");
   const doc = useOpening(props.id);
+  const mutations = useOpeningMutations();
   if (props.id !== null && doc.error)
     return (
       <Drawer open onClose={props.onClose} size="lg" kind={KIND} title="BQ">
@@ -72,7 +82,7 @@ export function OpeningDrawer(props: { id: number | null; canEdit: boolean; onCl
   // Import yoki saqlashdan keyin qatorlar serverdan qayta oʻqiladi — muharrir yangidan quriladi.
   return (
     <QtyScaleGate>
-      <Editor key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"} doc={d} {...props} />
+      <Editor key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"} doc={d} {...props} {...mutations} />
     </QtyScaleGate>
   );
 }
@@ -83,6 +93,7 @@ export function OpeningDocPage({ id }: { id: number | null }) {
   const me = useMe();
   const router = useRouter();
   const doc = useOpening(id);
+  const mutations = useOpeningMutations();
   if (me.data && !canAny(me.data, ["opening.list", "opening.view"])) return <ForbiddenState description={t("forbidden")} />;
   if (id !== null && doc.error) return <ErrorState onRetry={() => doc.refetch()} />;
   if (id !== null && !doc.data)
@@ -98,6 +109,7 @@ export function OpeningDocPage({ id }: { id: number | null }) {
       <Editor
         key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"}
         doc={d}
+        {...mutations}
         page
         canEdit={can(me.data, OPENING_CREATE) && can(me.data, OPENING_GOODS)}
         onClose={() => router.push("/opening")}
@@ -140,7 +152,10 @@ function Editor({
   onClose,
   onCreated,
   page = false,
-}: {
+  save,
+  post,
+  cancel,
+}: OpeningMutations & {
   doc: OpeningDetail | null;
   canEdit: boolean;
   onClose: () => void;
@@ -161,9 +176,6 @@ function Editor({
   };
   const warehouses = useWarehouses();
   const branches = useBranchList();
-  const save = useSaveOpening();
-  const post = usePostOpening();
-  const cancel = useCancelOpening();
   const editable = canEdit && (!doc || doc.status === "DRAFT");
   const canPost = can(me.data, OPENING_APPROVE);
   const canCancelPosted = can(me.data, OPENING_CANCEL);
@@ -176,7 +188,9 @@ function Editor({
   const [dialog, setDialog] = useState<"cancel" | "import" | null>(null);
   const [tab, setTab] = useState<"doc" | "hist">("doc");
   const seen = useRef(new Map<string, { code: string; name: string }>());
-  const err = describeError(save.error ?? post.error);
+  const err = describeError(save.error);
+  const postErr = post.error ? describeError(post.error).message : null;
+  const busy = save.isPending || post.isPending;
 
   const activeWarehouses = (warehouses.data ?? []).filter((w) => w.active || String(w.id) === warehouseId);
   const warehouseOptions = useWarehouseOptions(activeWarehouses);
@@ -238,6 +252,7 @@ function Editor({
   }
 
   function saveDraft(then?: (id: number) => void) {
+    if (busy) return;
     const b = body();
     if (!b) return;
     save.mutate(
@@ -312,11 +327,16 @@ function Editor({
       </Button>
       {editable ? (
         <>
-          <Button variant={canPost ? "secondary" : "primary"} loading={save.isPending && !post.isPending} onClick={() => saveDraft()}>
+          <Button
+            variant={canPost ? "secondary" : "primary"}
+            loading={save.isPending && !post.isPending}
+            disabled={post.isPending}
+            onClick={() => saveDraft()}
+          >
             {t("drawer.saveDraft")}
           </Button>
           {canPost ? (
-            <Button icon={Check} loading={post.isPending} onClick={postNow}>
+            <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
               {t("drawer.post")}
             </Button>
           ) : null}
@@ -451,6 +471,11 @@ function Editor({
 
       {local ? <Alert tone="danger" title={local} /> : null}
       {err.message ? <Alert tone="danger" title={err.message} /> : null}
+      {post.error ? (
+        <Alert tone="danger" title={t("fin.postFailed")}>
+          {postErr}
+        </Alert>
+      ) : null}
       {expiredCount > 0 ? (
         <Alert tone="warning" title={t("drawer.expiredCount", { count: expiredCount })}>
           {t("drawer.expiredHint")}
@@ -613,12 +638,13 @@ function Editor({
                   <Button
                     variant={canPost ? "secondary" : "primary"}
                     loading={save.isPending && !post.isPending}
+                    disabled={post.isPending}
                     onClick={() => saveDraft()}
                   >
                     {t("drawer.saveDraft")}
                   </Button>
                   {canPost ? (
-                    <Button icon={Check} loading={post.isPending} onClick={postNow}>
+                    <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
                       {t("drawer.post")}
                     </Button>
                   ) : null}
