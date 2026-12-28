@@ -45,6 +45,16 @@ class PlatformMigrationsIT {
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.platform_audit").update()).hasStackTraceContaining("faqat qoʻshiladi");
     }
 
+    /** TOP-TOZA START: texnik rejim mavjud bazaga taʼsir qilmaydi — 1-kompaniya qatori bor, belgi va nom oʻzgarmaydi. */
+    @Test
+    void technicalModeDoesNotTouchExistingCompanyOne() {
+        String before = jdbc.sql("SELECT name || ':' || technical FROM platform.company WHERE id = 1").query(String.class).single();
+        assertThat(before).endsWith(":false");
+        CompanyOneSync.run(dataSource, true);
+        assertThat(jdbc.sql("SELECT name || ':' || technical FROM platform.company WHERE id = 1").query(String.class).single())
+                .isEqualTo(before);
+    }
+
     @Test
     void companyOneSyncIsIdempotentAndFollowsEmployee() {
         String login = "sa" + UUID.randomUUID().toString().substring(0, 8);

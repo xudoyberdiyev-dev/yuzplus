@@ -40,8 +40,10 @@ class PlatformSupportAccessController {
     private final SupportAccess access;
     private final PlatformAdmins admins;
     private final PlatformDirectory directory;
+    private final TechnicalCompany technical;
 
-    PlatformSupportAccessController(SupportAccess access, PlatformAdmins admins, PlatformDirectory directory) {
+    PlatformSupportAccessController(SupportAccess access, PlatformAdmins admins, PlatformDirectory directory, TechnicalCompany technical) {
+        this.technical = technical;
         this.access = access;
         this.admins = admins;
         this.directory = directory;
@@ -51,6 +53,7 @@ class PlatformSupportAccessController {
     @PreAuthorize("@platformAdmins.can('impersonate.view')")
     @Operation(summary = "SA5-2: kompaniya bergan kirish ruxsati", description = "Faol ruxsat (boʻlmasa — null) va oxirgi kirishlar.")
     PlatformSupportAccess state(@PathVariable long id) {
+        technical.requireVisible(id);
         var tenant = directory.activeById(id);
         boolean on = tenant.map(access::featureOn).orElse(false);
         return new PlatformSupportAccess(tenant.isPresent(), on, on ? access.active(id).orElse(null) : null, access.sessions(id, 20));

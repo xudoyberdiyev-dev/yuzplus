@@ -369,7 +369,8 @@ class PlatformController {
                                   AND i.amount > coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.invoice_id = i.id), 0))
                         FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id
                         LEFT JOIN platform.membership m ON m.company_id = c.id
-                        GROUP BY c.id, t.code, t.sort_order ORDER BY c.id""")
+                        WHERE %s
+                        GROUP BY c.id, t.code, t.sort_order ORDER BY c.id""".formatted(TechnicalCompany.VISIBLE))
                 .param("today", LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent"))))
                 .query((rs, n) -> new Raw(new CompanyRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getTimestamp(6).toInstant(), rs.getLong(7), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(),
@@ -475,7 +476,7 @@ class PlatformController {
                     UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1,
                         billing_suspend_not_before = CASE WHEN status = 'SUSPENDED' AND :s IN ('ACTIVE', 'TRIAL')
                             THEN greatest(billing_suspend_not_before, CAST(:grace AS date)) ELSE billing_suspend_not_before END
-                    WHERE id = :c""")
+                    WHERE id = :c AND NOT technical""")
                     .param("s", body.status().name()).param("c", id)
                     .param("grace", LocalDate.now(clock.withZone(PlatformBilling.TASHKENT)).plusDays(BillingDebtors.SUSPEND_GRACE_DAYS))
                     .update();
@@ -692,8 +693,8 @@ class PlatformController {
     }
 
     private Tenant tenantOf(long id) {
-        String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c").param("c", id)
-                .query(String.class).optional().orElse(null));
+        String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c AND NOT technical")
+                .param("c", id).query(String.class).optional().orElse(null));
         if (schema == null) {
             throw YuzplusException.notFound("error.notFound");
         }
@@ -764,6 +765,7 @@ class PlatformController {
     List<CompanyModuleRow> moduleSet(@PathVariable long id, @PathVariable String key, @Valid @RequestBody ModuleChange body,
             HttpServletRequest request) {
         CompanyModule m = CompanyModule.byKey(key).orElseThrow(() -> YuzplusException.notFound("module.unknown"));
+        Tenant tenant = tenantOf(id);
         boolean value = body.enabled();
         if (value && !m.available()) {
             throw YuzplusException.conflict("module.soon");
@@ -771,7 +773,6 @@ class PlatformController {
         if (value && !tariffModules(id).contains(m.key())) {
             throw YuzplusException.conflict("module.notInTariff");
         }
-        Tenant tenant = tenantOf(id);
         boolean changed = TenantContext.callAs(tenant, () -> {
             // KS1-2: markirovka bosqichidagi buyurtmalar bor ekan — modulni oʻchirib boʻlmaydi (ular toʻxtab qoladi)
             if (!value && m == CompanyModule.MARKING) {
