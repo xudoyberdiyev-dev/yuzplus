@@ -24,7 +24,9 @@ xato() { echo "❌ $1"; exit 1; }
 sinxron() { python3 - <<'PY' | q -d "$1" -1 -f -
 import re
 s = open("backend/src/main/java/uz/yuzplus/shared/tenant/CompanyOneSync.java").read()
-print(";\n".join(re.findall(r'"""\n(.*?)"""', s[s.index("STATEMENTS"):], re.S)) + ";")
+# 1-kompaniyani roʻyxatga olish (registerCompanyOne, texnik rejimsiz — mavjud baza) + STATEMENTS matn bloklari
+reg = re.findall(r'"""\n(.*?)"""', s[s.index("static String registerCompanyOne"):s.index("STATEMENTS")], re.S)
+print(";\n".join([b.replace("%s", "false") for b in reg] + re.findall(r'"""\n(.*?)"""', s[s.index("STATEMENTS"):], re.S)) + ";")
 PY
 }
 platforma() { q -d "$1" -c "CREATE SCHEMA platform"
