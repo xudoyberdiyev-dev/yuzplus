@@ -89,6 +89,17 @@ public class OpeningGoodsImport {
         return Existing.valueOf(s);
     }
 
+    /**
+     * Fayldan import: omborni oʻtkazish navbatiga oladi (qulf chaqiruvchi tranzaksiyasi oxirigacha — {@link OpeningBalances#lockWarehouse})
+     * va shu navbat ichida omborning BQ holatini qaytaradi. Parallel import yoki qoʻlda oʻtkazish shu ombor uchun kutadi — «omborda BQ
+     * allaqachon oʻtkazilgan» tekshiruvi va qoralamani topish/yaratish ikki marta oʻtib ketmaydi. Omborlar id tartibida chaqirilsin.
+     */
+    @Transactional
+    public Existing lockForImport(long warehouseId) {
+        openings.lockWarehouse(warehouseId);
+        return existing(warehouseId);
+    }
+
     /** Qoralama yaratadi yoki omborning mavjud qoralamasini almashtiradi. Qaytaradi: hujjat id. */
     @Transactional
     public long replaceDraft(Actor actor, long branchId, long warehouseId, LocalDate cutoff, List<Line> lines, String fileName, String note) {

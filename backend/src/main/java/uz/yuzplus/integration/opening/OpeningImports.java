@@ -303,6 +303,13 @@ class OpeningImports {
         for (Item item : items) {
             OpeningFileDoc doc = switch (item.group()) {
                 case GoodsGroup g -> {
+                    // Reja tuzishdagi «omborda BQ allaqachon oʻtkazilgan» tekshiruvi — endi oʻtkazish navbati ichida qayta: parallel import /
+                    // oʻtkazish shu omborga ikkinchi BQ qoʻymasin (tartib — ORDER: filial, ombor id; qoralama qatori qulfidan oldin).
+                    if (goods.lockForImport(g.warehouse.id()) == OpeningGoodsImport.Existing.POSTED) {
+                        OpeningFileIssue issue = new OpeningFileIssue(g.sheet, null,
+                                texts.getIn(Texts.requestLocale(), "openingImport.goodsPosted", g.warehouse.name()));
+                        throw YuzplusException.badRequest("openingImport.hasErrors", "1", where(issue)).withProperties(Map.of("issues", List.of(issue)));
+                    }
                     long id = goods.replaceDraft(actor, g.branch.id(), g.warehouse.id(), cutoff, g.lines, item.fileName(), item.note());
                     yield new OpeningFileDoc(Section.GOODS, id, goods.number(id), g.branch.id(), g.branch.name(), g.warehouse.name(), g.lines.size(), post);
                 }

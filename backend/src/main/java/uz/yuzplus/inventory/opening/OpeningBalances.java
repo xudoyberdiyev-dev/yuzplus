@@ -240,18 +240,23 @@ class OpeningBalances {
     /** O'tkazish: partiyalar yaratiladi va qoldiqqa kirim yoziladi — hammasi bitta tranzaksiyada. */
     @Transactional
     void post(Actor actor, long id) {
+        // Qulf tartibi: avval ombor navbati, keyin hujjat qatori — fayldan import ham shu tartibda oladi ({@link #lockWarehouse}),
+        // aks holda qoʻlda oʻtkazish (qator → ombor) va import (ombor → qator) bir-birini kutib qolardi.
+        Long queued = jdbc.sql("SELECT warehouse_id FROM opening_balance WHERE id = :id").param("id", id).query(Long.class).optional().orElse(null);
+        if (queued != null) {
+            lockWarehouse(queued);
+        }
         Head h = lock(id, actor);
         requireStatus(h, Status.DRAFT);
         checkCutoff(h.cutoffDate());
         // Bir omborda bir partiya (mahsulot + raqam + bonus) faqat bitta oʻtkazilgan tovar BQ da boʻladi — aks holda shu fayl ikkinchi
         // hujjat bilan oʻtkazilsa qoldiq ikki baravar, partiyalar takror (sinovchi 13-ssenariy). Bir omborga turli mahsulotlar alohida
         // hujjatlar bilan kiritilishi mumkin (first-run, roles-chain). Parallel oʻtkazishlar shu ombor uchun navbatga turadi —
-        // ikkinchisi birinchisining natijasini koʻradi (pul BQ dagi advisory lock naqshi).
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(CAST(:k AS INTEGER) # CAST(yuzplus_lock_salt() % 2147483647 AS INTEGER), CAST(:w AS INTEGER))) x")
-                .param("k", "opening_balance:goods".hashCode())
-                .param("w", h.warehouseId())
-                .query(Integer.class)
-                .single();
+        // ikkinchisi birinchisining natijasini koʻradi (pul BQ dagi advisory lock naqshi). Qoralama shu orada boshqa omborga
+        // oʻtkazilgan boʻlsa — yangi ombor navbati ham (qulf tranzaksiya oxirigacha; bir xil qulfni qayta olish kutmaydi).
+        if (queued == null || queued != h.warehouseId()) {
+            lockWarehouse(h.warehouseId());
+        }
         boolean warehouseActive = jdbc.sql("SELECT active FROM warehouse WHERE id = :w").param("w", h.warehouseId()).query(Boolean.class).single();
         if (!warehouseActive) {
             throw YuzplusException.conflict("opening.warehouseInactive");
@@ -348,6 +353,18 @@ class OpeningBalances {
                 .update();
         audit.record(AuditEntry.of("opening.post", "opening_balance", id)
                 .change(Map.of("status", Status.DRAFT.name()), Map.of("status", Status.POSTED.name(), "batches", batches.size(), "lines", lines.size())));
+    }
+
+    /**
+     * Tovar BQ ombor navbati (tranzaksiya oxirigacha): oʻtkazish va fayldan import shu ombor uchun ketma-ket — ikkinchisi birinchisining
+     * natijasini koʻradi. Qulf tartibi: ombor navbati hujjat qatoridan ({@link #lock}) OLDIN.
+     */
+    void lockWarehouse(long warehouseId) {
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(CAST(:k AS INTEGER) # CAST(yuzplus_lock_salt() % 2147483647 AS INTEGER), CAST(:w AS INTEGER))) x")
+                .param("k", "opening_balance:goods".hashCode())
+                .param("w", warehouseId)
+                .query(Integer.class)
+                .single();
     }
 
     /**
