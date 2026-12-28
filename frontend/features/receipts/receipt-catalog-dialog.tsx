@@ -32,6 +32,7 @@ export function ReceiptCatalogPage({
   defaultZone,
   pricesVisible,
   existing,
+  fromBonus = false,
   header,
   onClose,
   onAdd,
@@ -42,6 +43,8 @@ export function ReceiptCatalogPage({
   defaultZone: string | null;
   pricesVisible: boolean;
   existing: Set<string>;
+  /** Bonus balansdan kirim (takror kaliti uchun). */
+  fromBonus?: boolean;
   header: string;
   onClose: () => void;
   onAdd: (lines: CatalogPick[]) => void;
@@ -83,7 +86,7 @@ export function ReceiptCatalogPage({
   const hidden = [...filledIds].filter((id) => !visibleIds.has(id) && known[id]).map((id) => known[id]!);
   const all = [...rows, ...hidden];
   const dp = tr("datePlaceholder");
-  const { picks, errors } = collectPicks(all, inputs, { zoneId: zone ? Number(zone) : null, pricesVisible, existing, scaleOf });
+  const { picks, errors } = collectPicks(all, inputs, { zoneId: zone ? Number(zone) : null, pricesVisible, existing, scaleOf, fromBonus });
   const hasErrors = Object.keys(errors).length > 0;
   const hiddenFilled = hidden.reduce((n, r) => n + productSlots(r.productId, inputs).length, 0);
 

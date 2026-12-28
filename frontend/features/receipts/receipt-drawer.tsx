@@ -46,6 +46,7 @@ import {
 } from "@/features/counterparties/api";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { useBranchList, useWarehouses, zoneLabel, type Zone, useWarehouseOptions } from "@/features/organization/api";
+import { receiptBatchKeys } from "@/lib/batch-key";
 import { useBranchStore } from "@/lib/stores/branch";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { searchProducts } from "@/features/prices/api";
@@ -77,6 +78,7 @@ import {
   type Resolution,
 } from "./api";
 import { ReceiptCatalogPage } from "./receipt-catalog-dialog";
+import { hasBonusQty } from "./receipt-catalog";
 import { expiryFlag, lineCents, qtyText } from "./receipt-lines";
 import { useThresholds } from "@/features/settings/thresholds";
 import { ReceiptLinesGrid } from "./receipt-lines-grid";
@@ -480,8 +482,10 @@ function Editor({
     if (addQty === null || addQty < 1) return setLocal(t("errors.qty"));
     if (adding.bonus.trim() && parseQuantity(adding.bonus, addScale) === null) return setLocal(t("errors.bonus"));
     if (pricesVisible && adding.price && !parseMoneyInput(adding.price)) return setLocal(t("errors.price"));
-    const key = `${adding.product}|${adding.batch.trim().toUpperCase()}`;
-    if (lines.some((l) => `${l.productId}|${l.batchNumber.trim().toUpperCase()}` === key)) return setLocal(t("errors.duplicate"));
+    // Takror — server kaliti bilan (BatchKeys: koʻzga bir xil raqamlar, bonus «-B» partiyasi)
+    const keys = receiptBatchKeys(adding.product, adding.batch, hasBonusQty(adding.bonus), fromBonus);
+    const taken = new Set(lines.flatMap((l) => receiptBatchKeys(l.productId, l.batchNumber, hasBonusQty(l.bonusQty), fromBonus)));
+    if (keys.some((k) => taken.has(k))) return setLocal(t("errors.duplicate"));
     setLines((ls) => [
       ...ls,
       {
@@ -893,7 +897,8 @@ function Editor({
         zones={zones}
         defaultZone={adding.zone || null}
         pricesVisible={pricesVisible}
-        existing={new Set(lines.map((l) => `${l.productId}|${l.batchNumber.trim().toUpperCase()}`))}
+        existing={new Set(lines.flatMap((l) => receiptBatchKeys(l.productId, l.batchNumber, hasBonusQty(l.bonusQty), fromBonus)))}
+        fromBonus={fromBonus}
         header={[
           doc?.number ?? t("newTitle"),
           supplierLabel || t("noSupplier"),
