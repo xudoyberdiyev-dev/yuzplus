@@ -642,9 +642,9 @@ test("Kassir (UI): qisman toʻlov «250.000,25» — «Tasdiqlash» ikki marta, 
   expect(cents(mt.advance), "avans yoʻq").toBe(0n);
 
   const cs = await as(CASHIER.login, PASSWORD);
-  const item = (await c.get<{ id: number; direction: string; system: boolean; active: boolean }[]>("/api/expense-items")).find(
-    (x) => x.active && !x.system && x.direction === "EXPENSE",
-  );
+  const items = await c.get<{ id: number; direction: string; system: boolean; active: boolean }[]>("/api/expense-items");
+  const out = items.filter((x) => x.active && x.direction === "EXPENSE");
+  const item = out.find((x) => !x.system) ?? out[0];
   expect(item, "xarajat moddasi").toBeTruthy();
   await cs.post("/api/cash-ops", { branchId: i.branch, accountId: i.kassa, direction: "OUT", itemId: item!.id, amount: "45 000,70" });
   await cs.dispose();
@@ -876,8 +876,8 @@ test("SOLISHTIRISH — qarz (tiyinigacha): mijoz = BQ + sotuv − toʻlov − qa
   await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/debts/customers");
   await expect(page.getByRole("row").filter({ hasText: customers[0].name }).first()).toContainText(money(DEBT_END));
-  await page.goto("/debts/suppliers");
-  await expect(page.getByRole("row").filter({ hasText: supplier.name }).first()).toContainText(money(SUP_END));
+  await page.goto(`/debts/suppliers/${i.supplier}?name=${encodeURIComponent(supplier.name)}`);
+  await expect(page.getByRole("main").getByText(money(SUP_END)).first(), "YB qarz kartasi").toBeVisible();
   await c.dispose();
 });
 
@@ -1008,4 +1008,15 @@ test("Tekshiruv: Ombor mudiri oʻz BQ qoralamasini qayta ochib saqlasa — tanna
   await c.post(`/api/opening-balances/${d.id}/cancel`, { reason: "Ssenariy-15: tekshiruv tozalash" });
   await c.dispose();
   expect(cents(after.lines[0].cost), "qayta saqlangandan keyin ham tannarx oʻsha").toBe(A.cost);
+});
+
+test("Tekshiruv: «Yetkazib beruvchilar qarzi» sahifasi roʻyxatida BQ qarzi ham boʻlishi kerak (jami = qarzlar hisoboti)", async () => {
+  const c = await ceo();
+  const i = await ids(c);
+  const list = await c.get<{ rows: { supplierId: number; left: string }[] }>(`/api/debts/suppliers/invoices?branchId=${i.branch}`);
+  const shown = list.rows.filter((r) => r.supplierId === i.supplier).reduce((s, r) => s + cents(r.left), 0n);
+  const real = await debtOf(c, "suppliers", i, i.supplier);
+  await c.dispose();
+  expect(real, "qarzlar hisoboti = BQ + kirim").toBe(SUP_END);
+  expect(shown, "sahifadagi «Jami qarz» = qarzlar hisoboti").toBe(real);
 });
