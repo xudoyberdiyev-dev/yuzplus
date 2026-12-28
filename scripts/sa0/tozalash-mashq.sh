@@ -47,7 +47,9 @@ SELECT 'fk ' || conrelid::regclass || ' ' || conname || ' ' || pg_get_constraint
 SQL
 }
 teng() { cmp -s "$T/$1.txt" "$T/$2.txt" || { diff "$T/$1.txt" "$T/$2.txt" | cut -c1-120 | head -20; xato "$3"; }; }
-tz() { q -d $URUG "$@" -f $S/tozalash.sql; }
+# oldingi psql ulanishi server tomonda yopilishini kutish (uzilish asinxron — aks holda «jonli ulanish» deb toʻxtaydi)
+jim() { [ "${JIM:-1}" = 0 ] && return; for _ in $(seq 100); do [ "$(q -d postgres -c "SELECT count(*) FROM pg_stat_activity WHERE datname = '$URUG' AND backend_type = 'client backend'")" = 0 ] && return; sleep 0.1; done; xato "eski ulanish yopilmadi"; }
+tz() { jim; q -d $URUG "$@" -f $S/tozalash.sql; }
 # rad <nom> <kutilgan xato matni> [psql parametrlari…] — xato va hech narsa oʻzgarmaydi
 rad() { local nom=$1 kut=$2; shift 2; iz $URUG rad1
   if tz "$@" 2> "$T/rad.log"; then xato "$nom: toʻxtamadi"; fi
@@ -124,8 +126,9 @@ rad "direktorsiz" "Direktor koʻrsatilmagan" -v tasdiq=$URUG
 rad "direktor emas (oddiy xodim)" "topilmadi" -v tasdiq=$URUG -v direktor="$EGASI"
 rad "mavjud boʻlmagan login" "topilmadi" -v tasdiq=$URUG -v direktor=yoq.login
 psql -X -q -d $URUG -c "SET application_name='mashq-backend'" -c "SELECT pg_sleep(600)" > /dev/null 2>&1 & ULAN=$!
+trap 'kill $ULAN 2> /dev/null || true' EXIT
 for _ in $(seq 50); do [ "$(q -d $URUG -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='mashq-backend'")" = 1 ] && break; sleep 0.2; done
-rad "jonli ulanish (tasdiq bilan ham)" "yana 1 ta mijoz ulangan (pid [0-9]*, mashq-backend" -v tasdiq=$URUG -v direktor="$DIR"
+JIM=0 rad "jonli ulanish (tasdiq bilan ham)" "yana 1 ta mijoz ulangan (pid [0-9]*, mashq-backend" -v tasdiq=$URUG -v direktor="$DIR"
 kill $ULAN 2> /dev/null || true; wait $ULAN 2> /dev/null || true
 q -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='mashq-backend'" > /dev/null
 for _ in $(seq 50); do [ "$(q -d $URUG -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='mashq-backend'")" = 0 ] && break; sleep 0.2; done
@@ -134,7 +137,7 @@ rad "roʻyxatda yoʻq jadval" "Roʻyxatda yoʻq jadval: public.yangi_jadval" -v 
 q -d $URUG -c "DROP TABLE public.yangi_jadval"
 # roʻyxatdagi jadval yoʻq: tashqi tranzaksiyada vaqtincha oʻchiriladi, skript xatosidan keyin ulanish yopiladi — ROLLBACK
 iz $URUG rad1
-if q -d $URUG -c "BEGIN" -c "DROP TABLE public.system_error CASCADE" -v tasdiq=$URUG -v direktor="$DIR" -f $S/tozalash.sql 2> "$T/rad.log"; then xato "roʻyxatdagi jadval yoʻq: toʻxtamadi"; fi
+jim; if q -d $URUG -c "BEGIN" -c "DROP TABLE public.system_error CASCADE" -v tasdiq=$URUG -v direktor="$DIR" -f $S/tozalash.sql 2> "$T/rad.log"; then xato "roʻyxatdagi jadval yoʻq: toʻxtamadi"; fi
 grep -q "Roʻyxatdagi jadval bazada yoʻq: public.system_error" "$T/rad.log" || { grep -v WARNING "$T/rad.log" | head -3; xato "roʻyxatdagi jadval yoʻq: kutilmagan xato"; }
 iz $URUG rad2; teng rad1 rad2 "roʻyxatdagi jadval yoʻq: nimadir oʻzgardi"; echo "✅ roʻyxatdagi jadval bazada yoʻq — toʻxtadi, hech narsa oʻzgarmadi"
 q -d $URUG -c "CREATE SCHEMA c_0002" -c "CREATE TABLE c_0002.branch (id int)"
