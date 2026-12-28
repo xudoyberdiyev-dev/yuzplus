@@ -55,7 +55,7 @@ import { freshTotp, loadToza, saveToza } from "./toza";
  *  6) Telegram (bot sozlanmagan — soxta muhit): ulash rad, hisobot qabul qiluvchilari faqat bogʻlaganlar, webhook yopiq;
  *  7) haydovchi ilovasi API: mobil kirish (token), reyslar tarixi, xarajat (ikki marta yuborish — bitta), chek rasmi, chiqish;
  *  8) kalit OʻCHIRILADI — maʼlumot joyida; SOLISHTIRISH tiyinigacha (ikkala filial);
- *  9) platformada super admin profil menyusidan «Parolni almashtirish» (UI): ataylab xatolar → almashtirish → eski parol rad.
+ *  9) platformada super admin profil menyusidan «Parolni almashtirish» (UI): ataylab xatolar → almashtirish → eski parol rad; ikki marta bosish — alohida «XATO» testi.
  *
  * Dastur xatosi topilsa — test yiqiladi (fixme emas); takrorlash qadamlari hisobotda.
  */
@@ -1143,6 +1143,7 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
   await field(dlg, "Kod").fill(await freshTotp(secret!));
   await dlg.getByRole("button", { name: "Parolni almashtirish", exact: true }).dblclick();
   const doubleClick = await outcome(dlg);
+  saveToza({ platformDoubleClick: doubleClick });
   const firstChanges = [...changes];
 
   // Server holati (kod bilan oxirigacha): eski parol — rad, yangisi — kiradi
@@ -1174,7 +1175,18 @@ test("Platforma (UI): profil menyusi → «Parolni almashtirish» — qisqa, mos
     dialogOpen: false,
     alert: [],
   });
-  expect(doubleClick, "ikki marta bosish: parol almashdi — foydalanuvchi ham «Parol almashtirildi» ni koʻrishi kerak").toEqual({
+});
+
+/**
+ * DASTUR XATOSI (29.12, sinovchi): «Parolni almashtirish» oynasida tugma ikki marta bosilsa — server parolni almashtiradi (bitta 204,
+ * eski parol rad, yangisi ishlaydi), lekin oyna JIM yopiladi: «Parol almashtirildi» xabari chiqmaydi (bir marta bosishda chiqadi).
+ * Foydalanuvchi parol almashdimi-yoʻqmi bilmaydi. Natija oldingi testda yoziladi (`e2e/toza.ts`), bu yerda tekshiriladi —
+ * tuzatilgach yashil boʻladi.
+ */
+test("XATO (platforma, UI): «Parolni almashtirish» ikki marta bosilganda ham «Parol almashtirildi» koʻrinadi (parol almashgan)", () => {
+  const seen = loadToza().platformDoubleClick;
+  expect(seen, "oldingi test natijasi yozilgan").toBeTruthy();
+  expect(seen, "ikki marta bosish: parol almashdi — foydalanuvchi ham «Parol almashtirildi» ni koʻrishi kerak").toEqual({
     toast: true,
     dialogOpen: false,
     alert: [],

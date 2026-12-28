@@ -8,7 +8,13 @@ import { join } from "node:path";
  * loginini shu faylga yozadi, 17c (3-qism) oʻqiydi. Playwright fayllar orasida xotirani boʻlishmaydi (yiqilgan testdan keyin
  * worker qayta ishga tushadi) — shuning uchun vaqtinchalik fayl (CI runner bilan birga yoʻqoladi, repoga tushmaydi).
  */
-export type TozaState = { platformSecret?: string; director?: string; platformPassword?: string };
+export type TozaState = {
+  platformSecret?: string;
+  director?: string;
+  platformPassword?: string;
+  /** 17c: «Parolni almashtirish» ikki marta bosilganda foydalanuvchi koʻrgan natija. */
+  platformDoubleClick?: { toast: boolean; dialogOpen: boolean; alert: string[] };
+};
 
 const FILE = join(tmpdir(), `yuzplus-e2e-toza-${process.env.E2E_RUN_DAY ?? "kun"}.json`);
 
