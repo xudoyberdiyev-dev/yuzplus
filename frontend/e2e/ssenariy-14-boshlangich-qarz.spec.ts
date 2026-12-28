@@ -18,7 +18,7 @@ import { loginAs } from "./login";
  *
  * Nomlar «Zz-14 …», filiallar alohida — boshqa ssenariylarga taʼsir qilmaydi.
  */
-test.describe.configure({ mode: "serial" });
+// «serial» emas: bitta test yiqilsa ham keyingilari ishlaydi (holat har testda API dan olinadi — `posted()`), tartib — fayldagidek (workers: 1)
 
 const PASSWORD = "Rol-parol-2026";
 const TEMP_PASSWORD = "Vaqtincha-parol-2026";
@@ -174,7 +174,9 @@ const statuses = (x: Raw, y: Raw) => [x.status, y.status].sort();
 // ===== UI yordamchilari =====
 async function openCustomerDebt(page: Page) {
   await page.goto("/opening");
-  const row = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: new RegExp(BRANCH.name) }) });
+  // Matritsa filial nomini «filiali» soʻzisiz koʻrsatadi: «Zz-14 Qarz 1/1 ombor»
+  const short = BRANCH.name.replace(/ filiali$/, "");
+  const row = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: new RegExp(`^${short} \\d`) }) });
   await expect(row).toHaveCount(1, { timeout: 20_000 });
   await row.getByRole("cell").nth(1).getByRole("button").first().click(); // BQ_TYPES: GOODS, CUSTOMER_DEBT, …
   const dialog = page.getByRole("dialog");
@@ -182,7 +184,12 @@ async function openCustomerDebt(page: Page) {
   return dialog;
 }
 
-const st: { debt?: Fin; b2?: number } = {};
+/** Filialdagi oʻtkazilgan mijozlar qarzi BQ (bitta boʻlishi shart). */
+async function posted(a: Api, branch: number): Promise<Fin> {
+  const p = (await finDocs(a, branch, "CUSTOMER_DEBT")).filter((d) => d.status === "POSTED");
+  expect(p, "oʻtkazilgan mijozlar qarzi BQ — bitta").toHaveLength(1);
+  return p[0];
+}
 
 // =====================================================================================================================
 
@@ -303,7 +310,7 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
         .fill(l.ref);
   }
   // Notoʻgʻri yozuv — mijozda toʻxtaydi, serverga hech narsa ketmaydi
-  await dialog.getByRole("button", { name: "Saqlash" }).click();
+  await dialog.getByRole("button", { name: "Saqlash", exact: true }).click();
   await expect(dialog.getByText("4-qatorda summa notoʻgʻri. Masalan: 1250000,50")).toBeVisible();
   expect(await finDocs(c, i.branch, "CUSTOMER_DEBT"), "notoʻgʻri summa — hujjat yaratilmadi").toHaveLength(0);
   // 0 — server rad etadi (qaysi qatorda ekani bilan)
@@ -311,7 +318,7 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
     .getByLabel(/^Summa/)
     .nth(3)
     .fill("0");
-  await dialog.getByRole("button", { name: "Saqlash" }).click();
+  await dialog.getByRole("button", { name: "Saqlash", exact: true }).click();
   await expect(dialog.getByText("4-qatorda summa nol. Summani kiriting yoki qatorni olib tashlang.")).toBeVisible({ timeout: 15_000 });
   expect(await finDocs(c, i.branch, "CUSTOMER_DEBT"), "0 — hujjat yaratilmadi").toHaveLength(0);
   // Toʻgʻri: «1.234.567,89»
@@ -319,7 +326,7 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
     .getByLabel(/^Summa/)
     .nth(3)
     .fill(DEBT_LINES[3].typed);
-  await dialog.getByRole("button", { name: "Saqlash" }).click();
+  await dialog.getByRole("button", { name: "Saqlash", exact: true }).click();
   await expect(page.getByRole("status").getByText("Saqlandi").first()).toBeVisible({ timeout: 20_000 });
   const drafts = await finDocs(c, i.branch, "CUSTOMER_DEBT");
   expect(
@@ -329,19 +336,19 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
   expect((await debts(c, "customers", i.branch)).rows, "qoralama qarzga taʼsir qilmaydi").toHaveLength(0);
 
   // «Oʻtkazish» ikki marta (dblclick) — qarz bir marta yoziladi
-  await page.getByRole("dialog").getByRole("button", { name: "Oʻtkazish" }).dblclick();
+  await page.getByRole("dialog").getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
+  await expect
+    .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((d) => d.status), { timeout: 30_000 })
+    .toEqual(["POSTED"]);
   await expect(
     page
       .getByRole("status")
       .getByText(/Oʻtkazildi — Mijozlar qarzi jurnalga yozildi/)
       .first(),
-  ).toBeVisible({ timeout: 30_000 });
-  await expect
-    .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((d) => d.status), { timeout: 15_000 })
-    .toEqual(["POSTED"]);
-  st.debt = (await finDocs(c, i.branch, "CUSTOMER_DEBT"))[0];
+  ).toBeVisible({ timeout: 15_000 });
+  const debt = await posted(c, i.branch);
   type Detail = { cutoffDate: string; lines: { counterpartyId: number; amount: string; dueDate: string | null; docRef: string | null }[] };
-  const d = await c.get<Detail>(`/api/opening-finance/${st.debt.id}`);
+  const d = await c.get<Detail>(`/api/opening-finance/${debt.id}`);
   expect(d.cutoffDate, "kesish sanasi — 31.12").toBe(DATE);
   expect(
     d.lines.map((l) => `${l.counterpartyId} ${l.amount} ${l.dueDate ?? "-"} ${l.docRef ?? "-"}`),
@@ -356,6 +363,11 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
 test("Ikki marta boshlangʻich qarz: shu filialga ikkinchi BQ rad; 2-filialda shu mijoz — alohida; ikki qoralama parallel — bittasi", async () => {
   const c = await ceo();
   const i = await ids(c);
+  // UI testi yiqilib qoralama qolgan boʻlsa — zanjir davom etsin (UI xatosi oʻsha testda koʻrinadi)
+  const left = (await finDocs(c, i.branch, "CUSTOMER_DEBT")).filter((d) => d.status === "DRAFT");
+  if (left.length === 1 && (await finDocs(c, i.branch, "CUSTOMER_DEBT")).every((d) => d.status !== "POSTED"))
+    await c.post(`/api/opening-finance/${left[0].id}/post`);
+  await posted(c, i.branch);
   // Shu filial, shu mijoz — ikkinchi BQ: qoralama boʻladi, oʻtkazish rad
   const again = await c.post<Fin>(
     "/api/opening-finance",
@@ -378,7 +390,6 @@ test("Ikki marta boshlangʻich qarz: shu filialga ikkinchi BQ rad; 2-filialda sh
   const [px, py] = await Promise.all([c.raw(`/api/opening-finance/${x.id}/post`), c.raw(`/api/opening-finance/${y.id}/post`)]);
   expect(statuses(px, py), `parallel: ${px.body.slice(0, 200)} | ${py.body.slice(0, 200)}`).toEqual([200, 409]);
   const won = px.status === 200 ? B2_A : B2_B;
-  st.b2 = Number(won);
   const loser = px.status === 200 ? y : x;
   expect(problem(px.status === 200 ? py : px).code).toBe("opening.fin.alreadyPosted");
   await c.post(`/api/opening-finance/${loser.id}/cancel`, { reason: "Ssenariy-14: parallel" });
@@ -575,6 +586,7 @@ test("SOLISHTIRISH (API, tiyinigacha): mijoz qarzi = BQ + sotuv − toʻlov = ak
   test.setTimeout(120_000);
   const c = await ceo();
   const i = await ids(c);
+  const debt = await posted(c, i.branch);
   const custWant = (k: number) => DEBT_OF(k) + (k === 0 ? SALE - PAY : 0n);
   const supWant = (k: number) => SUP_OF(k) - (k === 0 ? SUP_PAY : 0n);
 
@@ -607,12 +619,12 @@ test("SOLISHTIRISH (API, tiyinigacha): mijoz qarzi = BQ + sotuv − toʻlov = ak
   }
   const a1 = await act(c, "customers", i.customers[0], i.branch, shift(DATE, -30), today());
   expect(
-    a1.lines.filter((l) => l.docNumber === st.debt!.number).reduce((s, l) => s + cents(l.debit) - cents(l.credit), 0n),
+    a1.lines.filter((l) => l.docNumber === debt.number).reduce((s, l) => s + cents(l.debit) - cents(l.credit), 0n),
     "1-mijoz: ikki qator bitta BQ da",
   ).toBe(DEBT_OF(0));
   // 2-filial akti — faqat oʻz BQ si
   const a2 = await act(c, "customers", i.customers[0], i.branch2, shift(DATE, -30), today());
-  expect(cents(a2.closing), "2-filial akti").toBe(BigInt(st.b2!));
+  expect(cents(a2.closing), "2-filial akti").toBe(cents((await posted(c, i.branch2)).total));
 
   // 3) Kassa va bank: BQ — kesish sanasida (31.12), keyin toʻlovlar
   expect(await statement(c, i.kassa, shift(DATE, -30), DATE), "kassa: dekabr — BQ kirim").toEqual([0n, CASH0, 0n, CASH0]);
@@ -627,7 +639,7 @@ test("SOLISHTIRISH (API, tiyinigacha): mijoz qarzi = BQ + sotuv − toʻlov = ak
   expect(await balance(c, i.branch, i.bank)).toBe(BANK0 - SUP_PAY);
 
   // 4) Oʻtkazilgan qarz BQ — bekor qilinmaydi (oʻzgarmaydi)
-  const cancel = await c.raw(`/api/opening-finance/${st.debt!.id}/cancel`, { reason: "Ssenariy-14: oʻtkazilgandan keyin" });
+  const cancel = await c.raw(`/api/opening-finance/${debt.id}/cancel`, { reason: "Ssenariy-14: oʻtkazilgandan keyin" });
   expect([cancel.status, problem(cancel).code]).toEqual([409, "opening.notDraft"]);
   await c.dispose();
 });
