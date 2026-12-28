@@ -25,13 +25,20 @@ public class TenantMigrations implements FlywayMigrationStrategy {
     private static final Logger log = LoggerFactory.getLogger(TenantMigrations.class);
 
     private final boolean roles;
+    private final boolean technicalCompanyOne;
 
     public TenantMigrations() {
         this(false);
     }
 
     public TenantMigrations(boolean roles) {
+        this(roles, false);
+    }
+
+    /** @param technicalCompanyOne toza (boʻsh) bazada 1-kompaniya texnik joy boʻladi (P28) — mavjud bazaga taʼsir qilmaydi */
+    public TenantMigrations(boolean roles, boolean technicalCompanyOne) {
         this.roles = roles;
+        this.technicalCompanyOne = technicalCompanyOne;
     }
 
     @Override
@@ -48,7 +55,7 @@ public class TenantMigrations implements FlywayMigrationStrategy {
                     migrateCompany(base, t);
                 }
             }
-            CompanyOneSync.run(ds);
+            CompanyOneSync.run(ds, technicalCompanyOne);
             if (roles) {
                 // SA0-4: rollar va ruxsatlar — yangi migratsiyalardagi jadvallar ham (har ishga tushishda)
                 TenantRoles.ensureAll(ds, companies(ds));

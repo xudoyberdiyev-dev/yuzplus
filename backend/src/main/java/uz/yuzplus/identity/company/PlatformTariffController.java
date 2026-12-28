@@ -84,9 +84,9 @@ class PlatformTariffController {
         boolean prices = admins.can("tariffs.view");
         return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT t.id, t.code, t.name, t.price, t.max_branches, t.max_users, t.max_warehouses, t.extra_branch_price,
-                               t.extra_user_price, t.modules, t.status, (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id),
-                               (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id AND c.status = 'ACTIVE'),
-                               (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id AND c.status = 'TRIAL')
+                               t.extra_user_price, t.modules, t.status, (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id AND NOT c.technical),
+                               (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id AND c.status = 'ACTIVE' AND NOT c.technical),
+                               (SELECT count(*) FROM platform.company c WHERE c.tariff_id = t.id AND c.status = 'TRIAL' AND NOT c.technical)
                         FROM platform.tariff t ORDER BY t.sort_order, t.id""")
                 .query((rs, n) -> new TariffRow(rs.getLong(1), rs.getString(2), rs.getString(3),
                         prices ? money(rs.getBigDecimal(4)) : null, rs.getInt(5), rs.getInt(6), rs.getInt(7),
@@ -108,7 +108,7 @@ class PlatformTariffController {
                 .optional().orElseThrow(() -> YuzplusException.badRequest("company.tariffUnknown")));
         record Current(String schema, String code) {}
         Current current = TenantContext.callPlatform(() -> jdbc.sql("""
-                        SELECT c.schema_name, t.code FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id WHERE c.id = :c""")
+                        SELECT c.schema_name, t.code FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id WHERE c.id = :c AND NOT c.technical""")
                 .param("c", id).query((rs, n) -> new Current(rs.getString(1), rs.getString(2))).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound")));
         if (current.code().equals(target.code())) {
@@ -156,7 +156,7 @@ class PlatformTariffController {
     @Operation(summary = "SA2: sinovni uzaytirish", description = "Faqat «Sinov» holatida; jami sinov yaratilgandan koʻpi bilan 30 kun. "
             + "Sabab majburiy, platforma auditiga yoziladi.")
     TrialExtended extendTrial(@PathVariable long id, @Valid @RequestBody TrialExtend body, HttpServletRequest request) {
-        String status = TenantContext.callPlatform(() -> jdbc.sql("SELECT status FROM platform.company WHERE id = :c")
+        String status = TenantContext.callPlatform(() -> jdbc.sql("SELECT status FROM platform.company WHERE id = :c AND NOT technical")
                 .param("c", id).query(String.class).optional().orElseThrow(() -> YuzplusException.notFound("error.notFound")));
         if (!"TRIAL".equals(status)) {
             throw YuzplusException.conflict("company.notTrial");

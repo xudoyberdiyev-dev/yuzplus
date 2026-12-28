@@ -18,12 +18,22 @@ final class CompanyOneSync {
 
     private static final Logger log = LoggerFactory.getLogger(CompanyOneSync.class);
 
+    /**
+     * 1-kompaniyani roʻyxatga olish (faqat birinchi marta; keyin qator oʻzgarmaydi). {@code technical} — toza oʻrnatishda
+     * (public da xodim ham, tashkilot ham yoʻq) va texnik rejim yoqilgan boʻlsa 1-kompaniya texnik joy deb belgilanadi (P28).
+     */
+    static String registerCompanyOne(boolean technicalOnFresh) {
+        return """
+                INSERT INTO platform.company (id, name, schema_name, industry, status, technical)
+                SELECT 1, CASE WHEN x.t THEN 'Texnik' ELSE COALESCE((SELECT name FROM public.company ORDER BY id LIMIT 1), '100+') END,
+                       'public', 'PHARMA', 'ACTIVE', x.t
+                FROM (SELECT %s AND NOT EXISTS (SELECT 1 FROM public.employee) AND NOT EXISTS (SELECT 1 FROM public.company) AS t) x
+                ON CONFLICT (id) DO NOTHING""".formatted(technicalOnFresh ? "true" : "false");
+    }
+
     static final String[] STATEMENTS = {
-        // 1-kompaniya — hozirgi production (nomi Tashkilot jadvalidan; soha — farmatsevtika)
-        """
-        INSERT INTO platform.company (id, name, schema_name, industry, status)
-        VALUES (1, COALESCE((SELECT name FROM public.company ORDER BY id LIMIT 1), '100+'), 'public', 'PHARMA', 'ACTIVE')
-        ON CONFLICT (id) DO NOTHING""",
+        // 1-kompaniya — hozirgi production (nomi Tashkilot jadvalidan; soha — farmatsevtika); qator allaqachon bor boʻlsa — oʻzgarmaydi
+        registerCompanyOne(false),
         // bogʻlanmagan xodimlar → hisob (login global noyob; band boʻlsa — bogʻlanmaydi, logda koʻrinadi)
         """
         WITH ins AS (
@@ -67,10 +77,16 @@ final class CompanyOneSync {
     private CompanyOneSync() {}
 
     static void run(DataSource ds) {
+        run(ds, false);
+    }
+
+    /** @param technicalOnFresh toza oʻrnatishda 1-kompaniyani texnik deb roʻyxatga olish ({@code yuzplus.tenant.technical-company-one}) */
+    static void run(DataSource ds, boolean technicalOnFresh) {
         try (Connection c = ds.getConnection()) {
             boolean auto = c.getAutoCommit();
             c.setAutoCommit(false);
             try (Statement st = c.createStatement()) {
+                st.executeUpdate(registerCompanyOne(technicalOnFresh));
                 for (String sql : STATEMENTS) {
                     st.executeUpdate(sql);
                 }

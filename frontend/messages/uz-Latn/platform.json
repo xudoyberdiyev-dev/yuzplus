@@ -1390,5 +1390,13 @@
   "healthColCompanies": "Taʼsirlangan kompaniyalar",
   "healthColFirst": "Birinchi marta",
   "healthColLast": "Oxirgi marta",
-  "healthNCompanies": "{n} kompaniya"
+  "healthNCompanies": "{n} kompaniya",
+  "changePassword": "Parolni almashtirish",
+  "currentPassword": "Joriy parol",
+  "changePasswordText": "Joriy parolni, yangi parolni (kamida 12 belgi) va telefon ilovasidagi kodni kiriting. Boshqa qurilmalardagi seanslaringiz yopiladi.",
+  "passwordChanged": "Parol almashtirildi",
+  "auditPasswordChange": "Parol almashtirildi",
+  "auditPasswordChangeDenied": "Parolni almashtirish rad etildi",
+  "currentPasswordRequired": "Joriy parolni kiriting.",
+  "passwordChangeFailed": "Parol almashtirilmadi. Internet aloqasini tekshirib, qayta urinib koʻring."
 }

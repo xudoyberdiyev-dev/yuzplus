@@ -1390,5 +1390,13 @@
   "healthColCompanies": "Затронутые компании",
   "healthColFirst": "Впервые",
   "healthColLast": "Последний раз",
-  "healthNCompanies": "Компаний: {n}"
+  "healthNCompanies": "Компаний: {n}",
+  "changePassword": "Сменить пароль",
+  "currentPassword": "Текущий пароль",
+  "changePasswordText": "Введите текущий пароль, новый пароль (не менее 12 символов) и код из приложения на телефоне. Сеансы на других устройствах будут завершены.",
+  "passwordChanged": "Пароль изменён",
+  "auditPasswordChange": "Пароль изменён",
+  "auditPasswordChangeDenied": "Смена пароля отклонена",
+  "currentPasswordRequired": "Введите текущий пароль.",
+  "passwordChangeFailed": "Пароль не изменён. Проверьте подключение к интернету и попробуйте ещё раз."
 }

@@ -127,6 +127,8 @@ class PlatformHealthController {
         int failed = TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.flyway_history WHERE NOT success")
                 .query(Integer.class).single());
 
+        // Texnik 1-kompaniya (P28) ham shu roʻyxatda ataylab qoladi: kontekstsiz (platforma) xatolar public.system_error ga yoziladi —
+        // olib tashlansa «Platforma holati» ularni koʻrsatmay qoʻyadi; sxema migratsiyasi ham shu yerda kuzatiladi.
         record Company(long id, String name, String schema) {}
         List<Company> companies = TenantContext.callPlatform(() -> jdbc.sql("SELECT id, name, schema_name FROM platform.company ORDER BY id")
                 .query((rs, n) -> new Company(rs.getLong(1), rs.getString(2), rs.getString(3))).list());
