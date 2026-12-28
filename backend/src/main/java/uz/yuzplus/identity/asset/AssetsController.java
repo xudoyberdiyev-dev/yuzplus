@@ -33,6 +33,7 @@ import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** V2-M1 Inventar (korxona mol-mulki). Ruxsatlar {@code assets.view}, {@code assets.manage}; «Yangi imkoniyatlar» kaliti ortida. */
 @RestController
@@ -72,6 +73,7 @@ class AssetsController {
         return assets.list(actor(), q, status, category, branchId, holderId);
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('assets.view', 'assets.manage')")
     @Operation(summary = "Inventar roʻyxati .xlsx", description = "V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar "
@@ -86,6 +88,7 @@ class AssetsController {
         excel.list(export, Texts.requestLocale(), response.getOutputStream());
     }
 
+    @HeavyRequest
     @GetMapping("/{id}/history/export")
     @PreAuthorize("hasAnyAuthority('assets.view', 'assets.manage')")
     @Operation(summary = "Buyum tarixi .xlsx", description = "V2-M1: topshirish, qaytarish, holat va hisobdan chiqarish jurnali.")

@@ -22,6 +22,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Xarajatlar hisoboti (SPEC 8): reports.all / reports.view — filial doirasida. .xlsx eksport. */
 @RestController
@@ -54,6 +55,7 @@ class ExpenseReportController {
         return build(branchId, from, to, direction, groupBy);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/expenses/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Xarajatlar hisoboti .xlsx")

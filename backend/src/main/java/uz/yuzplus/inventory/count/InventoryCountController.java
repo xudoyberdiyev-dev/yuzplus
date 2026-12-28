@@ -36,6 +36,7 @@ import uz.yuzplus.inventory.count.InventoryCounts.Approver;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * IN — inventarizatsiya. Ruxsatlar (T12): ko'rish — inventory.view, yaratish / bekor qilish — inventory.create, sanoqni ochish /
@@ -108,6 +109,7 @@ class InventoryCountController {
         return detail(id, auth);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "Sanoq varag'i / inventarizatsiya qaydnomasi — PDF",

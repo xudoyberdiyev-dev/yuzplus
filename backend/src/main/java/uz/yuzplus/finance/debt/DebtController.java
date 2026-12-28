@@ -19,6 +19,7 @@ import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Mijozlar qarzi (cdebt.view) va YB qarzi (sdebt.view): muddat guruhlari, kontragent bo'yicha ochiq hujjatlar. */
 @RestController
@@ -108,6 +109,7 @@ class DebtController {
         return debts.act(actor(), Side.SUPPLIER, branchId, id, from, to);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/debts/customers/{id}/act/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('cdebt.view')")
     @Operation(summary = "Akt sverka (mijoz) — PDF", description = "O17: egasi shabloni, ikki tomonlama. lang: ru (standart), uz-Latn, uz-Cyrl; "
@@ -120,6 +122,7 @@ class DebtController {
         return actPdf.render(actor(), Side.CUSTOMER, branchId, id, from, to, lang, letter).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/debts/suppliers/{id}/act/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('sdebt.view')")
     @Operation(summary = "Akt sverka (yetkazib beruvchi) — PDF")
@@ -130,6 +133,7 @@ class DebtController {
         return actPdf.render(actor(), Side.SUPPLIER, branchId, id, from, to, lang, letter).response();
     }
 
+    @HeavyRequest
     @GetMapping("/api/debts/customers/{id}/act/xlsx")
     @PreAuthorize("hasAuthority('cdebt.view')")
     @Operation(summary = "Akt sverka (mijoz) — Excel (O17)")
@@ -141,6 +145,7 @@ class DebtController {
         return actPdf.xlsxResponse(actDocs.build(actor(), Side.CUSTOMER, branchId, id, from, to, lang, null, null, null, letter));
     }
 
+    @HeavyRequest
     @GetMapping("/api/debts/suppliers/{id}/act/xlsx")
     @PreAuthorize("hasAuthority('sdebt.view')")
     @Operation(summary = "Akt sverka (yetkazib beruvchi) — Excel (O17)")

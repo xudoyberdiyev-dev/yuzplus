@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * SA6-6: «Sozlamalar → Hujjatlar versiyalari» (super admin). Ruxsat — {@code settings.manage} (Qoidalar: «Sozlamalar — faqat Egasi»).
@@ -73,6 +74,7 @@ class PlatformLegalController {
     }
 
     // Eʼlon qilingan versiya — ommaviy hujjat: Sozlamalar (Egasi) va yangi kompaniya ustasi (Sotuv — mijozni tanishtirish uchun)
+    @HeavyRequest
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("@platformAdmins.can('settings.manage') or @platformAdmins.can('companies.create')")
     @Operation(summary = "SA6-6b: versiya PDF", description = "lang=ru — ruscha matn (boʻlmasa — oʻzbekcha); standart — oʻzbekcha (lotin).")

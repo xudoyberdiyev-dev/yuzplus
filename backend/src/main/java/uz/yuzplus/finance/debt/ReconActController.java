@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Akt sverka hujjatlari (recon.view — koʻrish, recon.create — tuzish va holat). */
 @RestController
@@ -86,6 +87,7 @@ class ReconActController {
                 h.status() == ReconActs.Status.DIFF ? h.diffNote() : null, letter);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/reconciliations/{id}/pdf", produces = org.springframework.http.MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('recon.view')")
     @Operation(summary = "Akt sverka — PDF (O17, egasi shabloni)", description = "lang: ru (standart), uz-Latn, uz-Cyrl; letter — qarzni tan olish xati.")
@@ -94,6 +96,7 @@ class ReconActController {
         return render.pdf(doc(id, lang, letter)).response();
     }
 
+    @HeavyRequest
     @GetMapping("/api/reconciliations/{id}/xlsx")
     @PreAuthorize("hasAuthority('recon.view')")
     @Operation(summary = "Akt sverka — Excel (O17, egasi shabloni)")

@@ -31,6 +31,7 @@ import uz.yuzplus.finance.cash.CashModels.TransferRequest;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Kassa va bank (SPEC 5.5). Ruxsatlar (T12): ko'rish — cash.view yoki bank.view; KO/BO va IO — cash.io; 2 000 000 dan katta kassa
@@ -73,6 +74,7 @@ class CashController {
         return ops.list(actor(), branchId, accountId, status, from, to, expenseItemId);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/cash-ops/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "Kassa kirim / chiqim orderi — PDF (chop etish)")

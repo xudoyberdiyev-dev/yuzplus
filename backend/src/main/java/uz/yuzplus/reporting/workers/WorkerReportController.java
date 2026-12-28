@@ -22,6 +22,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Yig'uvchilar natijasi (reports.pickers) va Markirovkachilar natijasi (reports.markers): filial doirasida, .xlsx eksport. */
 @RestController
@@ -75,6 +76,7 @@ class WorkerReportController {
         return build(WorkerReport.Kind.MARKERS, branchId, from, to);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/pickers/export")
     @PreAuthorize("hasAuthority('reports.pickers')")
     @Operation(summary = "Yig'uvchilar natijasi .xlsx")
@@ -85,6 +87,7 @@ class WorkerReportController {
         export(build(WorkerReport.Kind.PICKERS, branchId, from, to), response);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/markers/export")
     @PreAuthorize("hasAuthority('reports.markers')")
     @Operation(summary = "Markirovkachilar natijasi .xlsx")

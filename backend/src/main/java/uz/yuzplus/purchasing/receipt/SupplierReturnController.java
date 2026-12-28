@@ -29,6 +29,7 @@ import uz.yuzplus.purchasing.receipt.SupplierReturnModels.SupplierReturnSummary;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * QY — yetkazib beruvchiga qaytarish. Ruxsatlar (T12): ko'rish — qy.view, yaratish — qy.create, tasdiqlash / rad etish — qy.approve.
@@ -89,6 +90,7 @@ class SupplierReturnController {
         return detail(id, auth);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "QY yuk xati — PDF (chop etish)", description = "Narx va summa ustunlari — faqat prices.cost.")

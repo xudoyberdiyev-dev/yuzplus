@@ -35,6 +35,7 @@ import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** OK3, OK5, OK6: savdo rejalari, operator KPI (oʻzi), Direktor — «Operatorlar KPI» va Excel. */
 @RestController
@@ -132,6 +133,7 @@ class OperatorKpiController {
         return kpi.kpi(id, from, to);
     }
 
+    @HeavyRequest
     @GetMapping("/api/kpi/operators/export")
     @PreAuthorize("hasAuthority('kpi.view')")
     @Operation(summary = "Operatorlar KPI .xlsx")

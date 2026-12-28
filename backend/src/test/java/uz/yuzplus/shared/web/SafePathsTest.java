@@ -27,6 +27,20 @@ class SafePathsTest {
     }
 
     @Test
+    void hidesBracketedSecretParameters() {
+        assertThat(SafePaths.safeUri("/api/x?filter[token]=abc&page=2")).isEqualTo("/api/x?filter[token]=REDACTED&page=2");
+        assertThat(SafePaths.safeUri("/api/x?filter%5Btoken%5D=abc&p=1")).isEqualTo("/api/x?filter%5Btoken%5D=REDACTED&p=1");
+        assertThat(SafePaths.safeUri("/api/x?a[b][api_key][]=k")).isEqualTo("/api/x?a[b][api_key][]=REDACTED");
+        assertThat(SafePaths.safeUri("/api/x?filter[name]=a&sort[code]=b")).isEqualTo("/api/x?filter[name]=a&sort[code]=b");
+    }
+
+    @Test
+    void keyAndTicketAreMaskedBroadlyOnPurpose() {
+        // Ataylab ortiqcha: faqat log yozuvi
+        assertThat(SafePaths.safeUri("/api/x?sort_key=name&monkey=1")).isEqualTo("/api/x?sort_key=REDACTED&monkey=REDACTED");
+    }
+
+    @Test
     void keepsOrdinaryPaths() {
         for (String uri : new String[] {"/api/orders/15", "/api/platform/staff/invites/5/resend", "/api/platform/staff/7/password-reset",
                 "/api/employees/3/reset-password", "/api/platform/messages/X/reset", "/api/platform/invite/",

@@ -40,6 +40,7 @@ import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.KkReceiveResult;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * KK — kutilayotgan kirim (yuk xati), O15. Ruxsatlar: ko'rish — kk.view, yaratish/tahrirlash — kk.create, tasdiqlash (qarz yoziladi) va
@@ -110,6 +111,7 @@ class ExpectedReceiptController {
         return kk.inTransit(actor(), productId, branchId, warehouseId);
     }
 
+    @HeavyRequest
     @PostMapping(path = "/import-read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('kk.create')")
     @Operation(summary = "YB faylini o'qish (KK qatorlari uchun)", description = ".xlsx/.xls/.csv — varaqlar va katakchalar. Hech narsa yozilmaydi.")
@@ -119,6 +121,7 @@ class ExpectedReceiptController {
         }
     }
 
+    @HeavyRequest
     @PostMapping("/import-lines")
     @PreAuthorize("hasAuthority('kk.create')")
     @Operation(summary = "YB fayli qatorlari → KK qatorlari",
@@ -194,6 +197,7 @@ class ExpectedReceiptController {
         return detail(id, auth);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/act/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "Farq dalolatnomasi — PDF", description = "Yetkazib beruvchiga: kam / ortiqcha / shikastlangan / kutilmoqda; summa — narx ko'rish huquqi bilan.")

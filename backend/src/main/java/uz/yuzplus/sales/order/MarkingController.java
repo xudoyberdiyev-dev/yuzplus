@@ -45,6 +45,7 @@ import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Markirovkachi paneli (SPEC 5.4). Ruxsatlar (T12): skanerlash — marking.scan; kodlar jurnali — marking.view yoki orders.queue. */
 @RestController
@@ -212,6 +213,7 @@ class MarkingController {
      * skanerlangan, kripto-qismi bilan, GS — «&lt;GS&gt;») | «GTIN», mahsulot sarlavhasi bilan.
      * Yuklab olish qayd etiladi — shundan keyin yakunlash mumkin.
      */
+    @HeavyRequest
     @GetMapping("/orders/{id}/verify-export")
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Saplayn tekshiruvi uchun kodlar .xlsx")
@@ -250,6 +252,7 @@ class MarkingController {
         return marking.customerCodes(actor(), customerId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
     }
 
+    @HeavyRequest
     @PostMapping(path = "/orders/{id}/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Kodlarni Excel/CSV fayldan yuklash",
@@ -277,6 +280,7 @@ class MarkingController {
         return new MarkImportResult(apply, out.size(), ok, out.size() - ok, rows, apply ? marking.get(a, id) : null);
     }
 
+    @HeavyRequest
     @GetMapping("/import-template")
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Kodlar faylining namunasi (.xlsx)")
@@ -293,6 +297,7 @@ class MarkingController {
      * Kodlar .xlsx (SPEC 5.2 №7 «kodlar .xlsx»): jurnal filtrlari bilan, odatda bitta buyurtma (orderId) — mijozga / hisobotga.
      * O'z filiali; ko'pi bilan {@value #MAX_EXPORT_ROWS} qator.
      */
+    @HeavyRequest
     @GetMapping("/codes/export")
     @PreAuthorize("hasAuthority('marking.export')")
     @Operation(summary = "Kodlar .xlsx")

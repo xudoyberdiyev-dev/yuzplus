@@ -34,6 +34,7 @@ import uz.yuzplus.purchasing.receipt.ReceiptModels.ReceiptSummary;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Kirim (KR). Ruxsatlar (T12): yaratish — receipt.create, qabul — receipt.accept, o'tkazish — receipt.post, bekor qilish —
@@ -92,6 +93,7 @@ class ReceiptController {
         return receipts.list(actor(), f, Math.max(page, 0), Math.clamp(size, 1, 200), pricesVisible(auth));
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('receipt.view')")
     @Operation(summary = "Kirimlar .xlsx", description = "Ro'yxat filtrlari bilan, 10 000 qatorgacha; summa — faqat narx ko'rish ruxsati bilan.")

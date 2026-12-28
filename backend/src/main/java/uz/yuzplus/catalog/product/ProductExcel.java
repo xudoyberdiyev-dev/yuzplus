@@ -233,23 +233,23 @@ class ProductExcel {
                 String code = r.getOrDefault("Kod", "");
                 if (!code.isEmpty()) {
                     if (!code.matches("^[1-9][0-9]{7}$")) {
-                        throw new RowError("Kod 8 ta raqam boʻlishi kerak, boshida 0 boʻlmaydi: «" + code + "».");
+                        throw new RowError(text("product.import.codeFormat", code));
                     }
                     Integer prev = seenCodes.put(code, rowNo);
                     if (prev != null) {
-                        throw new RowError("Kod " + code + " fayl ichida takrorlangan (" + prev + "-qator).");
+                        throw new RowError(text("product.import.codeDuplicate", code, String.valueOf(prev)));
                     }
                     if (products.codeTaken(code)) {
-                        throw new RowError("Kod " + code + " band — bunday mahsulot allaqachon bor.");
+                        throw new RowError(text("product.import.codeTaken", code));
                     }
                 }
                 String name = r.getOrDefault("Nomi", "");
                 if (name.isEmpty()) {
-                    throw new RowError("Nomi kiritilmagan.");
+                    throw new RowError(text("product.import.nameRequired"));
                 }
                 Long unit = units.get(key(r.getOrDefault("Birlik", "")));
                 if (unit == null) {
-                    throw new RowError("Birlik topilmadi: «" + r.getOrDefault("Birlik", "") + "». Maʼlumotnomadagi nom yoki qisqa yozuvni yozing.");
+                    throw new RowError(text("product.import.unitNotFound", r.getOrDefault("Birlik", "")));
                 }
                 Long manufacturer = resolveOrCreate("manufacturer", r.get("Ishlab chiqaruvchi"), manufacturers, inactiveManufacturers,
                         "migration.product.pMakerInactive", newManufacturers);
@@ -260,7 +260,7 @@ class ProductExcel {
                 if (!countryName.isEmpty()) {
                     country = countries.get(key(countryName));
                     if (country == null) {
-                        throw new RowError("Davlat topilmadi: «" + countryName + "». Avval maʼlumotnomaga qoʻshing.");
+                        throw new RowError(text("product.import.countryNotFound", countryName));
                     }
                 }
                 List<String> barcodes = new ArrayList<>();
@@ -275,7 +275,7 @@ class ProductExcel {
                         }
                         Integer prev = seenBarcodes.put(b, rowNo);
                         if (prev != null) {
-                            throw new RowError("Shtrix-kod " + b + " fayl ichida takrorlangan (" + prev + "-qator).");
+                            throw new RowError(text("product.import.barcodeDuplicate", b, String.valueOf(prev)));
                         }
                         barcodes.add(b);
                     }
@@ -296,7 +296,8 @@ class ProductExcel {
             } catch (RowError e) {
                 errors.add(new ImportRowError(rowNo, e.getMessage()));
             } catch (YuzplusException e) {
-                errors.add(new ImportRowError(rowNo, e.code()));
+                // Server xatosi (masalan, dublikat nom) — kalit emas, foydalanuvchi tilidagi matn
+                errors.add(new ImportRowError(rowNo, text(e.code(), e.args())));
             }
             if (errors.size() >= 200) {
                 break;
@@ -362,23 +363,23 @@ class ProductExcel {
         return m;
     }
 
-    private static void checkFormats(ProductRequest r) {
+    private void checkFormats(ProductRequest r) {
         if (r.ikpu() != null && !r.ikpu().matches("^[0-9]{17}$")) {
-            throw new RowError("IKPU 17 ta raqam boʻlishi kerak.");
+            throw new RowError(text("product.import.ikpuFormat"));
         }
         if (!r.vatRate().matches("^\\d{1,3}(\\.\\d{1,2})?$")) {
-            throw new RowError("QQS stavkasi notoʻgʻri: «" + r.vatRate() + "».");
+            throw new RowError(text("product.import.vatInvalid", r.vatRate()));
         }
         for (String b : r.barcodes()) {
             if (!b.matches("^[0-9A-Za-z-]{4,50}$")) {
-                throw new RowError("Shtrix-kod notoʻgʻri: «" + b + "».");
+                throw new RowError(text("product.import.barcodeInvalid", b));
             }
         }
         if (r.name().length() > 300) {
-            throw new RowError("Nomi 300 belgidan uzun.");
+            throw new RowError(text("product.import.nameTooLong", "300"));
         }
         if (r.mnn() != null && r.mnn().length() > 300) {
-            throw new RowError("MNN 300 belgidan uzun.");
+            throw new RowError(text("product.import.mnnTooLong", "300"));
         }
     }
 
@@ -462,12 +463,12 @@ class ProductExcel {
         return k.equals("ha") || k.equals("1") || k.equals("true") || k.equals("+") || k.equals("да");
     }
 
-    private static Integer intOrNull(String s, String column) {
+    private Integer intOrNull(String s, String column) {
         if (s == null || s.isBlank()) {
             return null;
         }
         if (!s.strip().matches("^\\d{1,7}$") || Integer.parseInt(s.strip()) < 1) {
-            throw new RowError(column + " — butun musbat son boʻlishi kerak: «" + s + "».");
+            throw new RowError(text("product.import.notPositiveInt", column, s));
         }
         return Integer.parseInt(s.strip());
     }
