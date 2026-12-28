@@ -231,11 +231,15 @@ test("Direktor birinchi kirishi: vaqtinchalik parol → doimiy → sozlash ustas
   await page.getByRole("button", { name: "Davom etish" }).click();
   await expect(page).toHaveURL(/\/setup$/, { timeout: 20_000 });
 
-  // 1. Kompaniya — nom super admin kiritgani
-  await expect(page.getByRole("heading", { name: "Kompaniya maʼlumotlari" })).toBeVisible();
-  await expect(field(page, "Kompaniya nomi")).toHaveValue(COMPANY.name);
-  await page.getByRole("radio", { name: /Oʻzbekcha \(lotin\)/ }).click();
-  await page.getByRole("button", { name: "Keyingi qadam" }).click();
+  // 1. Kompaniya — super admin nomini kiritgan: usta darhol 2-qadamdan (filial) ochiladi, nom yon panelda
+  const companyStep = page.getByRole("heading", { name: "Kompaniya maʼlumotlari" });
+  await expect(companyStep.or(page.getByRole("heading", { name: "Filiallar", level: 1 }))).toBeVisible({ timeout: 20_000 });
+  if (await companyStep.isVisible()) {
+    await expect(field(page, "Kompaniya nomi")).toHaveValue(COMPANY.name);
+    await page.getByRole("button", { name: "Keyingi qadam" }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Filiallar", level: 1 })).toBeVisible();
+  await expect(page.getByRole("complementary").getByText(COMPANY.name)).toBeVisible();
 
   // 2. Filial
   await page.getByRole("button", { name: "Birinchi filialni qoʻshish" }).click();
