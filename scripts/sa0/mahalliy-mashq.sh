@@ -5,7 +5,7 @@
 # Bosqichlar: eski-ref migratsiyalari → soxta maʼlumot → snapshot → P/V migratsiyalar → sinxron → snapshot → solishtirish →
 # rollback → solishtirish, eski kod mosligi (moslik.py), platformasiz yozish → rollforward → qayta reliz → kalit yoqilgan holat →
 # rollback taqiqlangan holatlar (jonli ulanish, huquq yetmay koʻrinmaydigan ulanish, kasr birlik, katta qiymat) → rollforward notoʻgʻri bazada (V157, platforma bor) → yarim yoʻlda toʻxtagan migratsiya
-# (V158, V168, V181, V192, V195).
+# (V158, V168, V181, V192, V195, V206) → V206 kodi yangi sxemada (V207: partiya kaliti, takror maʼlumot, yozuvlar, BQ takrori rad).
 # Flyway va backend ISHLAMAYDI (psql, har fayl bitta tranzaksiyada): flyway_schema_history faqat taqlid (har qoʻllangan
 # V uchun bitta muvaffaqiyatli qator — rollforward.sql himoyasi uchun); Flyway tekshiruvi va backend ishga tushishi sinalmaydi.
 set -euo pipefail
@@ -98,9 +98,12 @@ INSERT INTO employee_telegram (employee_id,chat_id) VALUES (50,77); DELETE FROM 
 INSERT INTO money_transfer (number,branch_id,from_account_id,to_account_id,transfer_date,amount,created_by) VALUES ('IO-N',1,11,13,current_date,10,4);
 UPDATE money_transfer SET status='CANCELLED',cancel_reason='x' WHERE number='IO-N';
 INSERT INTO stock_move (branch_id,warehouse_id,zone_id,product_id,batch_id,qty,doc_type,doc_id,doc_number,employee_id) VALUES (1,1,1,1,1,5,'KR',1,'KR-x',1);
+INSERT INTO batch (product_id,number,expiry_date,cost,source_type) VALUES (1,'ab-123','2029-01-01',5,'KR');
+UPDATE opening_balance SET status='POSTED',posted_by=1,posted_at=now() WHERE id=900004;
+UPDATE opening_balance SET status='CANCELLED',cancelled_by=1,cancelled_at=now(),cancel_reason='x' WHERE id IN (900002,900004);
 ROLLBACK;
 SQL
-echo "✅ platformasiz: xodim, token, Telegram, koʻchirma, ombor jurnali yoziladi"
+echo "✅ platformasiz: xodim, token, Telegram, koʻchirma, ombor jurnali, partiya, BQ yoziladi"
 
 q -d $YANGI -f $S/rollforward.sql; q -d $YANGI -f $S/rollforward.sql; platforma; sinxron; snap qayta; teng keyin qayta "qayta reliz (rollforward 2 marta): maʼlumot teng"
 rf_rad "rollforward yangi backend’dan keyin (platforma bor)" "platform sxemasi bor"
@@ -170,7 +173,7 @@ q -d $YANGI -v dan="$(date -d '1 day ago' '+%F %T%:z')" -v gacha="$(date -d '1 d
 echo "✅ oraliq-tekshiruv.sql ishlaydi"
 
 # Migratsiya yarim yoʻlda toʻxtagan: rollback → eski kod holati → rollforward → davom
-for toxtash in 158:0 168:4 181:4 192:4 195:5; do
+for toxtash in 158:0 168:4 181:4 192:4 195:5 206:5; do
   v0=${toxtash%:*}; kut="6|${toxtash#*:}|0|0"
   q -d postgres -c "DROP DATABASE $YANGI" -c "CREATE DATABASE $YANGI TEMPLATE $ESKI"
   platforma; vmig "$ENG" "$v0"; snap yarim1; q -d $YANGI -f $S/rollback.sql; snap yarim2; teng yarim1 yarim2 "V$v0 da toʻxtagan: rollback, maʼlumot teng"
@@ -180,4 +183,41 @@ for toxtash in 158:0 168:4 181:4 192:4 195:5; do
   [ "$(q -d $YANGI -c 'SELECT count(*) FROM employee WHERE account_id IS NULL')" = 0 ] || xato "V$v0 dan davom: bogʻlanmagan xodim"
   echo "✅ V$v0: holat $kut; rollforward va V$OXIRGI gacha davom oʻtdi"
 done
+
+# V206 (V207 dan oldingi develop) kodi yangi sxemada: SQL’lari mos, oddiy yozuvlari oʻtadi; takror partiya kaliti bor maʼlumot migratsiyani
+# yiqitmaydi. Kod ref’i — V207 qoʻshilgan commit’dan oldingisi (yoki ORALIQ_REF).
+if [ "$OXIRGI" -gt 206 ]; then
+  ORALIQ=reliz_mashq_oraliq
+  V207=$(git log -1 --diff-filter=A --format=%H -- $DB/migration/V207__*.sql 2> /dev/null || true); ORALIQ_REF=${ORALIQ_REF:-${V207:+$V207^}}; ORALIQ_REF=${ORALIQ_REF:-HEAD}
+  q -d postgres -c "DROP DATABASE IF EXISTS $ORALIQ" -c "DROP DATABASE $YANGI" -c "CREATE DATABASE $YANGI TEMPLATE $ESKI"
+  platforma; vmig "$ENG" 206; sinxron
+  # bir xil kalitli ikkita faol chaqirib olish — V206 qoidasi (upper) bunga yoʻl qoʻyadi
+  q -d $YANGI > /dev/null <<'SQL'
+INSERT INTO batch_recall (number,branch_id,product_id,series,reason,created_by) VALUES ('RK-1',1,1,'AB-123','x',1), ('RK-2',1,1,U&'\0410\0412-123','x',1);
+SQL
+  snap v206; q -d postgres -c "CREATE DATABASE $ORALIQ TEMPLATE $YANGI" -c "ALTER DATABASE $ORALIQ SET search_path = public, ext"
+  b=$(date +%s%N); vmig 206 "$OXIRGI"; b=$(( ($(date +%s%N) - b) / 1000000 )); snap v207
+  [ -z "$(diff "$T/v206.txt" "$T/v207.txt" | grep '^<' || true)" ] || xato "V206 → V$OXIRGI: eski satr oʻzgargan"
+  [ "$(q -d $YANGI -c "SELECT (SELECT count(*) FROM batch WHERE number_key IS NULL) || '|' || (SELECT count(DISTINCT number_key) FROM batch
+    WHERE id BETWEEN 900001 AND 900005) || '|' || (SELECT count(DISTINCT series_key) FROM batch_recall)")" = "0|1|1" ] || xato "V207: partiya kaliti"
+  echo "✅ V206 → V$OXIRGI takror kalitli maʼlumotda oʻtdi ($(q -d $YANGI -c 'SELECT count(*) FROM batch') partiya, $b ms), maʼlumot teng"
+  python3 $S/moslik.py "$ORALIQ_REF" $ORALIQ $YANGI && echo "✅ V206 kodi ($(git rev-parse --short "$ORALIQ_REF")) SQL’lari V$OXIRGI sxemasida mos" || xato "V206 kodi mos emas"
+  q -d $YANGI > /dev/null <<'SQL' || xato "V206 kodi yozuvi V207 sxemasida"
+BEGIN;
+INSERT INTO batch (product_id,number,expiry_date,cost,source_type) VALUES (1,'ab-123','2029-01-01',5,'KR');
+SET LOCAL yuzplus.batch_edit='on'; UPDATE batch SET number='AB-124', expiry_date='2029-02-01' WHERE id=900001; SET LOCAL yuzplus.batch_edit='off';
+INSERT INTO batch_recall (number,branch_id,product_id,series,reason,created_by) VALUES ('RK-3',1,2,'S2-1','x',1);
+UPDATE batch_recall SET status='CLOSED',closed_by=1,closed_at=now(),close_note='x' WHERE number='RK-1';
+UPDATE opening_balance SET status='POSTED',posted_by=1,posted_at=now() WHERE id IN (900004,900005);
+UPDATE opening_balance SET status='CANCELLED',cancelled_by=1,cancelled_at=now(),cancel_reason='x' WHERE id IN (900001,900002);
+UPDATE opening_balance SET status='POSTED',posted_by=1,posted_at=now() WHERE id=900003;
+SET LOCAL yuzplus.product_merge='on'; UPDATE batch SET product_id=2 WHERE product_id=1; UPDATE opening_balance_line SET product_id=2 WHERE product_id=1;
+ROLLBACK;
+SQL
+  echo "✅ V206 kodi yozuvlari: partiya, partiya tahriri, chaqirib olish, BQ oʻtkazish/bekor, mahsulot birlashtirish"
+  if q -d $YANGI -c "UPDATE opening_balance SET status='POSTED',posted_by=1,posted_at=now() WHERE id=900003" 2> "$T/bq.log"; then xato "BQ takrori oʻtib ketdi"; fi
+  grep -q "BQ partiyasi bu omborda" "$T/bq.log" || { head -3 "$T/bq.log"; xato "BQ takrori: kutilmagan xato"; }
+  snap v207b; teng v207 v207b "bitta omborda takror BQ rad etildi, hech narsa oʻzgarmadi"
+  q -d postgres -c "DROP DATABASE $ORALIQ"
+fi
 q -d postgres -c "DROP DATABASE $ESKI" -c "DROP DATABASE $YANGI"; echo "✅ TAMOM"

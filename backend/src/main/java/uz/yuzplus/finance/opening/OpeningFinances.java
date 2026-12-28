@@ -180,8 +180,9 @@ class OpeningFinances {
         if (posted) {
             throw YuzplusException.conflict("opening.fin.alreadyPosted");
         }
+        // Pul: hisoblar id tartibida qulflanadi (koʻchirish — Transfers.move bilan bir xil tartib); qarzda account_id yoʻq — hujjat tartibi
         record L(Long counterpartyId, Long accountId, Money amount, LocalDate due, String docRef) {}
-        List<L> lines = jdbc.sql("SELECT counterparty_id, account_id, amount, due_date, doc_ref FROM opening_finance_line WHERE opening_id = :id ORDER BY line_no")
+        List<L> lines = jdbc.sql("SELECT counterparty_id, account_id, amount, due_date, doc_ref FROM opening_finance_line WHERE opening_id = :id ORDER BY account_id, line_no")
                 .param("id", id)
                 .query((rs, n) -> new L((Long) rs.getObject("counterparty_id"), (Long) rs.getObject("account_id"),
                         new Money(rs.getBigDecimal("amount")), date(rs.getDate("due_date")), rs.getString("doc_ref")))
@@ -190,6 +191,7 @@ class OpeningFinances {
             throw YuzplusException.badRequest("opening.fin.noLines");
         }
         if (h.kind() != Kind.MONEY) {
+            parties.lockForOpening(h.branchId(), h.kind() == Kind.CUSTOMER_DEBT ? PartyLedger.Side.CUSTOMER : PartyLedger.Side.SUPPLIER);
             guardPeriod(h, lines.stream().map(L::counterpartyId).distinct().toList());
         }
         String note = "Boshlang'ich qoldiq " + h.number();
@@ -260,6 +262,7 @@ class OpeningFinances {
     /**
      * Qarz BQ davr himoyasi: kesish sanasigacha (shu kun ham) BQ bo'lmagan qarz yozuvi bor kontragentga — ikki marta hisoblanadi;
      * yuborilgan/imzolangan/farqli akt sverka davri kesish sanasini qamrasa — yopilgan davrga orqaga yozilmaydi. Ikkalasi ham 409.
+     * Faqat {@link PartyLedger#lockForOpening} ostida chaqiriladi — tekshiruv bilan yozuv orasida shu tomonga boshqa hujjat yozilmaydi.
      */
     private void guardPeriod(Head h, List<Long> parties) {
         String side = h.kind() == Kind.CUSTOMER_DEBT ? "CUSTOMER" : "SUPPLIER";
