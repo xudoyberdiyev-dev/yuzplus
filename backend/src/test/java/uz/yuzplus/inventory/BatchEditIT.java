@@ -164,6 +164,29 @@ class BatchEditIT {
                 .andExpect(jsonPath("$.code").value("batchEdit.nothingChanged"));
     }
 
+    /** Raqam kirim / BQ dagidek tozalanadi; faqat koʻrinmas belgilar yoki yoʻnalish belgisi — tushunarli xato, partiya oʻzgarmaydi. */
+    @Test
+    void numberIsCleanedAndInvisibleOnlyRejected() throws Exception {
+        long br = branch();
+        long batch = stocked(br, "B1 Sinov raqam tozalash");
+        String oldNumber = jdbc.sql("SELECT number FROM batch WHERE id = :b").param("b", batch).query(String.class).single();
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", br);
+        for (String bad : List.of("\\u200B\\u2060", "AB\\u202E12")) {
+            mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(br, bad, null, "2029-02-01", "Sinov")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("batchEdit.numberInvalid"))
+                    .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("64")));
+        }
+        assertThat(jdbc.sql("SELECT number FROM batch WHERE id = :b").param("b", batch).query(String.class).single()).isEqualTo(oldNumber);
+        mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(br, "\\u00A0Ab\\u200B\\u20111\\u00A0\\u00A02 ", null, "2029-02-01", "Sinov")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.number").value("Ab-1 2"));
+        assertThat(jdbc.sql("SELECT number || '|' || number_key FROM batch WHERE id = :b").param("b", batch).query(String.class).single())
+                .isEqualTo("Ab-1 2|AB-12");
+    }
+
     @Test
     void expiryOptionalOnlyWhenModuleOff() throws Exception {
         long br = branch();

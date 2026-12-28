@@ -48,9 +48,16 @@ export function useAllOpenings(branchId: number | null, enabled: boolean) {
   });
 }
 
+export const openingKey = (id: number | null) => ["openings", "one", id] as const;
+
+/** Bitta BQ hujjati — keshga tegmasdan (xato boʻlsa sahifa xato holatiga oʻtmaydi; chaqiruvchi oʻzi koʻrsatadi). */
+export function fetchOpening(id: number): Promise<OpeningDetail> {
+  return unwrap(api.GET("/api/opening-balances/{id}", { params: { path: { id } } }));
+}
+
 export function useOpening(id: number | null) {
   return useQuery({
-    queryKey: ["openings", "one", id],
+    queryKey: openingKey(id),
     queryFn: () => unwrap(api.GET("/api/opening-balances/{id}", { params: { path: { id: id ?? 0 } } })),
     enabled: id !== null,
   });
@@ -104,6 +111,8 @@ export async function uploadOpening(id: number, file: File, apply: boolean): Pro
 
 /** Muharrirdagi qator (qiymatlar foydalanuvchi kiritganidek — saqlashda tekshiriladi). */
 export interface DraftLine {
+  /** Serverdagi qator; yangi qoʻshilgan qatorda yoʻq. */
+  id?: number;
   productId: number;
   productCode: string;
   productName: string;
@@ -111,7 +120,8 @@ export interface DraftLine {
   batchNumber: string;
   producedOn: string;
   expiryDate: string;
-  cost: string;
+  /** null — tannarxni koʻrish ruxsati yoʻq: saqlashda yuborilmaydi, serverdagi tannarx oʻzgarmaydi. */
+  cost: string | null;
   bonus: boolean;
   qty: string;
 }

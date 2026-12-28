@@ -142,7 +142,7 @@ class OpeningExcel {
                 boolean bonus = yes(text(r, "Bonus"));
                 String cost = money(text(r, "Tannarx"), bonus);
                 Integer qty = qty(text(r, "Soni"));
-                lines.add(new OpeningLineRequest(product, zone, batch, produced, expiry, cost, bonus, qty));
+                lines.add(new OpeningLineRequest(product, zone, batch, produced, expiry, cost, bonus, qty, null));
                 rowNumbers.add(rowNo);
             } catch (RowError e) {
                 errors.add(new OpeningImportError(rowNo, e.getMessage()));
@@ -225,7 +225,7 @@ class OpeningExcel {
             throw new RowError("Tannarx kiritilmagan.");
         }
         // «12 500,50», «12.500,50», «12500.5» — barchasi 12500.50
-        String t = s.replace(" ", "").replace(" ", "").replace("soʻm", "").replace("so'm", "");
+        String t = noSpaces(s).replace("soʻm", "").replace("so'm", "");
         if (t.matches("^\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?$")) {
             t = t.replace(".", "").replace(",", ".");
         } else {
@@ -237,8 +237,13 @@ class OpeningExcel {
         return t;
     }
 
-    private static Integer qty(String s) {
-        String t = s.replace(" ", "");
+    /** Minglar ajratgichi: oddiy, uzilmaydigan (U+00A0 — 100+ oʻzi shunday yozadi, T8-2), tor (U+202F) va raqam (U+2007) boʻsh joylari. */
+    static String noSpaces(String s) {
+        return s.replaceAll("[\\s\\u00A0\\u2007\\u202F]", "");
+    }
+
+    static Integer qty(String s) {
+        String t = noSpaces(s);
         if (!t.matches("^\\d{1,8}$") || Integer.parseInt(t) < 1 || Integer.parseInt(t) > OpeningModels.MAX_QTY) {
             throw new RowError("Soni — butun musbat son boʻlishi kerak: «" + s + "».");
         }

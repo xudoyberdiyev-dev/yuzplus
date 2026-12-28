@@ -950,4 +950,79 @@ class ReceiptIT {
         mvc.perform(get("/api/receipts/duplicate-invoices").cookie(manager)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.invoice == '" + inv + "')]").isEmpty());
     }
+
+    /** Bir kirimda bir partiya faqat yozilishi bilan farq qilib ikki qatorda (kirill, boʻsh joy, tire, bonus «-B») — rad; raqam tozalanib saqlanadi. */
+    @Test
+    void sameBatchInDifferentSpellingIsRejectedWithinReceipt() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long a = product("KR kalit", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        for (String[] x : new String[][] {{"AB-12", "\\u0430\\u0432\\u201312"}, {"AB-12", "AB - 12"}, {"AB-12", "ab-12\\u200B"}, {"\\u00DF1", "\\u00DF 1"}}) {
+            send(post("/api/receipts"), purchaser, doc(p, sup, false, line(a, x[0], p.main(), 1, 0, "100"), line(a, x[1], p.main(), 1, 0, "100")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("receipt.duplicateBatch"));
+        }
+        // «X» ning bonusi «X-B» partiyasini yaratadi — yonidagi «x-b» qatori bilan bitta nom
+        send(post("/api/receipts"), purchaser, doc(p, sup, false, line(a, "S-1", p.main(), 1, 2, "100"), line(a, "s-1-\\u0432", p.main(), 1, 0, "100")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("receipt.duplicateBatch"));
+        // Koʻrinmas belgilardan iborat yoki boshqaruv / yoʻnalish belgili raqam — tushunarli xato
+        for (String bad : List.of("\\u200B", "\\u200B\\u00A0", "AB\\u202E12", "AB\\u001D12", "AB\\u000012")) {
+            send(post("/api/receipts"), purchaser, doc(p, sup, false, line(a, bad, p.main(), 1, 0, "100")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("receipt.batchInvalid"));
+        }
+        long id = id(send(post("/api/receipts"), purchaser, doc(p, sup, false,
+                        line(a, " \\u0430\\u0432\\u2013 7\\u200B ", p.main(), 1, 0, "100"), line(a, "\\u2116  5*", p.main(), 1, 0, "100")))
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(jdbc.sql("SELECT batch_number FROM receipt_line WHERE receipt_id = :r ORDER BY line_no").param("r", id).query(String.class).list())
+                .containsExactly("\u0430\u0432- 7", "\u2116 5*");
+        // Avvalgi qoida bilan saqlangan qoralama (kalitdosh ikki qator) — qabulda ham oʻtmaydi, qoldiq tegilmaydi
+        jdbc.sql("UPDATE receipt_line SET batch_number = 'AB-7' WHERE receipt_id = :r AND line_no = 2").param("r", id).update();
+        MvcResult d = mvc.perform(get("/api/receipts/" + id).cookie(purchaser)).andReturn();
+        send(post("/api/receipts/" + id + "/accept"), loginAs("WAREHOUSE_MANAGER", p.branchId()), accept(lineIds(d)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("receipt.duplicateBatch"));
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a).query(Long.class).single()).isZero();
+        assertThat(stock(p.receiving(), a)).isZero();
+    }
+
+    /**
+     * Omborda bor partiya boshqa yozuvda qayta kirim qilinsa: oʻxshash kirim ogohlantirishi (izoh majburiy), izoh bilan — oʻz tannarxi
+     * bilan alohida partiya yozuvi (eskisi oʻzgarmaydi), kaliti bir xil; qoldiq = jurnal, partiya boʻyicha ham.
+     */
+    @Test
+    void existingBatchInDifferentSpellingOpensOwnBatchAndJournalMatches() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long a = product("KR qayta partiya", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        for (String[] x : new String[][] {{"AB-9", "5", "100"}, {"\\u0430\\u0432\\u2014 9", "3", "120"}}) {
+            String body = doc(p, sup, false, line(a, x[0], p.main(), Integer.parseInt(x[1]), 1, x[2]));
+            if (!x[0].equals("AB-9")) {
+                send(post("/api/receipts"), purchaser, body.replace(",\"duplicateReason\":\"IT sinov\"", ""))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("receipt.possibleDuplicate"));
+            }
+            MvcResult r = send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andReturn();
+            String accept = "{\"lines\":[{\"lineId\":" + lineIds(r).getFirst() + ",\"receivedQty\":" + x[1] + ",\"damagedQty\":0}]}";
+            send(post("/api/receipts/" + id(r) + "/accept"), keeper, accept).andExpect(status().isOk());
+            send(post("/api/receipts/" + id(r) + "/post"), manager, "{}").andExpect(status().isOk());
+        }
+        assertThat(jdbc.sql("SELECT number || '|' || number_key || '|' || cost FROM batch WHERE product_id = :p ORDER BY id").param("p", a)
+                .query(String.class).list()).containsExactly("AB-9|AB-9|100.00", "AB-9-B|AB-9-B|0.00",
+                "\u0430\u0432- 9|AB-9|120.00", "\u0430\u0432- 9-B|AB-9-B|0.00");
+        assertThat(stock(p.main(), a)).isEqualTo(10);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM (SELECT zone_id, batch_id, sum(qty) AS q FROM stock_move WHERE product_id = :p GROUP BY zone_id, batch_id) m
+                FULL JOIN (SELECT zone_id, batch_id, qty FROM stock_balance WHERE product_id = :p) s USING (zone_id, batch_id)
+                WHERE coalesce(m.q, 0) <> coalesce(s.qty, 0)""").param("p", a).query(Long.class).single()).isZero();
+    }
+
+    private static String accept(List<Integer> lines) {
+        return "{\"lines\":[" + String.join(",", lines.stream().map(l -> "{\"lineId\":" + l + ",\"receivedQty\":1,\"damagedQty\":0}").toList()) + "]}";
+    }
 }

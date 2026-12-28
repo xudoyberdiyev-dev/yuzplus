@@ -43,6 +43,7 @@ import uz.yuzplus.shared.text.SearchText;
 class BatchEditController {
 
     private static final int LIMIT = 500;
+    private static final int NUMBER_MAX = 64;
 
     record EditableBatch(long batchId, long productId, String productCode, String productName, String number,
             @Schema(nullable = true) LocalDate producedOn, LocalDate expiryDate, long qty, int edits) {}
@@ -50,7 +51,7 @@ class BatchEditController {
     record EditableBatches(List<EditableBatch> items, @Schema(description = "Roʻyxat cheklangan (qidiruvni aniqlashtiring)") boolean truncated) {}
 
     record BatchEditRequest(@NotNull Long branchId,
-            @NotBlank(message = "{validation.required}") @Size(max = 64) String number,
+            @NotBlank(message = "{validation.required}") @Size(max = NUMBER_MAX) String number,
             @Schema(nullable = true) LocalDate producedOn,
             @Schema(nullable = true, description = "KS4: «Partiya va muddat» moduli oʻchiq boʻlsa ixtiyoriy — boʻsh boʻlsa avvalgi muddat qoladi")
             LocalDate expiryDate,
@@ -145,7 +146,9 @@ class BatchEditController {
                 throw YuzplusException.conflict("batchEdit.otherBranches");
             }
         }
-        String number = r.number().strip();
+        // Saqlanadigan shakl kirim / BQ dagidek: koʻrinmas belgilar olib tashlanadi, boʻsh joy va tirelar bir xil; boʻsh qolsa — xato
+        String number = BatchKeys.written(r.number()).filter(n -> n.length() <= NUMBER_MAX)
+                .orElseThrow(() -> YuzplusException.badRequest("batchEdit.numberInvalid", String.valueOf(NUMBER_MAX)));
         // KS4: modul oʻchiq kompaniyada muddat koʻrsatilmaydi — boʻsh kelsa avvalgi muddat (yoki muddatsiz belgisi) saqlanadi
         LocalDate expiry = r.expiryDate();
         if (expiry == null) {

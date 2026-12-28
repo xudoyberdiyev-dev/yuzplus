@@ -363,6 +363,79 @@ class OpeningBalanceIT {
         tx.execute(s -> warehouses.setActive(p.warehouseId(), false, "sinov"));
     }
 
+    /** Mavjud qator (id bilan), {@code cost} = null — tannarx yuborilmaydi. */
+    private static String existing(Long id, long product, long zone, String batch, String cost, int qty) {
+        return "{" + (id == null ? "" : "\"id\":" + id + ",") + "\"productId\":" + product + ",\"zoneId\":" + zone + ",\"batchNumber\":\"" + batch
+                + "\",\"producedOn\":null,\"expiryDate\":\"2028-05-31\"," + (cost == null ? "" : "\"cost\":\"" + cost + "\",")
+                + "\"bonus\":false,\"qty\":" + qty + "}";
+    }
+
+    private List<String> costs(long doc) {
+        return jdbc.sql("SELECT batch_number || '|' || qty || '|' || cost FROM opening_balance_line WHERE opening_id = :d ORDER BY line_no")
+                .param("d", doc).query(String.class).list();
+    }
+
+    private List<Long> lineIds(long doc) {
+        return jdbc.sql("SELECT id FROM opening_balance_line WHERE opening_id = :d ORDER BY line_no").param("d", doc).query(Long.class).list();
+    }
+
+    /** Tannarx ruxsati (prices.cost) yoʻq Ombor mudiri qoralamani qayta saqlasa — tannarx yoʻqolmaydi va javobda koʻrinmaydi. */
+    @Test
+    void saveWithoutCostPermissionKeepsCosts() throws Exception {
+        Place p = place();
+        Product a = product("BQ tannarx A", false);
+        Product c = product("BQ tannarx C", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        // Yangi hujjat: tannarxni oʻzi kiritadi (hozirgidek); kiritilmasa — rad etiladi
+        send(post("/api/opening-balances"), keeper, doc(p, existing(null, a.id(), p.main(), "T-1", null, 1))).andExpect(status().isBadRequest());
+        long doc = id(send(post("/api/opening-balances"), keeper, doc(p,
+                        existing(null, a.id(), p.main(), "T-1", "8000.15", 3),
+                        existing(null, a.id(), p.main(), "T-2", "9000.25", 4),
+                        existing(null, c.id(), p.main(), "T-1", "500", 5)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].cost").value(org.hamcrest.Matchers.nullValue()))
+                .andReturn());
+        List<Long> ids = lineIds(doc);
+
+        // Tartib almashgan, partiya va miqdor oʻzgargan (id boʻyicha), id siz qator (partiya boʻyicha), yangi qator — oʻz tannarxi bilan
+        send(put("/api/opening-balances/" + doc), keeper, doc(p,
+                        existing(ids.get(1), a.id(), p.main(), "T-9", null, 40),
+                        existing(null, c.id(), p.main(), "t-1", null, 5),
+                        existing(ids.get(0), a.id(), p.main(), "T-1", null, 3),
+                        existing(null, c.id(), p.main(), "T-5", "77.70", 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCost").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.lines[0].cost").value(org.hamcrest.Matchers.nullValue()));
+        assertThat(costs(doc)).containsExactly("T-9|40|9000.25", "t-1|5|500.00", "T-1|3|8000.15", "T-5|1|77.70");
+
+        // Eskirgan id (qatorlar har saqlashda qayta yoziladi) — partiya boʻyicha topiladi
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(ids.get(0), a.id(), p.main(), "T-1", null, 2)))
+                .andExpect(status().isOk());
+        assertThat(costs(doc)).containsExactly("T-1|2|8000.15");
+
+        // Yangilanishdan oldin ochilgan sahifa: id yoʻq, tannarx «0» — saqlangani qoladi
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(null, a.id(), p.main(), "T-1", "0", 2)))
+                .andExpect(status().isOk());
+        assertThat(costs(doc)).containsExactly("T-1|2|8000.15");
+
+        // Mos qator yoʻq (yangi partiya, boshqa mahsulot id si bilan ham) — jim 0 yozilmaydi, qoralama oʻzgarmaydi
+        long current = lineIds(doc).getFirst();
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(null, a.id(), p.main(), "T-7", null, 2)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(current, c.id(), p.main(), "T-7", null, 2)))
+                .andExpect(status().isBadRequest());
+        // Tannarxni koʻradigan xodim uchun tannarx majburiy
+        send(put("/api/opening-balances/" + doc), admin, doc(p, existing(current, a.id(), p.main(), "T-1", null, 2)))
+                .andExpect(status().isBadRequest());
+        assertThat(costs(doc)).containsExactly("T-1|2|8000.15");
+
+        send(post("/api/opening-balances/" + doc + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT cost FROM batch WHERE product_id = :p").param("p", a.id()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("8000.15");
+    }
+
     @Test
     void permissionsAndBranchScope() throws Exception {
         Place p = place();
@@ -414,6 +487,15 @@ class OpeningBalanceIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("opening.batchUsed"));
 
+        // Shu omborda shu partiya oʻtkazilgan — ikkinchi hujjat oʻtkazilmaydi (qoldiq ikki baravar boʻlmasin; sinovchi 13-ssenariy)
+        long dup = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.quarantine(), "c-1", "2028-01-31", "100", false, 4)))
+                .andReturn());
+        send(post("/api/opening-balances/" + dup + "/post"), admin, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"));
+        assertThat(stock(p.quarantine(), a.id())).isZero();
+
+        // Boshqa partiya — shu omborga alohida hujjat bilan qoʻshiladi (first-run kabi)
         long doc2 = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "C-2", "2028-01-31", "100", false, 4)))
                 .andReturn());
         send(post("/api/opening-balances/" + doc2 + "/post"), admin, "").andExpect(status().isOk());
@@ -437,6 +519,367 @@ class OpeningBalanceIT {
                 .isEqualTo("4,-4");
         assertThatThrownBy(() -> jdbc.sql("UPDATE opening_balance SET note = 'x' WHERE id = :d").param("d", doc2).update())
                 .hasMessageContaining("bekor qilingan");
+    }
+
+    /** Sinovchi 13-ssenariy: bir omborga shu partiyali ikkinchi tovar BQ — 409, qoldiq va partiyalar takrorlanmaydi; bekor qilingandan keyin — ruxsat. */
+    @Test
+    void secondPostedSameBatchPerWarehouseRejectedUntilCancelled() throws Exception {
+        Place p = place();
+        Product a = product("BQ takror", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie director = loginAs("DIRECTOR", null);
+        String body = doc(p, line(a.id(), p.main(), "T-1", "2028-01-31", "100", false, 12));
+        long one = id(send(post("/api/opening-balances"), admin, body).andReturn());
+        long two = id(send(post("/api/opening-balances"), admin, body).andReturn());
+        String number = jdbc.sql("SELECT number FROM opening_balance WHERE id = :d").param("d", one).query(String.class).single();
+        send(post("/api/opening-balances/" + one + "/post"), admin, "").andExpect(status().isOk());
+        send(post("/api/opening-balances/" + two + "/post"), admin, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(number)));
+        assertThat(stock(p.main(), a.id())).isEqualTo(12);
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(1);
+        mvc.perform(get("/api/opening-balances/" + two).cookie(admin)).andExpect(jsonPath("$.status").value("DRAFT"));
+
+        // Birinchisi bekor qilindi — endi ikkinchisi oʻtadi
+        send(post("/api/opening-balances/" + one + "/cancel"), director, "{\"reason\":\"Qayta kiritiladi\"}").andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isZero();
+        send(post("/api/opening-balances/" + two + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isEqualTo(12);
+    }
+
+    /** Shu partiyali ikki qoralama bir omborda parallel oʻtkaziladi — faqat bittasi (advisory lock), qoldiq bir marta. */
+    @Test
+    void parallelPostsSameWarehouseOnlyOneWins() throws Exception {
+        Place p = place();
+        Product a = product("BQ parallel", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long one = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-1", "2028-01-31", "100", false, 5))).andReturn());
+        long two = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-1", "2028-01-31", "100", false, 7))).andReturn());
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        // Ikkala oʻtkazish bir vaqtda boshlansin — toʻsiq (aks holda biri ikkinchisi tugagach boshlanib, poyga tekshirilmaydi).
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        try {
+            java.util.concurrent.Callable<Integer> c1 = () -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return send(post("/api/opening-balances/" + one + "/post"), admin, "").andReturn().getResponse().getStatus();
+            };
+            java.util.concurrent.Callable<Integer> c2 = () -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return send(post("/api/opening-balances/" + two + "/post"), admin, "").andReturn().getResponse().getStatus();
+            };
+            var f1 = pool.submit(c1);
+            var f2 = pool.submit(c2);
+            assertThat(List.of(f1.get(), f2.get())).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(stock(p.main(), a.id())).isIn(5L, 7L);
+        assertThat(jdbc.sql("SELECT count(*) FROM opening_balance WHERE warehouse_id = :w AND status = 'POSTED'").param("w", p.warehouseId())
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    /**
+     * Xavfsizlik: koʻzga bir xil koʻrinadigan partiya raqami (uzilmaydigan / nol-kenglikdagi belgi, kirill harflar, en-dash,
+     * kichik harf) shu omborda allaqachon oʻtkazilgan «AB-123» ni chetlab oʻtmaydi — har biri 409, partiya bitta.
+     */
+    @Test
+    void lookalikeBatchNumbersCannotBypassDuplicateCheck() throws Exception {
+        Place p = place();
+        Product a = product("BQ oʻxshash", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long first = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "AB-123", "2028-01-31", "100", false, 3))).andReturn());
+        send(post("/api/opening-balances/" + first + "/post"), admin, "").andExpect(status().isOk());
+        // Belgilar JSON escape bilan — manba faylida koʻrinmas belgi boʻlmasin
+        for (String batch : List.of("AB-123\\u00A0", "AB\\u200B-123", "\\u0410\\u0412-123", "AB\\u2013123", "ab-123", "\\uFEFFAB-123",
+                "AB\\u202F-\\u2007123", "A\\u00ADB-123", "AB\\u2010123", "\\uFF41\\uFF42\\uFF0D123", "AB-\\uFF11\\uFF12\\uFF13",
+                "A\\u2060B-123", "AB\\u180E-123", "\\u0410\\u0412 -123", "a b-1 2 3")) {
+            long d = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), batch, "2028-01-31", "100", false, 3))).andReturn());
+            send(post("/api/opening-balances/" + d + "/post"), admin, "")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"));
+        }
+        // Yunon harflari saqlanmaydi (faqat lotin / kirill) — oʻxshash yunon raqami takrorni chetlab oʻtolmaydi
+        send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "\\u0391\\u0392-123", "2028-01-31", "100", false, 3)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+        assertThat(stock(p.main(), a.id())).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(1);
+        // Saqlashda koʻrinmas belgi va chetdagi boʻsh joy olib tashlanadi, raqamning oʻzi koʻrinadigan holda qoladi
+        long d = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "\\u00A0X\\u200B-9\\u202F", "2028-01-31", "100", false, 1)))
+                .andReturn());
+        assertThat(jdbc.sql("SELECT batch_number FROM opening_balance_line WHERE opening_id = :d").param("d", d).query(String.class).single())
+                .isEqualTo("X-9");
+        // Oldidagi nollar — boshqa partiya
+        long z = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "AB-0123", "2028-01-31", "100", false, 2))).andReturn());
+        send(post("/api/opening-balances/" + z + "/post"), admin, "").andExpect(status().isOk());
+    }
+
+    /**
+     * Xavfsizlik (oq roʻyxat): kanonik shaklda lotin harfi / raqam / . / _ - dan boshqa belgi qolgan partiya raqami (birlashtiruvchi
+     * belgi, oʻxshash boʻlmagan kirill, arman harfi, boshqaruv belgisi, emoji tanlovchisi) saqlanmaydi — aks holda u «oʻxshash, lekin
+     * boshqa» partiya sifatida takror tekshiruvni chetlab oʻtardi. Saqlangani — kanonik (bosh harf, lotin).
+     */
+    @Test
+    void batchNumberOutsideWhitelistRejected() throws Exception {
+        Place p = place();
+        Product a = product("BQ oq roʻyxat", false);
+        Cookie admin = loginAs("ADMIN", null);
+        for (String batch : List.of("A\\u0301B-123", "\\u0531B-123", "AB\\u0007-123", "AB-123\\uFE0F", "-AB-123", "AB-123-",
+                "AB\\u2044123", "AB\\u202E123", "AB\\u2066-1", "\\u0391\\u0392-1")) {
+            send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), batch, "2028-01-31", "100", false, 1)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+        }
+        // 60 belgidan uzun — soʻrov tekshiruvida (@Size) rad
+        send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "X".repeat(61), "2028-01-31", "100", false, 1)))
+                .andExpect(status().isBadRequest());
+        long d = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "\\u0430\\u0432-12/3.x_y", "2028-01-31", "100", false, 1)))
+                .andReturn());
+        // Saqlangani — yozilganidek (kirill, kichik harf); solishtirish — kalit bilan
+        assertThat(jdbc.sql("SELECT batch_number FROM opening_balance_line WHERE opening_id = :d").param("d", d).query(String.class).single())
+                .isEqualTo("\u0430\u0432-12/3.x_y");
+        // Haqiqiy rus / belarus seriyalari va № ( ) , # : + — qabul qilinadi, jimgina oʻzgarmaydi
+        long r = id(send(post("/api/opening-balances"), admin, doc(p,
+                        line(a.id(), p.main(), "\\u0411\\u0414\\u041B\\u041F-1 (2)", "2028-01-31", "100", false, 1),
+                        line(a.id(), p.main(), "\\u2116 12,3#4:5+6", "2028-01-31", "100", false, 1),
+                        line(a.id(), p.main(), "ab  12", "2028-01-31", "100", false, 1)))
+                .andExpect(status().isCreated())
+                .andReturn());
+        assertThat(jdbc.sql("SELECT batch_number FROM opening_balance_line WHERE opening_id = :d ORDER BY line_no").param("d", r).query(String.class)
+                .list()).containsExactly("\u0411\u0414\u041B\u041F-1 (2)", "\u2116 12,3#4:5+6", "ab 12");
+        send(post("/api/opening-balances/" + r + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT number FROM batch WHERE product_id = :p ORDER BY id").param("p", a.id()).query(String.class).list())
+                .containsExactly("\u0411\u0414\u041B\u041F-1 (2)", "\u2116 12,3#4:5+6", "ab 12");
+        // Sabab foydalanuvchi tilida (i18n kalit), oʻzbekcha matn qattiq yozilmagan
+        mvc.perform(post("/api/opening-balances").with(csrf()).cookie(admin, new Cookie("YUZPLUS_LOCALE", "ru"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(doc(p, line(a.id(), p.main(), "A\\u0301B", "2028-01-31", "100", false, 1))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Строка 1")));
+    }
+
+    /**
+     * TK-4: chaqirib olish (rekolkatsiya) seriyasi BQ partiyasini kalit bilan topadi — xatdagi «АВ 123» (kirill, boʻsh joy) BQ dagi
+     * «AB123» ni va aksincha; topilgan partiya sotuvdan bloklanadi (StockAvailability.NOT_RECALLED).
+     */
+    @Test
+    void recallSeriesMatchesOpeningBatchByKey() throws Exception {
+        Place p = place();
+        Product a = product("BQ rekolkatsiya lotin", false);
+        Product c = product("BQ rekolkatsiya kirill", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long d = id(send(post("/api/opening-balances"), admin, doc(p,
+                        line(a.id(), p.main(), "AB123", "2028-01-31", "100", false, 5),
+                        line(c.id(), p.main(), "\\u0410\\u0412 77", "2028-01-31", "100", false, 4)))
+                .andReturn());
+        send(post("/api/opening-balances/" + d + "/post"), admin, "").andExpect(status().isOk());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallByKey(keeper, a.id(), c.id());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private void recallByKey(Cookie admin, long aId, long cId) throws Exception {
+        for (Object[] x : new Object[][] {{aId, "\\u0410\\u0412 123"}, {cId, "ab77"}}) {
+            long product = (Long) x[0];
+            mvc.perform(get("/api/recalls/trace").param("productId", String.valueOf(product)).param("series", unescape((String) x[1])).cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.batches", hasSize(1)));
+            send(post("/api/recalls"), admin, "{\"productId\":" + product + ",\"series\":\"" + x[1] + "\",\"reason\":\"Xat 1\"}")
+                    .andExpect(status().is2xxSuccessful());
+            long blocked = jdbc.sql("""
+                    SELECT count(*) FROM batch_recall_batch rb JOIN batch b ON b.id = rb.batch_id WHERE rb.active AND b.product_id = :p""")
+                    .param("p", product).query(Long.class).single();
+            assertThat(blocked).isEqualTo(1);
+            long sellable = jdbc.sql("SELECT count(*) FROM batch b WHERE b.product_id = :p AND" + uz.yuzplus.inventory.StockAvailability.NOT_RECALLED)
+                    .param("p", product).query(Long.class).single();
+            assertThat(sellable).isZero();
+            // Shu seriya boshqa yozuvda — takror rekolkatsiya emas
+            send(post("/api/recalls"), admin, "{\"productId\":" + product + ",\"series\":\"" + x[1] + "\\u00A0\",\"reason\":\"Xat 2\"}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("recall.alreadyActive"));
+        }
+    }
+
+    private static String unescape(String s) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\\\u([0-9A-Fa-f]{4})").matcher(s);
+        StringBuilder b = new StringBuilder();
+        while (m.find()) {
+            m.appendReplacement(b, String.valueOf((char) Integer.parseInt(m.group(1), 16)));
+        }
+        return m.appendTail(b).toString();
+    }
+
+    /** Bonus qator imzosiga foydalanuvchi kiritgan tannarx tushmaydi (bonus tannarxi — 0): ikki zonadagi bitta bonus partiya — xato emas. */
+    @Test
+    void bonusCostDoesNotAffectSignature() throws Exception {
+        Place p = place();
+        Product a = product("BQ bonus imzo", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long d = id(send(post("/api/opening-balances"), admin, doc(p,
+                        line(a.id(), p.main(), "S-1", "2028-01-31", "100", true, 2),
+                        line(a.id(), p.quarantine(), "S-1", "2028-01-31", "555", true, 3)))
+                .andExpect(status().isCreated())
+                .andReturn());
+        send(post("/api/opening-balances/" + d + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT number || '|' || cost FROM batch WHERE product_id = :p").param("p", a.id()).query(String.class).list())
+                .containsExactly("S-1-B|0.00");
+    }
+
+    /**
+     * Qoldiq jurnali: BQ harakati kesish kuni boshida (Asia/Tashkent), oʻtkazilgan kunda emas — «sanaga qoldiq» (product_daily_sales)
+     * BQ ni kesish sanasidan koʻrsatadi.
+     */
+    @Test
+    void stockMovesDatedAtCutoff() throws Exception {
+        Place p = place();
+        Product a = product("BQ sana", false);
+        Cookie admin = loginAs("ADMIN", null);
+        LocalDate cutoff = LocalDate.now(ZoneId.of("Asia/Tashkent")).minusDays(10);
+        String body = doc(p, line(a.id(), p.main(), "D-1", "2028-01-31", "100", false, 7)).replace("\"cutoffDate\":\"" + today() + "\"",
+                "\"cutoffDate\":\"" + cutoff + "\"");
+        long d = id(send(post("/api/opening-balances"), admin, body).andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-balances/" + d + "/post"), admin, "").andExpect(status().isOk());
+        java.time.Instant at = jdbc.sql("SELECT occurred_at FROM stock_move WHERE doc_type = 'BQ' AND doc_id = :d").param("d", d)
+                .query(java.sql.Timestamp.class).single().toInstant();
+        assertThat(at).isEqualTo(cutoff.atStartOfDay(ZoneId.of("Asia/Tashkent")).toInstant());
+        Long closing = jdbc.sql("SELECT closing_stock FROM product_daily_sales WHERE product_id = :p AND branch_id = :b AND day = :day")
+                .param("p", a.id()).param("b", p.branchId()).param("day", java.sql.Date.valueOf(cutoff)).query(Long.class).single();
+        assertThat(closing).isEqualTo(7L);
+    }
+
+    /** Bazada ikkinchi qatlam: ilovani chetlab (toʻgʻridan SQL) shu ombor + mahsulot + partiya kaliti bilan ikkinchi BQ oʻtkazilmaydi. */
+    @Test
+    void databaseRejectsSecondPostedSameBatch() throws Exception {
+        Place p = place();
+        Product a = product("BQ baza himoya", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long one = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "U-1", "2028-01-31", "100", false, 1))).andReturn());
+        long two = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "u\\u2011 1", "2028-01-31", "100", false, 1))).andReturn());
+        send(post("/api/opening-balances/" + one + "/post"), admin, "").andExpect(status().isOk());
+        assertThatThrownBy(() -> jdbc.sql("""
+                UPDATE opening_balance SET status = 'POSTED', posted_by = created_by, posted_at = now() WHERE id = :d""")
+                .param("d", two).update())
+                .hasMessageContaining("allaqachon");
+    }
+
+    /**
+     * Oʻtkazilgandan keyin «Partiya tahriri» bilan raqam oʻzgargan: hujjatdagi eski raqam ham, partiyaning hozirgi raqami ham band —
+     * ikkinchi BQ ikkalasi bilan ham 409 (ilova) va bazada rad; boshqa raqam oʻtadi.
+     */
+    @Test
+    void editedBatchNumberKeepsBothOldAndNewNumbersTaken() throws Exception {
+        Place p = place();
+        Product a = product("BQ tahrirdan keyin", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie director = loginAs("DIRECTOR", null);
+        long one = id(send(post("/api/opening-balances"), admin, doc(p,
+                line(a.id(), p.main(), "E-1", "2028-01-31", "100", false, 5),
+                line(a.id(), p.main(), "E-1", "2028-01-31", "0", true, 2))).andReturn());
+        send(post("/api/opening-balances/" + one + "/post"), admin, "").andExpect(status().isOk());
+        for (String[] e : List.of(new String[] {"E-1", "N-7"}, new String[] {"E-1-B", "M-8"})) {
+            long batch = jdbc.sql("SELECT id FROM batch WHERE product_id = :p AND number = :n").param("p", a.id()).param("n", e[0])
+                    .query(Long.class).single();
+            send(put("/api/stock/batch-edit/" + batch), director, "{\"branchId\":" + p.branchId() + ",\"number\":\"" + e[1]
+                    + "\",\"producedOn\":null,\"expiryDate\":\"2028-01-31\",\"reason\":\"Qadoqdagi raqam\"}").andExpect(status().isOk());
+        }
+        for (String l : List.of(line(a.id(), p.main(), "n\\u20117", "2028-01-31", "100", false, 5),
+                line(a.id(), p.main(), "E-1", "2028-01-31", "100", false, 5),
+                line(a.id(), p.main(), "M-8", "2028-01-31", "0", true, 2),
+                line(a.id(), p.main(), "E-1", "2028-01-31", "0", true, 2))) {
+            long d = id(send(post("/api/opening-balances"), admin, doc(p, l)).andReturn());
+            send(post("/api/opening-balances/" + d + "/post"), admin, "")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"));
+            assertThatThrownBy(() -> jdbc.sql("""
+                    UPDATE opening_balance SET status = 'POSTED', posted_by = created_by, posted_at = now() WHERE id = :d""")
+                    .param("d", d).update())
+                    .hasMessageContaining("allaqachon");
+        }
+        assertThat(stock(p.main(), a.id())).isEqualTo(7);
+        long other = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "E-2", "2028-01-31", "100", false, 1))).andReturn());
+        send(post("/api/opening-balances/" + other + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isEqualTo(8);
+    }
+
+    /**
+     * Xavfsizlik (bonus «-B»): bonus partiya omborda «<seriya>-B» nomi bilan yaratiladi. «X» (bonus) va «X-B» (bonus) — bitta partiya;
+     * «X-B» bonus emas qatorda — rad (aks holda u bonus partiya nomini egallab, bonus cheklovini aylanib oʻtardi); «X-B-B» — rad.
+     */
+    @Test
+    void bonusSuffixCannotBypassDuplicateCheck() throws Exception {
+        Place p = place();
+        Product a = product("BQ bonus -B", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long first = id(send(post("/api/opening-balances"), admin, doc(p,
+                line(a.id(), p.main(), "Q-1", "2028-01-31", "100", false, 4),
+                line(a.id(), p.main(), "Q-1", "2028-01-31", "0", true, 2))).andReturn());
+        send(post("/api/opening-balances/" + first + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT number || '|' || bonus FROM batch WHERE product_id = :p ORDER BY id").param("p", a.id()).query(String.class)
+                .list()).containsExactly("Q-1|false", "Q-1-B|true");
+        // Shu bonus partiya «-B» qoʻshimchasi bilan (har xil yozuvda) — 409
+        for (String batch : List.of("Q-1-B", "q-1\\u2011b", "Q-1\\u00A0-B")) {
+            long d = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), batch, "2028-01-31", "0", true, 2))).andReturn());
+            send(post("/api/opening-balances/" + d + "/post"), admin, "")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"));
+        }
+        // «-B» bonus emas qatorda va ikki marta «-B» — saqlanmaydi
+        for (String body : List.of(line(a.id(), p.main(), "Q-1-B", "2028-01-31", "100", false, 1),
+                line(a.id(), p.main(), "Q-2-b", "2028-01-31", "100", false, 1),
+                line(a.id(), p.main(), "Q-3-B-B", "2028-01-31", "0", true, 1))) {
+            send(post("/api/opening-balances"), admin, doc(p, body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+        }
+        // Bir hujjatda bonus «Q-4» va bonus «Q-4-B» bir zonada — ikki marta kiritilgan
+        send(post("/api/opening-balances"), admin, doc(p,
+                line(a.id(), p.main(), "Q-4", "2028-01-31", "0", true, 1),
+                line(a.id(), p.main(), "Q-4-B", "2028-01-31", "0", true, 1)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("ikki marta")));
+        assertThat(stock(p.main(), a.id())).isEqualTo(6);
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(2);
+    }
+
+    /**
+     * Oʻtkazishda qayta tekshiruv: saqlangandan keyin (eski qoidalar yoki bazada) oʻzgargan qoralama qatorlari — partiya raqami oq
+     * roʻyxatdan tashqarida yoki bir partiyaning ikki qatori turli imzoli (yaroqlilik / tannarx) — oʻtkazilmaydi, qoldiq oʻzgarmaydi.
+     */
+    @Test
+    void postRevalidatesBatchNumberAndSignature() throws Exception {
+        Place p = place();
+        Product a = product("BQ post imzo", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long bad = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "V-1", "2028-01-31", "100", false, 1))).andReturn());
+        jdbc.sql("UPDATE opening_balance_line SET batch_number = :b WHERE opening_id = :d").param("b", "V\u0301-1").param("d", bad).update();
+        send(post("/api/opening-balances/" + bad + "/post"), admin, "")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+
+        long paidB = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "V-2", "2028-01-31", "100", false, 1))).andReturn());
+        jdbc.sql("UPDATE opening_balance_line SET batch_number = 'V-2-B' WHERE opening_id = :d").param("d", paidB).update();
+        send(post("/api/opening-balances/" + paidB + "/post"), admin, "")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+
+        long sig = id(send(post("/api/opening-balances"), admin, doc(p,
+                line(a.id(), p.main(), "V-3", "2028-01-31", "100", false, 2),
+                line(a.id(), p.quarantine(), "V-3", "2028-01-31", "100", false, 3))).andReturn());
+        jdbc.sql("UPDATE opening_balance_line SET cost = 1, expiry_date = DATE '2029-01-31' WHERE opening_id = :d AND line_no = 2")
+                .param("d", sig).update();
+        send(post("/api/opening-balances/" + sig + "/post"), admin, "")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("opening.lineInvalid"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("V-3")));
+        assertThat(stock(p.main(), a.id())).isZero();
+        assertThat(stock(p.quarantine(), a.id())).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isZero();
     }
 
     private static byte[] xlsx(String[]... rows) throws Exception {

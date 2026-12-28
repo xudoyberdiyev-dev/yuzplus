@@ -13,6 +13,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.inventory.MarkingCodes;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
@@ -357,14 +358,14 @@ class ReceiptMarkingCodes {
         audit.record(AuditEntry.of("receipt.markCodeRemove", "receipt", receiptId).change(null, Map.of("codeId", codeId)).withReason(why));
     }
 
-    /** Partiya: katta-kichik harf va chetdagi boʻshliqsiz; bonus partiya «-B» qoʻshimchasisiz ham mos. */
+    /** Partiya: solishtirish kaliti bilan ({@link BatchKeys}); bonus partiya «-B» qoʻshimchasisiz ham mos. */
     static boolean sameBatch(String batchNumber, String scanned) {
         if (batchNumber == null || scanned == null) {
             return false;
         }
-        String a = batchNumber.strip().toUpperCase(Locale.ROOT);
-        String b = scanned.strip().toUpperCase(Locale.ROOT);
-        return a.equals(b) || (a.endsWith("-B") && a.substring(0, a.length() - 2).equals(b));
+        String a = BatchKeys.key(batchNumber);
+        String b = BatchKeys.key(scanned);
+        return !b.isEmpty() && (a.equals(b) || a.equals(b + BatchKeys.BONUS_SUFFIX));
     }
 
     private static String truncate(String s, int max) {

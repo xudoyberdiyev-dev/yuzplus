@@ -314,6 +314,42 @@ class DebtIT {
         mvc.perform(get("/api/debts/suppliers/invoices").param("branchId", "" + b).cookie(cashier)).andExpect(status().isForbidden());
     }
 
+    /** Boshlangʻich qarz (BQ): bitta hujjatda ikki YB — har biri alohida qator; jami = YB qarzi hisoboti. */
+    @Test
+    void supplierInvoicesIncludeOpeningDebt() throws Exception {
+        long b = branch();
+        long other = branch();
+        long s1 = party(true);
+        long s2 = party(true);
+        long s3 = party(true);
+        LocalDate t = today();
+        long bq = 9_700_001L;
+        entry(b, s1, "SUPPLIER", "BQ", bq, "4500000.75", t.minusDays(3), null, null);
+        entry(b, s1, "SUPPLIER", "YT", 9_700_002L, "-500000.25", null, "BQ", bq);
+        entry(b, s2, "SUPPLIER", "BQ", bq, "1000.00", null, null, null);
+        // Toʻliq toʻlangan BQ va boshqa filialniki — koʻrinmaydi
+        entry(b, s3, "SUPPLIER", "BQ", bq, "700.00", null, null, null);
+        entry(b, s3, "SUPPLIER", "YT", 9_700_003L, "-700.00", null, "BQ", bq);
+        entry(other, s1, "SUPPLIER", "BQ", 9_700_004L, "55.00", null, null, null);
+        Cookie purchaser = loginAs("PURCHASER", b).cookie();
+        mvc.perform(get("/api/debts/suppliers/invoices").param("branchId", "" + b).cookie(purchaser))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(2))
+                .andExpect(jsonPath("$.rows[0].supplierId").value(s1))
+                .andExpect(jsonPath("$.rows[0].receiptId").value(0))
+                .andExpect(jsonPath("$.rows[0].number").value("BQ-TST-" + bq))
+                .andExpect(jsonPath("$.rows[0].sum").value("4500000.75"))
+                .andExpect(jsonPath("$.rows[0].paid").value("500000.25"))
+                .andExpect(jsonPath("$.rows[0].left").value("4000000.50"))
+                .andExpect(jsonPath("$.rows[0].days").value(-3))
+                .andExpect(jsonPath("$.rows[1].supplierId").value(s2))
+                .andExpect(jsonPath("$.rows[1].left").value("1000.00"))
+                .andExpect(jsonPath("$.rows[1].days").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get("/api/debts/suppliers").param("branchId", "" + b).cookie(purchaser))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.debt").value("4001000.50"));
+    }
+
     private void bonus(long branch, long supplier, String type, String amount, java.time.Instant at) {
         jdbc.sql("""
                 INSERT INTO supplier_bonus_ledger (occurred_at, branch_id, supplier_id, amount, doc_type, doc_id, doc_number)

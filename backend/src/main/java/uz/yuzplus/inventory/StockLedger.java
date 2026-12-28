@@ -62,7 +62,7 @@ public class StockLedger {
     public long createBatch(long productId, String number, LocalDate producedOn, LocalDate expiry, Money cost, boolean bonus,
             String sourceType, Long sourceId) {
         String n = number.strip();
-        if (bonus && !n.endsWith("-B")) {
+        if (bonus && !BatchKeys.key(n).endsWith(BatchKeys.BONUS_SUFFIX)) {
             n = n + "-B";
         }
         return jdbc.sql("""
@@ -118,6 +118,15 @@ public class StockLedger {
 
     @Transactional(propagation = Propagation.REQUIRED)
     public void post(DocRef doc, List<Move> moves) {
+        post(doc, moves, null);
+    }
+
+    /**
+     * Harakatlar hujjat sanasi bilan ({@code occurredAt}; {@code null} — hozir). Boshlangʻich qoldiq: kesish kuni boshi — «sanaga
+     * qoldiq» va harakat hisobotlari uni oʻtkazilgan kun emas, kesish sanasida koʻrsatadi.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void post(DocRef doc, List<Move> moves, java.time.Instant occurredAt) {
         if (moves.isEmpty()) {
             return;
         }
@@ -171,8 +180,9 @@ public class StockLedger {
             BatchInfo b = batches.get(m.batchId());
             jdbc.sql("""
                     INSERT INTO stock_move (branch_id, warehouse_id, zone_id, product_id, batch_id, qty, doc_type, doc_id, doc_number,
-                                            employee_id, note)
-                    VALUES (:br, :w, :z, :p, :b, :q, :dt, :di, :dn, :e, :note)""")
+                                            employee_id, note, occurred_at)
+                    VALUES (:br, :w, :z, :p, :b, :q, :dt, :di, :dn, :e, :note, coalesce(CAST(:at AS TIMESTAMPTZ), now()))""")
+                    .param("at", occurredAt == null ? null : java.sql.Timestamp.from(occurredAt))
                     .param("br", z.branchId())
                     .param("w", z.warehouseId())
                     .param("z", m.zoneId())
