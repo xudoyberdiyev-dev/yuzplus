@@ -552,4 +552,100 @@ class OpeningImportIT {
         assertThat(debt(byTin.id())).isEqualTo(1);
         assertThat(debt(named.id())).isEqualTo(1);
     }
+
+    /**
+     * Hujjatlar yaratish va oʻtkazish tartibi fayldagi qator / varaq tartibiga bogʻliq emas (tovar → pul → qarz, filial id, ombor id):
+     * bir xil fayl → har doim bir xil hujjatlar tartibi. Qatorlari teskari tartibdagi ikki fayl bir vaqtda oʻtkaziladi — deadlock / 500 /
+     * kutib qolish yoʻq: har biri 200 yoki (ikkinchisi birinchisi commit boʻlgach reja tuzsa) 400 {@code openingImport.goodsPosted},
+     * kamida bittasi 200, qoldiq faqat oʻtganlarniki (qulflar — ombor, filial × tur — bir xil tartibda olinadi).
+     */
+    @Test
+    void documentsAreOrderedIndependentOfFileAndParallelImportsDoNotDeadlock() throws Exception {
+        Place p1 = place();
+        Place p2 = place();
+        Place lo = p1.branchId() < p2.branchId() ? p1 : p2;
+        Place hi = lo == p1 ? p2 : p1;
+        Product a = product();
+        Product b = product();
+        Product c = product();
+        Product d = product();
+        Account cash1 = cash(p1.branchId());
+        Account cash2 = cash(p2.branchId());
+        Cookie admin = loginAs("ADMIN", null);
+
+        // Qarz, pul va tovar aralash; qatorlar «yuqori» filialdan boshlanadi
+        Party customer = party(false);
+        byte[] mixed = workbook(
+                List.of(List.of(hi.code(), hi.warehouse(), a.code(), "", "OR-1", "30.09.2028", "100", "3"),
+                        List.of(lo.code(), lo.warehouse(), b.code(), "", "OR-2", "30.09.2028", "100", "4")),
+                List.of(List.of(hi.code(), customer.tin(), "", "1000", "", "")),
+                List.of(),
+                List.of(List.of(hi.code(), (hi == p1 ? cash1 : cash2).name(), "500")));
+        String first = upload("apply", admin, mixed, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String again = upload("apply", admin, mixed, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> order = List.of("GOODS:" + lo.branchId(), "GOODS:" + hi.branchId(), "MONEY:" + hi.branchId(), "CUSTOMER_DEBT:" + hi.branchId());
+        assertThat(docOrder(first)).isEqualTo(order);
+        // Qayta yuklash — oʻsha qoralamalar, oʻsha tartib
+        assertThat(docOrder(again)).isEqualTo(order);
+        assertThat(JsonPath.<List<Integer>>read(again, "$.documents[*].id")).isEqualTo(JsonPath.<List<Integer>>read(first, "$.documents[*].id"));
+        upload("apply", admin, mixed, true).andExpect(status().isOk());
+        assertThat(stock(hi.main(), a.id())).isEqualTo(3);
+        assertThat(stock(lo.main(), b.id())).isEqualTo(4);
+
+        // Ikki fayl: biri q1 → q2, ikkinchisi q2 → q1 (boshqa mahsulotlar) — bir vaqtda. Yangi omborlar: oʻtkazilgan tovar BQ li omborga
+        // fayldan ikkinchi BQ kiritilmaydi (openingImport.goodsPosted).
+        Place q1 = place();
+        Place q2 = place();
+        byte[] forward = workbook(
+                List.of(List.of(q1.code(), q1.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "5"),
+                        List.of(q2.code(), q2.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "6")),
+                List.of(), List.of(), List.of());
+        byte[] backward = workbook(
+                List.of(List.of(q2.code(), q2.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "7"),
+                        List.of(q1.code(), q1.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "8")),
+                List.of(), List.of(), List.of());
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        boolean[] ok = new boolean[2];
+        try {
+            var f1 = pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return upload("apply", admin, forward, true).andReturn().getResponse();
+            });
+            var f2 = pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return upload("apply", admin, backward, true).andReturn().getResponse();
+            });
+            var r1 = f1.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            var r2 = f2.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            for (var r : List.of(r1, r2)) {
+                if (r.getStatus() != 200) {
+                    // Faqat «omborda BQ allaqachon oʻtkazilgan» (openingImport.goodsPosted) — boshqa xato yoʻq
+                    String body = r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                    assertThat(r.getStatus()).as(body).isEqualTo(400);
+                    assertThat(JsonPath.<String>read(body, "$.code")).isEqualTo("openingImport.hasErrors");
+                    assertThat(JsonPath.<List<String>>read(body, "$.issues[*].message")).as(body).isNotEmpty()
+                            .allMatch(m -> m.contains("allaqachon oʻtkazilgan") || m.contains("уже проведён") || m.contains("аллақачон ўтказилган"));
+                }
+            }
+            ok[0] = r1.getStatus() == 200;
+            ok[1] = r2.getStatus() == 200;
+            assertThat(ok[0] || ok[1]).isTrue();
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(List.of(stock(q1.main(), c.id()), stock(q2.main(), c.id()))).containsExactly(ok[0] ? 5L : 0L, ok[0] ? 6L : 0L);
+        assertThat(List.of(stock(q2.main(), d.id()), stock(q1.main(), d.id()))).containsExactly(ok[1] ? 7L : 0L, ok[1] ? 8L : 0L);
+    }
+
+    /** Natijadagi hujjatlar: «BOʻLIM:filial» tartibda. */
+    private static List<String> docOrder(String json) {
+        List<String> sections = JsonPath.read(json, "$.documents[*].section");
+        List<Number> branches = JsonPath.read(json, "$.documents[*].branchId");
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < sections.size(); i++) {
+            out.add(sections.get(i) + ":" + branches.get(i).longValue());
+        }
+        return out;
+    }
 }

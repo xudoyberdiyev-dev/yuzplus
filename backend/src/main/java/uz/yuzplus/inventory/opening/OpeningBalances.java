@@ -380,7 +380,9 @@ class OpeningBalances {
                     .param("id", id)
                     .query((rs, n) -> new Move(rs.getLong("zone_id"), rs.getLong("batch_id"), -rs.getInt("qty"), "Bekor qilindi"))
                     .list();
-            ledger.post(new DocRef(DOC_TYPE, id, h.number()), out);
+            // Teskari harakat — oʻtkazish bilan bir xil sana (kesish kuni boshi): «sanaga qoldiq» va davr hisobotlarida kirim va uning
+            // bekor qilinishi bitta kunda, kesishdan keyingi kunlarda qoldiq 0 (oʻtkazilgan kunda yozilsa — oraliqda soxta qoldiq qolardi).
+            ledger.post(new DocRef(DOC_TYPE, id, h.number()), out, h.cutoffDate().atStartOfDay(TASHKENT).toInstant());
         }
         jdbc.sql("""
                 UPDATE opening_balance SET status = 'CANCELLED', cancelled_by = :by, cancelled_at = now(), cancel_reason = :r,
