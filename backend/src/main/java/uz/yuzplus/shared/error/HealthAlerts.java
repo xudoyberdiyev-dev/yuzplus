@@ -8,6 +8,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * MON-2: ichki monitoring — har {@code yuzplus.monitoring.interval} da tekshiradi va muammo boʻlsa tizim Telegram chatiga
@@ -20,6 +23,11 @@ import org.springframework.stereotype.Component;
  * </ul>
  * Kunlik zaxira borligini dastur ichidan tekshirib boʻlmaydi (Railway API kaliti yoʻq) — bu Railway zaxira jadvali va
  * {@code docs/zaxira-tiklash.md} dagi qoʻlda tekshiruv bilan.
+ *
+ * <p><b>Kompaniya konteksti (qatʼiy rejim, baza rollari):</b> rejali oqimda kontekst yoʻq — kontekstsiz soʻrov boʻsh sxemaga
+ * tushib yiqiladi. Shuning uchun baza tirikligi va hajmi platforma darajasida ({@link TenantContext#callPlatform}), 5xx soni
+ * esa har faol kompaniya oʻz kontekstida ({@code system_error} — kompaniya sxemasida) sanab, jamlanadi. Baza uzilishi faqat
+ * platforma soʻrovi yiqilganda; bitta kompaniyada sanash xatosi «baza ishlamayapti» emas (log + qolganlari jamlanadi).
  */
 @Component
 class HealthAlerts {
@@ -28,6 +36,7 @@ class HealthAlerts {
 
     private final JdbcClient jdbc;
     private final SystemErrors errors;
+    private final Tenants tenants;
     private final boolean enabled;
     private final int windowMinutes;
     private final long errorsThreshold;
@@ -35,13 +44,14 @@ class HealthAlerts {
     private final int dbSizePercent;
     private final AlertLatch latch = new AlertLatch();
 
-    HealthAlerts(JdbcClient jdbc, SystemErrors errors, @Value("${yuzplus.monitoring.enabled:true}") boolean enabled,
+    HealthAlerts(JdbcClient jdbc, SystemErrors errors, Tenants tenants, @Value("${yuzplus.monitoring.enabled:true}") boolean enabled,
             @Value("${yuzplus.monitoring.window-minutes:10}") int windowMinutes,
             @Value("${yuzplus.monitoring.errors-threshold:10}") long errorsThreshold,
             @Value("${yuzplus.monitoring.db-size-limit-mb:0}") long dbSizeLimitMb,
             @Value("${yuzplus.monitoring.db-size-percent:85}") int dbSizePercent) {
         this.jdbc = jdbc;
         this.errors = errors;
+        this.tenants = tenants;
         this.enabled = enabled;
         this.windowMinutes = windowMinutes;
         this.errorsThreshold = errorsThreshold;
@@ -63,19 +73,18 @@ class HealthAlerts {
     /** Bitta tekshiruv; yuborilishi kerak boʻlgan xabarlar (testlar uchun ochiq). */
     List<String> check() {
         List<String> out = new ArrayList<>();
-        Long recent = null;
-        Long sizeMb = null;
+        long sizeMb = 0;
         boolean dbDown = false;
         try {
-            recent = jdbc.sql("SELECT count(*) FROM system_error WHERE occurred_at > now() - make_interval(mins => :m)")
-                    .param("m", windowMinutes)
+            // platforma darajasida (kompaniya rolisiz): tiriklik + hajm — kontekst yoʻqligi bu yerda xato bermaydi
+            sizeMb = TenantContext.callPlatform(() -> jdbc.sql("SELECT pg_database_size(current_database()) / 1048576")
                     .query(Long.class)
-                    .single();
-            sizeMb = jdbc.sql("SELECT pg_database_size(current_database()) / 1048576").query(Long.class).single();
+                    .single());
         } catch (RuntimeException e) {
             dbDown = true;
             log.warn("Monitoring: bazaga soʻrov xatosi: {}", e.getMessage());
         }
+        long recent = dbDown ? 0 : recentErrors();
         latch.update("db", dbDown, "🔴 100+: baza javob bermayapti (dastur bazaga ulana olmadi). Railway → Postgres holatini tekshiring.",
                 "✅ 100+: baza yana javob bermoqda.").ifPresent(out::add);
         if (!dbDown) {
@@ -92,5 +101,22 @@ class HealthAlerts {
             }
         }
         return out;
+    }
+
+    /** Oxirgi oynadagi 5xx — barcha faol kompaniyalar boʻyicha jami (har biri oʻz kontekstida). */
+    private long recentErrors() {
+        long total = 0;
+        for (Tenant t : tenants.active()) {
+            try {
+                total += TenantContext.callAs(t, () -> jdbc.sql(
+                                "SELECT count(*) FROM system_error WHERE occurred_at > now() - make_interval(mins => :m)")
+                        .param("m", windowMinutes)
+                        .query(Long.class)
+                        .single());
+            } catch (RuntimeException e) {
+                log.warn("Monitoring: kompaniya {} xatolari sanalmadi: {}", t.companyId(), e.getMessage());
+            }
+        }
+        return total;
     }
 }
