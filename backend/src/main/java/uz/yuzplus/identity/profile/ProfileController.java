@@ -128,8 +128,9 @@ public class ProfileController {
                     + "Joriy sessiya yangi login va ism bilan darhol yangilanadi.")
     Profile update(@Valid @RequestBody UpdateProfileRequest r, HttpServletRequest request, HttpServletResponse response) {
         long id = me();
+        var session = request.getSession(false);
         var saved = employees.updateSelf(id, new Employees.SelfChange(r.login(), r.lastName(), r.firstName(), r.middleName(),
-                r.phone(), r.email(), r.position(), r.birthDate()));
+                r.phone(), r.email(), r.position(), r.birthDate()), session == null ? null : session.getId());
         // Topbar/sidebar dagi ism va sessiya logini darhol yangilansin (qayta kirish shart emas)
         var current = SecurityContextHolder.getContext().getAuthentication();
         if (current != null && current.getPrincipal() instanceof YuzplusPrincipal p) {

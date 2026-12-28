@@ -209,7 +209,8 @@ class PlatformController {
             }
             admins.loginSucceeded(key);
             String fresh = admins.newSecret();
-            request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, admin.accountId() + ":" + fresh);
+            request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR,
+                    PendingTotp.start(admin.accountId(), fresh, admin.passwordHash(), now).encode());
             request.getSession().removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
             return new PlatformLoginResult(LoginStatus.SETUP, Totp.uri("100+", login, fresh), fresh);
         }
@@ -266,32 +267,42 @@ class PlatformController {
     @Operation(summary = "Telefon ilovasini ulashni tasdiqlash", description = "Kirishdagi SETUP dan keyin ilova koʻrsatgan kod bilan.")
     PlatformLoginResult confirm(@Valid @RequestBody TotpConfirm body, HttpServletRequest request) {
         var session = request.getSession(false);
-        Object pending = session == null ? null : session.getAttribute(PlatformAdmins.PENDING_ATTR);
-        if (!(pending instanceof String p) || !p.contains(":")) {
+        var now = clock.instant();
+        PendingTotp pending = PendingTotp.parse(session == null ? null : session.getAttribute(PlatformAdmins.PENDING_ATTR)).orElse(null);
+        if (pending == null || pending.expired(now)) {
+            if (session != null) {
+                dropPending(session);
+            }
             throw YuzplusException.unauthorized("auth.unauthorized");
         }
-        long accountId = Long.parseLong(p.substring(0, p.indexOf(':')));
-        String secret = p.substring(p.indexOf(':') + 1);
+        long accountId = pending.accountId();
+        String secret = pending.secret();
         admins.throttle("totpConfirm", request.getRemoteAddr(), "account:" + accountId, 30, 10);
-        long step = Totp.matchedStep(secret, body.code(), clock.instant().getEpochSecond());
+        long step = Totp.matchedStep(secret, body.code(), now.getEpochSecond());
         if (step < 0) {
             int tries = session.getAttribute(PlatformAdmins.PENDING_ATTR + ".tries") instanceof Integer n ? n + 1 : 1;
             if (tries >= PlatformAdmins.TOTP_CONFIRM_MAX_ATTEMPTS) {
                 // urinishlar tugadi — ulash qaytadan (kirish orqali) boshlanadi
-                session.removeAttribute(PlatformAdmins.PENDING_ATTR);
-                session.removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
+                dropPending(session);
             } else {
                 session.setAttribute(PlatformAdmins.PENDING_ATTR + ".tries", tries);
             }
             throw YuzplusException.unauthorized("platform.codeWrong");
         }
-        session.removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
-        admins.saveSecret(accountId, secret, step);
-        session.removeAttribute(PlatformAdmins.PENDING_ATTR);
+        dropPending(session);
+        if (!admins.enroll(pending, step)) {
+            admins.audit(accountId, "platform.totpSetupDenied", null, Map.of(), request.getRemoteAddr());
+            throw YuzplusException.unauthorized("auth.unauthorized");
+        }
         admins.audit(accountId, "platform.totpEnrolled", null, Map.of(), request.getRemoteAddr());
         List<String> codes = admins.newBackupCodes(accountId);
         establish(request, accountId);
         return new PlatformLoginResult(LoginStatus.OK, null, null, codes, null);
+    }
+
+    private static void dropPending(jakarta.servlet.http.HttpSession session) {
+        session.removeAttribute(PlatformAdmins.PENDING_ATTR);
+        session.removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
     }
 
     @PostMapping("/backup-codes")

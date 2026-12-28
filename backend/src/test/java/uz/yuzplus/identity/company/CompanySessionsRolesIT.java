@@ -276,25 +276,94 @@ class CompanySessionsRolesIT {
                 .param("c", chat).query(Long.class).single());
     }
 
-    /** Login oʻzgarsa boshqa qurilmalardagi seanslar yangi login bilan topiladi («Faol sessiyalar», «boshqalarini tugatish»). */
+    /** Login oʻzgarsa: joriydan boshqa hamma seans (boshqa kompaniyadagi ham) tugaydi, joriysi yangi login bilan davom etadi. */
     @Test
-    void loginChangeRenamesOtherSessions() throws Exception {
-        String old = uniq("ln-o");
-        String renamed = uniq("ln-n");
-        employee(old, "OPERATOR", branch());
+    void loginChangeEndsOtherSessions() throws Exception {
+        Tenant b = company();
+        try {
+            String old = uniq("ln-o");
+            String renamed = uniq("ln-n");
+            long id = employee(old, "OPERATOR", branch());
+            sharedEmployee(b, old, accountOf(old), TenantContext.callAs(b, this::branch));
+            Cookie s1 = login(old);
+            Cookie s2 = login(old);
+            Cookie bs = switchTo(login(old), b);
+            // yangi kirish oxirgi kompaniyaga (B) tushadi — s1/s2 undan oldin ochilgan (1-kompaniya)
+            changeLogin(s1, renamed);
+            mvc.perform(get("/api/auth/me").cookie(s2)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/auth/me").cookie(bs)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/auth/me").cookie(s1)).andExpect(status().isOk()).andExpect(jsonPath("$.login").value(renamed));
+            assertThat(sessionsOf(old)).isZero();
+            assertThat(sessionsOf(renamed)).isEqualTo(1L);
+            mvc.perform(get("/api/profile/sessions").cookie(s1)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+
+            // kompaniya almashtirish — bazadagi (yangi) login bilan
+            Cookie switched = switchTo(s1, b);
+            mvc.perform(get("/api/auth/me").cookie(switched)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.company.id").value((int) b.companyId())).andExpect(jsonPath("$.login").value(renamed));
+            assertThat(id).isPositive();
+        } finally {
+            drop(b);
+        }
+    }
+
+    /** Login oʻzgargach bloklansa — login almashtirgan seansning oʻzi ham darhol yopiladi. */
+    @Test
+    void blockAfterLoginChangeEndsSession() throws Exception {
+        String old = uniq("lb-o");
+        long id = employee(old, "OPERATOR", branch());
+        long dir = employee(uniq("lb-d"), "DIRECTOR", null);
         Cookie s1 = login(old);
         Cookie s2 = login(old);
-        mvc.perform(put("/api/profile").with(csrf()).cookie(s1).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"login\":\"" + renamed + "\",\"lastName\":\"Sinov\",\"firstName\":\"Login\"}"))
-                .andExpect(status().isOk());
-        assertThat(TenantContext.callPlatform(() -> jdbc.sql("""
-                SELECT count(*) FILTER (WHERE principal_name = :n) * 10 + count(*) FILTER (WHERE principal_name = :o)
-                FROM platform.spring_session""").param("n", renamed).param("o", old).query(Long.class).single())).isEqualTo(20L);
-        mvc.perform(get("/api/profile/sessions").cookie(s1)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
-        mvc.perform(post("/api/profile/sessions/end-others").with(csrf()).cookie(s1)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.ended").value(1));
+        changeLogin(s1, uniq("lb-n"));
         mvc.perform(get("/api/auth/me").cookie(s2)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/me").cookie(s1)).andExpect(status().isOk());
+        TenantContext.runAs(Tenant.DEFAULT, () -> employees.block(new Actor(dir, null, true), id, "sinov", null));
+        mvc.perform(get("/api/auth/me").cookie(s1)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").cookie(s2)).andExpect(status().isUnauthorized());
+    }
+
+    /** Seans qatori saqlanib qolgan taqdirda ham: login, parol yoki holat bazada oʻzgargan boʻlsa keyingi soʻrov — 401, seans yopiladi. */
+    @Test
+    void staleSessionIsRejectedOnNextRequest() throws Exception {
+        for (String change : new String[] {"login = login || 'x'", "password_hash = password_hash || 'x'",
+                "status = 'BLOCKED', blocked_reason = 'sinov'"}) {
+            String l = uniq("st-x");
+            long id = employee(l, "OPERATOR", branch());
+            Cookie s = login(l);
+            mvc.perform(get("/api/auth/me").cookie(s)).andExpect(status().isOk());
+            TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("UPDATE employee SET " + change
+                    + ", updated_at = now() - interval '1 minute' WHERE id = :id").param("id", id).update());
+            mvc.perform(get("/api/auth/me").cookie(s)).andExpect(status().isUnauthorized());
+            assertThat(sessionsOf(l)).as(change).isZero();
+        }
+    }
+
+    /** Oʻz parolini almashtirgan seans davom etadi, keyin login almashtirsa ham; boshqa parol qoʻyilsa — yopiladi. */
+    @Test
+    void ownPasswordChangeKeepsCurrentSession() throws Exception {
+        String l = uniq("pk-x");
+        long id = employee(l, "OPERATOR", branch());
+        Cookie s = cookie(mvc.perform(post("/api/auth/password").with(csrf()).cookie(login(l)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026-x\"}"))
+                .andExpect(status().is2xxSuccessful()).andReturn());
+        mvc.perform(get("/api/auth/me").cookie(s)).andExpect(status().isOk());
+        changeLogin(s, uniq("pk-n"));
+        mvc.perform(get("/api/auth/me").cookie(s)).andExpect(status().isOk());
+        long dir = employee(uniq("pk-d"), "DIRECTOR", null);
+        TenantContext.runAs(Tenant.DEFAULT, () -> employees.resetPassword(new Actor(dir, null, true), id, "Vaqtincha-2026-x", null));
+        mvc.perform(get("/api/auth/me").cookie(s)).andExpect(status().isUnauthorized());
+    }
+
+    private void changeLogin(Cookie session, String renamed) throws Exception {
+        mvc.perform(put("/api/profile").with(csrf()).cookie(session).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + renamed + "\",\"lastName\":\"Sinov\",\"firstName\":\"Login\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private long sessionsOf(String login) {
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.spring_session WHERE principal_name = :l")
+                .param("l", login).query(Long.class).single());
     }
 
     // ===== yordamchi (CompanyScopeIT dagidek; platforma jadvallari — imtiyozli blokda) =====
@@ -309,6 +378,9 @@ class CompanySessionsRolesIT {
     }
 
     private long sharedEmployee(Tenant b, String login, long account, long bBranch) {
+        // haqiqiy tizimdagidek: parol xeshi hisobda bitta — hamma kompaniyadagi xodim yozuvida aynan shu
+        String hash = TenantContext.callPlatform(() -> jdbc.sql("SELECT password_hash FROM platform.account WHERE id = :a")
+                .param("a", account).query(String.class).single());
         long id = TenantContext.callAs(b, () -> jdbc.sql("SELECT nextval(pg_get_serial_sequence('employee', 'id'))")
                 .query(Long.class).single());
         TenantContext.runPlatform(() -> jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, :c, :e)")
@@ -316,7 +388,7 @@ class CompanySessionsRolesIT {
         TenantContext.runAs(b, () -> jdbc.sql("""
                 INSERT INTO employee (id, login, full_name, role_id, branch_id, password_hash, must_change_password, account_id)
                 OVERRIDING SYSTEM VALUE SELECT :e, :l, 'B xodim', r.id, :b, :h, false, :a FROM role r WHERE r.code = 'OPERATOR'""")
-                .param("e", id).param("l", login).param("b", bBranch).param("h", encoder.encode(PASSWORD)).param("a", account)
+                .param("e", id).param("l", login).param("b", bBranch).param("h", hash).param("a", account)
                 .update());
         return id;
     }

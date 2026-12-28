@@ -91,7 +91,7 @@ class PlatformAccessController {
             throw YuzplusException.conflict("platform.keyMissing");
         }
         admins.throttle("invite", request.getRemoteAddr(), null, 30, 0);
-        record Created(long accountId, String login, String email) {}
+        record Created(long accountId, String login, String email, String passwordHash) {}
         Created c = TenantContext.callPlatform(() -> tx.execute(st -> {
             record Inv(long id, String email, String fullName, String phone, String role, long invitedBy, boolean expired) {}
             Inv inv = jdbc.sql("""
@@ -110,11 +110,12 @@ class PlatformAccessController {
             }
             String login = freeLogin(inv.email());
             checkPassword(body.password(), login, inv.email());
+            String passwordHash = encoder.encode(body.password());
             long accountId;
             try {
                 accountId = jdbc.sql("""
                     INSERT INTO platform.account (login, phone, password_hash, must_change_password) VALUES (:l, :p, :h, false) RETURNING id""")
-                    .param("l", login).param("p", inv.phone()).param("h", encoder.encode(body.password())).query(Long.class).single();
+                    .param("l", login).param("p", inv.phone()).param("h", passwordHash).query(Long.class).single();
             } catch (org.springframework.dao.DuplicateKeyException e) {
                 throw YuzplusException.conflict("employee.loginTaken", login); // bir vaqtda shu login band qilindi — qayta urinish yetarli
             }
@@ -125,7 +126,7 @@ class PlatformAccessController {
                     .param("p", inv.phone()).param("b", inv.invitedBy()).update();
             jdbc.sql("UPDATE platform.platform_invite SET used_at = now(), account_id = :a WHERE id = :i")
                     .param("a", accountId).param("i", inv.id()).update();
-            return new Created(accountId, login, inv.email());
+            return new Created(accountId, login, inv.email(), passwordHash);
         }));
         admins.audit(c.accountId(), "platform.staffInviteAccept", null, Map.of("email", c.email()), request.getRemoteAddr());
         String fresh = admins.newSecret();
@@ -136,7 +137,8 @@ class PlatformAccessController {
             existing.removeAttribute(PlatformAdmins.SESSION_ATTR);
             request.changeSessionId();
         }
-        request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, c.accountId() + ":" + fresh);
+        request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR,
+                PendingTotp.start(c.accountId(), fresh, c.passwordHash(), java.time.Instant.now()).encode());
         request.getSession().removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
         return new Accepted(c.login(), new PlatformController.PlatformLoginResult(PlatformController.LoginStatus.SETUP,
                 Totp.uri("100+", c.email(), fresh), fresh));

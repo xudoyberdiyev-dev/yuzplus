@@ -143,6 +143,13 @@ public class AuthService {
         return java.util.Map.of("device", v.length() > 160 ? v.substring(0, 160) : v);
     }
 
+    /** Xodimning joriy logini (bazadan) — seansdagi qiymatga tayanilmaydi. */
+    @Transactional(readOnly = true)
+    public String currentLogin(long employeeId) {
+        return accounts.findById(employeeId).filter(a -> !a.blocked()).map(EmployeeAccounts.Account::login)
+                .orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+    }
+
     /** Sessiyani yangilash uchun (masalan, rol o'zgargandan keyin) — bazadan qayta o'qiydi. */
     @Transactional(readOnly = true)
     public UsernamePasswordAuthenticationToken reload(long employeeId) {
@@ -180,6 +187,9 @@ public class AuthService {
         List<GrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority("ROLE_" + a.roleCode()));
         permissions.forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
-        return UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
+        // aynan shu tekshirilgan parolning izi — seansga yoziladi (SessionPermStamp.mark)
+        authentication.setDetails(SessionPermStamp.passwordStamp(a.passwordHash()));
+        return authentication;
     }
 }

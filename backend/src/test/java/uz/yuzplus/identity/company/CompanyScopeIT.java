@@ -325,6 +325,9 @@ class CompanyScopeIT {
 
     /** Mavjud hisob B kompaniyaga: avval aʼzolik (shu xodim id si bilan), keyin xodim yozuvi (V195 talabi). */
     private long sharedEmployee(Tenant b, String login, long account, long bBranch) {
+        // haqiqiy tizimdagidek: parol xeshi hisobda bitta — hamma kompaniyadagi xodim yozuvida aynan shu
+        String hash = TenantContext.callPlatform(() -> jdbc.sql("SELECT password_hash FROM platform.account WHERE id = :a")
+                .param("a", account).query(String.class).single());
         long id = TenantContext.callAs(b, () -> jdbc.sql("SELECT nextval(pg_get_serial_sequence('employee', 'id'))")
                 .query(Long.class).single());
         jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, :c, :e)")
@@ -332,7 +335,7 @@ class CompanyScopeIT {
         TenantContext.runAs(b, () -> jdbc.sql("""
                 INSERT INTO employee (id, login, full_name, role_id, branch_id, password_hash, must_change_password, account_id)
                 OVERRIDING SYSTEM VALUE SELECT :e, :l, 'B xodim', r.id, :b, :h, false, :a FROM role r WHERE r.code = 'OPERATOR'""")
-                .param("e", id).param("l", login).param("b", bBranch).param("h", encoder.encode(PASSWORD)).param("a", account)
+                .param("e", id).param("l", login).param("b", bBranch).param("h", hash).param("a", account)
                 .update());
         return id;
     }

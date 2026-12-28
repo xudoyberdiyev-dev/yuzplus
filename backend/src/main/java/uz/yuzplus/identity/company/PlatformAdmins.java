@@ -482,9 +482,29 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
         return Totp.newSecret(random);
     }
 
-    void saveSecret(long accountId, String secret, long usedStep) {
-        TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.account SET totp_secret = :s, totp_last_step = :t WHERE id = :a")
-                .param("s", encrypt(secret)).param("t", usedStep).param("a", accountId).update());
+    /**
+     * Telefon ilovasini ulash: xodim va hisob qatorlari qulflanib, faollik, ulash ruxsati va parol (ulash boshlangandagi) qayta
+     * tekshiriladi; ilova allaqachon ulangan boʻlsa almashtirilmaydi. Shart bajarilmasa — {@code false}, hech narsa yozilmaydi.
+     */
+    boolean enroll(PendingTotp pending, long usedStep) {
+        long id = pending.accountId();
+        return Boolean.TRUE.equals(TenantContext.callPlatform(() -> tx.execute(st -> {
+            // qulf tartibi — xodimlarni boshqarishdagidek: avval platform_admin, keyin account
+            if (jdbc.sql("SELECT account_id FROM platform.platform_admin WHERE account_id = :a AND status = 'ACTIVE' FOR UPDATE")
+                    .param("a", id).query(Long.class).optional().isEmpty()) {
+                return false;
+            }
+            Optional<Admin> admin = jdbc.sql("""
+                    SELECT id, login, password_hash, totp_secret FROM platform.account WHERE id = :a AND status = 'ACTIVE' FOR UPDATE""")
+                    .param("a", id)
+                    .query((rs, n) -> new Admin(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
+                    .optional();
+            if (admin.isEmpty() || !pending.samePassword(admin.get().passwordHash()) || !setupAllowed(admin.get())) {
+                return false;
+            }
+            return jdbc.sql("UPDATE platform.account SET totp_secret = :s, totp_last_step = :t WHERE id = :a AND totp_secret IS NULL")
+                    .param("s", encrypt(pending.secret())).param("t", usedStep).param("a", id).update() == 1;
+        })));
     }
 
     /** Ilova kodi qadami bir marta: shu yoki oldingi qadam ishlatilgan boʻlsa — false (parallel ikki soʻrovdan bittasi oʻtadi). */
