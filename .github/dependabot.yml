@@ -60,6 +60,11 @@ updates:
       time: "03:40"
       timezone: Asia/Tashkent
     open-pull-requests-limit: 3
+    # Major versiya (masalan postgres 18 → 19) avtomatik taklif qilinmaydi — maʼlumot papkasi mos emas
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns: ["*"]
+        update-types: [minor, patch]
