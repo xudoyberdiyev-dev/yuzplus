@@ -78,6 +78,7 @@ import {
   type SortKey,
   type View,
 } from "./overview-model";
+import { downloadFile } from "@/lib/files";
 
 const C_COLS = [
   "name",
@@ -517,7 +518,7 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
               {t("import")}
             </Button>
           ) : null}
-          <Button variant="secondary" icon={FileSpreadsheet} onClick={() => window.location.assign(exportHref())}>
+          <Button variant="secondary" icon={FileSpreadsheet} onClick={() => void downloadFile(exportHref())}>
             {t("export")}
           </Button>
           {canEdit ? (
@@ -754,7 +755,7 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
                 variant="secondary"
                 size="sm"
                 icon={FileSpreadsheet}
-                onClick={() => window.location.assign(exportHref(selRows.map((r) => r.id)))}
+                onClick={() => void downloadFile(exportHref(selRows.map((r) => r.id)))}
               >
                 {t("export")}
               </Button>

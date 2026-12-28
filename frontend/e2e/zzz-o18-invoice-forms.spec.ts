@@ -39,9 +39,10 @@ test("Operator: faktura oynasi — tuzatish, Excel, asl holatiga", async ({ page
   await dialog.getByRole("tab", { name: "Фактура для склада №2" }).click();
   await expect(dialog.getByLabel("Махсулот номи — 1")).toHaveValue("E2E tuzatilgan nom");
 
-  const popup = page.context().waitForEvent("page");
+  // Fayl toʻgʻridan-toʻgʻri yuklanadi (boʻsh oyna ochilmaydi), nomi — server bergani
+  const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Excel yuklab olish" }).click();
-  await popup;
+  expect((await download).suggestedFilename()).toMatch(/^faktura-warehouse2-.*\.xlsx$/);
   const xlsx = await page.request.get(`/api/orders/${id}/invoice-forms/WAREHOUSE2/xlsx`);
   expect(xlsx.ok()).toBeTruthy();
   expect(xlsx.headers()["content-disposition"]).toMatch(/faktura-warehouse2-.*\.xlsx/);

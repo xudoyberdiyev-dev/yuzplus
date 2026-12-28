@@ -15,6 +15,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatQuantity } from "@/lib/format";
+import { FileLink } from "@/components/ui/file-link";
 
 export type MarkImportResult = components["schemas"]["MarkImportResult"];
 
@@ -136,13 +137,13 @@ function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () =
           <Button icon={FileSpreadsheet} loading={busy === "check"} onClick={() => fileRef.current?.click()}>
             {file ? t("pickOther") : t("pick")}
           </Button>
-          <a
+          <FileLink
             href="/api/marking/import-template"
             download
             className="inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-primary hover:bg-primary-soft"
           >
             <Download size={16} strokeWidth={1.5} aria-hidden /> {t("template")}
-          </a>
+          </FileLink>
           {file ? <span className="truncate text-caption text-text-secondary">{file.name}</span> : null}
         </div>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}

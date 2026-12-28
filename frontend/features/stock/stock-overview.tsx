@@ -67,6 +67,7 @@ import { StockTransit } from "./stock-transit";
 import { SupplierTransit } from "@/features/expected-receipts/supplier-transit";
 import { StockTree } from "./stock-tree";
 import { MARK_CODE_STOCK_PERM, markCodeStockShown } from "./mark-code-stock-model";
+import { downloadFile } from "@/lib/files";
 
 type ProductRow = components["schemas"]["ProductStockRow"];
 
@@ -492,7 +493,7 @@ export function StockOverview() {
               key: "export",
               label: t("export"),
               icon: <Download size={16} strokeWidth={1.5} aria-hidden />,
-              onSelect: () => window.location.assign(exportHref),
+              onSelect: () => void downloadFile(exportHref),
             },
             {
               key: "print",

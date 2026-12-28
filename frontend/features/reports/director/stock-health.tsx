@@ -20,6 +20,7 @@ import { useBranchStore } from "@/lib/stores/branch";
 import { Kpi } from "./debt-collection";
 import { widthOf } from "./debt";
 import { formatDecimal, formatScaled, type PnlUnit, pickUnit } from "./pnl";
+import { downloadFile } from "@/lib/files";
 
 type StockHealthView = components["schemas"]["StockHealthView"];
 type StockInsight = components["schemas"]["StockInsight"];
@@ -83,10 +84,7 @@ export function StockHealthPage() {
             </Button>
             <Button
               onClick={() => {
-                const a = document.createElement("a");
-                a.href = exportHref;
-                a.download = "";
-                a.click();
+                void downloadFile(exportHref);
               }}
             >
               {t("stock.promo")}

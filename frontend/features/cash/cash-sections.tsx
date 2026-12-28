@@ -35,6 +35,7 @@ import {
   type OpsFilter,
 } from "./api";
 import { ReasonDialog, refreshMoney } from "./op-dialogs";
+import { openFile } from "@/lib/files";
 
 export function OpStatusBadge({ status }: { status: CashOpStatus }) {
   const tc = useTranslations("cash");
@@ -291,12 +292,7 @@ export function OpsTab(props: { branchId: number; filter?: OpsFilter | null; onC
           loading={list.isPending}
           rowActions={(o) => (
             <>
-              <Button
-                variant="tertiary"
-                size="sm"
-                icon={Printer}
-                onClick={() => window.open(`/api/cash-ops/${o.id}/pdf`, "_blank", "noopener")}
-              >
+              <Button variant="tertiary" size="sm" icon={Printer} onClick={() => void openFile(`/api/cash-ops/${o.id}/pdf`)}>
                 {tc("print")}
               </Button>
               {mayCancel && o.status === "POSTED" && o.source === "MANUAL" ? (

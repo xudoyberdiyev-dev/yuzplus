@@ -52,6 +52,8 @@ import { Composer, type ReplyTarget } from "./composer";
 import { RichText } from "./rich-text";
 import { VoicePlayer } from "./voice";
 import { threadAvatarName, threadTitle } from "./labels";
+import { FileLink } from "@/components/ui/file-link";
+import { downloadFile } from "@/lib/files";
 
 export const STATUS_META: Record<TaskStatus, { tone: Tone; icon: LucideIcon }> = {
   NEW: { tone: "info", icon: CircleDashed },
@@ -454,7 +456,7 @@ export function Files({ files, onPreview }: { files: FileInfo[]; onPreview: (f: 
         </div>
       ) : null}
       {docs.map((f) => (
-        <a
+        <FileLink
           key={f.id}
           href={fileUrl(f.id)}
           download={f.fileName}
@@ -466,7 +468,7 @@ export function Files({ files, onPreview }: { files: FileInfo[]; onPreview: (f: 
             <span className="text-caption text-text-secondary">{formatSize(f.sizeBytes)}</span>
           </span>
           <Download size={16} strokeWidth={1.5} aria-label={t("download")} />
-        </a>
+        </FileLink>
       ))}
     </div>
   );
@@ -544,7 +546,7 @@ export function ImagePreview({ file, onClose }: { file: FileInfo | null; onClose
       onClose={onClose}
       title={file?.fileName ?? ""}
       size="lg"
-      primaryAction={{ label: t("download"), onClick: () => file && window.open(fileUrl(file.id), "_blank", "noopener") }}
+      primaryAction={{ label: t("download"), onClick: () => file && void downloadFile(fileUrl(file.id)) }}
       secondaryAction={{ label: t("close"), onClick: onClose }}
     >
       {file ? (

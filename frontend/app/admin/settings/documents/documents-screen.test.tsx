@@ -170,11 +170,13 @@ describe("SA6-6b: hujjat versiyalari — qoralama, PDF, qabul qilmaganlar", () =
     );
   });
 
-  it("PDF — eʼlon qilingan versiya yangi oynada ochiladi", () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+  it("PDF — eʼlon qilingan versiya yangi oynada, haqiqiy manzilda ochiladi", () => {
+    const win = { closed: false, opener: window } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(win);
     renderScreen();
     fireEvent.click(screen.getByRole("button", { name: "2.1-versiyani PDF sifatida yuklab olish" }));
-    expect(open).toHaveBeenCalledWith("/api/platform/legal/11/pdf", "_blank", "noopener");
+    expect(open).toHaveBeenCalledExactlyOnceWith("/api/platform/legal/11/pdf", "_blank");
+    expect(win.opener).toBeNull();
     open.mockRestore();
   });
 

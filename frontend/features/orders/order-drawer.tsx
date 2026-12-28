@@ -88,6 +88,8 @@ import { CustomerStateRow, RecentOrders, limitFact, useCustomerCredit, type Limi
 import { clearOpenDraft, draftFormFor, readDraftBackup, readOpenDraft, writeDraftBackup, writeOpenDraft } from "./open-draft";
 import { OrderStatusBadge, day } from "./orders-page";
 import { QueuePanel } from "./queue";
+import { FileLink } from "@/components/ui/file-link";
+import { openFile } from "@/lib/files";
 
 const PAYMENT_VALUES = ["TRANSFER", "CASH", "ONLINE"] as const;
 
@@ -568,14 +570,14 @@ function Editor({
       key: "waybill",
       label: t("docs.printWaybill"),
       icon: <Printer size={16} strokeWidth={1.5} aria-hidden />,
-      onSelect: () => window.open(`/api/orders/${doc.id}/waybill/pdf`, "_blank", "noopener"),
+      onSelect: () => void openFile(`/api/orders/${doc.id}/waybill/pdf`),
     });
   if (doc?.documents.invoiceNumber && can(me.data, "orders.view"))
     printItems.push({
       key: "invoice",
       label: t("docs.printInvoice"),
       icon: <Printer size={16} strokeWidth={1.5} aria-hidden />,
-      onSelect: () => window.open(`/api/orders/${doc.id}/invoice/pdf`, "_blank", "noopener"),
+      onSelect: () => void openFile(`/api/orders/${doc.id}/invoice/pdf`),
     });
   if (doc && !editable && doc.status !== "PENDING_APPROVAL" && doc.status !== "REJECTED" && doc.status !== "CANCELLED")
     for (const f of FORM_TYPES.filter((x) => !x.priced || can(me.data, "prices.view")))
@@ -1323,14 +1325,14 @@ function DocumentsRow({ doc }: { doc: OrderDetail }) {
         </dl>
       ) : null}
       {doc.lines.some((l) => l.marked) && canExportCodes ? (
-        <a
+        <FileLink
           href={codesExportUrl({ orderId: doc.id })}
           download
           className="mt-2 mr-2 inline-flex h-control-sm items-center gap-2 rounded-control px-3 text-primary hover:bg-primary-soft"
         >
           <FileDown size={16} strokeWidth={1.5} aria-hidden />
           {t("docs.exportCodes")}
-        </a>
+        </FileLink>
       ) : null}
       {d.waybillNumber ? (
         <Button
@@ -1338,7 +1340,7 @@ function DocumentsRow({ doc }: { doc: OrderDetail }) {
           size="sm"
           icon={Printer}
           className="mt-2"
-          onClick={() => window.open(`/api/orders/${doc.id}/waybill/pdf`, "_blank", "noopener")}
+          onClick={() => void openFile(`/api/orders/${doc.id}/waybill/pdf`)}
         >
           {t("docs.printWaybill")}
         </Button>
@@ -1349,19 +1351,20 @@ function DocumentsRow({ doc }: { doc: OrderDetail }) {
           size="sm"
           icon={Printer}
           className="mt-2"
-          onClick={() => window.open(`/api/orders/${doc.id}/invoice/pdf`, "_blank", "noopener")}
+          onClick={() => void openFile(`/api/orders/${doc.id}/invoice/pdf`)}
         >
           {t("docs.printInvoice")}
         </Button>
       ) : null}
       {d.invoiceNumber && canPrintInvoice ? (
-        <a
+        <FileLink
           href={`/api/orders/${doc.id}/invoice/xlsx`}
+          download
           className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-link hover:underline"
         >
           <FileDown size={16} strokeWidth={1.5} aria-hidden />
           {t("docs.invoiceXlsx")}
-        </a>
+        </FileLink>
       ) : null}
       {d.invoiceNumber && canPrintInvoice ? <InvoiceIkpuWarning orderId={doc.id} /> : null}
     </div>

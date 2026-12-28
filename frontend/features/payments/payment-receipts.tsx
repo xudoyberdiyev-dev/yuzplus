@@ -13,6 +13,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
 import { receiptProblem, RECEIPT_ACCEPT, RECEIPT_MAX_FILES } from "./receipts-model";
+import { FileLink } from "@/components/ui/file-link";
 
 type Status = "DRAFT" | "PENDING" | "POSTED" | "CANCELLED";
 
@@ -102,14 +103,9 @@ export function PaymentReceipts({ paymentId, status, canEdit }: { paymentId: num
               <li key={r.id} className="flex items-center gap-2 rounded-card border border-border px-3 py-2">
                 <Icon icon={pdf ? FileText : ImageIcon} size={16} className="shrink-0 text-text-secondary" />
                 <div className="min-w-0 flex-1">
-                  <a
-                    href={`/api/payments/customer/${paymentId}/receipts/${r.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[14px] text-link hover:underline"
-                  >
+                  <FileLink href={`/api/payments/customer/${paymentId}/receipts/${r.id}`} className="text-[14px] text-link hover:underline">
                     {pdf ? t("rcPdf") : t("rcImage")} · {t("rcOpen")}
-                  </a>
+                  </FileLink>
                   <div className="truncate text-[12px] text-text-secondary">
                     {t("rcMeta", { who: r.createdBy, at: formatDateTime(new Date(r.createdAt)) })}
                   </div>

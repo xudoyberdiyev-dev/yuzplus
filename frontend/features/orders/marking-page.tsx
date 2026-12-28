@@ -71,6 +71,7 @@ import { deliveryText, StatCards, timerText } from "./picking-page";
 import { repickLines } from "./pick-sheet";
 import type { OrdersT } from "./i18n";
 import { QueueBadges } from "./queue";
+import { FileLink } from "@/components/ui/file-link";
 
 export type MarkWork = components["schemas"]["MarkWork"];
 export type MarkCode = components["schemas"]["MarkCode"];
@@ -990,14 +991,14 @@ function CodesJournal({ today, mine }: { today: boolean; mine: boolean }) {
           />
         </div>
         {can(me.data, "marking.export") ? (
-          <a
+          <FileLink
             href={codesExportUrl({ today, mine, q })}
             download
             className="inline-flex h-control-md shrink-0 items-center gap-2 rounded-control border border-border bg-surface px-4 font-medium hover:bg-background"
           >
             <FileDown size={16} strokeWidth={1.5} aria-hidden />
             {t("marking.excel")}
-          </a>
+          </FileLink>
         ) : null}
       </div>
       {codes.error ? (

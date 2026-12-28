@@ -28,6 +28,7 @@ import { PriceTypesTab } from "./price-types-tab";
 import { CLIENT_TERMS } from "./attach-customers-dialog";
 import { PriceChangeDrawer } from "./price-change-drawer";
 import { parsePriceFilters, priceExportQuery, priceSortFromKey, priceSortKey, serializePriceFilters, type PriceFilters } from "./url-state";
+import { FileLink } from "@/components/ui/file-link";
 
 export function StatusBadge({ status }: { status: PriceChangeStatus }) {
   const t = useTranslations("prices");
@@ -302,14 +303,14 @@ function PricesTab({
               }}
             />
             {branchId ? (
-              <a
+              <FileLink
                 href={`/api/prices/export?${priceExportQuery(branchId, f)}`}
                 download
                 className="inline-flex h-control-sm items-center gap-2 rounded-control border border-border bg-surface px-3 font-medium hover:bg-background"
               >
                 <FileDown size={16} strokeWidth={1.5} aria-hidden />
                 {t("export")}
-              </a>
+              </FileLink>
             ) : null}
           </div>
         </div>

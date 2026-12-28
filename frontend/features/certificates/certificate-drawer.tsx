@@ -12,6 +12,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
 import { dayText, fileHref, sizeText, type CertInfo, type CertRow } from "./model";
 import { CertBadge } from "./status-badge";
+import { FileLink } from "@/components/ui/file-link";
 
 /** Telefonda bosish maydoni 44 px. */
 const linkCls = "inline-flex min-h-[44px] items-center gap-1 text-link hover:underline sm:min-h-0";
@@ -33,14 +34,14 @@ function FileLine({ cert }: { cert: CertInfo }) {
       <span className="min-w-0 flex-1 basis-40 truncate" title={cert.fileName}>
         {cert.fileName} <span className="text-caption text-text-secondary">{sizeText(cert.sizeBytes)}</span>
       </span>
-      <a href={fileHref(cert.id)} target="_blank" rel="noopener noreferrer" className={linkCls}>
+      <FileLink href={fileHref(cert.id)} className={linkCls}>
         <ExternalLink size={14} strokeWidth={1.5} aria-hidden />
         {t("open")}
-      </a>
-      <a href={fileHref(cert.id, true)} download className={linkCls}>
+      </FileLink>
+      <FileLink href={fileHref(cert.id, true)} download className={linkCls}>
         <Download size={14} strokeWidth={1.5} aria-hidden />
         {t("download")}
-      </a>
+      </FileLink>
     </div>
   );
 }

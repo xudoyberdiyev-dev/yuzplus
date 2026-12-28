@@ -50,6 +50,7 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { TRIP_STATUS } from "./shipments-model";
 import { availableOrders, moveItem, stopTotals, tripSteps } from "./trip-page-model";
+import { openFile } from "@/lib/files";
 
 type TripDetail = components["schemas"]["TripDetail"];
 type TripStop = components["schemas"]["TripStop"];
@@ -354,14 +355,10 @@ export function TripPage({ id }: { id: number }) {
         }
         actions={
           <>
-            <Button variant="secondary" icon={Printer} onClick={() => window.open(sheetHref, "_blank", "noopener")}>
+            <Button variant="secondary" icon={Printer} onClick={() => void openFile(sheetHref)}>
               {t("print")}
             </Button>
-            <Button
-              variant="secondary"
-              icon={FileText}
-              onClick={() => window.open(`/api/orders/ttn/pdf?tripId=${id}`, "_blank", "noopener")}
-            >
+            <Button variant="secondary" icon={FileText} onClick={() => void openFile(`/api/orders/ttn/pdf?tripId=${id}`)}>
               {t("ttn")}
             </Button>
             {invoiceOrderIds.length > 0 ? (
@@ -369,7 +366,7 @@ export function TripPage({ id }: { id: number }) {
                 variant="secondary"
                 icon={FileText}
                 data-testid="trip-invoices-pdf"
-                onClick={() => window.open(`/api/orders/invoices/pdf?ids=${invoiceOrderIds.join(",")}`, "_blank", "noopener")}
+                onClick={() => void openFile(`/api/orders/invoices/pdf?ids=${invoiceOrderIds.join(",")}`)}
               >
                 {t("invoicesPdf")}
               </Button>

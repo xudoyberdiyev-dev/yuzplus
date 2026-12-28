@@ -59,6 +59,7 @@ import { SettingsLayout, SettingsNote, SETTINGS_LABEL } from "@/features/platfor
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { openFile } from "@/lib/files";
 
 const STATUS_META: Record<LegalStatus, { tone: Tone; icon: LucideIcon }> = {
   CURRENT: { tone: "success", icon: CircleCheck },
@@ -70,7 +71,7 @@ function errorText(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback;
 }
 
-const openPdf = (id: number, lang: "uz" | "ru" = "uz") => window.open(platformLegalPdfUrl(id, lang), "_blank", "noopener");
+const openPdf = (id: number, lang: "uz" | "ru" = "uz") => void openFile(platformLegalPdfUrl(id, lang));
 
 /** Panel: yangi versiya (`draftId` yoʻq) yoki qoralamani tahrirlash. */
 type PanelState = { kind: LegalDocKind; draftId: number | null };

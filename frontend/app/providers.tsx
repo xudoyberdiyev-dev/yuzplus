@@ -2,6 +2,7 @@
 
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { FileMessages } from "@/components/ui/file-link";
 import { Toaster } from "@/components/ui/toast";
 import "@/lib/legacy-storage";
 import { makeQueryClient } from "@/lib/api/query-client";
@@ -19,6 +20,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={getQueryClient()}>
       {children}
+      <FileMessages />
       <Toaster />
     </QueryClientProvider>
   );

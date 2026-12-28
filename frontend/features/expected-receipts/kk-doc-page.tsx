@@ -1,6 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { FileLink } from "@/components/ui/file-link";
+import { openFile } from "@/lib/files";
 import { DocComments, useCommentsTabLabel } from "@/features/messages/doc-comments";
 import { Check, CheckCheck, Download, FilePenLine, FileText, PackageCheck, Paperclip, Truck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -238,11 +240,7 @@ function View({ doc }: { doc: KkDetail }) {
         actions={
           <>
             {doc.receipts.some((r) => r.status === "POSTED") || st === "RECEIVED" ? (
-              <Button
-                variant="secondary"
-                icon={FileText}
-                onClick={() => window.open(`/api/expected-receipts/${doc.id}/act/pdf`, "_blank", "noopener")}
-              >
+              <Button variant="secondary" icon={FileText} onClick={() => void openFile(`/api/expected-receipts/${doc.id}/act/pdf`)}>
                 {td("act")}
               </Button>
             ) : null}
@@ -343,10 +341,15 @@ function View({ doc }: { doc: KkDetail }) {
             <span className="text-caption text-text-secondary">{td("files")}</span>
             {doc.files.length === 0 ? <span className="text-body text-text-secondary">{td("noFiles")}</span> : null}
             {doc.files.map((f) => (
-              <a key={f.id} href={kkFileUrl(f.id)} className="flex items-center gap-2 text-body text-primary hover:underline">
+              <FileLink
+                key={f.id}
+                href={kkFileUrl(f.id)}
+                download={f.fileName}
+                className="flex items-center gap-2 text-body text-primary hover:underline"
+              >
                 <Download size={14} strokeWidth={1.5} aria-hidden />
                 <span className="truncate">{f.fileName}</span>
-              </a>
+              </FileLink>
             ))}
             {st !== "CANCELLED" && canAny(me.data, [KK_CREATE, KK_APPROVE]) ? (
               <>

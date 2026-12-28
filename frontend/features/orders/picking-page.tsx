@@ -53,6 +53,7 @@ import { day } from "./orders-page";
 import type { OrdersT } from "./i18n";
 import { repickLines, sortByLocation } from "./pick-sheet";
 import { QueueBadges } from "./queue";
+import { downloadFile, openFile } from "@/lib/files";
 
 /** Qolgan vaqt: musbat — «12:05», manfiy — «Kechikdi: N daqiqa» (SPEC 5.2). */
 export function timerText(deadline: Date, now: Date, t: OrdersT): { text: string; late: boolean } {
@@ -378,7 +379,7 @@ function saveByPlace(v: boolean) {
 
 /** Terish varagʻi yangi oynada ochiladi va oʻzi chop etish oynasini chaqiradi. */
 function openPickSheet(ids: number[]) {
-  window.open(`/api/orders/pick-sheet/pdf?ids=${ids.join(",")}`, "_blank", "noopener");
+  void openFile(`/api/orders/pick-sheet/pdf?ids=${ids.join(",")}`);
 }
 
 function ActivePick({ item, now }: { item: QueueItem; now: Date }) {
@@ -544,7 +545,7 @@ function ActivePick({ item, now }: { item: QueueItem; now: Date }) {
             key={f.type}
             variant="tertiary"
             icon={FileSpreadsheet}
-            onClick={() => window.open(`/api/orders/${id}/invoice-forms/${f.type}/xlsx`, "_blank", "noopener")}
+            onClick={() => void downloadFile(`/api/orders/${id}/invoice-forms/${f.type}/xlsx`)}
           >
             {f.title}
           </Button>

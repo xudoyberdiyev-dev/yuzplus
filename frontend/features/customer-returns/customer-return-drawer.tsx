@@ -44,6 +44,7 @@ import {
 import { CustomerReturnStatusBadge } from "./customer-returns-page";
 import { QM_REASONS, qmLinesFrom, qmTotal, type QmLineError, type QmReason } from "./model";
 import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -127,7 +128,7 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
   const fail = (e: unknown) => toast({ tone: "danger", title: t("failed"), description: describeError(e).message ?? t("retryHint") });
   const actions = (
     <>
-      <Button variant="tertiary" icon={Printer} onClick={() => window.open(`/api/customer-returns/${doc.id}/pdf`, "_blank", "noopener")}>
+      <Button variant="tertiary" icon={Printer} onClick={() => void openFile(`/api/customer-returns/${doc.id}/pdf`)}>
         {t("view.print")}
       </Button>
       {canCancel ? (

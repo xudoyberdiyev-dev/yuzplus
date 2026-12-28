@@ -37,6 +37,7 @@ import { BranchSaleReceiveModal } from "./branch-sale-drawer";
 import { BranchSaleShortagePanel } from "./shortage-panel";
 import { useExpiryShown } from "@/features/auth/use-feature";
 import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -87,7 +88,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
   const steps = okSteps(st).map((s) => ({ label: t(`step.${s.key}`), state: s.state }));
   const events = okHistory(doc);
   const at = (iso?: string | null) => (iso ? formatDateTime(new Date(iso)) : "");
-  const print = () => window.open(`/api/branch-sales/${doc.id}/pdf`, "_blank", "noopener");
+  const print = () => void openFile(`/api/branch-sales/${doc.id}/pdf`);
 
   const columns: TableColumn<BranchSaleLine>[] = [
     { key: "lineNo", title: "№", render: (l) => <span className="text-text-secondary">{l.lineNo}</span> },

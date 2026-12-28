@@ -39,6 +39,7 @@ import {
 } from "./api";
 import { SupplierReturnStatusBadge } from "./supplier-returns-page";
 import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 const zoneLabel = (z: { name: string; type: string }) => {
@@ -151,11 +152,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
       status={<SupplierReturnStatusBadge status={doc.status} />}
       actions={
         <>
-          <Button
-            variant="tertiary"
-            icon={Printer}
-            onClick={() => window.open(`/api/supplier-returns/${doc.id}/pdf`, "_blank", "noopener")}
-          >
+          <Button variant="tertiary" icon={Printer} onClick={() => void openFile(`/api/supplier-returns/${doc.id}/pdf`)}>
             {t("view.print")}
           </Button>
           {canDecide ? (
