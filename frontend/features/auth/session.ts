@@ -8,6 +8,7 @@ import { clearMaintenance } from "@/lib/api/query-client";
 import { useBranchStore } from "@/lib/stores/branch";
 import { CSRF_COOKIE, CSRF_HEADER, readCookie } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
+import type { MutationHandlers } from "@/lib/api/mutation-handlers";
 
 export type Me = components["schemas"]["MeResponse"];
 
@@ -60,16 +61,27 @@ export function useLogin() {
   });
 }
 
-export function useChangePassword() {
+export type ChangePasswordBody = { currentPassword: string; newPassword: string };
+
+/**
+ * Natija — mutatsiya darajasida (`handlers`): `mutate(…, { onSuccess })` dagi chaqiruv callback’lari keyingi `mutate`, `reset()`
+ * yoki oyna yopilganda yoʻqoladi (ikki marta bosish — parol almashadi, xabar chiqmaydi; sinovchi, 29.12).
+ */
+export function useChangePassword(handlers: MutationHandlers<ChangePasswordBody> = {}) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { currentPassword: string; newPassword: string }) => {
+    mutationFn: async (body: ChangePasswordBody) => {
       await ensureCsrf();
       await unwrap(api.POST("/api/auth/password", { body }));
     },
+    // Parol (oʻzgaruvchilar) mutatsiya keshida qolmasin: tugashi bilan oʻchiriladi.
+    gcTime: 0,
+    onError: handlers.onError,
+    onSettled: handlers.onSettled,
     // Keshni darhol yangilaymiz: aks holda AuthGate eski `mustChangePassword` ni koʻrib, /password ga qaytaradi.
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
       qc.setQueryData<Me>(ME_QUERY_KEY, (me) => (me ? { ...me, mustChangePassword: false } : me));
+      handlers.onSuccess?.(data, variables);
       return qc.invalidateQueries({ queryKey: ME_QUERY_KEY });
     },
   });
