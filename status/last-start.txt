@@ -1,1 +1,1 @@
-▶️ 100+: 14:00 sessiya boshlandi — reja: develop toʻliq CI natijasi, akt sverka summasi, V207 yakuniy mashq, seans past topilmalari, xavfsizlik sohasi «rol va filial», 16-ssenariy
+▶️ 100+: 19:00 sessiya boshlandi — reja: develop CI (Maven 429 — qayta ishga tushirildi), TOP-TOZA START (boʻsh bazada yangi kompaniya, 1-kompaniyani yashirish), parallel importda BQ himoyasi, seans pastlari, toza kompaniyada ssenariy, xavfsizlik sohasi «kompaniyalar orasidagi devor»
