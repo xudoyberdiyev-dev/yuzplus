@@ -361,9 +361,11 @@ class Migrations {
         }
 
         boolean post = mode == Mode.POST;
-        List<OpeningFileDoc> docs = new ArrayList<>();
-        Map<String, String> docFile = new HashMap<>();
         ProductLinks products = links(cards);
+        // Qoldiq fayllari — hammasi tekshiriladi, keyin hujjatlar bitta umumiy tartibda (tovar → pul → qarz, filial, ombor) yaratiladi
+        // va oʻtkaziladi: fayllar yuklanish tartibi natija va qulflar tartibiga taʼsir qilmaydi. Bitta ombor (filial × tur) ikki faylda —
+        // 400 migration.sameGroup (ikkinchisi birinchisining qatorlarini oʻchirib yubormasin; butun koʻchirish qaytariladi).
+        List<OpeningImports.FileInput> openingFiles = new ArrayList<>();
         for (Upload u : uploads) {
             List<SheetGuess> guesses = classify(u.bytes());
             if (!hasOpening(guesses)) {
@@ -372,16 +374,11 @@ class Migrations {
             if (!rights.opening()) {
                 throw YuzplusException.forbidden("migration.sectionForbidden", name(u));
             }
-            for (OpeningFileDoc d : opening.apply(actor, rights.openingRights(), new ByteArrayInputStream(u.bytes()), name(u), date, post,
-                    new OpeningImports.Context(OpeningImports.Pending.NONE, products, catalogSheets(guesses))).documents()) {
-                // Qoralama almashtiriladi: ikkinchi fayl birinchisining qatorlarini oʻchirib yubormasin (butun koʻchirish qaytariladi)
-                String first = docFile.putIfAbsent(d.section() + ":" + d.id(), name(u));
-                if (first != null) {
-                    throw YuzplusException.badRequest("migration.sameGroup", d.warehouse() == null ? d.branch() : d.warehouse(), first, name(u));
-                }
-                docs.add(d);
-            }
+            openingFiles.add(new OpeningImports.FileInput(u.bytes(), name(u),
+                    new OpeningImports.Context(OpeningImports.Pending.NONE, products, catalogSheets(guesses))));
         }
+        List<OpeningFileDoc> docs = openingFiles.isEmpty() ? List.of()
+                : opening.applyAll(actor, rights.openingRights(), openingFiles, date, post).stream().map(OpeningImports.FileDoc::doc).toList();
         if (sections.isEmpty() && docs.isEmpty()) {
             throw YuzplusException.badRequest("import.empty");
         }
