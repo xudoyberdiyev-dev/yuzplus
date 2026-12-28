@@ -448,7 +448,7 @@ class OpeningBalances {
      * boʻlsa tannarx boʻsh qoladi va {@link #validate} rad etadi — 0 yozilmaydi.
      */
     private List<OpeningLineRequest> keepCosts(long docId, List<OpeningLineRequest> lines) {
-        if (lines.stream().allMatch(l -> l.cost() != null || l.bonus())) {
+        if (lines.stream().noneMatch(OpeningBalances::costHidden)) {
             return lines;
         }
         record Saved(long id, long productId, String batchNumber, boolean bonus, String cost) {}
@@ -468,7 +468,7 @@ class OpeningBalances {
         Map<Long, Integer> idUses = new HashMap<>();
         lines.stream().map(OpeningLineRequest::id).filter(Objects::nonNull).forEach(i -> idUses.merge(i, 1, Integer::sum));
         return lines.stream().map(l -> {
-            if (l.cost() != null || l.bonus()) {
+            if (!costHidden(l)) {
                 return l;
             }
             Saved own = l.id() == null || idUses.get(l.id()) > 1 ? null : byId.get(l.id());
@@ -478,6 +478,11 @@ class OpeningBalances {
             Set<String> costs = byBatch.getOrDefault(l.productId() + "|" + BatchNumbers.effectiveKey(l.batchNumber(), false), Set.of());
             return costs.size() == 1 ? l.withCost(costs.iterator().next()) : l;
         }).toList();
+    }
+
+    /** Tannarx yuborilmagan; yangilanishdan oldin ochilgan sahifa esa yashirin tannarx oʻrniga «0» yuboradi — u ham shu. */
+    private static boolean costHidden(OpeningLineRequest l) {
+        return !l.bonus() && (l.cost() == null || new java.math.BigDecimal(l.cost()).signum() == 0);
     }
 
     private void replaceLines(long docId, long warehouseId, List<OpeningLineRequest> lines, String fileName) {

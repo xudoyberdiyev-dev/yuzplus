@@ -414,6 +414,11 @@ class OpeningBalanceIT {
                 .andExpect(status().isOk());
         assertThat(costs(doc)).containsExactly("T-1|2|8000.15");
 
+        // Yangilanishdan oldin ochilgan sahifa: id yoʻq, tannarx «0» — saqlangani qoladi
+        send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(null, a.id(), p.main(), "T-1", "0", 2)))
+                .andExpect(status().isOk());
+        assertThat(costs(doc)).containsExactly("T-1|2|8000.15");
+
         // Mos qator yoʻq (yangi partiya, boshqa mahsulot id si bilan ham) — jim 0 yozilmaydi, qoralama oʻzgarmaydi
         long current = lineIds(doc).getFirst();
         send(put("/api/opening-balances/" + doc), keeper, doc(p, existing(null, a.id(), p.main(), "T-7", null, 2)))

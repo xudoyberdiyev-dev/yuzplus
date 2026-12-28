@@ -213,10 +213,10 @@ function Editor({
   for (const l of lines) {
     const c = l.bonus ? "0" : parseMoneyInput(l.cost ?? "");
     const q = qtyOf(l.productId, l.qty);
-    if (c && q !== null) {
-      total += lineTotal(c, q, scales.of(l.productId));
-      counted.push({ productId: l.productId, qty: q });
-    }
+    if (q === null) continue;
+    // tannarx yashirin boʻlsa ham miqdor sanaladi
+    counted.push({ productId: l.productId, qty: q });
+    if (c) total += lineTotal(c, q, scales.of(l.productId));
   }
   // KS5: jami miqdor birlik boʻyicha («12 · 3,5 kg»); kasr birlik boʻlsa «dona» yozilmaydi
   const qtyTotalText = qtyTotals(counted, scales.of, scales.unit);

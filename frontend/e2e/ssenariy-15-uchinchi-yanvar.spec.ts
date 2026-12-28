@@ -60,10 +60,10 @@ const supplier = { tin: "310150011", name: "Zz-15 Taʼminotchi" };
 
 // ===== Kutilgan raqamlar (tiyin / dona) =====
 /** Tovar BQ: A — muddati yaqin (FEFO birinchi), B — keyingi. Tannarx va son har xil yozuvda. */
-const A = { batch: "Z15-A", expiry: "2029-06-30", qty: 12, qtyTyped: "12", cost: 800_015n, costTyped: "8.000,15" };
-const B = { batch: "Z15-B", expiry: "2030-03-31", qty: 1_040, qtyTyped: "1 040", cost: 811_137n, costTyped: "8111.37" };
+const A = { batch: "Z15-1", expiry: "2029-06-30", qty: 12, qtyTyped: "12", cost: 800_015n, costTyped: "8.000,15" };
+const B = { batch: "Z15-2", expiry: "2030-03-31", qty: 1_040, qtyTyped: "1 040", cost: 811_137n, costTyped: "8111.37" };
 /** Yangi kirim — shu dorining boshqa partiyasi. */
-const C = { batch: "Z15-C", expiry: "2030-12-31", qty: 25, cost: 765_433n, costTyped: "7 654,33" };
+const C = { batch: "Z15-3", expiry: "2030-12-31", qty: 25, cost: 765_433n, costTyped: "7 654,33" };
 const PRICE = 1_234_567n; // 12 345,67
 const SOLD = 17; // 12 (A) + 5 (B)
 const SOLD_B = SOLD - A.qty;

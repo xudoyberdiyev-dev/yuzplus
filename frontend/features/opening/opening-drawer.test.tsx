@@ -182,7 +182,20 @@ describe("BQ tovar: yangi hujjat — tez ikki bosish bitta hujjat yaratadi", () 
 describe("BQ tovar: tannarxni koʻrish ruxsati yoʻq", () => {
   it("mavjud qator tannarxsiz va id si bilan yuboriladi (0 emas)", async () => {
     const hidden = (id: number) => ({ ...line(id), cost: undefined });
-    renderDrawer(7, doc({ totalCost: undefined, lines: [hidden(1), hidden(2)] }));
+    renderDrawer(
+      7,
+      doc({
+        totalCost: undefined,
+        lines: [
+          { ...hidden(1), qty: 5 },
+          { ...hidden(2), qty: 7 },
+        ],
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: /Qatorlar/ }).textContent,
+      "jami miqdor tannarxsiz ham sanaladi (5 + 7, aniqlik 1)",
+    ).toContain("1,2");
     await userEvent.click(button("Qoralamani saqlash"));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const sent = calls.find((c) => c.method === "PUT")?.body?.lines ?? [];
