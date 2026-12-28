@@ -138,7 +138,8 @@ jobs:
     # «zanjir» — first-run + roles-chain + ssenariy-* + zv-role-sweep; «boshqa» — first-run + roles-chain + ssenariy-15 + qolganlari.
     # «pul» — first-run + ssenariy-8 (Pul nazorati fon tekshiruvini ≤ 15 daqiqa kutadi; zanjir 25 daqiqadan oshmasin).
     # «toza» — 17-ssenariy «Toza kompaniya»: 2.01 dagi top-toza start yoʻli — qatʼiy rejim + kompaniya baza rollari yoqilgan BOʻSH baza,
-    # super admin (platforma egasi — bootstrap «ceo», kalit shu run uchun vaqtinchalik) yangi kompaniya ochadi; first-run ishlamaydi.
+    # 1-kompaniya texnik (xodimsiz); bootstrap «ceo» — faqat platforma egasi (aʼzoliksiz, parol platforma siyosatidan oʻtadi),
+    # u yangi kompaniya ochadi; first-run ishlamaydi.
     # Har guruh oʻz toza bazasida (alohida runner). Playwright --shard ishlatilmaydi: fayllar bir-biriga bogʻliq (first-run → …).
     name: E2E (${{ matrix.group }})
     # XH-7: E2E faqat PR, qoʻlda va kechasi (develop) — har push’da emas
@@ -161,7 +162,7 @@ jobs:
           --health-cmd "pg_isready -U yuzplus" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       YUZPLUS_BOOTSTRAP_LOGIN: ceo
-      YUZPLUS_BOOTSTRAP_PASSWORD: Boshlangich-parol-2026
+      YUZPLUS_BOOTSTRAP_PASSWORD: ${{ matrix.group == 'toza' && 'Toza-Platforma-Egasi-2026' || 'Boshlangich-parol-2026' }}
       YUZPLUS_COOKIE_SECURE: "false"
       BACKEND_URL: http://localhost:8080
       E2E_CEO_LOGIN: ceo
@@ -170,8 +171,8 @@ jobs:
       YUZPLUS_TENANT_STRICT: ${{ matrix.group == 'toza' }}
       YUZPLUS_TENANT_DB_ROLES: ${{ matrix.group == 'toza' }}
       YUZPLUS_PLATFORM_OWNER_LOGIN: ${{ matrix.group == 'toza' && 'ceo' || '' }}
-      YUZPLUS_PLATFORM_SECRET_KEY: ${{ matrix.group == 'toza' && format('e2e-toza-{0}-{1}', github.run_id, github.run_attempt) || '' }}
       E2E_TOZA: ${{ matrix.group == 'toza' && '1' || '' }}
+      E2E_PLATFORM_PASSWORD: ${{ matrix.group == 'toza' && 'Toza-Platforma-Egasi-2026' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,6 +187,9 @@ jobs:
         run: ./gradlew --no-daemon bootJar -x test
       - name: Backendni ishga tushirish
         working-directory: backend
+        env:
+          # «toza»: super admin 2FA sirlarini shifrlash kaliti — shu run uchun vaqtinchalik, sir emas (bazasi bilan birga yoʻqoladi)
+          YUZPLUS_PLATFORM_SECRET_KEY: ${{ matrix.group == 'toza' && format('e2e-toza-{0}-{1}', github.run_id, github.run_attempt) || '' }}
         run: |
           nohup java -jar $(ls build/libs/*.jar | grep -v plain | head -1) > ../backend.log 2>&1 &
           for i in $(seq 1 60); do

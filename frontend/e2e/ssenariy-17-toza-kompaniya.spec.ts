@@ -7,7 +7,8 @@ import { RUN_DAY } from "./run-day";
 /**
  * Sinovchi xodim — 17-ssenariy «Toza kompaniya» (1-qism). Hozirgacha hamma ssenariy 1-kompaniyada (`public`) yurgan; bu yerda
  * 2.01 dagi «top-toza start» yoʻli: qatʼiy rejim (`YUZPLUS_TENANT_STRICT=true`) va kompaniya baza rollari
- * (`YUZPLUS_TENANT_DB_ROLES=true`) yoqilgan BOʻSH bazada super admin (platforma egasi) kiradi → «Yangi kompaniya» ochadi →
+ * (`YUZPLUS_TENANT_DB_ROLES=true`) yoqilgan BOʻSH bazada 1-kompaniya texnik (xodimsiz, roʻyxatda yoʻq); bootstrap hisobi faqat
+ * platforma egasi (aʼzoliksiz, ERP’ga kira olmaydi). Super admin env paroli bilan kiradi va darhol 2FA ulaydi → «Yangi kompaniya» →
  * yangi kompaniya Direktori birinchi marta kiradi (vaqtinchalik parol → doimiy) → sozlash ustasi (filial, ombor, rollar, xodim) →
  * kassa, xodimlar, mashina, mahsulot, mijoz, narx → tovar BQ (Ombor mudiri UI, Direktor oʻtkazadi) → mijoz qarzi va kassa BQ →
  * buyurtma (Operator UI) → yigʻish → reys → yetkazildi → toʻlov (Kassir UI) → SOLISHTIRISH tiyinigacha.
@@ -15,7 +16,7 @@ import { RUN_DAY } from "./run-day";
  * Ataylab: «Kompaniyani yaratish», «Oʻtkazish», «Navbatga oʻtkazish», «Tasdiqlash» ikki marta; BQ «oʻtkazish» parallel ikki marta;
  * «Yetkazildi» parallel ikki marta; summa nuqta/vergul/boʻsh joy bilan ( «8.000,15», «100 000,25», «100000.25», «100.000,25» ).
  *
- * CI: alohida «E2E (toza)» job’i (oʻz bazasi, strict + rollar, vaqtinchalik super admin kaliti; `.github/workflows/ci.yml`).
+ * CI: alohida «E2E (toza)» job’i (oʻz bazasi, strict + rollar, texnik 1-kompaniya, vaqtinchalik super admin kaliti; `.github/workflows/ci.yml`).
  * Boshqa guruhlarda (`zanjir`) bu fayl oʻtkazib yuboriladi — u yerda super admin kaliti yoʻq va 1-kompaniya maʼlumoti bor.
  * Qolgan qism (keyingi oyna): markirovka, haydovchi ilovasi UI, qaytarish, kassa yopish, Koʻchish ustasi (Excel), chop etish/Excel/PDF,
  * chat, Telegram, «Yangi imkoniyatlar» kaliti, Sertifikatlar.
@@ -24,9 +25,8 @@ test.describe.configure({ mode: "serial" });
 test.skip(process.env.E2E_TOZA !== "1", "faqat «E2E (toza)» job’ida (strict + rollar + super admin kaliti)");
 
 const PLATFORM_LOGIN = process.env.E2E_PLATFORM_LOGIN ?? "ceo";
-const PLATFORM_INITIAL = process.env.E2E_PLATFORM_PASSWORD ?? "Boshlangich-parol-2026";
-/** Platforma egasi (bootstrap hisobi) ERP’da vaqtinchalik parolni almashtirmaguncha 2FA ulanmaydi (`PlatformAdmins.setupAllowed`). */
-const PLATFORM_PASSWORD = "Toza-egasi-parol-2026";
+/** Bootstrap env paroli — texnik rejimda darhol amalda (`must_change_password=false`), platforma siyosati: ≥ 12 belgi, oson emas. */
+const PLATFORM_PASSWORD = process.env.E2E_PLATFORM_PASSWORD ?? "Toza-Platforma-Egasi-2026";
 
 const COMPANY = { name: "Zz-17 Toza Dori", tin: "317170001", director: "Toza Direktorov" };
 const DIR_PASSWORD = "Direktor-parol-2026";
@@ -152,25 +152,11 @@ const payments = (a: Api, i: Ids) => a.get<Payment[]>(`/api/payments/customer?br
 // =====================================================================================================================
 
 test("Super admin: platformaga kirish (2FA ulash) → «Yangi kompaniya» (yaratish ikki marta bosiladi → bitta)", async ({ page }) => {
-  // Egasi hisobi — vaqtinchalik parol bilan: super admin kirishi kod bosqichiga oʻtadi, lekin ilovani ulash (SETUP) berilmaydi
-  await page.context().clearCookies();
-  await page.goto("/admin/login");
-  await expect(page.locator("input:focus")).toHaveCount(1);
-  await field(page, "Login").fill(PLATFORM_LOGIN);
-  await field(page, "Parol").fill(PLATFORM_INITIAL);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ikki bosqichli tasdiqlash" })).toBeVisible({ timeout: 20_000 });
-  await expect(
-    page.getByText("QR kodni skanerlay olmasangiz, kalitni qoʻlda kiriting:"),
-    "parol almashtirilmagan — ulash yoʻq",
-  ).toHaveCount(0);
-  // ERP’da birinchi kirish: vaqtinchalik parol → doimiy
-  await submitLogin(page, PLATFORM_LOGIN, PLATFORM_INITIAL);
-  await expect(page).toHaveURL(/\/password/, { timeout: 20_000 });
-  await field(page, "Yangi parol").fill(PLATFORM_PASSWORD);
-  await field(page, "Yangi parolni takrorlang").fill(PLATFORM_PASSWORD);
-  await page.getByRole("button", { name: "Parolni saqlash" }).click();
-  await expect(page.getByRole("heading", { name: "Parol saqlandi" })).toBeVisible();
+  // Bootstrap hisobi — faqat platforma: ERP kirishi rad etiladi (texnik 1-kompaniyada xodim yoʻq)
+  await submitLogin(page, PLATFORM_LOGIN, PLATFORM_PASSWORD);
+  await expect(page.getByText("Login yoki parol notoʻgʻri")).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/login/);
+  expect((await page.request.get("/api/auth/me")).status(), "ERP sessiyasi yoʻq").toBe(401);
 
   await page.context().clearCookies();
   await page.goto("/admin/login");
@@ -214,8 +200,11 @@ test("Super admin: platformaga kirish (2FA ulash) → «Yangi kompaniya» (yarat
   // Ikki marta bosish — bitta kompaniya (STIR boʻyicha ham ikkinchisi rad etiladi)
   const list = await page.request.get("/api/platform/companies?size=100");
   expect(list.ok(), `kompaniyalar roʻyxati: ${list.status()}`).toBeTruthy();
-  const body = await list.text();
-  expect(body.split(`"${COMPANY.name}"`).length - 1, "«Kompaniyani yaratish» ikki marta — bitta kompaniya").toBe(1);
+  const companies = ((await list.json()) as { companies: { id: number; name: string }[] }).companies;
+  expect(
+    companies.map((c) => [c.id, c.name]),
+    "«Kompaniyani yaratish» ikki marta — bitta kompaniya; texnik 1-kompaniya roʻyxatda yoʻq",
+  ).toEqual([[st.companyId, COMPANY.name]]);
 });
 
 test("Direktor birinchi kirishi: vaqtinchalik parol → doimiy → sozlash ustasi (filial, ombor, rollar, xodim) → ishga tushirish", async ({
@@ -233,13 +222,8 @@ test("Direktor birinchi kirishi: vaqtinchalik parol → doimiy → sozlash ustas
   await expect(page).toHaveURL(/\/setup$/, { timeout: 20_000 });
 
   // 1. Kompaniya — super admin nomini kiritgan: usta darhol 2-qadamdan (filial) ochiladi, nom yon panelda
-  const companyStep = page.getByRole("heading", { name: "Kompaniya maʼlumotlari" });
-  await expect(companyStep.or(page.getByRole("heading", { name: "Filiallar", level: 1 }))).toBeVisible({ timeout: 20_000 });
-  if (await companyStep.isVisible()) {
-    await expect(field(page, "Kompaniya nomi")).toHaveValue(COMPANY.name);
-    await page.getByRole("button", { name: "Keyingi qadam" }).click();
-  }
-  await expect(page.getByRole("heading", { name: "Filiallar", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Filiallar", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Kompaniya maʼlumotlari" })).toHaveCount(0);
   await expect(page.getByRole("complementary").getByText(COMPANY.name)).toBeVisible();
 
   // 2. Filial
@@ -291,15 +275,16 @@ test("Direktor birinchi kirishi: vaqtinchalik parol → doimiy → sozlash ustas
   await expect(page.getByText("Tizimni ishga tushirishga tayyorlik")).toBeVisible();
   await page.getByRole("button", { name: "Tizimni ishga tushirish" }).click();
   const launch = page.getByRole("dialog", { name: "Tizim ishga tushirilsinmi?" });
-  await launch.getByRole("button", { name: /Baribir davom etish|Tizimni ishga tushirish/ }).click();
+  // Operator hali kirmagan — ogohlantirish bilan
+  await launch.getByRole("button", { name: "Baribir davom etish", exact: true }).click();
   await expect(page.getByText("Tizim ishga tushirildi")).toBeVisible();
   await page.getByRole("button", { name: "Bosh sahifaga oʻtish" }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  // Yangi kompaniya — faqat oʻz filiali (1-kompaniya maʼlumoti koʻrinmaydi)
+  // Direktor sessiyasi — super admin ochgan kompaniyada, yagona aʼzolik (kompaniya tanlash yoʻq); katalog boʻsh
   const d = await director();
-  const branches = await d.get<{ name: string }[]>("/api/branches");
-  expect(branches.map((b) => b.name)).toEqual([BRANCH.name]);
+  const me = await d.get<{ company: { id: number; name: string }; companies: number; mustChangePassword: boolean }>("/api/auth/me");
+  expect([me.company.id, me.company.name, me.companies, me.mustChangePassword]).toEqual([st.companyId, COMPANY.name, 1, false]);
   expect((await d.get<{ items: unknown[] }>("/api/products?q=")).items, "boʻsh katalog").toHaveLength(0);
   await d.dispose();
 });
@@ -376,7 +361,8 @@ test("Tovar BQ: Ombor mudiri «8.000,15» × 40 kiritadi (UI) → Direktor «Oʻ
   await loginAs(page, KEEPER.login, PASSWORD);
   await page.goto("/opening/goods/new");
   await choose(page, "Ombor", new RegExp(WH));
-  await expect(field(page, "Qoldiq sanasi"), "standart sana — bugun").toHaveValue(uz(today()));
+  // Standart sana — bugun (tun yarmida RUN_DAY dan keyingi kun ham boʻlishi mumkin)
+  await expect(field(page, "Qoldiq sanasi")).toHaveValue(new RegExp(`^(${uz(RUN_DAY)}|${uz(today())})$`));
   await choose(page, "Zona", /Asosiy saqlash/);
   await searchPick(page, "Mahsulot", "Zz-17", new RegExp(PRODUCT.name));
   await field(page, "Partiya").fill(LOT.batch);
@@ -473,13 +459,7 @@ test("Yigʻish → tekshiruv → reys → yetkazildi (har qadam oʻz roli, API; 
   await pk.post(`${url}/pick/finish`, { lines: picking.lines.map((l) => ({ lineId: l.id })) });
   await pk.dispose();
   const after = await k.get<Order>(url);
-  if (after.status === "MARKING") {
-    const mk = await as(MARKER.login, PASSWORD);
-    const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${order}/start`);
-    await mk.post(`/api/marking/orders/${order}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
-    await mk.post(`/api/marking/orders/${order}/finish`, { verified: false });
-    await mk.dispose();
-  }
+  expect(after.status, "markirovkasiz mahsulot — markirovka bosqichi yoʻq").not.toBe("MARKING");
   await k.post(`${url}/check`, { checkedLines: after.lines.map((l) => l.id), places: 1 });
   await k.dispose();
 
