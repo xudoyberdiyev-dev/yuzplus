@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderIntl as render } from "@/test/render";
@@ -39,11 +39,13 @@ vi.mock("@/lib/api/client", async (orig) => {
   const real = await orig<typeof import("@/lib/api/client")>();
   const handle = (method: string) => (path: string) => {
     calls.push({ method, path });
+    if (path === "/api/counterparties") return reply({ items: [{ id: 9, name: "Shifo-Nur Farm", tin: "300000001" }] });
     if (method === "PUT") return reply(doc({ version: 2 }));
     if (path.endsWith("/post")) {
       const r = postReply();
       return reply(r.body, r.ok);
     }
+    if (method === "POST") return new Promise((r) => setTimeout(r, 20)).then(() => reply(doc()));
     // Roʻyxat (sahifadagi jadval) — tarmoqdagidek kechikib keladi.
     return new Promise((r) => setTimeout(r, 30)).then(() => reply([]));
   };
@@ -62,13 +64,13 @@ function List() {
   return null;
 }
 
-function renderDrawer() {
+function renderDrawer(id: number | null = 5, onCreated: (id: number) => void = () => {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   qc.setQueryData(["opening-finance", "one", 5], doc());
   return render(
     <QueryClientProvider client={qc}>
       <List />
-      <FinanceDrawer id={5} kind="CUSTOMER_DEBT" branchId={1} branchName="Toshkent" onClose={() => {}} onCreated={() => {}} />
+      <FinanceDrawer id={id} kind="CUSTOMER_DEBT" branchId={1} branchName="Toshkent" onClose={() => {}} onCreated={onCreated} />
     </QueryClientProvider>,
   );
 }
@@ -106,5 +108,20 @@ describe("BQ moliya: «Oʻtkazish» — avval saqlash, keyin oʻtkazish", () => 
     await userEvent.click(screen.getByRole("button", { name: "Oʻtkazish" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(await screen.findByText(/Hujjat oʻtkazilmadi — qoralama saqlangan/)).toBeInTheDocument();
+  });
+
+  it("yangi hujjat: «Saqlash» ikki marta tez bosilsa — bitta hujjat", async () => {
+    const onCreated = vi.fn();
+    renderDrawer(null, onCreated);
+    await userEvent.click(screen.getByRole("combobox", { name: /^1\. / }));
+    await userEvent.click(await screen.findByRole("option", { name: /Shifo-Nur Farm/ }));
+    await userEvent.type(screen.getAllByRole("textbox", { name: /Summa/ })[0], "1000");
+    const save = screen.getByRole("button", { name: /saqlash/i });
+    act(() => {
+      save.click();
+      save.click();
+    });
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/api/opening-finance")).toHaveLength(1);
   });
 });

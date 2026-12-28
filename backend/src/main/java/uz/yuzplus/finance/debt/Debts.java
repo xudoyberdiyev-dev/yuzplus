@@ -321,7 +321,8 @@ class Debts {
 
     /**
      * YB qarzi — kirim (KR) boʻyicha (prototip Payables): summa, toʻlangan, qoldiq, toʻlov kuni, toʻlov turi, kim nomiga. Ochiq kirimlar va
-     * oxirgi 30 kundagi oldindan toʻlangan kirimlar.
+     * oxirgi 30 kundagi oldindan toʻlangan kirimlar. Boshlangʻich qarz (BQ) — har YB uchun alohida qator (bitta hujjatda koʻp YB):
+     * kirimi yoʻq, shuning uchun {@code receiptId} = 0, toʻlov turi boʻsh, egasi null.
      */
     @Transactional(readOnly = true)
     SupplierInvoices supplierInvoices(Actor actor, Long branchId) {
@@ -333,14 +334,21 @@ class Debts {
                 WITH d AS (SELECT doc_id, sum(own_amount) AS own_amt, sum(applied_amount) AS app_amt FROM party_doc_balance
                            WHERE side = 'SUPPLIER' AND doc_type = 'KR' AND own_rows > 0 AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)
                            GROUP BY doc_id)
-                SELECT r.id, r.number, r.branch_id, b.name AS bname, c.id AS cid, c.name AS cname,
+                SELECT r.id, r.number, r.receipt_date AS sort_date, r.id AS sort_id, r.branch_id, b.name AS bname, c.id AS cid, c.name AS cname,
                        coalesce(r.invoice_date, r.receipt_date) AS doc_date, r.payment_type, e.full_name,
                        r.due_date, r.prepaid, d.own_amt AS total, -d.app_amt AS paid, d.own_amt + d.app_amt AS left_amt,
                        (SELECT coalesce(sum(yuzplus_qty_amount(dl.price, dl.damaged_qty, dl.product_id)), 0) FROM receipt_line dl WHERE dl.receipt_id = r.id AND dl.damaged_qty > 0 AND dl.price IS NOT NULL) AS damaged
                 FROM d JOIN receipt r ON r.id = d.doc_id JOIN branch b ON b.id = r.branch_id JOIN counterparty c ON c.id = r.supplier_id
                      LEFT JOIN employee e ON e.id = r.owner_id
                 WHERE d.own_amt + d.app_amt > 0 OR (r.prepaid AND r.receipt_date >= :since)
-                ORDER BY r.due_date NULLS LAST, r.receipt_date, r.id
+                UNION ALL
+                SELECT 0, p.doc_number, (p.first_at AT TIME ZONE 'Asia/Tashkent')::date, p.doc_id, p.branch_id, b.name, c.id, c.name,
+                       (p.first_at AT TIME ZONE 'Asia/Tashkent')::date, '', NULL, p.due_date, false,
+                       p.own_amount, -p.applied_amount, p.open_amount, 0
+                FROM party_doc_balance p JOIN branch b ON b.id = p.branch_id JOIN counterparty c ON c.id = p.counterparty_id
+                WHERE p.side = 'SUPPLIER' AND p.doc_type = 'BQ' AND p.own_rows > 0 AND p.open_amount > 0
+                  AND (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)
+                ORDER BY due_date NULLS LAST, sort_date, sort_id, cid
                 LIMIT 2000""")
                 .param("b", branchId)
                 .param("since", java.sql.Date.valueOf(today.minusDays(30)))

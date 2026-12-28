@@ -52,3 +52,21 @@ export function fitsPay(r: InvoiceLike, f: PayFilters): boolean {
     (f.owners.length === 0 || f.owners.includes(r.owner ?? ""))
   );
 }
+
+interface RowDoc {
+  receiptId: number;
+  number: string;
+  branchId: number;
+  supplierId: number;
+  supplier: string;
+}
+
+/** Boshlangʻich qarz (BQ) qatorida kirim yoʻq — server `receiptId` = 0 yuboradi. */
+export const isReceipt = (r: Pick<RowDoc, "receiptId">) => r.receiptId > 0;
+
+/** Bitta BQ hujjatida koʻp yetkazib beruvchi — kalitda yetkazib beruvchi ham bor. */
+export const rowKey = (r: RowDoc) => (isReceipt(r) ? String(r.receiptId) : `${r.number}:${r.supplierId}`);
+
+/** Qator bosilganda: kirim; BQ — yetkazib beruvchi qarz kartasi. */
+export const rowHref = (r: RowDoc) =>
+  isReceipt(r) ? `/receipts/${r.receiptId}` : `/debts/suppliers/${r.supplierId}?name=${encodeURIComponent(r.supplier)}`;

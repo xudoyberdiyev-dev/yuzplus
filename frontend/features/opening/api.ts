@@ -111,6 +111,8 @@ export async function uploadOpening(id: number, file: File, apply: boolean): Pro
 
 /** Muharrirdagi qator (qiymatlar foydalanuvchi kiritganidek — saqlashda tekshiriladi). */
 export interface DraftLine {
+  /** Serverdagi qator; yangi qoʻshilgan qatorda yoʻq. */
+  id?: number;
   productId: number;
   productCode: string;
   productName: string;
@@ -118,7 +120,8 @@ export interface DraftLine {
   batchNumber: string;
   producedOn: string;
   expiryDate: string;
-  cost: string;
+  /** null — tannarxni koʻrish ruxsati yoʻq: saqlashda yuborilmaydi, serverdagi tannarx oʻzgarmaydi. */
+  cost: string | null;
   bonus: boolean;
   qty: string;
 }

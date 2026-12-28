@@ -34,7 +34,7 @@ import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { bucketOf, fitsPay, inPayTab, PAY_TABS, type PayTab } from "./payables-model";
+import { bucketOf, fitsPay, inPayTab, isReceipt, PAY_TABS, rowHref, rowKey, type PayTab } from "./payables-model";
 import { sumOf } from "./receivables-model";
 
 type Invoice = components["schemas"]["SupplierInvoice"];
@@ -125,7 +125,7 @@ export function PayablesPage() {
     {
       key: "pay",
       title: t("col.pay"),
-      render: (r) => <span className="text-text-secondary">{t(`payType.${r.paymentType as "CASH"}`)}</span>,
+      render: (r) => (isReceipt(r) ? <span className="text-text-secondary">{t(`payType.${r.paymentType as "CASH"}`)}</span> : dash),
     },
     { key: "owner", title: t("col.owner"), render: (r) => r.owner ?? dash },
     { key: "sum", title: t("col.sum"), align: "right", render: (r) => <span className="tabular-nums">{formatMoney(r.sum)}</span> },
@@ -229,9 +229,9 @@ export function PayablesPage() {
           caption={t("title")}
           columns={columns}
           rows={rows}
-          rowKey={(r) => String(r.receiptId)}
+          rowKey={rowKey}
           loading={!ready || q.isPending}
-          onRowClick={(r) => router.push(`/receipts/${r.receiptId}`)}
+          onRowClick={(r) => router.push(rowHref(r))}
           rowActions={(r) => (
             <div className="flex items-center gap-3">
               {bucketOf(r) !== "paid" && can(me.data, "payments.create") ? (
@@ -243,10 +243,12 @@ export function PayablesPage() {
                   {t("pay")}
                 </Link>
               ) : null}
-              <Link href={`/receipts/${r.receiptId}`} className="inline-flex items-center gap-1 text-table text-primary hover:underline">
-                <FileText size={14} strokeWidth={1.5} aria-hidden />
-                {t("openRc")}
-              </Link>
+              {isReceipt(r) ? (
+                <Link href={rowHref(r)} className="inline-flex items-center gap-1 text-table text-primary hover:underline">
+                  <FileText size={14} strokeWidth={1.5} aria-hidden />
+                  {t("openRc")}
+                </Link>
+              ) : null}
             </div>
           )}
           totals={

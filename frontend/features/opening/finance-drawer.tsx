@@ -104,6 +104,10 @@ function Editor(props: {
   const err = local ?? describeError(save.error).message;
   const postErr = post.error ? describeError(post.error).message : null;
   const busy = save.isPending || post.isPending;
+  // `busy` keyingi chizilishda yangilanadi — tez ikkinchi bosish undan oʻtib ketadi; ref darhol qulflaydi
+  const locked = useRef(false);
+  // Yangi hujjat saqlandi, oyna hali almashmadi: keyingi saqlash shu hujjatga yoziladi (ikkinchi hujjat yaratilmaydi)
+  const createdId = useRef<number | undefined>(undefined);
   const amounts = lines.map((l) => parseSignedMoney(l.amount)).filter((a): a is string => typeof a === "string");
   const total = sumMoney(amounts);
 
@@ -128,17 +132,24 @@ function Editor(props: {
     return { kind, branchId, cutoffDate: iso, note: note.trim() || undefined, lines: r.lines };
   }
 
+  /** `then` berilsa qulfni u ochadi (saqlash → oʻtkazish — bitta amal). */
   function onSave(then?: (d: FinDetail) => void) {
-    if (busy) return;
+    if (busy || locked.current) return;
     const body = request();
     if (!body) return;
+    locked.current = true;
     save.mutate(
-      { id: doc?.id, body },
+      { id: doc?.id ?? createdId.current, body },
       {
+        onError: () => {
+          locked.current = false;
+        },
         onSuccess: (d) => {
+          createdId.current = d.id;
           if (!doc) props.onCreated(d.id);
-          if (then) then(d);
-          else toast({ tone: "success", title: t("fin.saved"), description: d.number });
+          if (then) return then(d);
+          locked.current = false;
+          toast({ tone: "success", title: t("fin.saved"), description: d.number });
         },
       },
     );
@@ -163,6 +174,9 @@ function Editor(props: {
           onClick={() =>
             onSave(() =>
               post.mutate(doc.id, {
+                onError: () => {
+                  locked.current = false;
+                },
                 onSuccess: (d) => toast({ tone: "success", title: t("fin.posted", { type: typeName }), description: d.number }),
               }),
             )

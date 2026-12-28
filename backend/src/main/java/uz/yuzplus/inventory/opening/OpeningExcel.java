@@ -142,7 +142,7 @@ class OpeningExcel {
                 boolean bonus = yes(text(r, "Bonus"));
                 String cost = money(text(r, "Tannarx"), bonus);
                 Integer qty = qty(text(r, "Soni"));
-                lines.add(new OpeningLineRequest(product, zone, batch, produced, expiry, cost, bonus, qty));
+                lines.add(new OpeningLineRequest(product, zone, batch, produced, expiry, cost, bonus, qty, null));
                 rowNumbers.add(rowNo);
             } catch (RowError e) {
                 errors.add(new OpeningImportError(rowNo, e.getMessage()));
