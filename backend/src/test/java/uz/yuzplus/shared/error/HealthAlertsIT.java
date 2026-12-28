@@ -159,6 +159,30 @@ class HealthAlertsIT {
         }
     }
 
+    /** Kontekstsiz (kirishsiz soʻrov, rejali vazifa) va NONE kontekstdagi xato ham jurnalga tushadi va monitoring uni sanaydi. */
+    @Test
+    void contextlessRecordIsStoredAndCounted() {
+        String marker = "/api/mon-kirishsiz-" + UUID.randomUUID();
+        HealthAlerts alerts = alerts(recent() + 2, 0);
+        try {
+            bare(() -> {
+                errors.record("GET", marker, new IllegalStateException("maxfiy-matn"));
+                return null;
+            });
+            bare(() -> {
+                TenantContext.runAs(Tenant.NONE, () -> errors.record("SCHEDULED", marker, new IllegalStateException("maxfiy-matn")));
+                return null;
+            });
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker).query(Long.class).single())
+                    .as("1-kompaniya jurnalida").isEqualTo(2);
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p AND message LIKE '%maxfiy-matn%'")
+                    .param("p", marker).query(Long.class).single()).as("xom xato matni yozilmaydi").isZero();
+            assertThat(check(alerts)).singleElement().asString().startsWith("🔴").contains("server xatosi");
+        } finally {
+            jdbc.sql("DELETE FROM system_error WHERE path = :p").param("p", marker).update();
+        }
+    }
+
     /** Haqiqiy uzilish (platforma soʻrovining oʻzi yiqiladi) — «baza javob bermayapti» hali ham ketadi. */
     @Test
     void realDbOutageStillAlerts() {

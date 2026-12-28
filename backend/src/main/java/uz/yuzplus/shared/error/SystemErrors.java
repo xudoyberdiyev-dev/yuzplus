@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
 
 /**
@@ -121,17 +123,25 @@ public class SystemErrors {
                 + value + "\r\n").getBytes(StandardCharsets.UTF_8);
     }
 
-    /** Ushlanmagan xatoni yozadi (o'z tranzaksiyasisiz — chaqiruvchi tranzaksiyasi allaqachon bekor qilingan). */
+    /**
+     * Ushlanmagan xatoni yozadi (o'z tranzaksiyasisiz — chaqiruvchi tranzaksiyasi allaqachon bekor qilingan).
+     *
+     * <p>Joriy kompaniya konteksti boʻlsa — oʻsha kompaniya jurnaliga. Kontekst yoʻq yoki {@link Tenant#NONE} boʻlsa
+     * (kirishsiz soʻrovdagi 5xx, rejali vazifa xatosi — qatʼiy rejimda kontekstsiz soʻrov boʻsh sxemaga tushib yiqiladi) —
+     * 1-kompaniya jurnaliga ({@link Tenant#DEFAULT}; 2.01 dan texnik kompaniya, u yerda mijoz maʼlumoti yoʻq). Yozuvda faqat
+     * texnik maʼlumot ({@link #safeMessage}) — boshqa kompaniya maʼlumoti tushmaydi; monitoring ({@code HealthAlerts}) uni sanaydi.
+     */
     public void record(String method, String path, Throwable e) {
+        Tenant target = TenantContext.current().filter(t -> !Tenant.NONE.equals(t)).orElse(Tenant.DEFAULT);
         try {
-            jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES (:m, :p, :e, :msg)")
+            TenantContext.runAs(target, () -> jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES (:m, :p, :e, :msg)")
                     .param("m", cut(method == null ? "?" : method, 10))
                     .param("p", cut(path == null ? "?" : path, 300))
                     .param("e", cut(e.getClass().getName(), 200))
                     .param("msg", cut(safeMessage(e), 500))
-                    .update();
+                    .update());
         } catch (RuntimeException ex) {
-            log.warn("Server xatosini jurnalga yozib bo'lmadi: {}", ex.getMessage());
+            log.warn("Server xatosini jurnalga yozib bo'lmadi ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
         }
     }
 
