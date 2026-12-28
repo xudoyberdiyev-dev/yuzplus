@@ -4,10 +4,15 @@ import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Arrays;
+import java.util.Optional;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.AsyncHandlerInterceptor;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -20,6 +25,9 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * Oddiy ishda yetarli (bitta hujjatni chop etish — 1 soʻrov), lekin skript yoki parallel soʻrovlar bilan serverni band qilib boʻlmaydi.
  * <p>Oʻrin {@link #afterCompletion} da (xato/istisno boʻlsa ham) boʻshatiladi; async soʻrovda — async yakunida (redispatch yoki
  * {@link AsyncListener}), bir marta.
+ * <p><b>Kalit</b> (kim): ERP yoʻllarida — kompaniya + kirgan foydalanuvchi; super admin yoʻllarida ({@code /api/platform/**},
+ * handler klassi boʻyicha) — platforma hisobi ({@link PlatformPrincipal}, kompaniyaga bogʻliq emas). Shaxs aniqlanmasa (anonim) —
+ * alohida IP hisobi: umumiy «anonymousUser» chelagi yoʻq, boshqalarning oʻrnini band qilib boʻlmaydi.
  */
 class HeavyRequestLimit implements AsyncHandlerInterceptor {
 
@@ -27,16 +35,50 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
     static final int CONCURRENT = 2;
     static final String PERMIT = HeavyRequestLimit.class.getName() + ".permit";
 
+    static final String PLATFORM_PREFIX = "/api/platform";
+    private static final AuthenticationTrustResolver TRUST = new AuthenticationTrustResolverImpl();
+
     private final RateLimits limits;
     private final HeavyConcurrency concurrency;
+    private final PlatformPrincipal platform;
 
-    HeavyRequestLimit(RateLimits limits) {
-        this(limits, new HeavyConcurrency(CONCURRENT));
+    HeavyRequestLimit(RateLimits limits, PlatformPrincipal platform) {
+        this(limits, new HeavyConcurrency(CONCURRENT), platform);
     }
 
-    HeavyRequestLimit(RateLimits limits, HeavyConcurrency concurrency) {
+    HeavyRequestLimit(RateLimits limits, HeavyConcurrency concurrency, PlatformPrincipal platform) {
         this.limits = limits;
         this.concurrency = concurrency;
+        this.platform = platform;
+    }
+
+    /** Super admin paneli handleri: controller klassining barcha yoʻllari {@code /api/platform} ostida (URL emas, handler boʻyicha). */
+    static boolean platform(Object handler) {
+        if (!(handler instanceof HandlerMethod hm)) {
+            return false;
+        }
+        RequestMapping rm = AnnotatedElementUtils.findMergedAnnotation(hm.getBeanType(), RequestMapping.class);
+        return rm != null && rm.path().length > 0
+                && Arrays.stream(rm.path()).allMatch(p -> p.equals(PLATFORM_PREFIX) || p.startsWith(PLATFORM_PREFIX + "/"));
+    }
+
+    /** Chegara kaliti: daqiqalik hisob va bir vaqtdagi oʻrinlar shu kalit boʻyicha. */
+    record Key(boolean platformAccount, String bucket, String who, String concurrency) {}
+
+    Key key(HttpServletRequest request, Object handler) {
+        String ip = "ip:" + request.getRemoteAddr();
+        if (platform(handler)) {
+            Optional<Long> account = platform.currentAccount(request);
+            return account.map(id -> new Key(true, "heavy", "admin:" + id, "platform|admin:" + id))
+                    .orElseGet(() -> new Key(true, "heavy", ip, "platform|" + ip));
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        // SA0-1: kalitda kompaniya — xodim login/id lari kompaniyalar orasida takrorlanishi mumkin
+        long company = TenantContext.effective().companyId();
+        if (auth == null || !auth.isAuthenticated() || TRUST.isAnonymous(auth)) {
+            return new Key(false, "heavy-anon", ip, company + "#" + ip);
+        }
+        return new Key(false, "heavy", auth.getName(), company + "|" + auth.getName());
     }
 
     /** Ogʻir handler: metod yoki uning klassi {@link HeavyRequest} bilan belgilangan (URL qanday yozilganidan qatʼi nazar). */
@@ -53,16 +95,14 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
         if (!heavy(handler)) {
             return true;
         }
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
-            return true;
-        }
-        if (!limits.tryAcquire("heavy", auth.getName(), PER_MINUTE)) {
+        Key key = key(request, handler);
+        boolean ok = key.platformAccount()
+                ? limits.tryAcquirePlatform(key.bucket(), key.who(), PER_MINUTE)
+                : limits.tryAcquire(key.bucket(), key.who(), PER_MINUTE);
+        if (!ok) {
             throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "error.tooManyRequests");
         }
-        // SA0-1: kalitda kompaniya — xodim login/id lari kompaniyalar orasida takrorlanishi mumkin
-        String key = TenantContext.effective().companyId() + "|" + auth.getName();
-        HeavyConcurrency.Permit permit = concurrency.tryAcquire(key)
+        HeavyConcurrency.Permit permit = concurrency.tryAcquire(key.concurrency())
                 .orElseThrow(() -> new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "error.heavyBusy", CONCURRENT));
         request.setAttribute(PERMIT, permit);
         return true;

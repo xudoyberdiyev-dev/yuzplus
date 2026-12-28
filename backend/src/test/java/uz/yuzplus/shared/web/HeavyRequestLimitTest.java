@@ -7,6 +7,7 @@ import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -21,7 +22,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.method.HandlerMethod;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -53,7 +57,27 @@ class HeavyRequestLimitTest {
         }
     }
 
+    /** Super admin paneli controlleri. */
+    @RequestMapping("/api/platform")
+    static class PlatformFixture {
+        @HeavyRequest
+        public void export() {
+            // sinov
+        }
+    }
+
+    /** Nomi oʻxshash, lekin platforma emas. */
+    @RequestMapping({"/api/platformx", "/api/platform"})
+    static class LookAlike {
+        @HeavyRequest
+        public void export() {
+            // sinov
+        }
+    }
+
     private static final HandlerMethod HEAVY = handler(new Fixture(), "heavy");
+    private static final HandlerMethod PLATFORM = handler(new PlatformFixture(), "export");
+    private static final HandlerMethod LOOK_ALIKE = handler(new LookAlike(), "export");
     private static final HandlerMethod LIGHT = handler(new Fixture(), "light");
     private static final HandlerMethod HEAVY_TYPE = handler(new HeavyType(), "any");
 
@@ -68,13 +92,20 @@ class HeavyRequestLimitTest {
     private TenantContext.Scope scope;
     private HeavyConcurrency concurrency;
     private HeavyRequestLimit limit;
+    /** Sessiyadagi super admin hisobi (null — yoʻq). */
+    private Long admin;
 
     @BeforeEach
     void setUp() {
         scope = TenantContext.enter(Tenant.DEFAULT);
         login("ali");
         concurrency = new HeavyConcurrency(HeavyRequestLimit.CONCURRENT);
-        limit = new HeavyRequestLimit(new RateLimits(() -> 1_000_000_000L), concurrency);
+        admin = null;
+        limit = new HeavyRequestLimit(new RateLimits(() -> 1_000_000_000L), concurrency, this::admin);
+    }
+
+    private Optional<Long> admin(jakarta.servlet.http.HttpServletRequest request) {
+        return Optional.ofNullable(admin);
     }
 
     @AfterEach
@@ -133,7 +164,7 @@ class HeavyRequestLimitTest {
             public boolean tryAcquire(String bucket, String user, int perMinute) {
                 return false;
             }
-        }, concurrency);
+        }, concurrency, this::admin);
         assertThatThrownBy(() -> strict.preHandle(post("/api/reports/sale%73/export"), new MockHttpServletResponse(), HEAVY_TYPE))
                 .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.tooManyRequests"));
     }
@@ -264,7 +295,7 @@ class HeavyRequestLimitTest {
             public boolean tryAcquire(String bucket, String user, int perMinute) {
                 return false;
             }
-        }, concurrency);
+        }, concurrency, this::admin);
         assertThatThrownBy(() -> strict.preHandle(post("/api/opening-import/apply"), new MockHttpServletResponse(), HEAVY))
                 .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.tooManyRequests"));
         assertThat(concurrency.keys()).isZero();
@@ -339,6 +370,94 @@ class HeavyRequestLimitTest {
         assertThat(code.get()).isEqualTo(429);
         leave(a, null);
         leave(b, null);
+        assertThat(concurrency.keys()).isZero();
+    }
+
+    private MockHttpServletRequest enterPlatform(String ip) {
+        MockHttpServletRequest r = new MockHttpServletRequest("GET", "/api/platform/audit/export");
+        r.setRemoteAddr(ip);
+        assertThat(limit.preHandle(r, new MockHttpServletResponse(), PLATFORM)).isTrue();
+        return r;
+    }
+
+    private void assertPlatformBusy(String ip) {
+        MockHttpServletRequest r = new MockHttpServletRequest("GET", "/api/platform/audit/export");
+        r.setRemoteAddr(ip);
+        assertThatThrownBy(() -> limit.preHandle(r, new MockHttpServletResponse(), PLATFORM))
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.heavyBusy"));
+    }
+
+    private void leave(MockHttpServletRequest r) {
+        limit.afterCompletion(r, new MockHttpServletResponse(), PLATFORM, null);
+    }
+
+    @Test
+    void platformByHandlerClass() {
+        assertThat(HeavyRequestLimit.platform(PLATFORM)).isTrue();
+        assertThat(HeavyRequestLimit.platform(LOOK_ALIKE)).isFalse();
+        assertThat(HeavyRequestLimit.platform(HEAVY)).isFalse();
+        assertThat(HeavyRequestLimit.platform(null)).isFalse();
+    }
+
+    /**
+     * Super admin yoʻli: kalit — sessiyadagi platforma hisobi; shu brauzerdagi ERP foydalanuvchisi yoki sessiyadagi kompaniya
+     * kalitni oʻzgartirmaydi (kompaniya almashtirib chegarani chetlab oʻtib boʻlmaydi).
+     */
+    @Test
+    void platformKeyedByAdminAccount() {
+        admin = 5L;
+        MockHttpServletRequest a = enterPlatform("10.0.0.1");
+        login("vali"); // ERP sessiyasi ham bor — kalitga taʼsir qilmaydi
+        TenantContext.Scope other = TenantContext.enter(new Tenant(2, "c_0002"));
+        MockHttpServletRequest b;
+        try {
+            b = enterPlatform("10.0.0.2"); // boshqa IP ham — hisob bitta
+            assertPlatformBusy("10.0.0.3");
+        } finally {
+            other.close();
+        }
+        assertThat(concurrency.running("platform|admin:5")).isEqualTo(2);
+        // ERP foydalanuvchisi va boshqa super admin — alohida hisob
+        login("ali");
+        leave(enter("/api/reports/sales/export"), null);
+        admin = 6L;
+        leave(enterPlatform("10.0.0.1"));
+        leave(a);
+        leave(b);
+        assertThat(concurrency.keys()).isZero();
+    }
+
+    /** Sessiyasiz (anonim) platforma soʻrovi umumiy chelakni band qila olmaydi: IP boʻyicha, super admin hisobidan alohida. */
+    @Test
+    void platformAnonymousSeparateFromAdmins() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new AnonymousAuthenticationToken("k", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+        MockHttpServletRequest a = enterPlatform("10.0.0.9");
+        MockHttpServletRequest b = enterPlatform("10.0.0.9");
+        assertPlatformBusy("10.0.0.9");
+        admin = 5L;
+        MockHttpServletRequest c = enterPlatform("10.0.0.9");
+        admin = null;
+        MockHttpServletRequest d = enterPlatform("10.0.0.8");
+        assertThat(concurrency.running("platform|admin:5")).isEqualTo(1);
+        leave(a);
+        leave(b);
+        leave(c);
+        leave(d);
+        assertThat(concurrency.keys()).isZero();
+    }
+
+    /** ERP yoʻlida anonim — umumiy «anonymousUser» emas, IP boʻyicha alohida kalit. */
+    @Test
+    void erpAnonymousNotShared() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new AnonymousAuthenticationToken("k", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+        MockHttpServletRequest r = post("/api/reports/sales/export");
+        r.setRemoteAddr("10.0.0.7");
+        assertThat(limit.preHandle(r, new MockHttpServletResponse(), HEAVY)).isTrue();
+        assertThat(concurrency.running(Tenant.DEFAULT.companyId() + "|anonymousUser")).isZero();
+        assertThat(concurrency.running(Tenant.DEFAULT.companyId() + "#ip:10.0.0.7")).isEqualTo(1);
+        leave(r, null);
         assertThat(concurrency.keys()).isZero();
     }
 }

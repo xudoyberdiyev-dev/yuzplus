@@ -119,6 +119,7 @@ class ProductController {
         return out;
     }
 
+    @HeavyRequest
     @GetMapping("/import-template")
     @PreAuthorize("hasAuthority('products.create')")
     @Operation(summary = "Import shabloni (.xlsx)")

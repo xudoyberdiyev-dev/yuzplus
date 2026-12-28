@@ -33,4 +33,17 @@ class RateLimitsTest {
         });
         uz.yuzplus.shared.tenant.TenantContext.runAs(b, () -> assertThat(limits.tryAcquire("heavy", "7", 1)).isTrue());
     }
+
+    /** Super admin: platforma hisobi sessiyadagi kompaniyaga bogʻliq emas va kompaniya kalitlari bilan toʻqnashmaydi. */
+    @Test
+    void platformAcrossCompanies() {
+        RateLimits limits = new RateLimits(() -> 1_000_000_000L);
+        uz.yuzplus.shared.tenant.Tenant b = new uz.yuzplus.shared.tenant.Tenant(2, "c_0002");
+        uz.yuzplus.shared.tenant.TenantContext.runAs(uz.yuzplus.shared.tenant.Tenant.DEFAULT,
+                () -> assertThat(limits.tryAcquirePlatform("heavy", "admin:7", 1)).isTrue());
+        uz.yuzplus.shared.tenant.TenantContext.runAs(b, () -> {
+            assertThat(limits.tryAcquirePlatform("heavy", "admin:7", 1)).isFalse();
+            assertThat(limits.tryAcquire("heavy", "admin:7", 1)).isTrue();
+        });
+    }
 }

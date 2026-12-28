@@ -280,6 +280,7 @@ class MarkingController {
         return new MarkImportResult(apply, out.size(), ok, out.size() - ok, rows, apply ? marking.get(a, id) : null);
     }
 
+    @HeavyRequest
     @GetMapping("/import-template")
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Kodlar faylining namunasi (.xlsx)")

@@ -126,6 +126,7 @@ class OpeningController {
         return detail(id, auth);
     }
 
+    @HeavyRequest
     @GetMapping("/import-template")
     @PreAuthorize(EDIT)
     @Operation(summary = "Import shabloni (.xlsx)")

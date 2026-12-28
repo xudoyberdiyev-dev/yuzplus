@@ -62,6 +62,7 @@ class OpeningImportController {
         }
     }
 
+    @HeavyRequest
     @GetMapping("/template")
     @PreAuthorize("hasAuthority('opening.create')")
     @Operation(summary = "Shablon (.xlsx, 4 varaq)")

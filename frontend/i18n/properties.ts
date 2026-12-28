@@ -6,7 +6,7 @@ const HEADER = "# AVTOMATIK YASALGAN — qoʻlda oʻzgartirmang. Manba: messages
  * Qoʻlda tuzatish (kalit → kirill qiymati). Excel fayl ustunlari sarlavhasi doim lotincha («Nomi», «Birlik») —
  * kirill xabarida ham foydalanuvchi faylda koʻradigan nom qoladi.
  */
-const OVERRIDES: Record<string, string> = {
+export const OVERRIDES: Record<string, string> = {
   "product.import.nameRequired": "Номи киритилмаган. «Nomi» устунини тўлдиринг.",
   "import.badHeader": "Сарлавҳада «Nomi» ва «Birlik» устунлари топилмади. Шаблонни юклаб олиб, шу устунлар билан тўлдиринг.",
 };

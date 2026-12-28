@@ -146,6 +146,7 @@ class InvoiceTaskController {
     }
 
     /** Kodlar .xlsx — 1C ga yuklash formati: to'liq kod (GS = &lt;GS&gt;), GTIN, mahsulot, Q/D, soni. */
+    @HeavyRequest
     @GetMapping("/{id}/codes")
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Kodlar .xlsx (1C uchun)")
