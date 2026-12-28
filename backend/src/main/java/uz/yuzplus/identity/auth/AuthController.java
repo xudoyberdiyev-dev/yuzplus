@@ -119,6 +119,14 @@ class AuthController {
         return TenantContext.callAs(target.tenant(), () -> {
             UsernamePasswordAuthenticationToken authentication = auth.reload(target.employeeId());
             var old = request.getSession(false);
+            if (!permStamp.sameCredentials(old, principal.login(), authentication)) {
+                if (old != null) {
+                    platformAdmins.detach(old);
+                    old.invalidate();
+                }
+                SecurityContextHolder.clearContext();
+                throw uz.yuzplus.shared.error.YuzplusException.unauthorized("auth.unauthorized");
+            }
             // XV-4: mutlaq muddat dastlabki kirishdan — yangi seansga oldingi seans yoshi oʻtadi
             long age = old == null ? 0L : SessionAge.ageMs(old, clock.millis());
             if (old != null) {

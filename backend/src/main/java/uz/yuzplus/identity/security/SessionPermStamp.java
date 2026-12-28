@@ -79,6 +79,15 @@ public class SessionPermStamp {
         state(employeeId).ifPresent(s -> session.setAttribute(PASSWORD_ATTR, passwordStamp(s.passwordHash())));
     }
 
+    /**
+     * Seans ochilgandagi login va parol hozir ham oʻzgarmaganmi — yangi seans eskisidan faqat shunda ochiladi. Filtr tekshiruvi bilan
+     * yangi seans ochilishi orasida login yoki parol almashgan boʻlishi mumkin.
+     */
+    public boolean sameCredentials(HttpSession old, String sessionLogin, Authentication reloaded) {
+        Object stamp = old == null ? null : old.getAttribute(PASSWORD_ATTR);
+        return sessionLogin.equals(reloaded.getName()) && (stamp == null || stamp.equals(reloaded.getDetails()));
+    }
+
     static String passwordStamp(String passwordHash) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
