@@ -349,32 +349,31 @@ test("Mijozlar qarzi qoʻlda (UI): notoʻgʻri summa, 0 — rad; nuqta/vergul/bo
  * Tuzatilgan xato (UI, qarz BQ): «Oʻtkazish» avval saqlardi (PUT → version+1), `Editor` qayta yaratilib `post.mutate` yoʻqolardi
  * (CI 52204389070). Endi mutatsiyalar qayta qurilmaydigan oʻrovchida — hujjat bir marta oʻtkaziladi.
  */
-test(
-  "Tekshiruv (UI): saqlangan qarz qoralamasida «Oʻtkazish» (ikki marta bosish) — hujjat bir marta oʻtkazilishi kerak",
-  async ({ page }) => {
-    test.setTimeout(90_000);
-    const c = await ceo();
-    const i = await ids(c);
-    expect(
-      (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status),
-      "oldingi testdagi qoralama",
-    ).toEqual(["DRAFT"]);
-    await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
-    const dialog = await openCustomerDebt(page);
-    await expect(dialog.getByLabel(/^Summa/)).toHaveCount(DEBT_LINES.length);
-    await dialog.getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
-    await expect
-      .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status), { timeout: 20_000 })
-      .toEqual(["POSTED"]);
-    await expect(
-      page
-        .getByRole("status")
-        .getByText(/Oʻtkazildi — Mijozlar qarzi jurnalga yozildi/)
-        .first(),
-    ).toBeVisible({ timeout: 10_000 });
-    await c.dispose();
-  },
-);
+test("Tekshiruv (UI): saqlangan qarz qoralamasida «Oʻtkazish» (ikki marta bosish) — hujjat bir marta oʻtkazilishi kerak", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const c = await ceo();
+  const i = await ids(c);
+  expect(
+    (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status),
+    "oldingi testdagi qoralama",
+  ).toEqual(["DRAFT"]);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
+  const dialog = await openCustomerDebt(page);
+  await expect(dialog.getByLabel(/^Summa/)).toHaveCount(DEBT_LINES.length);
+  await dialog.getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
+  await expect
+    .poll(async () => (await finDocs(c, i.branch, "CUSTOMER_DEBT")).map((x) => x.status), { timeout: 20_000 })
+    .toEqual(["POSTED"]);
+  await expect(
+    page
+      .getByRole("status")
+      .getByText(/Oʻtkazildi — Mijozlar qarzi jurnalga yozildi/)
+      .first(),
+  ).toBeVisible({ timeout: 10_000 });
+  await c.dispose();
+});
 
 test("Ikki marta boshlangʻich qarz: shu filialga ikkinchi BQ rad; 2-filialda shu mijoz — alohida; ikki qoralama parallel — bittasi", async () => {
   const c = await ceo();
