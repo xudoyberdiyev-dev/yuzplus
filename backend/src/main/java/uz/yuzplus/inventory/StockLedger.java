@@ -62,7 +62,7 @@ public class StockLedger {
     public long createBatch(long productId, String number, LocalDate producedOn, LocalDate expiry, Money cost, boolean bonus,
             String sourceType, Long sourceId) {
         String n = number.strip();
-        if (bonus && !n.endsWith("-B")) {
+        if (bonus && !BatchKeys.key(n).endsWith(BatchKeys.BONUS_SUFFIX)) {
             n = n + "-B";
         }
         return jdbc.sql("""

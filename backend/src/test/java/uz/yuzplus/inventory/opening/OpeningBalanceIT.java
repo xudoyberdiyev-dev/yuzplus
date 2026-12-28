@@ -642,18 +642,6 @@ class OpeningBalanceIT {
         return m.appendTail(b).toString();
     }
 
-    /** Java kaliti (BatchKeys.key) va bazadagi yuzplus_batch_key / batch.number_key bir xil natija beradi. */
-    @Test
-    void batchKeySqlParity() {
-        for (String s : List.of("AB-123", "\u0410\u0412 123", "\u0430\u0432-12/3.x_y", "AB\u200B\u2013 1\u00A023", "\uFF41\uFF42\uFF0D\uFF11",
-                "\u2116 12", "\u0434\u0436 (12)", "\u03B1\u03B2-1", "\u0391\u0392-1", "A\u00ADB\u2060-\u180E1", "q-1\u2011b", "\u04AE\u04AF\u04CF\u04C0",
-                "\u0451\u0401\u045E\u040E\u049B\u0493\u04B3", "AB\u202E12", "a\tb\nc", "  ", "")) {
-            String sql = jdbc.sql("SELECT yuzplus_batch_key(:s)").param("s", s).query(String.class).single();
-            assertThat(sql).as(s).isEqualTo(uz.yuzplus.inventory.BatchKeys.key(s));
-        }
-        assertThat(jdbc.sql("SELECT yuzplus_batch_key(NULL)").query(String.class).single()).isEmpty();
-    }
-
     /** Bonus qator imzosiga foydalanuvchi kiritgan tannarx tushmaydi (bonus tannarxi — 0): ikki zonadagi bitta bonus partiya — xato emas. */
     @Test
     void bonusCostDoesNotAffectSignature() throws Exception {

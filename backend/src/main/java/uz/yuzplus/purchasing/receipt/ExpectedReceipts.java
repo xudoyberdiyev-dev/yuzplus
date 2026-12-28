@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.ExpectedReceiptDetail;
 import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.ExpectedReceiptFile;
 import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.ExpectedReceiptLine;
@@ -395,7 +396,7 @@ class ExpectedReceipts {
                 throw YuzplusException.badRequest("receipt.productUnknown", no);
             }
             String batch = blankToNull(l.batchNumber());
-            if (!seen.add(l.productId() + "|" + (batch == null ? "" : batch.toUpperCase(Locale.ROOT)))) {
+            if (!seen.add(l.productId() + "|" + BatchKeys.key(batch))) {
                 throw YuzplusException.badRequest("kk.duplicateLine", no);
             }
             BigDecimal price;

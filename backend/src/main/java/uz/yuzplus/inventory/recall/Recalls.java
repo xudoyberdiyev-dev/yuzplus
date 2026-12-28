@@ -65,7 +65,7 @@ class Recalls {
     @Transactional(readOnly = true)
     RecallTrace trace(Actor actor, long productId, String rawSeries) {
         String series = rawSeries == null ? "" : rawSeries.trim();
-        if (series.isEmpty()) throw YuzplusException.badRequest("recall.seriesRequired");
+        if (BatchKeys.key(series).isEmpty()) throw YuzplusException.badRequest("recall.seriesRequired");
         String product = jdbc.sql("SELECT name FROM product WHERE id = :p").param("p", productId).query(String.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         Map<String, Object> params = new HashMap<>();
@@ -164,6 +164,7 @@ class Recalls {
         jdbc.sql("SELECT pg_advisory_xact_lock(" + RECALL_LOCK_KEY + ")").param("p", productId)
                 .query((rs, n) -> 1).list();
         String typed = BatchKeys.key(input);
+        if (typed.isEmpty()) throw YuzplusException.badRequest("recall.seriesRequired"); // faqat koʻrinmas belgilar
         record Found(long id, String number) {}
         List<Found> found = jdbc.sql("""
                 SELECT b.id, b.number FROM batch b WHERE b.product_id = :p AND b.number_key IN (:s, :s || '-B')
@@ -174,10 +175,7 @@ class Recalls {
         List<Long> batchIds = found.stream().map(Found::id).toList();
         // Hujjatda seriya — partiyadagi yozilishi (bonus «-B» siz)
         String series = found.stream().map(Found::number).filter(n -> BatchKeys.key(n).equals(typed)).findFirst()
-                .orElseGet(() -> {
-                    String n = found.getFirst().number().strip();
-                    return n.endsWith(BatchKeys.BONUS_SUFFIX) ? n.substring(0, n.length() - BatchKeys.BONUS_SUFFIX.length()).strip() : input;
-                });
+                .orElseGet(() -> BatchKeys.withoutBonusSuffix(found.getFirst().number().strip()));
         boolean already = jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM batch_recall WHERE status = 'ACTIVE' AND product_id = :p AND series_key = :s)""")
                 .param("p", productId).param("s", typed).query(Boolean.class).single();

@@ -1,6 +1,5 @@
 package uz.yuzplus.inventory.opening;
 
-import java.text.Normalizer;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import uz.yuzplus.inventory.BatchKeys;
@@ -26,11 +25,6 @@ public final class BatchNumbers {
 
     static final String BONUS_SUFFIX = BatchKeys.BONUS_SUFFIX;
 
-    /** Rad etiladigan: boshqaruv belgilari va yoʻnalish (bidi) belgilari — matnni koʻzga boshqacha koʻrsatishi mumkin. */
-    private static final Pattern DANGEROUS = Pattern.compile("[\\p{Cc}\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]");
-    private static final Pattern FORMAT = Pattern.compile("\\p{Cf}");
-    private static final Pattern SPACES = Pattern.compile("[\\p{Z}\\s]+");
-    private static final Pattern DASHES = Pattern.compile("[\\p{Pd}\\u2212\\u2043\\uFE63\\uFF0D]");
     private static final String LETTER = "A-Za-z0-9\\p{IsCyrillic}&&[\\p{L}\\p{Nd}]";
     private static final Pattern ALLOWED = Pattern.compile(
             "^[[" + LETTER + "]\\u2116(#](?:[[" + LETTER + "] ./_\\-(),#:+\\u2116]*[[" + LETTER + "])])?$");
@@ -45,17 +39,7 @@ public final class BatchNumbers {
      * rad etiladi (olib tashlanmaydi).
      */
     public static Optional<String> display(String s) {
-        if (s == null) {
-            return Optional.empty();
-        }
-        String t = SPACES.matcher(nfkcKeepingNumero(s)).replaceAll(" ");
-        if (DANGEROUS.matcher(t).find()) {
-            return Optional.empty();
-        }
-        t = FORMAT.matcher(t).replaceAll("");
-        t = SPACES.matcher(t).replaceAll(" ").strip();
-        t = DASHES.matcher(t).replaceAll("-");
-        return t.length() <= MAX_LENGTH && ALLOWED.matcher(t).matches() ? Optional.of(t) : Optional.empty();
+        return BatchKeys.written(s).filter(t -> t.length() <= MAX_LENGTH && ALLOWED.matcher(t).matches());
     }
 
     /** Solishtirish kaliti ({@link BatchKeys#key}). */
@@ -68,8 +52,7 @@ public final class BatchNumbers {
      * bonus emas qatorda — raqamning oʻzi. Takror tekshiruvi shu kalit bilan.
      */
     public static String effectiveKey(String s, boolean bonus) {
-        String k = BatchKeys.key(s);
-        return bonus && !k.endsWith(BONUS_SUFFIX) ? k + BONUS_SUFFIX : k;
+        return bonus ? BatchKeys.bonusKey(s) : BatchKeys.key(s);
     }
 
     /** Bonus partiyaning asl seriyasi kaliti: «X-B» → «X», «X» → «X»; bonus emas — kalitning oʻzi. */
@@ -83,13 +66,7 @@ public final class BatchNumbers {
      * {@link #seriesKey} bilan bir xil.
      */
     static String seriesDisplay(String display, boolean bonus) {
-        if (bonus && BatchKeys.key(display).endsWith(BONUS_SUFFIX)) {
-            int i = display.lastIndexOf('-');
-            if (i > 0 && BatchKeys.key(display.substring(i)).equals(BONUS_SUFFIX)) {
-                return display.substring(0, i).strip();
-            }
-        }
-        return display;
+        return bonus ? BatchKeys.withoutBonusSuffix(display) : display;
     }
 
     /**
@@ -112,16 +89,5 @@ public final class BatchNumbers {
             return new Problem("opening.batch.bonusSuffix", BONUS_SUFFIX);
         }
         return null;
-    }
-
-    /** NFKC, lekin «№» saqlanadi (NFKC uni «No» ga aylantiradi — raqam jimgina oʻzgarmasin). */
-    private static String nfkcKeepingNumero(String s) {
-        StringBuilder b = new StringBuilder(s.length());
-        int from = 0;
-        for (int i = s.indexOf('\u2116'); i >= 0; i = s.indexOf('\u2116', from)) {
-            b.append(Normalizer.normalize(s.substring(from, i), Normalizer.Form.NFKC)).append('\u2116');
-            from = i + 1;
-        }
-        return b.append(Normalizer.normalize(s.substring(from), Normalizer.Form.NFKC)).toString();
     }
 }

@@ -1,7 +1,7 @@
 package uz.yuzplus.inventory;
 
 import java.text.Normalizer;
-import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -11,8 +11,9 @@ import java.util.regex.Pattern;
  * harflar → lotin («АВ 123» = «AB123»). Raqamning oʻzi (koʻrsatiladigani) oʻzgarmaydi — kalit faqat solishtirish uchun.
  *
  * <p>Bazada xuddi shu funksiya — {@code yuzplus_batch_key(text)} (V207), {@code batch.number_key} va {@code batch_recall.series_key}
- * ustunlari undan hisoblanadi. Ikkalasi bir xil natija berishi IT da tekshiriladi ({@code BatchKeySqlParityIT}) — shu sabab belgi
- * sinflari Unicode xossasi bilan emas, aniq roʻyxat bilan (Java va PostgreSQL Unicode versiyasi farq qilsa ham bir xil).
+ * ustunlari undan hisoblanadi. Ikkalasi bir xil natija berishi har bir belgida tekshiriladi ({@code BatchKeySqlParityIT}) — shu
+ * sabab belgi sinflari Unicode xossasi bilan emas, aniq roʻyxat bilan, bosh harf esa {@code toUpperCase} / {@code upper()} bilan emas
+ * (til, baza lokali va «ß → SS» kabi istisnolarga bogʻliq), aniq bloklar jadvali bilan ({@link #FOLD}).
  */
 public final class BatchKeys {
 
@@ -36,7 +37,27 @@ public final class BatchKeys {
     private static final Pattern SPACES_RE = Pattern.compile(SPACES);
     private static final Pattern DASHES_RE = Pattern.compile(DASHES);
 
+    /** Bosh harf + oʻxshash harf jadvali (indeks — belgi): lotin U+0061–017F, yunon U+0370–03FF, kirill U+0400–052F. */
+    private static final char[] FOLD = fold();
+
+    /** Rad etiladigan: boshqaruv va yoʻnalish (bidi) belgilari (matnni koʻzga boshqacha koʻrsatishi mumkin), yarim surrogat. */
+    private static final Pattern DANGEROUS = Pattern.compile("[\\p{Cc}\\p{Cs}\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]");
+    private static final Pattern FORMAT = Pattern.compile("\\p{Cf}");
+    private static final Pattern ANY_SPACES = Pattern.compile("[\\p{Z}\\s]+");
+    private static final Pattern ANY_DASH = Pattern.compile("[\\p{Pd}\\u2212\\u2043\\uFE63\\uFF0D]");
+
     private BatchKeys() {}
+
+    private static char[] fold() {
+        char[] m = new char[0x530];
+        for (char c = 0; c < m.length; c++) {
+            boolean cased = c >= 0x61 && c <= 0x7A || c >= 0xE0 && c <= 0x17F || c >= 0x370;
+            char u = cased ? Character.toUpperCase(c) : c;
+            int k = LOOKALIKE.indexOf(u);
+            m[c] = k >= 0 ? LATIN.charAt(k) : u;
+        }
+        return m;
+    }
 
     /** Solishtirish kaliti (xato bermaydi; {@code null} → boʻsh satr). */
     public static String key(String s) {
@@ -47,12 +68,10 @@ public final class BatchKeys {
         t = INVISIBLE_RE.matcher(t).replaceAll("");
         t = SPACES_RE.matcher(t).replaceAll("");
         t = DASHES_RE.matcher(t).replaceAll("-");
-        t = t.toUpperCase(Locale.ROOT);
         StringBuilder b = new StringBuilder(t.length());
         for (int i = 0; i < t.length(); i++) {
             char c = t.charAt(i);
-            int k = LOOKALIKE.indexOf(c);
-            b.append(k >= 0 ? LATIN.charAt(k) : c);
+            b.append(c < FOLD.length ? FOLD[c] : c);
         }
         return b.toString();
     }
@@ -60,5 +79,51 @@ public final class BatchKeys {
     /** Ikki raqam bitta partiyami (kalit boʻyicha). */
     public static boolean same(String a, String b) {
         return key(a).equals(key(b));
+    }
+
+    /**
+     * Saqlanadigan shakl — foydalanuvchi yozgani: NFKC («№» saqlanadi), koʻrinmas belgilar olib tashlanadi, boʻsh joylar bittaga
+     * qisqaradi, chetdagisi olib tashlanadi, tire turlari «-»; harflar oʻzgarmaydi. Boʻsh — raqam yoʻq (faqat koʻrinmas belgilar) yoki
+     * boshqaruv / yoʻnalish belgisi bor.
+     */
+    public static Optional<String> written(String s) {
+        if (s == null) {
+            return Optional.empty();
+        }
+        String t = ANY_SPACES.matcher(nfkcKeepingNumero(s)).replaceAll(" ");
+        if (DANGEROUS.matcher(t).find()) {
+            return Optional.empty();
+        }
+        t = FORMAT.matcher(t).replaceAll("");
+        t = ANY_SPACES.matcher(t).replaceAll(" ").strip();
+        t = ANY_DASH.matcher(t).replaceAll("-");
+        return key(t).isEmpty() ? Optional.empty() : Optional.of(t);
+    }
+
+    /** Omborda yaratiladigan bonus partiya nomining kaliti: «X» va «X-B» — ikkalasi «X-B» (SQL: {@code yuzplus_batch_effective_key}). */
+    public static String bonusKey(String s) {
+        String k = key(s);
+        return k.endsWith(BONUS_SUFFIX) ? k : k + BONUS_SUFFIX;
+    }
+
+    /** Bonus partiya nomidan asl seriya — yozilganidek («х-в» ham, «X –B» ham); qoʻshimcha boʻlmasa — oʻzgarmaydi. */
+    public static String withoutBonusSuffix(String number) {
+        for (int i = number.length() - 1; i > 0; i--) {
+            if (key(number.substring(i)).equals(BONUS_SUFFIX)) {
+                return number.substring(0, i).strip();
+            }
+        }
+        return number;
+    }
+
+    /** NFKC, lekin «№» saqlanadi (NFKC uni «No» ga aylantiradi — raqam jimgina oʻzgarmasin). */
+    private static String nfkcKeepingNumero(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        int from = 0;
+        for (int i = s.indexOf('\u2116'); i >= 0; i = s.indexOf('\u2116', from)) {
+            b.append(Normalizer.normalize(s.substring(from, i), Normalizer.Form.NFKC)).append('\u2116');
+            from = i + 1;
+        }
+        return b.append(Normalizer.normalize(s.substring(from), Normalizer.Form.NFKC)).toString();
     }
 }
