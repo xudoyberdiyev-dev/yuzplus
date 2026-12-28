@@ -276,7 +276,7 @@ class SupplierPayments {
         if (h.status() != expected) {
             throw YuzplusException.conflict(expected == SupplierPaymentStatus.PENDING ? "payment.notPending" : "payment.notDraft");
         }
-        lockParty(h.branchId(), h.supplierId());
+        parties.lockParty(h.branchId(), h.supplierId(), Side.SUPPLIER);
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.supplierId(), Side.SUPPLIER).stream()
                 .filter(d -> d.open().isPositive())
                 .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
@@ -336,7 +336,7 @@ class SupplierPayments {
             throw YuzplusException.conflict("payment.alreadyCancelled");
         }
         if (h.status() == SupplierPaymentStatus.POSTED) {
-            lockParty(h.branchId(), h.supplierId());
+            parties.lockParty(h.branchId(), h.supplierId(), Side.SUPPLIER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             record Row(String type, Long id, BigDecimal amount) {}
             List<Row> rows = jdbc.sql("""
@@ -361,14 +361,6 @@ class SupplierPayments {
                 .update();
         audit.record(AuditEntry.of("ytpayment.cancel", "supplier_payment", id).change(Map.of("status", h.status().name()),
                 Map.of("status", "CANCELLED")).withReason(why));
-    }
-
-    private void lockParty(long branchId, long supplierId) {
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:SUPPLIER:' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
-                .param("b", branchId)
-                .param("c", supplierId)
-                .query(Integer.class)
-                .single();
     }
 
     private String docNumber(String type, long id) {

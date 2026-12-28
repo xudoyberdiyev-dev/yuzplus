@@ -86,15 +86,6 @@ class AdvanceOffsets {
         }
     }
 
-    private void lockParty(Side side, long branchId, long counterpartyId) {
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:' || :s || ':' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
-                .param("s", side.name())
-                .param("b", branchId)
-                .param("c", counterpartyId)
-                .query(Integer.class)
-                .single();
-    }
-
     private List<Offsetter.Line> plan(Side side, long branchId, long counterpartyId, Money cap) {
         List<Allocator.Doc> docs = parties.openDocs(branchId, counterpartyId, side).stream()
                 .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
@@ -144,7 +135,7 @@ class AdvanceOffsets {
                 throw YuzplusException.badRequest("payment.amountInvalid");
             }
         }
-        lockParty(side, r.branchId(), r.counterpartyId());
+        parties.lockParty(r.branchId(), r.counterpartyId(), side);
         List<Offsetter.Line> lines;
         if (r.allocations() != null && !r.allocations().isEmpty()) {
             Map<String, Money> wanted = new java.util.LinkedHashMap<>();
@@ -238,7 +229,7 @@ class AdvanceOffsets {
             throw YuzplusException.conflict("payment.alreadyCancelled");
         }
         String why = reason.strip();
-        lockParty(h.side(), h.branchId(), h.counterpartyId());
+        parties.lockParty(h.branchId(), h.counterpartyId(), h.side());
         PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, id, h.number());
         record Back(String type, long docId, String number, Money amount) {}
         jdbc.sql("""

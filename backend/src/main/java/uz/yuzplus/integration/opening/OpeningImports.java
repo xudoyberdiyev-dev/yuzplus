@@ -235,7 +235,13 @@ class OpeningImports {
             docs.add(new OpeningFileDoc(g.section, id, finance.number(id), g.branch.id(), g.branch.name(), null, g.lines.size(), post));
         }
         if (post) {
-            for (OpeningFileDoc d : docs) {
+            // Qulf tartibi: tovar → pul → qarz. Qarz jurnali qulfi eng oxirida olinadi — toʻlov ham uni ushlab turib hisob qatorini kutadi
+            List<OpeningFileDoc> order = docs.stream().sorted(java.util.Comparator.comparingInt(d -> switch (d.section()) {
+                case GOODS -> 0;
+                case MONEY -> 1;
+                case CUSTOMER_DEBT, SUPPLIER_DEBT -> 2;
+            })).toList();
+            for (OpeningFileDoc d : order) {
                 if (d.section() == Section.GOODS) {
                     goods.post(actor, d.id());
                 } else {

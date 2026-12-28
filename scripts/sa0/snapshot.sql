@@ -47,6 +47,7 @@ DECLARE
         'sales_order.below_cost_reason', 'sales_order.below_cost_note',
         'sales_order.approval_level_other',                                        -- V198
         'money_transfer.approved_by', 'money_transfer.approved_at',                -- V205
+        'batch.number_key', 'batch_recall.series_key',                             -- V207 (hisoblanadigan kalit; raqam va seriya matni solishtiriladi)
         'role.perm_version'                                                        -- har yangi ruxsat migratsiyasida +1
     ];
     -- texnik (sessiya, kirish urinishlari, migratsiya tarixi) — maʼlumot emas

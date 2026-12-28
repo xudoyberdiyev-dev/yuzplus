@@ -305,7 +305,7 @@ class Payments implements CustomerPayments {
 
     private void doPost(Actor actor, Head h, List<PaymentAllocationRequest> manual) {
         // Bir mijozning (filialda) to'lovlari ketma-ket taqsimlanadi
-        lockParty(h.branchId(), h.customerId());
+        parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.customerId(), Side.CUSTOMER).stream()
                 .filter(d -> d.open().isPositive())
                 .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
@@ -367,7 +367,7 @@ class Payments implements CustomerPayments {
             throw YuzplusException.conflict("payment.alreadyCancelled");
         }
         if (h.status() == PaymentStatus.POSTED) {
-            lockParty(h.branchId(), h.customerId());
+            parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             // Har yozuv teskarisi bilan: taqsimotlar o'z hujjatiga qaytadi, avans yopiladi
             jdbc.sql("""
@@ -395,14 +395,6 @@ class Payments implements CustomerPayments {
                 .update();
         audit.record(AuditEntry.of("payment.cancel", "customer_payment", id).change(Map.of("status", h.status().name()),
                 Map.of("status", "CANCELLED")).withReason(why));
-    }
-
-    private void lockParty(long branchId, long customerId) {
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:CUSTOMER:' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
-                .param("b", branchId)
-                .param("c", customerId)
-                .query(Integer.class)
-                .single();
     }
 
     private String docNumber(String type, long id) {
