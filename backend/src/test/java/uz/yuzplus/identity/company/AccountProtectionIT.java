@@ -44,6 +44,9 @@ class AccountProtectionIT {
     @Autowired
     PasswordEncoder encoder;
 
+    @Autowired
+    org.springframework.session.SessionRepository<? extends org.springframework.session.Session> sessions;
+
     @Test
     void createRejectsReservedLogin() throws Exception {
         String adminLogin = uniq("sa-hm-a");
@@ -147,6 +150,84 @@ class AccountProtectionIT {
                 .content("{\"code\":\"" + code(secret) + "\"}")).andExpect(status().isUnauthorized());
         assertThat(jdbc.sql("SELECT totp_secret IS NULL FROM platform.account WHERE id = :a").param("a", id).query(Boolean.class).single())
                 .isTrue();
+    }
+
+    /** Ulash siri muddatli: muddati oʻtgach toʻgʻri kod ham qabul qilinmaydi. */
+    @Test
+    void totpSetupExpires() throws Exception {
+        Setup s = setup("sa-hm-m");
+        makePendingExpired(sessions, s.session());
+        confirm(s).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("auth.unauthorized"));
+        assertThat(totp(s.account())).isNull();
+    }
+
+    /** Ulash boshlangandan keyin parol almashsa, xodim bloklansa yoki ruxsat tugasa — tasdiqlanmaydi. */
+    @Test
+    void totpSetupRechecksAccountOnConfirm() throws Exception {
+        Setup password = setup("sa-hm-x");
+        jdbc.sql("UPDATE platform.account SET password_hash = :h WHERE id = :a").param("h", encoder.encode("Boshqa-parol-2026"))
+                .param("a", password.account()).update();
+        confirm(password).andExpect(status().isUnauthorized());
+        assertThat(totp(password.account())).isNull();
+
+        Setup blocked = setup("sa-hm-y");
+        jdbc.sql("UPDATE platform.platform_admin SET status = 'BLOCKED', blocked_at = now(), blocked_reason = 'sinov' WHERE account_id = :a")
+                .param("a", blocked.account()).update();
+        confirm(blocked).andExpect(status().isUnauthorized());
+        assertThat(totp(blocked.account())).isNull();
+    }
+
+    /** Ikki parallel ulash: birinchisi tasdiqlangach ikkinchisi ilovani almashtira olmaydi. */
+    @Test
+    void totpSetupCannotReplaceEnrolledApp() throws Exception {
+        Setup first = setup("sa-hm-z");
+        Setup second = startSetup(first.login(), first.account());
+        confirm(first).andExpect(status().isOk());
+        String enrolled = totp(first.account());
+        assertThat(enrolled).isNotNull();
+        grantSetup(first.account()); // ruxsat boʻlsa ham — ulangan ilova almashtirilmaydi
+        confirm(second).andExpect(status().isUnauthorized());
+        assertThat(totp(first.account())).isEqualTo(enrolled);
+    }
+
+    private record Setup(String login, long account, String secret, Cookie session) {}
+
+    private Setup setup(String prefix) throws Exception {
+        String l = uniq(prefix);
+        employee(l, "DIRECTOR", null);
+        long id = accountId(l);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SALES')").param("a", id).update();
+        grantSetup(id);
+        return startSetup(l, id);
+    }
+
+    private Setup startSetup(String login, long account) throws Exception {
+        MvcResult r = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(platformBody(login, PASSWORD, null)))
+                .andExpect(jsonPath("$.status").value("SETUP")).andReturn();
+        return new Setup(login, account, JsonPath.read(r.getResponse().getContentAsString(), "$.secret"), cookie(r));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions confirm(Setup s) throws Exception {
+        return mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(s.session()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + code(s.secret()) + "\"}"));
+    }
+
+    private String totp(long account) {
+        return jdbc.sql("SELECT totp_secret FROM platform.account WHERE id = :a").param("a", account)
+                .query((rs, n) -> java.util.Optional.ofNullable(rs.getString(1))).single().orElse(null);
+    }
+
+    /** Sessiyadagi kutilayotgan sir muddatini oʻtmishga suradi (qolgan maydonlar oʻzgarmaydi). */
+    private static <S extends org.springframework.session.Session> void makePendingExpired(
+            org.springframework.session.SessionRepository<S> repository, Cookie cookie) {
+        S session = repository.findById(new String(java.util.Base64.getDecoder().decode(cookie.getValue()),
+                java.nio.charset.StandardCharsets.UTF_8));
+        PendingTotp p = PendingTotp.parse(session.getAttribute(PlatformAdmins.PENDING_ATTR)).orElseThrow();
+        assertThat(p.expired(Instant.now())).isFalse();
+        session.setAttribute(PlatformAdmins.PENDING_ATTR,
+                new PendingTotp(p.accountId(), Instant.now().minusSeconds(1), p.passwordStamp(), p.secret()).encode());
+        repository.save(session);
     }
 
     @Test

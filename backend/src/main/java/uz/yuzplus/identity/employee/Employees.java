@@ -646,6 +646,12 @@ public class Employees {
      */
     @Transactional
     public Employee updateSelf(long id, SelfChange c) {
+        return updateSelf(id, c, null);
+    }
+
+    /** {@code keepSessionId} — joriy seans; login oʻzgarsa undan boshqa barcha veb-seanslar tugatiladi. */
+    @Transactional
+    public Employee updateSelf(long id, SelfChange c, String keepSessionId) {
         Employee before = get(id);
         String login = c.login().strip().toLowerCase(Locale.ROOT);
         if (!before.login().equals(login)) {
@@ -681,11 +687,13 @@ public class Employees {
             throw YuzplusException.conflict("employee.loginUnavailable");
         }
         if (!before.login().equals(login)) {
-            // Boshqa qurilmalardagi sessiyalar ham yangi login bilan topilsin (Faol sessiyalar, «boshqalarini tugatish»)
+            // Login hisobda (hamma kompaniyada bitta): joriydan boshqa barcha seanslar tugaydi — yangi login bilan qayta kiriladi
             // (seanslar jadvali — platformada: kompaniya rolisiz; kompaniya roliga jadval ruxsati yoʻq)
-            roles.platform(() -> jdbc.sql("UPDATE platform.spring_session SET principal_name = :n WHERE principal_name = :o")
-                    .param("n", login)
+            roles.platform(() -> jdbc.sql("""
+                    DELETE FROM platform.spring_session
+                    WHERE principal_name = :o AND (CAST(:keep AS text) IS NULL OR session_id <> :keep)""")
                     .param("o", before.login())
+                    .param("keep", keepSessionId)
                     .update());
         }
         Employee after = get(id);

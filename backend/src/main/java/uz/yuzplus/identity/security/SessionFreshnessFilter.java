@@ -22,6 +22,8 @@ import uz.yuzplus.shared.settings.SystemSettings;
  *       faollikdan qatʼi nazar bekor qilinadi (soʻrov anonim davom etadi → 401).</li>
  *   <li>Ruxsatlar — xodim rolining {@code perm_version} sessiyadagi qiymatdan farq qilsa (rol ruxsatlari yoki doirasi
  *       oʻzgargan), principal bazadan qayta oʻqiladi va sessiyaga yoziladi: ruxsat olib tashlansa — darhol kuchga kiradi.</li>
+ *   <li>Hisob — xodim bazadan ID boʻyicha tekshiriladi: topilmasa, faol boʻlmasa, logini yoki paroli kirishdan keyin
+ *       oʻzgargan boʻlsa — seans yopiladi (401). Rol, filial yoki doirasi oʻzgargan boʻlsa — principal qayta oʻqiladi.</li>
  * </ul>
  * Mobil ilova (Bearer token) — har soʻrovda bazadan oʻqiladi, bu filtrga tushmaydi.
  */
@@ -64,9 +66,25 @@ class SessionFreshnessFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        Optional<Long> version = stamps.current(p.roleCode());
+        Optional<SessionPermStamp.State> found = stamps.state(p.id());
+        if (found.isEmpty() || "BLOCKED".equals(found.get().status())) {
+            end(session);
+            chain.doFilter(request, response);
+            return;
+        }
+        SessionPermStamp.State state = found.get();
+        if (!state.matches(p, session.getAttribute(SessionPermStamp.PASSWORD_ATTR))) {
+            if (state.justChanged()) {
+                // shu seansning oʻzi login/parolni almashtirayotgan boʻlishi mumkin (parallel soʻrov) — soʻrov rad, seans oʻchirilmaydi
+                SecurityContextHolder.clearContext();
+            } else {
+                end(session);
+            }
+            chain.doFilter(request, response);
+            return;
+        }
         Object stored = session.getAttribute(SessionPermStamp.ATTR);
-        if (version.isPresent() && !version.get().equals(stored)) {
+        if (!Long.valueOf(state.permVersion()).equals(stored) || !state.sameScope(p)) {
             try {
                 var context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(auth.reload(p.id()));
@@ -75,7 +93,7 @@ class SessionFreshnessFilter extends OncePerRequestFilter {
                 // Versiya kirishda yozilgan boʻlsa — faqat yangilanadi; yoʻq boʻlsa (oʻzgarishdan oldingi sessiya) yangi atribut
                 // qoʻshilmaydi (parallel soʻrovlarda toʻqnashuv) — bunday sessiya har soʻrovda bazadan oʻqiladi, muddati tugaguncha.
                 if (stored != null) {
-                    session.setAttribute(SessionPermStamp.ATTR, version.get());
+                    session.setAttribute(SessionPermStamp.ATTR, state.permVersion());
                 }
             } catch (YuzplusException e) {
                 end(session);

@@ -109,7 +109,7 @@ class AuthController {
     @Operation(summary = "Kompaniyani almashtirish", description = "Faqat oʻz aʼzoligi boʻlgan faol kompaniyaga. Eski sessiya bekor, yangisi ochiladi.")
     MeResponse switchCompany(@Parameter(hidden = true) @AuthenticationPrincipal YuzplusPrincipal principal,
             @Valid @RequestBody CompanySwitch body, HttpServletRequest request, HttpServletResponse response) {
-        String login = principal.login();
+        String login = auth.currentLogin(principal.id());
         var target = directory.memberships(login).stream().filter(m -> m.tenant().companyId() == body.companyId()).findFirst()
                 .orElseThrow(() -> uz.yuzplus.shared.error.YuzplusException.forbidden("auth.companyDenied"));
         if (target.tenant().companyId() == TenantContext.effective().companyId()) {
@@ -119,6 +119,14 @@ class AuthController {
         return TenantContext.callAs(target.tenant(), () -> {
             UsernamePasswordAuthenticationToken authentication = auth.reload(target.employeeId());
             var old = request.getSession(false);
+            if (!permStamp.sameCredentials(old, principal.login(), authentication)) {
+                if (old != null) {
+                    platformAdmins.detach(old);
+                    old.invalidate();
+                }
+                SecurityContextHolder.clearContext();
+                throw uz.yuzplus.shared.error.YuzplusException.unauthorized("auth.unauthorized");
+            }
             // XV-4: mutlaq muddat dastlabki kirishdan — yangi seansga oldingi seans yoshi oʻtadi
             long age = old == null ? 0L : SessionAge.ageMs(old, clock.millis());
             if (old != null) {
@@ -155,6 +163,7 @@ class AuthController {
         // parol almashgach seans identifikatori yangilanadi (atributlar va yosh saqlanadi)
         if (existing != null) {
             request.changeSessionId();
+            permStamp.markPassword(existing, principal.id());
         }
         var current = SecurityContextHolder.getContext().getAuthentication();
         var updated = UsernamePasswordAuthenticationToken.authenticated(
@@ -190,7 +199,7 @@ class AuthController {
             session.setMaxInactiveInterval(settings.intValue(SettingKey.sessionMin) * 60);
             // XV-4: rol ruxsatlari versiyasi — oʻzgarsa ochiq sessiya keyingi soʻrovda yangilanadi
             if (authentication.getPrincipal() instanceof uz.yuzplus.identity.security.YuzplusPrincipal p) {
-                permStamp.mark(session, p.roleCode());
+                permStamp.mark(session, p.roleCode(), authentication);
             }
         }
     }
