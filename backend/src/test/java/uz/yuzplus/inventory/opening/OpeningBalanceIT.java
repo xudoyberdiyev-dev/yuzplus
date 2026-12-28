@@ -550,11 +550,14 @@ class OpeningBalanceIT {
         Product a = product("BQ oq roʻyxat", false);
         Cookie admin = loginAs("ADMIN", null);
         for (String batch : List.of("A\\u0301B-123", "\\u0411-123", "\\u0531B-123", "AB\\u0007-123", "AB-123\\uFE0F", "-AB-123", "AB-123-",
-                "AB\\u2044123", "AB#123", "X".repeat(61))) {
+                "AB\\u2044123", "AB#123")) {
             send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), batch, "2028-01-31", "100", false, 1)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
         }
+        // 60 belgidan uzun — soʻrov tekshiruvida (@Size) rad
+        send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "X".repeat(61), "2028-01-31", "100", false, 1)))
+                .andExpect(status().isBadRequest());
         long d = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "\\u0430\\u0432-12/3.x_y", "2028-01-31", "100", false, 1)))
                 .andReturn());
         assertThat(jdbc.sql("SELECT batch_number FROM opening_balance_line WHERE opening_id = :d").param("d", d).query(String.class).single())
