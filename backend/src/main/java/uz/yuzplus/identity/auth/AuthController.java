@@ -37,6 +37,8 @@ import uz.yuzplus.shared.tenant.TenantFilter;
 @Tag(name = "auth", description = "Tizimga kirish va sessiya")
 class AuthController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuthController.class);
+
     private final AuthService auth;
     private final SecurityContextRepository contextRepository;
     private final SessionAuthenticationStrategy sessionStrategy;
@@ -52,9 +54,13 @@ class AuthController {
 
     private final uz.yuzplus.identity.company.PlatformAdmins platformAdmins;
 
+    private final uz.yuzplus.identity.company.SupportAccess supportAccess;
+
     AuthController(AuthService auth, SecurityContextRepository contextRepository, SessionAuthenticationStrategy sessionStrategy, Roles roles,
             SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, PlatformDirectory directory, MeFactory meFactory,
-            java.time.Clock clock, uz.yuzplus.identity.company.PlatformAdmins platformAdmins) {
+            java.time.Clock clock, uz.yuzplus.identity.company.PlatformAdmins platformAdmins,
+            uz.yuzplus.identity.company.SupportAccess supportAccess) {
+        this.supportAccess = supportAccess;
         this.platformAdmins = platformAdmins;
         this.clock = clock;
         this.meFactory = meFactory;
@@ -124,16 +130,17 @@ class AuthController {
             var old = request.getSession(false);
             if (!permStamp.sameCredentials(old, principal.login(), authentication)) {
                 if (old != null) {
+                    endSupportSession(old, request);
                     platformAdmins.detach(old);
                     old.invalidate();
                 }
                 SecurityContextHolder.clearContext();
                 throw uz.yuzplus.shared.error.YuzplusException.unauthorized("auth.unauthorized");
             }
-            auth.recordCompanySwitch(authentication, from);
             // XV-4: mutlaq muddat dastlabki kirishdan — yangi seansga oldingi seans yoshi oʻtadi
             long age = old == null ? 0L : SessionAge.ageMs(old, clock.millis());
             if (old != null) {
+                endSupportSession(old, request);
                 platformAdmins.detach(old); // platforma seansi qatori ham yopilsin (sessiya bekor qilinishidan oldin)
                 old.invalidate();
             }
@@ -142,6 +149,22 @@ class AuthController {
             request.getSession().setAttribute(TenantFilter.SESSION_ATTR, target.tenant().companyId());
             SessionAge.inherit(request.getSession(), age);
             rememberDevice(request);
+            // audit — yangi seans oʻrnatilgandan KEYIN (oʻrnatish yiqilsa «almashtirildi» yozuvi qolmaydi); yozilmasa — yangi seans ham
+            // yopiladi: auditsiz almashtirish boʻlmaydi
+            try {
+                auth.recordCompanySwitch(authentication);
+            } catch (RuntimeException e) {
+                var fresh = request.getSession(false);
+                if (fresh != null) {
+                    try {
+                        fresh.invalidate();
+                    } catch (IllegalStateException ignored) {
+                        // allaqachon bekor qilingan
+                    }
+                }
+                SecurityContextHolder.clearContext();
+                throw e;
+            }
             directory.touch(login, target.tenant().companyId());
             return meFactory.of((YuzplusPrincipal) authentication.getPrincipal());
         });
@@ -196,6 +219,7 @@ class AuthController {
         if (old == null) {
             return;
         }
+        endSupportSession(old, request);
         platformAdmins.detach(old);
         try {
             old.invalidate();
@@ -203,6 +227,26 @@ class AuthController {
             // allaqachon bekor qilingan
         }
         SecurityContextHolder.clearContext();
+    }
+
+    /**
+     * SA5-2: seansda ochiq «Kompaniya nomidan kirish» boʻlsa — «REPLACED» sababi bilan yopiladi (ikkala auditga {@code supportAccess.end},
+     * yangi token bilan almashtirishdagidek). Xatosi kirishni toʻxtatmaydi — eski sessiya baribir bekor qilinadi.
+     */
+    private void endSupportSession(jakarta.servlet.http.HttpSession session, HttpServletRequest request) {
+        Object id;
+        try {
+            id = session.getAttribute(uz.yuzplus.identity.company.SupportAccess.SESSION_ATTR);
+        } catch (IllegalStateException ignored) {
+            return; // allaqachon bekor qilingan
+        }
+        if (id instanceof Long supportId) {
+            try {
+                supportAccess.end(supportId, "REPLACED", request.getRemoteAddr());
+            } catch (RuntimeException e) {
+                log.warn("Yordam seansi {} yopilishi auditga yozilmadi: {}", supportId, e.getClass().getSimpleName());
+            }
+        }
     }
 
     /** Sessiya atributlari (Profil → Faol sessiyalar). */
