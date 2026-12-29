@@ -64,10 +64,15 @@ public final class ExcelUploadGuard {
     /** Kompaniya kaliti → band oʻrinlar; 0 ga tushsa yozuv oʻchiriladi ({@link #LOCK} ostida). */
     private static final Map<String, Integer> BY_COMPANY = new HashMap<>();
 
-    /** Oqim ushlab turgan oʻrin: ichma-ich chaqiruvlar soni va oʻrin olingan kompaniya kaliti. */
+    /**
+     * Oqim ushlab turgan oʻrin: ichma-ich chaqiruvlar soni va oʻrin olingan kompaniya kaliti.
+     * {@code depth} ni faqat egasi (oʻrinni olgan oqim) oʻzgartiradi; {@code released} — {@link #LOCK} ostida.
+     */
     private static final class Held {
         private final String company;
         private int depth;
+        /** Oʻrin boʻshatilgan (masalan, ruxsat boshqa oqimda yopilgan) — qayta boʻshatilmaydi. */
+        private boolean released;
 
         private Held(String company) {
             this.company = company;
@@ -95,9 +100,19 @@ public final class ExcelUploadGuard {
      * Import faylini ochish uchun oʻrin: {@code try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = …)}.
      * Bitta oqim ichida ichma-ich chaqirish qoʻshimcha oʻrin olmaydi. Server yoki joriy kompaniya oʻrni
      * {@value #WAIT_MILLIS} ms ichida boʻshamasa — 429 {@code import.busy}.
+     *
+     * <p>Ichma-ich chaqiruvda kompaniya almashsa (masalan, ichkarida {@code TenantContext.callAs}) — yangi oʻrin
+     * olinmaydi: ish tashqi chaqiruv olgan kompaniya oʻrnida davom etadi.
+     *
+     * <p>Ruxsat uni olgan oqimda yopilishi shart; boshqa oqimda yopilsa — oʻrin baribir boʻshatiladi va
+     * {@link IllegalStateException}. Asl oqimdagi keyingi {@code permit()} boʻshatilgan oʻrinni aniqlab, yangisini oladi.
      */
     public static Permit permit() {
         Held held = HELD.get();
+        if (held != null && isReleased(held)) {
+            HELD.remove();
+            held = null;
+        }
         if (held == null) {
             String company = companyKey();
             if (!acquire(company)) {
@@ -107,7 +122,16 @@ public final class ExcelUploadGuard {
             HELD.set(held);
         }
         held.depth++;
-        return new Permit();
+        return new Permit(held, Thread.currentThread());
+    }
+
+    private static boolean isReleased(Held held) {
+        LOCK.lock();
+        try {
+            return held.released;
+        } finally {
+            LOCK.unlock();
+        }
     }
 
     private static String companyKey() {
@@ -140,11 +164,16 @@ public final class ExcelUploadGuard {
         }
     }
 
-    private static void release(String company) {
+    /** Oʻrinni bir marta boʻshatadi ({@code held.released} bilan takroriy boʻshatishdan himoya). */
+    private static void release(Held held) {
         LOCK.lock();
         try {
+            if (held.released) {
+                return;
+            }
+            held.released = true;
             inUse--;
-            BY_COMPANY.computeIfPresent(company, (k, n) -> n <= 1 ? null : n - 1);
+            BY_COMPANY.computeIfPresent(held.company, (k, n) -> n <= 1 ? null : n - 1);
             FREED.signalAll();
         } finally {
             LOCK.unlock();
@@ -171,22 +200,40 @@ public final class ExcelUploadGuard {
         }
     }
 
-    /** {@link #permit()} natijasi; {@link #close()} — oʻrinni boʻshatadi (bir marta). */
+    /**
+     * {@link #permit()} natijasi; {@link #close()} — oʻrinni boʻshatadi (bir marta). Oʻz {@link Held} i va
+     * yaratgan oqimni saqlaydi: boshqa oqimda yopilsa ham oʻrin oqib ketmaydi.
+     */
     public static final class Permit implements AutoCloseable {
+        private final Held held;
+        private final Thread owner;
         private boolean closed;
 
-        private Permit() {}
+        private Permit(Held held, Thread owner) {
+            this.held = held;
+            this.owner = owner;
+        }
 
+        /**
+         * @throws IllegalStateException ruxsat uni olgan oqimda yopilmasa (oʻrin baribir boʻshatiladi)
+         */
         @Override
-        public void close() {
+        public synchronized void close() {
             if (closed) {
                 return;
             }
             closed = true;
-            Held held = HELD.get();
-            if (held != null && --held.depth == 0) {
-                HELD.remove();
-                release(held.company);
+            if (Thread.currentThread() != owner) {
+                // asl oqimning ThreadLocal'ini bu yerdan tozalab boʻlmaydi — held.released orqali
+                // keyingi permit() buzilgan holatni aniqlab, yangi oʻrin oladi
+                release(held);
+                throw new IllegalStateException("ExcelUploadGuard.Permit boshqa oqimda yopildi: " + owner.getName());
+            }
+            if (--held.depth == 0 || isReleased(held)) {
+                if (HELD.get() == held) {
+                    HELD.remove();
+                }
+                release(held);
             }
         }
     }
