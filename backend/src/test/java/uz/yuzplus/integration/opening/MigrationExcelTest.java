@@ -123,8 +123,11 @@ class MigrationExcelTest {
         var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
         try {
             for (int i = 0; i < 2; i++) {
+                long id = 50 + i; // bitta kompaniyaga bitta oʻrin — ikki kompaniya global chegarani toʻldiradi
+                var company = new uz.yuzplus.shared.tenant.Tenant(id, uz.yuzplus.shared.tenant.Tenant.schemaFor(id));
                 pool.submit(() -> {
-                    try (uz.yuzplus.shared.excel.ExcelUploadGuard.Permit _ = uz.yuzplus.shared.excel.ExcelUploadGuard.permit()) {
+                    try (var _ = uz.yuzplus.shared.tenant.TenantContext.enter(company);
+                            uz.yuzplus.shared.excel.ExcelUploadGuard.Permit _ = uz.yuzplus.shared.excel.ExcelUploadGuard.permit()) {
                         held.countDown();
                         done.await();
                     }
