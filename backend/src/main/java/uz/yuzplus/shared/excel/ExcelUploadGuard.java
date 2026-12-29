@@ -3,10 +3,13 @@ package uz.yuzplus.shared.excel;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.poifs.filesystem.DirectoryNode;
@@ -14,6 +17,7 @@ import org.apache.poi.poifs.filesystem.Entry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.springframework.http.HttpStatus;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * Yuklangan .xlsx faylni Apache POI ga berishdan oldin ochilgan hajmini tekshiradi.
@@ -27,7 +31,9 @@ import uz.yuzplus.shared.error.YuzplusException;
  * Boshqa fayl (.csv, buzilgan fayl) — o'zgartirmay qaytariladi, xatoni POI beradi. Zip sarlavhali, lekin
  * o'qib bo'lmaydigan fayl — {@link IOException} (chaqiruvchi «faylni o'qib bo'lmadi» deydi).
  *
- * <p>Bir vaqtda ochiladigan Excel fayllar soni ham cheklangan ({@link #permit()}).
+ * <p>Bir vaqtda ochiladigan Excel fayllar soni ham cheklangan ({@link #permit()}): butun server boʻyicha
+ * {@value #MAX_PARALLEL} ta, bitta kompaniyaga {@value #MAX_PER_COMPANY} ta — bitta kompaniya barcha oʻrinlarni band qilib,
+ * boshqa kompaniyalar importini toʻxtata olmaydi.
  * XV-14: eski .xls (OLE2) ataylab qabul qilinadi — SmartUp va yetkazib beruvchilar shu formatda eksport qiladi. U siqilmagan,
  * shuning uchun «zip bomba» xavfi yoʻq: xotira fayl hajmiga mutanosib va multipart chegarasi (20 MB) bilan cheklangan.
  */
@@ -39,14 +45,36 @@ public final class ExcelUploadGuard {
     /** POI ({@link ZipSecureFile}) uchun eng kichik siqilish nisbati (siqilgan / ochilgan). */
     public static final double MIN_INFLATE_RATIO = 0.01;
 
-    /** Bir vaqtda ochiq turadigan import fayllari (POI butun faylni xotiraga oladi). */
+    /** Bir vaqtda ochiq turadigan import fayllari (POI butun faylni xotiraga oladi) — butun server boʻyicha. */
     static final int MAX_PARALLEL = 2;
+
+    /** Bitta kompaniya bir vaqtda egallay oladigan oʻrinlar. */
+    static final int MAX_PER_COMPANY = 1;
 
     /** Boʻsh oʻrin kutish vaqti; oʻtsa — 429. */
     static final long WAIT_MILLIS = 2_000;
 
-    private static final Semaphore SLOTS = new Semaphore(MAX_PARALLEL, true);
-    private static final ThreadLocal<int[]> HELD = new ThreadLocal<>();
+    /** Kompaniya konteksti yoʻq oqimlar (fon ishlari, testlar) uchun alohida kalit. */
+    static final String NO_COMPANY = "none";
+
+    private static final ReentrantLock LOCK = new ReentrantLock(true);
+    private static final Condition FREED = LOCK.newCondition();
+    /** Band oʻrinlar soni ({@link #LOCK} ostida). */
+    private static int inUse;
+    /** Kompaniya kaliti → band oʻrinlar; 0 ga tushsa yozuv oʻchiriladi ({@link #LOCK} ostida). */
+    private static final Map<String, Integer> BY_COMPANY = new HashMap<>();
+
+    /** Oqim ushlab turgan oʻrin: ichma-ich chaqiruvlar soni va oʻrin olingan kompaniya kaliti. */
+    private static final class Held {
+        private final String company;
+        private int depth;
+
+        private Held(String company) {
+            this.company = company;
+        }
+    }
+
+    private static final ThreadLocal<Held> HELD = new ThreadLocal<>();
 
     static {
         applyPoiLimits();
@@ -65,26 +93,82 @@ public final class ExcelUploadGuard {
 
     /**
      * Import faylini ochish uchun oʻrin: {@code try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = …)}.
-     * Bitta oqim ichida ichma-ich chaqirish qoʻshimcha oʻrin olmaydi. Oʻrin boʻshamasa — 429 {@code import.busy}.
+     * Bitta oqim ichida ichma-ich chaqirish qoʻshimcha oʻrin olmaydi. Server yoki joriy kompaniya oʻrni
+     * {@value #WAIT_MILLIS} ms ichida boʻshamasa — 429 {@code import.busy}.
      */
     public static Permit permit() {
-        int[] held = HELD.get();
+        Held held = HELD.get();
         if (held == null) {
-            boolean ok;
-            try {
-                ok = SLOTS.tryAcquire(WAIT_MILLIS, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                ok = false;
-            }
-            if (!ok) {
+            String company = companyKey();
+            if (!acquire(company)) {
                 throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "import.busy");
             }
-            held = new int[1];
+            held = new Held(company);
             HELD.set(held);
         }
-        held[0]++;
+        held.depth++;
         return new Permit();
+    }
+
+    private static String companyKey() {
+        return TenantContext.current().map(t -> "c" + t.companyId()).orElse(NO_COMPANY);
+    }
+
+    private static boolean acquire(String company) {
+        long remaining = TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS);
+        try {
+            LOCK.lockInterruptibly();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        try {
+            while (inUse >= MAX_PARALLEL || BY_COMPANY.getOrDefault(company, 0) >= MAX_PER_COMPANY) {
+                if (remaining <= 0) {
+                    return false;
+                }
+                remaining = FREED.awaitNanos(remaining);
+            }
+            inUse++;
+            BY_COMPANY.merge(company, 1, Integer::sum);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    private static void release(String company) {
+        LOCK.lock();
+        try {
+            inUse--;
+            BY_COMPANY.computeIfPresent(company, (k, n) -> n <= 1 ? null : n - 1);
+            FREED.signalAll();
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    /** Test uchun: band oʻrinlar soni. */
+    static int inUse() {
+        LOCK.lock();
+        try {
+            return inUse;
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    /** Test uchun: oʻrin ushlab turgan kompaniya kalitlari soni (0 boʻlsa oqish yoʻq). */
+    static int busyCompanies() {
+        LOCK.lock();
+        try {
+            return BY_COMPANY.size();
+        } finally {
+            LOCK.unlock();
+        }
     }
 
     /** {@link #permit()} natijasi; {@link #close()} — oʻrinni boʻshatadi (bir marta). */
@@ -99,10 +183,10 @@ public final class ExcelUploadGuard {
                 return;
             }
             closed = true;
-            int[] held = HELD.get();
-            if (held != null && --held[0] == 0) {
+            Held held = HELD.get();
+            if (held != null && --held.depth == 0) {
                 HELD.remove();
-                SLOTS.release();
+                release(held.company);
             }
         }
     }
