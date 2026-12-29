@@ -52,6 +52,7 @@ function StatusBody({ t, s }: { t: ReturnType<typeof useTranslations<"settings.s
         <Stat label={t("week")} value={String(s.last7d)} danger={s.last7d > 0} />
         <Stat label={t("started")} value={formatDateTime(new Date(s.startedAt))} />
       </div>
+      {s.anonymous24h > 0 ? <p className="text-[13px] text-text-secondary">{t("anonymous", { n: String(s.anonymous24h) })}</p> : null}
       {s.last7d === 0 ? (
         <EmptyState icon={CircleCheck} title={t("okTitle")} description={t("okText")} />
       ) : (

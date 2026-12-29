@@ -18,7 +18,8 @@ import uz.yuzplus.shared.tenant.Tenants;
  *
  * <ul>
  *   <li>Server xatolari (5xx): oxirgi N daqiqada chegaradan koʻp ({@code system_error} jurnali; kirishsiz soʻrov xatolari —
- *   alohida, yuqori chegara bilan 🟠, 🔴 ga qoʻshilmaydi).</li>
+ *   alohida, yuqori chegara bilan 🟠, 🔴 ga qoʻshilmaydi; birlashtirilgan takrorlar {@code occurrences} orqali sanaladi; 🟠 6 soatda
+ *   koʻpi bilan bir marta, «tuzaldi» — 2 ta ketma-ket toza tekshiruvdan keyin).</li>
  *   <li>Baza javob bermayapti (soʻrov xatosi).</li>
  *   <li>Baza hajmi chegaraning 85% idan oshdi (chegara {@code YUZPLUS_DB_SIZE_LIMIT_MB} berilganda; 0 — oʻchiq).</li>
  * </ul>
@@ -45,6 +46,9 @@ class HealthAlerts {
     private final long dbSizeLimitMb;
     private final int dbSizePercent;
     private final AlertLatch latch = new AlertLatch();
+    /** Kirishsiz xatolar 🟠: «tuzaldi» uchun ketma-ket toza tekshiruvlar va qayta xabar oraligʻi. */
+    static final int ANON_CLEAN_CHECKS = 2;
+    static final long ANON_COOLDOWN_MILLIS = 6 * 3_600_000L;
 
     HealthAlerts(JdbcClient jdbc, SystemErrors errors, Tenants tenants, @Value("${yuzplus.monitoring.enabled:true}") boolean enabled,
             @Value("${yuzplus.monitoring.window-minutes:10}") int windowMinutes,
@@ -106,10 +110,13 @@ class HealthAlerts {
             // Kirishsiz soʻrov xatolari alohida (har kim chaqira oladi — 🔴 ga qoʻshilmaydi), yuqori chegara bilan 🟠
             boolean anonOver = count.anonymous() >= anonymousErrorsThreshold;
             if (count.failed() == 0 || anonOver) {
-                latch.update("anonymous", anonOver, "🟠 100+: oxirgi " + windowMinutes + " daqiqada kirishsiz soʻrovlarda " + count.anonymous()
-                                + " ta server xatosi (chegara " + anonymousErrorsThreshold
-                                + "). Hujum yoki kirish sahifasi xatosi boʻlishi mumkin. Tafsilot: Sozlamalar → Xavfsizlik → Tizim holati.",
-                        "✅ 100+: kirishsiz soʻrovlardagi server xatolari odatdagi holatga qaytdi.").ifPresent(out::add);
+                // Yoqilib-oʻchib spam boʻlmasin: «tuzaldi» — 2 ta ketma-ket toza tekshiruvdan keyin, 🟠 — 6 soatda koʻpi bilan bir marta
+                latch.updateDebounced("anonymous", anonOver, "🟠 100+: oxirgi " + windowMinutes + " daqiqada kirishsiz soʻrovlarda "
+                                + count.anonymous() + " ta server xatosi (urinishlar; chegara " + anonymousErrorsThreshold
+                                + "). Hujum yoki kirish sahifasi xatosi boʻlishi mumkin. Yozuvlar 1-kompaniya (texnik) jurnalida "
+                                + "(system_error, anonymous) — boshqa kompaniyalarning «Tizim holati» da koʻrinmaydi.",
+                        "✅ 100+: kirishsiz soʻrovlardagi server xatolari odatdagi holatga qaytdi.", ANON_CLEAN_CHECKS,
+                        ANON_COOLDOWN_MILLIS, System.currentTimeMillis()).ifPresent(out::add);
             }
             if (dbSizeLimitMb > 0) {
                 long limit = dbSizeLimitMb * dbSizePercent / 100;
@@ -122,7 +129,7 @@ class HealthAlerts {
         return out;
     }
 
-    /** Oxirgi oynadagi 5xx: jami va sanab boʻlmagan kompaniyalar soni. */
+    /** Oxirgi oynadagi 5xx (urinishlar, {@code SUM(occurrences)}): kirgan/ichki, kirishsiz va sanab boʻlmagan kompaniyalar soni. */
     record ErrorCount(long total, long anonymous, int failed) {}
 
     /** Oxirgi oynadagi 5xx — barcha faol kompaniyalar boʻyicha jami (har biri oʻz kontekstida; testlar uchun ochiq). */
@@ -134,7 +141,8 @@ class HealthAlerts {
         for (Tenant t : tenants.active()) {
             try {
                 long[] c = TenantContext.callAs(t, () -> jdbc.sql("""
-                                SELECT count(*) FILTER (WHERE NOT anonymous) AS n, count(*) FILTER (WHERE anonymous) AS a
+                                SELECT coalesce(sum(occurrences) FILTER (WHERE NOT anonymous), 0) AS n,
+                                       coalesce(sum(occurrences) FILTER (WHERE anonymous), 0) AS a
                                 FROM system_error WHERE occurred_at > now() - make_interval(mins => :m)""")
                         .param("m", windowMinutes)
                         .query((rs, n) -> new long[] {rs.getLong("n"), rs.getLong("a")})

@@ -27436,6 +27436,8 @@ export interface components {
         };
         SystemErrorStatus: {
             /** Format: int64 */
+            anonymous24h: number;
+            /** Format: int64 */
             last24h: number;
             /** Format: int64 */
             last7d: number;

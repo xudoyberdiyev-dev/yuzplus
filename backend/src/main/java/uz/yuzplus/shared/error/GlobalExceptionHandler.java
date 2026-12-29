@@ -4,8 +4,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -21,6 +24,7 @@ import org.springframework.web.ErrorResponse;
 import tools.jackson.databind.exc.InvalidFormatException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.PlatformPrincipal;
 import uz.yuzplus.shared.web.SafePaths;
 
 /**
@@ -35,10 +39,23 @@ public class GlobalExceptionHandler {
 
     private final MessageSource messages;
     private final SystemErrors systemErrors;
+    /** Super admin (platforma paneli) — Spring {@code Authentication} emas, sessiya atributi; bean boʻlmasa — hech kim. */
+    private final PlatformPrincipal platform;
 
-    public GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors) {
+    @Autowired
+    public GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors, ObjectProvider<PlatformPrincipal> platform) {
+        // har soʻrovda (RateLimitConfig kabi) — bean yaratish tartibiga bogʻliq emas
+        this(messages, systemErrors, (PlatformPrincipal) r -> platform.getIfAvailable(() -> x -> Optional.empty()).currentAccount(r));
+    }
+
+    GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors) {
+        this(messages, systemErrors, (PlatformPrincipal) r -> Optional.empty());
+    }
+
+    GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors, PlatformPrincipal platform) {
         this.messages = messages;
         this.systemErrors = systemErrors;
+        this.platform = platform;
     }
 
     @ExceptionHandler(YuzplusException.class)
@@ -119,9 +136,20 @@ public class GlobalExceptionHandler {
             }
         }
         log.error("Kutilmagan xato", e);
-        // Kirgan foydalanuvchi — Spring Security soʻrov oʻramida principal bor (anonim tokenda null); kirishsiz — chegaralanadi
-        systemErrors.record(request.getMethod(), SafePaths.pathTemplate(request.getRequestURI()), e, request.getUserPrincipal() != null);
+        // Kirgan foydalanuvchi — Spring Security soʻrov oʻramida principal bor (anonim tokenda null) yoki super admin sessiyasi
+        // (platforma yoʻllari permitAll — principal yoʻq); kirishsiz — chegaralanadi
+        boolean authenticated = request.getUserPrincipal() != null || platformSession(request);
+        systemErrors.record(request.getMethod(), SafePaths.pathTemplate(request.getRequestURI()), e, authenticated);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "error.unexpected");
+    }
+
+    private boolean platformSession(HttpServletRequest request) {
+        try {
+            return platform.currentAccount(request).isPresent();
+        } catch (RuntimeException ex) {
+            // sessiyani oʻqib boʻlmadi (masalan, sessiya bazasi) — kirishsiz deb hisoblanadi, xato javobi buzilmaydi
+            return false;
+        }
     }
 
     public ProblemDetail problem(HttpStatus status, String code, Object... args) {

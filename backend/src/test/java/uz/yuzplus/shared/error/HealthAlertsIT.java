@@ -192,6 +192,7 @@ class HealthAlertsIT {
     void contextlessRecordsAreLimited() {
         String marker = "/api/mon-chegara-" + UUID.randomUUID();
         errors.resetContextlessLimit();
+        jdbc.sql("DELETE FROM system_error WHERE path = '*'").update();
         try {
             bare(() -> {
                 for (int i = 0; i < 5; i++) {
@@ -214,9 +215,13 @@ class HealthAlertsIT {
             });
             assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker + "/kirgan").query(Long.class).single())
                     .as("kirgan foydalanuvchi yozuvi cheklanmaydi").isEqualTo(3);
+            assertThat(jdbc.sql("SELECT occurrences FROM system_error WHERE path = :p").param("p", marker).query(Integer.class).single())
+                    .as("takrorlar sanaladi").isEqualTo(5);
+            assertThat(jdbc.sql("SELECT coalesce(sum(occurrences), 0) FROM system_error WHERE path = '*' AND anonymous").query(Long.class).single())
+                    .as("chegaradan ortiqlar (11 ta) yigʻma yozuvda sanaladi").isEqualTo(11);
         } finally {
             errors.resetContextlessLimit();
-            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p").param("p", marker + "%").update();
+            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p OR path = '*'").param("p", marker + "%").update();
         }
     }
 

@@ -74,7 +74,7 @@ class SystemErrorsTest {
 
     @Test
     void summaryHasCountsTypesAndMaskedIds() {
-        var s = new SystemErrors.SystemErrorStatus(Instant.now(), 3, 5,
+        var s = new SystemErrors.SystemErrorStatus(Instant.now(), 3, 5, 0,
                 List.of(new SystemErrors.SystemErrorGroup("java.lang.IllegalStateException", "/api/orders/15/pick/start", 2),
                         new SystemErrors.SystemErrorGroup("org.springframework.dao.DataIntegrityViolationException", "/api/receipts", 1)),
                 List.of());
@@ -82,7 +82,14 @@ class SystemErrorsTest {
         assertThat(text).startsWith("⚠️ 100+: oxirgi 24 soatda 3 ta server xatosi (7 kunda 5).")
                 .contains("• 2 × IllegalStateException — /api/orders/{id}/pick/start")
                 .contains("• 1 × DataIntegrityViolationException — /api/receipts")
-                .doesNotContain("/15/");
+                .doesNotContain("/15/")
+                .doesNotContain("Kirishsiz");
+    }
+
+    @Test
+    void summaryShowsAnonymousSeparately() {
+        var s = new SystemErrors.SystemErrorStatus(Instant.now(), 0, 0, 240, List.of(), List.of());
+        assertThat(SystemErrors.summaryText(s)).contains("Kirishsiz soʻrovlarda: 240 ta urinish").contains("1-kompaniya");
     }
 
     /** XV-12: xom xato matni (SQL boʻlagi, STIR/telefon) saqlanmaydi — faqat tur, SQLState, cheklov nomi, kod joyi. */

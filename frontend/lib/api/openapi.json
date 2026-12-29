@@ -61916,6 +61916,10 @@
       "SystemErrorStatus" : {
         "type" : "object",
         "properties" : {
+          "anonymous24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "last24h" : {
             "type" : "integer",
             "format" : "int64"
@@ -61941,7 +61945,7 @@
             }
           }
         },
-        "required" : [ "last24h", "last7d", "recent", "startedAt", "top24h" ]
+        "required" : [ "anonymous24h", "last24h", "last7d", "recent", "startedAt", "top24h" ]
       },
       "TargetWarehouse" : {
         "type" : "object",

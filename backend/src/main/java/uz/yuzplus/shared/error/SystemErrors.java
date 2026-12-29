@@ -36,7 +36,12 @@ public class SystemErrors {
 
     public record SystemErrorGroup(String exception, String path, long count) {}
 
-    public record SystemErrorStatus(Instant startedAt, long last24h, long last7d, List<SystemErrorGroup> top24h, List<SystemErrorRow> recent) {}
+    /**
+     * {@code last24h}/{@code last7d}/{@code top24h}/{@code recent} — faqat kirgan foydalanuvchi va rejali vazifa xatolari;
+     * kirishsiz soʻrov xatolari (urinishlar soni) — alohida {@code anonymous24h}, roʻyxatlarda haqiqiy xatolarni siqib chiqarmaydi.
+     */
+    public record SystemErrorStatus(Instant startedAt, long last24h, long last7d, long anonymous24h, List<SystemErrorGroup> top24h,
+            List<SystemErrorRow> recent) {}
 
     private final JdbcClient jdbc;
     private final String botToken;
@@ -136,18 +141,39 @@ public class SystemErrors {
      * jurnaliga ({@link Tenant#DEFAULT}; 2.01 dan texnik kompaniya, u yerda mijoz maʼlumoti yoʻq). Kirishsiz soʻrovda ham filtr
      * {@code DEFAULT} qoʻyadi, shuning uchun «kirgan/kirmagan» kontekstdan emas, {@code authenticated} dan aniqlanadi.
      * Kirgan foydalanuvchi xatosi — cheklovsiz. Kirishsiz soʻrov xatosi ({@code authenticated=false}) — {@code anonymous} belgisi
-     * bilan va chegaralanadi ({@link ContextlessErrorLimit}: oynada (1 daqiqa) koʻpi bilan 30 ta, bir xil metod + yoʻl andozasi +
-     * istisno takrori oynada bitta yozuv); monitoring ({@code HealthAlerts}) ularni alohida, yuqori chegara bilan sanaydi.
+     * bilan va chegaralanadi ({@link ContextlessErrorLimit}: oynada (1 daqiqa) koʻpi bilan 30 ta turli yozuv + bitta yigʻma
+     * «ortiqcha» yozuv; bir xil metod + yoʻl andozasi + istisno takrori yangi qator emas, mavjud yozuvning {@code occurrences}
+     * ini oshiradi — urinishlar yoʻqolmaydi; chegara har JVM nusxasida alohida); monitoring ({@code HealthAlerts}) ularni
+     * alohida, yuqori chegara bilan {@code SUM(occurrences)} orqali sanaydi.
      * Yozuvda faqat texnik maʼlumot ({@link #safeMessage}).
      */
     public void record(String method, String path, Throwable e, boolean authenticated) {
         String m = cut(method == null ? "?" : method, 10);
         String p = cut(path == null ? "?" : path, 300);
         String type = cut(e.getClass().getName(), 200);
-        if (!authenticated && !admitAnonymous(m, p, type)) {
+        if (authenticated) {
+            write(target(), m, p, type, safeMessage(e), false);
             return;
         }
-        write(m, p, type, e, !authenticated);
+        Tenant target = target();
+        ContextlessErrorLimit.Decision d = anonymousLimit.admit(target.schema(), m, p, type, System.currentTimeMillis());
+        if (d.firstDrop()) {
+            log.warn("Kirishsiz soʻrov xatolari: shu daqiqadagi takror/ortiqcha yozuvlar mavjud yozuvga sanaladi (yangi qator yozilmaydi)");
+        }
+        if (d.insert()) {
+            Long id = d.overflow()
+                    ? write(target, "*", ContextlessErrorLimit.OVERFLOW_KEY, ContextlessErrorLimit.OVERFLOW_KEY,
+                            "Kirishsiz soʻrovlar: daqiqalik chegaradan ortiq turli yoʻllar (yigʻma yozuv)", true)
+                    : write(target, m, p, type, safeMessage(e), true);
+            if (id != null) {
+                long pending = anonymousLimit.bind(d.slot(), id);
+                if (pending > 0) {
+                    increment(target, id, pending);
+                }
+            }
+        } else if (d.increment() != null) {
+            increment(target, d.increment(), 1);
+        }
     }
 
     /**
@@ -155,34 +181,42 @@ public class SystemErrors {
      * yozadi). Kompaniya konteksti boʻlmasa — 1-kompaniya jurnaliga.
      */
     public void recordScheduled(String job, Throwable e) {
-        write("SCHEDULED", cut(job == null ? "?" : job, 300), cut(e.getClass().getName(), 200), e, false);
+        write(target(), "SCHEDULED", cut(job == null ? "?" : job, 300), cut(e.getClass().getName(), 200), safeMessage(e), false);
     }
 
-    private void write(String method, String path, String type, Throwable e, boolean anonymous) {
-        Tenant target = TenantContext.current().filter(t -> !Tenant.NONE.equals(t)).orElse(Tenant.DEFAULT);
+    private static Tenant target() {
+        return TenantContext.current().filter(t -> !Tenant.NONE.equals(t)).orElse(Tenant.DEFAULT);
+    }
+
+    /** Yozadi; yozuv id si (yozib boʻlmasa — {@code null}). */
+    private Long write(Tenant target, String method, String path, String type, String message, boolean anonymous) {
         try {
-            TenantContext.runAs(target, () -> jdbc.sql("""
-                            INSERT INTO system_error (method, path, exception, message, anonymous) VALUES (:m, :p, :e, :msg, :a)""")
+            return TenantContext.callAs(target, () -> jdbc.sql("""
+                            INSERT INTO system_error (method, path, exception, message, anonymous) VALUES (:m, :p, :e, :msg, :a) RETURNING id""")
                     .param("m", method)
                     .param("p", path)
                     .param("e", type)
-                    .param("msg", cut(safeMessage(e), 500))
+                    .param("msg", cut(message, 500))
                     .param("a", anonymous)
-                    .update());
+                    .query(Long.class)
+                    .single());
         } catch (RuntimeException ex) {
             log.warn("Server xatosini jurnalga yozib bo'lmadi ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
+            return null;
         }
     }
 
-    private boolean admitAnonymous(String method, String path, String exception) {
-        ContextlessErrorLimit.Decision d = anonymousLimit.admit(method, path, exception, System.currentTimeMillis());
-        if (d.droppedBefore() > 0) {
-            log.warn("Kirishsiz soʻrov xatolari: oldingi oynada {} ta yozuv jurnalga yozilmadi (chegara yoki takror)", d.droppedBefore());
+    /** Birlashtirilgan takror: mavjud kirishsiz yozuvning urinishlar soni oshadi. */
+    private void increment(Tenant target, long id, long by) {
+        try {
+            TenantContext.runAs(target, () -> jdbc.sql("""
+                            UPDATE system_error SET occurrences = LEAST(occurrences::bigint + :n, 2147483647)::int WHERE id = :id AND anonymous""")
+                    .param("n", by)
+                    .param("id", id)
+                    .update());
+        } catch (RuntimeException ex) {
+            log.warn("Server xatosi sonini oshirib bo'lmadi ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
         }
-        if (d.firstDrop()) {
-            log.warn("Kirishsiz soʻrov xatolari chegarasi: shu oynadagi takror/ortiqcha yozuvlar jurnalga yozilmaydi");
-        }
-        return d.record();
     }
 
     /** Test uchun: kirishsiz yozuvlar oynasini boshidan boshlash. */
@@ -231,25 +265,26 @@ public class SystemErrors {
     }
 
     public SystemErrorStatus status() {
-        long day = count("24 hours");
-        long week = count("7 days");
+        long[] c = jdbc.sql("""
+                SELECT coalesce(sum(occurrences) FILTER (WHERE NOT anonymous AND occurred_at > now() - interval '24 hours'), 0) AS d,
+                       coalesce(sum(occurrences) FILTER (WHERE NOT anonymous), 0) AS w,
+                       coalesce(sum(occurrences) FILTER (WHERE anonymous AND occurred_at > now() - interval '24 hours'), 0) AS a
+                FROM system_error WHERE occurred_at > now() - interval '7 days'""")
+                .query((rs, n) -> new long[] {rs.getLong("d"), rs.getLong("w"), rs.getLong("a")})
+                .single();
         List<SystemErrorGroup> top = jdbc.sql("""
-                SELECT exception, path, count(*) AS n FROM system_error WHERE occurred_at > now() - interval '24 hours'
+                SELECT exception, path, sum(occurrences) AS n FROM system_error
+                WHERE NOT anonymous AND occurred_at > now() - interval '24 hours'
                 GROUP BY exception, path ORDER BY n DESC, max(occurred_at) DESC LIMIT 5""")
                 .query((rs, n) -> new SystemErrorGroup(rs.getString("exception"), rs.getString("path"), rs.getLong("n")))
                 .list();
-        List<SystemErrorRow> recent = jdbc.sql("SELECT occurred_at, method, path, exception, message FROM system_error ORDER BY occurred_at DESC, id DESC LIMIT 20")
+        List<SystemErrorRow> recent = jdbc.sql("""
+                SELECT occurred_at, method, path, exception, message FROM system_error WHERE NOT anonymous
+                ORDER BY occurred_at DESC, id DESC LIMIT 20""")
                 .query((rs, n) -> new SystemErrorRow(rs.getTimestamp("occurred_at").toInstant(), rs.getString("method"), rs.getString("path"),
                         rs.getString("exception"), rs.getString("message")))
                 .list();
-        return new SystemErrorStatus(startedAt, day, week, top, recent);
-    }
-
-    private long count(String interval) {
-        return jdbc.sql("SELECT count(*) FROM system_error WHERE occurred_at > now() - CAST(:i AS interval)")
-                .param("i", interval)
-                .query(Long.class)
-                .single();
+        return new SystemErrorStatus(startedAt, c[0], c[1], c[2], top, recent);
     }
 
     /** Har kuni 08:10 (Toshkent): oxirgi 24 soatda xato bo'lsa — Telegram'ga xulosa (soni va turlari, shaxsiy maʼlumotsiz); eskilarini tozalash. */
@@ -264,7 +299,7 @@ public class SystemErrors {
             return;
         }
         SystemErrorStatus s = status();
-        if (s.last24h() == 0) {
+        if (s.last24h() == 0 && s.anonymous24h() == 0) {
             return;
         }
         send(summaryText(s));
@@ -276,6 +311,10 @@ public class SystemErrors {
         for (SystemErrorGroup g : s.top24h()) {
             String type = g.exception().substring(g.exception().lastIndexOf('.') + 1);
             text.append("\n• ").append(g.count()).append(" × ").append(type).append(" — ").append(g.path().replaceAll("/\\d+", "/{id}"));
+        }
+        if (s.anonymous24h() > 0) {
+            text.append("\n• Kirishsiz soʻrovlarda: ").append(s.anonymous24h())
+                    .append(" ta urinish (yuqoridagi songa kirmaydi; yozuvlar 1-kompaniya — texnik — jurnalida).");
         }
         text.append("\nTafsilot: Sozlamalar → Xavfsizlik → Tizim holati.");
         return text.toString();
