@@ -1,1 +1,1 @@
-▶️ 100+: 00:08 sessiya boshlandi — reja: develop security (gitleaks yolgʻon topilma) tuzatish; A — tizim monitoringi strict rejimda (2.01 gacha shart), B — qarzlarda «Avans» ustuni, S — 17-ssenariy 3-qism; xavfsizlik sohasi «pul va tasdiqni chetlab oʻtish»
+▶️ 100+: 06:06 sessiya boshlandi — reja: xato jurnali branch’ini yopish (xavfsizlik), parol tiklash oynasi, platforma paroli bir martalik kod testi, xavfsizlik sohasi «fayl yuklash, Excel/PDF»
