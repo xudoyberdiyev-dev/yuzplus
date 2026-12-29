@@ -62,7 +62,9 @@ class SetupService {
         if (content.length > CompanyLogos.MAX_BYTES) {
             throw YuzplusException.badRequest("setup.logoTooBig");
         }
-        String type = CompanyLogos.detect(content).orElseThrow(() -> YuzplusException.badRequest("setup.logoType"));
+        String type = CompanyLogos.detect(content)
+                .orElseThrow(() -> YuzplusException.badRequest(
+                        CompanyLogos.looksLikeSvg(content) ? "setup.logoSvgUnsafe" : "setup.logoType"));
         return organization.saveLogo(content, type);
     }
 
