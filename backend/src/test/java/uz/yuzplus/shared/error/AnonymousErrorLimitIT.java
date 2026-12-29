@@ -92,8 +92,9 @@ class AnonymousErrorLimitIT {
     }
 
     private long rows(String sqlWhere) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p AND " + sqlWhere)
+        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
                 .param("p", PREFIX + "%")
+                .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
                 .query(Long.class)
                 .single());
     }
