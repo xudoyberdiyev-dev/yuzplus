@@ -119,7 +119,8 @@ public class GlobalExceptionHandler {
             }
         }
         log.error("Kutilmagan xato", e);
-        systemErrors.record(request.getMethod(), SafePaths.pathTemplate(request.getRequestURI()), e);
+        // Kirgan foydalanuvchi — Spring Security soʻrov oʻramida principal bor (anonim tokenda null); kirishsiz — chegaralanadi
+        systemErrors.record(request.getMethod(), SafePaths.pathTemplate(request.getRequestURI()), e, request.getUserPrincipal() != null);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "error.unexpected");
     }
 

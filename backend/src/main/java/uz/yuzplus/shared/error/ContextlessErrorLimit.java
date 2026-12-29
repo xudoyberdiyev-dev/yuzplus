@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Kontekstsiz (kirishsiz soʻrov) xato yozuvlari chegarasi — JVM ichida, daqiqalik oyna: bir oynada koʻpi bilan {@link #max}
+ * Kirishsiz (autentifikatsiyasiz) soʻrov xato yozuvlari chegarasi — JVM ichida, daqiqalik oyna: bir oynada koʻpi bilan {@link #max}
  * ta yozuv va bir xil kalit (metod, yoʻl andozasi, istisno turi) takrori oynada bitta yozuvga birlashadi. Qolganlari
  * yozilmaydi — faqat sanaladi; chaqiruvchi birinchi tashlashda va keyingi oynada jami sonni bir marta logga yozadi.
  * Sof Java (Spring'siz), vaqt tashqaridan beriladi — test uchun.

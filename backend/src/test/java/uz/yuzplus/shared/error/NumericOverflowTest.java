@@ -37,6 +37,6 @@ class NumericOverflowTest {
                 new MockHttpServletRequest("POST", "/api/x"));
         assertThat(pd.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(pd.getProperties()).containsEntry("code", "error.numberTooLarge");
-        verify(errors, never()).record(any(), any(), any());
+        verify(errors, never()).record(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 }

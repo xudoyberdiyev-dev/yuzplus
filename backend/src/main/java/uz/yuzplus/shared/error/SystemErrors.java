@@ -45,6 +45,9 @@ public class SystemErrors {
 
     private final Tenants tenants;
 
+    /** Kirishsiz (autentifikatsiyasiz) HTTP soʻrov xatolari chegarasi — jurnalni toʻldirib boʻlmasin. */
+    private final ContextlessErrorLimit anonymousLimit = new ContextlessErrorLimit(ContextlessErrorLimit.DEFAULT_MAX);
+
     SystemErrors(Tenants tenants, JdbcClient jdbc, @Value("${yuzplus.telegram.bot-token:}") String botToken,
             @Value("${yuzplus.telegram.chat-id:}") String chatId) {
         this.tenants = tenants;
@@ -123,58 +126,68 @@ public class SystemErrors {
                 + value + "\r\n").getBytes(StandardCharsets.UTF_8);
     }
 
-    /** Kontekstsiz (kirishsiz) HTTP soʻrov xatolari chegarasi — jurnal va monitoringni toʻldirib boʻlmasin. */
-    private final ContextlessErrorLimit contextless = new ContextlessErrorLimit(ContextlessErrorLimit.DEFAULT_MAX);
-
     /**
-     * Ushlanmagan xatoni yozadi.
+     * HTTP soʻrovdagi ushlanmagan xatoni yozadi.
      *
      * <p><b>Shart: tranzaksiya ichidan chaqirilmaydi</b> — oʻz ulanishi bilan (avtokommit) yozadi; chaqiruvchi tranzaksiyasi
-     * bu paytda allaqachon bekor qilingan boʻladi (xato ishlovchisi, rejali vazifa oʻrami).
+     * bu paytda allaqachon bekor qilingan boʻladi (xato ishlovchisi).
      *
-     * <p>Joriy kompaniya konteksti boʻlsa — oʻsha kompaniya jurnaliga, cheklovsiz. Kontekst yoʻq yoki {@link Tenant#NONE} boʻlsa
-     * (kirishsiz soʻrovdagi 5xx, rejali vazifa xatosi — qatʼiy rejimda kontekstsiz soʻrov boʻsh sxemaga tushib yiqiladi) —
-     * 1-kompaniya jurnaliga ({@link Tenant#DEFAULT}; 2.01 dan texnik kompaniya, u yerda mijoz maʼlumoti yoʻq). Kontekstsiz HTTP
-     * xatolari chegaralanadi ({@link ContextlessErrorLimit}: daqiqada koʻpi bilan 30 ta,
-     * bir xil metod + yoʻl + istisno takrori daqiqada bitta yozuv); rejali vazifa ({@code SCHEDULED}) xatolari cheklanmaydi.
-     * Yozuvda faqat texnik maʼlumot ({@link #safeMessage}) — boshqa kompaniya maʼlumoti tushmaydi; monitoring ({@code HealthAlerts})
-     * uni sanaydi.
+     * <p>Joriy kompaniya konteksti boʻlsa — oʻsha kompaniya jurnaliga; kontekst yoʻq yoki {@link Tenant#NONE} boʻlsa — 1-kompaniya
+     * jurnaliga ({@link Tenant#DEFAULT}; 2.01 dan texnik kompaniya, u yerda mijoz maʼlumoti yoʻq). Kirishsiz soʻrovda ham filtr
+     * {@code DEFAULT} qoʻyadi, shuning uchun «kirgan/kirmagan» kontekstdan emas, {@code authenticated} dan aniqlanadi.
+     * Kirgan foydalanuvchi xatosi — cheklovsiz. Kirishsiz soʻrov xatosi ({@code authenticated=false}) — {@code anonymous} belgisi
+     * bilan va chegaralanadi ({@link ContextlessErrorLimit}: oynada (1 daqiqa) koʻpi bilan 30 ta, bir xil metod + yoʻl andozasi +
+     * istisno takrori oynada bitta yozuv); monitoring ({@code HealthAlerts}) ularni alohida, yuqori chegara bilan sanaydi.
+     * Yozuvda faqat texnik maʼlumot ({@link #safeMessage}).
      */
-    public void record(String method, String path, Throwable e) {
+    public void record(String method, String path, Throwable e, boolean authenticated) {
         String m = cut(method == null ? "?" : method, 10);
         String p = cut(path == null ? "?" : path, 300);
         String type = cut(e.getClass().getName(), 200);
-        var current = TenantContext.current().filter(t -> !Tenant.NONE.equals(t));
-        if (current.isEmpty() && !"SCHEDULED".equals(m) && !admitContextless(m, p, type)) {
+        if (!authenticated && !admitAnonymous(m, p, type)) {
             return;
         }
-        Tenant target = current.orElse(Tenant.DEFAULT);
+        write(m, p, type, e, !authenticated);
+    }
+
+    /**
+     * Rejali vazifa xatosi — cheklovsiz (tashqaridan chaqirib boʻlmaydi). <b>Tranzaksiya ichidan chaqirilmaydi</b> (oʻz ulanishi bilan
+     * yozadi). Kompaniya konteksti boʻlmasa — 1-kompaniya jurnaliga.
+     */
+    public void recordScheduled(String job, Throwable e) {
+        write("SCHEDULED", cut(job == null ? "?" : job, 300), cut(e.getClass().getName(), 200), e, false);
+    }
+
+    private void write(String method, String path, String type, Throwable e, boolean anonymous) {
+        Tenant target = TenantContext.current().filter(t -> !Tenant.NONE.equals(t)).orElse(Tenant.DEFAULT);
         try {
-            TenantContext.runAs(target, () -> jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES (:m, :p, :e, :msg)")
-                    .param("m", m)
-                    .param("p", p)
+            TenantContext.runAs(target, () -> jdbc.sql("""
+                            INSERT INTO system_error (method, path, exception, message, anonymous) VALUES (:m, :p, :e, :msg, :a)""")
+                    .param("m", method)
+                    .param("p", path)
                     .param("e", type)
                     .param("msg", cut(safeMessage(e), 500))
+                    .param("a", anonymous)
                     .update());
         } catch (RuntimeException ex) {
             log.warn("Server xatosini jurnalga yozib bo'lmadi ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
         }
     }
 
-    private boolean admitContextless(String method, String path, String exception) {
-        ContextlessErrorLimit.Decision d = contextless.admit(method, path, exception, System.currentTimeMillis());
+    private boolean admitAnonymous(String method, String path, String exception) {
+        ContextlessErrorLimit.Decision d = anonymousLimit.admit(method, path, exception, System.currentTimeMillis());
         if (d.droppedBefore() > 0) {
-            log.warn("Kontekstsiz server xatolari: oldingi daqiqada {} ta yozuv jurnalga yozilmadi (chegara yoki takror)", d.droppedBefore());
+            log.warn("Kirishsiz soʻrov xatolari: oldingi oynada {} ta yozuv jurnalga yozilmadi (chegara yoki takror)", d.droppedBefore());
         }
         if (d.firstDrop()) {
-            log.warn("Kontekstsiz server xatolari chegarasi: shu daqiqadagi takror/ortiqcha yozuvlar jurnalga yozilmaydi");
+            log.warn("Kirishsiz soʻrov xatolari chegarasi: shu oynadagi takror/ortiqcha yozuvlar jurnalga yozilmaydi");
         }
         return d.record();
     }
 
-    /** Test uchun: kontekstsiz yozuvlar oynasini boshidan boshlash. */
+    /** Test uchun: kirishsiz yozuvlar oynasini boshidan boshlash. */
     void resetContextlessLimit() {
-        contextless.reset();
+        anonymousLimit.reset();
     }
 
     private static final Pattern CONSTRAINT = Pattern.compile("constraint \"([A-Za-z0-9_]{1,63})\"");
