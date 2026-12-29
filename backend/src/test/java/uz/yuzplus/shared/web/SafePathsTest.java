@@ -7,6 +7,24 @@ import org.junit.jupiter.api.Test;
 class SafePathsTest {
 
     @Test
+    void pathTemplateReplacesIdsAndDropsQuery() {
+        assertThat(SafePaths.pathTemplate("/api/orders/123/lines")).isEqualTo("/api/orders/{id}/lines");
+        assertThat(SafePaths.pathTemplate("/api/orders/123/lines?token=abc&phone=998901234567")).isEqualTo("/api/orders/{id}/lines");
+        assertThat(SafePaths.pathTemplate("/api/customers/3f2b6c1e-8a4d-4f7e-9b2a-1c3d5e7f9a0b")).isEqualTo("/api/customers/{id}");
+        assertThat(SafePaths.pathTemplate("/api/platform/invite/abcSECRET123/accept")).isEqualTo("/api/platform/invite/{id}/accept");
+        assertThat(SafePaths.pathTemplate("/api/platform/invite/onlylowercasetoken")).isEqualTo("/api/platform/invite/{id}");
+        assertThat(SafePaths.pathTemplate("/api/platform/password/reset/tok_9-x")).isEqualTo("/api/platform/password/reset/{id}");
+        assertThat(SafePaths.pathTemplate("/api/docs/BY-TSH-000355/print")).isEqualTo("/api/docs/{id}/print");
+        assertThat(SafePaths.pathTemplate("/api/search/%D0%90%D0%BB%D0%B8")).isEqualTo("/api/search/{id}");
+        assertThat(SafePaths.pathTemplate("/api/x/" + "a".repeat(41))).isEqualTo("/api/x/{id}");
+        assertThat(SafePaths.pathTemplate("/api/x/abcdefghijklmnop;jsessionid=S1")).isEqualTo("/api/x/abcdefghijklmnop");
+        assertThat(SafePaths.pathTemplate("/api/x/9;jsessionid=S1#f")).isEqualTo("/api/x/{id}");
+        assertThat(SafePaths.pathTemplate("/api/price-type-customers/default-payment-type")).isEqualTo("/api/price-type-customers/default-payment-type");
+        assertThat(SafePaths.pathTemplate("/api//x/")).isEqualTo("/api//x/");
+        assertThat(SafePaths.pathTemplate(null)).isNull();
+    }
+
+    @Test
     void hidesOneTimeLinkValues() {
         assertThat(SafePaths.safeUri("/api/platform/invite/abc/accept")).isEqualTo("/api/platform/invite/REDACTED/accept")
                 .doesNotContain("abc");

@@ -26,7 +26,7 @@ class SystemErrorsTest {
         IllegalStateException e = new IllegalStateException("kutilmagan");
 
         assertThat(handler.unexpected(e, request).getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-        verify(errors).record(eq("POST"), eq("/api/orders/15/pick/start"), eq(e));
+        verify(errors).record(eq("POST"), eq("/api/orders/{id}/pick/start"), eq(e));
     }
 
     @Test
@@ -35,7 +35,20 @@ class SystemErrorsTest {
         GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
         IllegalStateException e = new IllegalStateException("kutilmagan");
         handler.unexpected(e, new MockHttpServletRequest("POST", "/api/platform/invite/abcSECRET123/accept"));
-        verify(errors).record(eq("POST"), eq("/api/platform/invite/REDACTED/accept"), eq(e));
+        verify(errors).record(eq("POST"), eq("/api/platform/invite/{id}/accept"), eq(e));
+    }
+
+    /** Jurnalga yoʻl andozasi yoziladi: soʻrov qismi, segment parametri, raqam/UUID/token yoʻq — takrorlar birlashadi. */
+    @Test
+    void recordedPathIsTemplate() {
+        SystemErrors errors = mock(SystemErrors.class);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
+        IllegalStateException e = new IllegalStateException("kutilmagan");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/api/customers/3f2b6c1e-8a4d-4f7e-9b2a-1c3d5e7f9a0b/docs/AbCdEf0123456789xyz;jsessionid=S1");
+        request.setQueryString("phone=998901234567&token=t");
+        handler.unexpected(e, request);
+        verify(errors).record(eq("GET"), eq("/api/customers/{id}/docs/{id}"), eq(e));
     }
 
     @Test

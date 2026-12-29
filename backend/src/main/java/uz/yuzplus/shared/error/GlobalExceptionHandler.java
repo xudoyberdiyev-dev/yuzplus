@@ -119,7 +119,7 @@ public class GlobalExceptionHandler {
             }
         }
         log.error("Kutilmagan xato", e);
-        systemErrors.record(request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e);
+        systemErrors.record(request.getMethod(), SafePaths.pathTemplate(request.getRequestURI()), e);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "error.unexpected");
     }
 

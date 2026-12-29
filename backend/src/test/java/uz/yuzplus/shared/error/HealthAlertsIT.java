@@ -164,6 +164,7 @@ class HealthAlertsIT {
     void contextlessRecordIsStoredAndCounted() {
         String marker = "/api/mon-kirishsiz-" + UUID.randomUUID();
         HealthAlerts alerts = alerts(recent() + 2, 0);
+        errors.resetContextlessLimit();
         try {
             bare(() -> {
                 errors.record("GET", marker, new IllegalStateException("maxfiy-matn"));
@@ -181,6 +182,46 @@ class HealthAlertsIT {
         } finally {
             jdbc.sql("DELETE FROM system_error WHERE path = :p").param("p", marker).update();
         }
+    }
+
+    /**
+     * Kirishsiz soʻrovlar 1-kompaniya jurnalini cheksiz toʻldira olmaydi: bir xil (metod, yoʻl, istisno) takrori daqiqada bitta
+     * yozuv, turli yoʻllar — daqiqada koʻpi bilan {@link ContextlessErrorLimit#DEFAULT_MAX} ta. Kompaniya kontekstidagi yozuv cheklanmaydi.
+     */
+    @Test
+    void contextlessRecordsAreLimited() {
+        String marker = "/api/mon-chegara-" + UUID.randomUUID();
+        errors.resetContextlessLimit();
+        try {
+            bare(() -> {
+                for (int i = 0; i < 5; i++) {
+                    errors.record("GET", marker, new IllegalStateException("takror"));
+                }
+                for (int i = 0; i < ContextlessErrorLimit.DEFAULT_MAX + 10; i++) {
+                    errors.record("POST", marker + "/x" + i, new IllegalStateException("koʻp"));
+                }
+                return null;
+            });
+            assertThat(countLike(marker)).as("takror birlashadi, jami daqiqalik chegaradan oshmaydi")
+                    .isEqualTo(ContextlessErrorLimit.DEFAULT_MAX);
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker).query(Long.class).single())
+                    .as("bir xil takror — bitta yozuv").isEqualTo(1);
+            bare(() -> {
+                for (int i = 0; i < 3; i++) {
+                    TenantContext.runAs(Tenant.DEFAULT, () -> errors.record("GET", marker + "/kirgan", new IllegalStateException("k")));
+                }
+                return null;
+            });
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker + "/kirgan").query(Long.class).single())
+                    .as("kompaniya kontekstidagi yozuv cheklanmaydi").isEqualTo(3);
+        } finally {
+            errors.resetContextlessLimit();
+            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p").param("p", marker + "%").update();
+        }
+    }
+
+    private long countLike(String prefix) {
+        return jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p").param("p", prefix + "%").query(Long.class).single();
     }
 
     /** Haqiqiy uzilish (platforma soʻrovining oʻzi yiqiladi) — «baza javob bermayapti» hali ham ketadi. */

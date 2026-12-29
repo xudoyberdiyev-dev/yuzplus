@@ -150,7 +150,9 @@ class EndpointPermissionsIT {
     @Test
     void systemStatusForSecuritySettingsOnly() throws Exception {
         String path = "/api/p4-sinov/" + UUID.randomUUID();
-        systemErrors.record("GET", path, new IllegalStateException("sinov"));
+        // 1-kompaniya konteksti bilan — kontekstsiz yozuvlar chegarasi (daqiqalik) boshqa testlarga bogʻliq boʻlmasin
+        uz.yuzplus.shared.tenant.TenantContext.runAs(uz.yuzplus.shared.tenant.Tenant.DEFAULT,
+                () -> systemErrors.record("GET", path, new IllegalStateException("sinov")));
         long b = branch();
         mvc.perform(get("/api/settings/system-status").cookie(loginAs("DIRECTOR", b)))
                 .andExpect(status().isOk())

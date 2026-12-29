@@ -123,26 +123,58 @@ public class SystemErrors {
                 + value + "\r\n").getBytes(StandardCharsets.UTF_8);
     }
 
+    /** Kontekstsiz (kirishsiz) HTTP soʻrov xatolari chegarasi — jurnal va monitoringni toʻldirib boʻlmasin. */
+    private final ContextlessErrorLimit contextless = new ContextlessErrorLimit(ContextlessErrorLimit.DEFAULT_MAX);
+
     /**
-     * Ushlanmagan xatoni yozadi (o'z tranzaksiyasisiz — chaqiruvchi tranzaksiyasi allaqachon bekor qilingan).
+     * Ushlanmagan xatoni yozadi.
      *
-     * <p>Joriy kompaniya konteksti boʻlsa — oʻsha kompaniya jurnaliga. Kontekst yoʻq yoki {@link Tenant#NONE} boʻlsa
+     * <p><b>Shart: tranzaksiya ichidan chaqirilmaydi</b> — oʻz ulanishi bilan (avtokommit) yozadi; chaqiruvchi tranzaksiyasi
+     * bu paytda allaqachon bekor qilingan boʻladi (xato ishlovchisi, rejali vazifa oʻrami).
+     *
+     * <p>Joriy kompaniya konteksti boʻlsa — oʻsha kompaniya jurnaliga, cheklovsiz. Kontekst yoʻq yoki {@link Tenant#NONE} boʻlsa
      * (kirishsiz soʻrovdagi 5xx, rejali vazifa xatosi — qatʼiy rejimda kontekstsiz soʻrov boʻsh sxemaga tushib yiqiladi) —
-     * 1-kompaniya jurnaliga ({@link Tenant#DEFAULT}; 2.01 dan texnik kompaniya, u yerda mijoz maʼlumoti yoʻq). Yozuvda faqat
-     * texnik maʼlumot ({@link #safeMessage}) — boshqa kompaniya maʼlumoti tushmaydi; monitoring ({@code HealthAlerts}) uni sanaydi.
+     * 1-kompaniya jurnaliga ({@link Tenant#DEFAULT}; 2.01 dan texnik kompaniya, u yerda mijoz maʼlumoti yoʻq). Kontekstsiz HTTP
+     * xatolari chegaralanadi ({@link ContextlessErrorLimit}: daqiqada koʻpi bilan 30 ta,
+     * bir xil metod + yoʻl + istisno takrori daqiqada bitta yozuv); rejali vazifa ({@code SCHEDULED}) xatolari cheklanmaydi.
+     * Yozuvda faqat texnik maʼlumot ({@link #safeMessage}) — boshqa kompaniya maʼlumoti tushmaydi; monitoring ({@code HealthAlerts})
+     * uni sanaydi.
      */
     public void record(String method, String path, Throwable e) {
-        Tenant target = TenantContext.current().filter(t -> !Tenant.NONE.equals(t)).orElse(Tenant.DEFAULT);
+        String m = cut(method == null ? "?" : method, 10);
+        String p = cut(path == null ? "?" : path, 300);
+        String type = cut(e.getClass().getName(), 200);
+        var current = TenantContext.current().filter(t -> !Tenant.NONE.equals(t));
+        if (current.isEmpty() && !"SCHEDULED".equals(m) && !admitContextless(m, p, type)) {
+            return;
+        }
+        Tenant target = current.orElse(Tenant.DEFAULT);
         try {
             TenantContext.runAs(target, () -> jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES (:m, :p, :e, :msg)")
-                    .param("m", cut(method == null ? "?" : method, 10))
-                    .param("p", cut(path == null ? "?" : path, 300))
-                    .param("e", cut(e.getClass().getName(), 200))
+                    .param("m", m)
+                    .param("p", p)
+                    .param("e", type)
                     .param("msg", cut(safeMessage(e), 500))
                     .update());
         } catch (RuntimeException ex) {
             log.warn("Server xatosini jurnalga yozib bo'lmadi ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
         }
+    }
+
+    private boolean admitContextless(String method, String path, String exception) {
+        ContextlessErrorLimit.Decision d = contextless.admit(method, path, exception, System.currentTimeMillis());
+        if (d.droppedBefore() > 0) {
+            log.warn("Kontekstsiz server xatolari: oldingi daqiqada {} ta yozuv jurnalga yozilmadi (chegara yoki takror)", d.droppedBefore());
+        }
+        if (d.firstDrop()) {
+            log.warn("Kontekstsiz server xatolari chegarasi: shu daqiqadagi takror/ortiqcha yozuvlar jurnalga yozilmaydi");
+        }
+        return d.record();
+    }
+
+    /** Test uchun: kontekstsiz yozuvlar oynasini boshidan boshlash. */
+    void resetContextlessLimit() {
+        contextless.reset();
     }
 
     private static final Pattern CONSTRAINT = Pattern.compile("constraint \"([A-Za-z0-9_]{1,63})\"");
