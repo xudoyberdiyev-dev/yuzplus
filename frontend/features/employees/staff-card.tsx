@@ -50,7 +50,6 @@ import {
   useEmployeeJournal,
   useEmployees,
   useEndSessions,
-  useResetPassword,
   useResetPin,
   useUnblockEmployee,
   useUpdateEmployee,
@@ -58,8 +57,9 @@ import {
   type Employee,
   type EmployeeJournal,
 } from "./api";
-import { displayName, generatePassword, staffStatus, type StaffStatus } from "./staff";
+import { displayName, staffStatus, type StaffStatus } from "./staff";
 import { EmployeeAssets } from "@/features/assets/employee-assets";
+import { PasswordResetModal, usePasswordReset } from "./use-password-reset";
 
 type Tab = "info" | "perm" | "logins" | "acts";
 type LoginRow = EmployeeJournal["logins"][number];
@@ -120,7 +120,6 @@ export function StaffCardPage({ id }: { id: number }) {
   const update = useUpdateEmployee();
   const block = useBlockEmployee();
   const unblock = useUnblockEmployee();
-  const resetPw = useResetPassword();
   const resetPin = useResetPin();
   const endSess = useEndSessions();
   const [tab, setTab] = useState<Tab>("info");
@@ -128,6 +127,15 @@ export function StaffCardPage({ id }: { id: number }) {
   const [reason, setReason] = useState("");
   const [reasonTried, setReasonTried] = useState(false);
   const [creds, setCreds] = useState<{ login: string; pw: string } | null>(null);
+  const resetPw = usePasswordReset({
+    open: dlg?.kind === "pw",
+    onDone: (saved, pw) => {
+      setDlg((d) => (d?.kind === "pw" ? null : d));
+      setCreds({ login: saved.login, pw });
+    },
+    onClose: () => setDlg(null),
+  });
+  const closeCreds = () => setCreds(null);
 
   const e = (list.data ?? []).find((x) => x.id === id);
   const cashQ = useQuery({
@@ -702,31 +710,7 @@ export function StaffCardPage({ id }: { id: number }) {
         <p className="text-body">{t("unblockText")}</p>
       </Modal>
 
-      <Modal
-        open={dlg?.kind === "pw"}
-        onClose={() => setDlg(null)}
-        title={ts("pwT")}
-        size="sm"
-        primaryAction={{
-          label: ts("pwOk"),
-          loading: resetPw.isPending,
-          onClick: () => {
-            const pw = generatePassword();
-            resetPw.mutate(
-              { id: e.id, temporaryPassword: pw },
-              {
-                onSuccess: (saved) => {
-                  setDlg(null);
-                  setCreds({ login: saved.login, pw });
-                },
-              },
-            );
-          },
-        }}
-        secondaryAction={{ label: t("cancel"), onClick: () => setDlg(null) }}
-      >
-        <p className="text-body">{ts("pwText")}</p>
-      </Modal>
+      <PasswordResetModal open={dlg?.kind === "pw"} employeeId={e.id} reset={resetPw} />
 
       <Modal
         open={dlg?.kind === "pin"}
@@ -773,10 +757,10 @@ export function StaffCardPage({ id }: { id: number }) {
 
       <Modal
         open={!!creds}
-        onClose={() => setCreds(null)}
+        onClose={closeCreds}
         title={ts("crT")}
         size="sm"
-        primaryAction={{ label: t("done"), onClick: () => setCreds(null) }}
+        primaryAction={{ label: t("done"), onClick: closeCreds }}
         secondaryAction={{
           label: t("copy"),
           onClick: () => {

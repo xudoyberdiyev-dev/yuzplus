@@ -41,6 +41,7 @@ import { useMe, useScopeBranchId } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";
 import { describeError } from "@/features/setup/form-error";
+import { PasswordResetModal, usePasswordReset } from "./use-password-reset";
 import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import {
@@ -48,7 +49,6 @@ import {
   useCreateEmployee,
   useEmployees,
   useLoginCheck,
-  useResetPassword,
   useRoleSummary,
   useSeats,
   useUnblockEmployee,
@@ -146,7 +146,6 @@ export function StaffManager({
   const update = useUpdateEmployee();
   const block = useBlockEmployee();
   const unblock = useUnblockEmployee();
-  const reset = useResetPassword();
   const cashes = useQueries({
     queries: branches.map((b) => ({
       queryKey: ["money-accounts", "list", b.id],
@@ -168,6 +167,15 @@ export function StaffManager({
   const [reason, setReason] = useState("");
   const [reasonTried, setReasonTried] = useState(false);
   const [creds, setCreds] = useState<{ emp: Employee; pw: string } | null>(null);
+  const reset = usePasswordReset({
+    open: dlg?.kind === "pw",
+    onDone: (saved, pw) => {
+      setDlg((d) => (d?.kind === "pw" ? null : d));
+      setCreds({ emp: saved, pw });
+    },
+    onClose: () => setDlg(null),
+  });
+  const closeCreds = () => setCreds(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const emps = useMemo(() => list.data ?? [], [list.data]);
@@ -871,33 +879,7 @@ export function StaffManager({
         <p className="text-body">{dlg?.kind === "warn" ? dlg.text : ""}</p>
       </Modal>
 
-      <Modal
-        open={dlg?.kind === "pw"}
-        onClose={() => setDlg(null)}
-        title={t("pwT")}
-        size="sm"
-        primaryAction={{
-          label: t("pwOk"),
-          loading: reset.isPending,
-          onClick: () => {
-            if (dlg?.kind !== "pw") return;
-            const pw = generatePassword();
-            const emp = dlg.emp;
-            reset.mutate(
-              { id: emp.id, temporaryPassword: pw },
-              {
-                onSuccess: (saved) => {
-                  setDlg(null);
-                  setCreds({ emp: saved, pw });
-                },
-              },
-            );
-          },
-        }}
-        secondaryAction={{ label: t("cancel"), onClick: () => setDlg(null) }}
-      >
-        <p className="text-body">{t("pwText")}</p>
-      </Modal>
+      <PasswordResetModal open={dlg?.kind === "pw"} employeeId={dlg?.kind === "pw" ? dlg.emp.id : null} reset={reset} />
 
       <Modal
         open={dlg?.kind === "block"}
@@ -942,9 +924,9 @@ export function StaffManager({
 
       <Modal
         open={!!creds}
-        onClose={() => setCreds(null)}
+        onClose={closeCreds}
         title={t("crT")}
-        primaryAction={{ label: t("done"), onClick: () => setCreds(null) }}
+        primaryAction={{ label: t("done"), onClick: closeCreds }}
         secondaryAction={{
           label: t("copyAll"),
           onClick: () =>
