@@ -207,6 +207,7 @@ class Payments implements CustomerPayments {
         if (date.isAfter(today())) {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
+        PaymentDateFloor.check(jdbc, r.branchId(), "CUSTOMER_DEBT", date);
         String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
         return new Checked(r.branchId(), r.customerId(), acc.id(), date, amount, note, BankRefs.of(r.payOrderNo(), r.bankDate(), r.checkNo()));
     }
@@ -306,6 +307,8 @@ class Payments implements CustomerPayments {
     private void doPost(Actor actor, Head h, List<PaymentAllocationRequest> manual) {
         // Bir mijozning (filialda) to'lovlari ketma-ket taqsimlanadi
         parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
+        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham (qulfdan keyin)
+        PaymentDateFloor.check(jdbc, h.branchId(), "CUSTOMER_DEBT", h.date());
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.customerId(), Side.CUSTOMER).stream()
                 .filter(d -> d.open().isPositive())
                 .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
@@ -332,8 +335,9 @@ class Payments implements CustomerPayments {
         }
         PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
         for (Allocator.Part p : res.parts()) {
-            parties.record(self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(p.amount()), null, "Toʻlov → " + p.doc().number(),
-                    new PartyLedger.DocRef(p.doc().type(), p.doc().id(), p.doc().number()));
+            // Jurnal — hujjat sanasi bilan (kassa money_move.move_date kabi): orqa sanali MT o'z davri akt sverkasiga tushadi
+            parties.recordDated(h.date(), self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(p.amount()), null,
+                    "Toʻlov → " + p.doc().number(), new PartyLedger.DocRef(p.doc().type(), p.doc().id(), p.doc().number()));
             jdbc.sql("INSERT INTO customer_payment_alloc (payment_id, doc_type, doc_id, doc_number, amount) VALUES (:p, :t, :i, :n, :a)")
                     .param("p", h.id())
                     .param("t", p.doc().type())
@@ -343,7 +347,7 @@ class Payments implements CustomerPayments {
                     .update();
         }
         if (res.advance().isPositive()) {
-            parties.record(self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(res.advance()), null, "Avans");
+            parties.recordDated(h.date(), self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(res.advance()), null, "Avans", null);
         }
         money.post(h.accountId(), h.date(), h.amount(), new MoneyLedger.DocRef(DOC_TYPE, h.id(), h.number()), "MT");
         jdbc.sql("""
@@ -370,6 +374,7 @@ class Payments implements CustomerPayments {
             parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             // Har yozuv teskarisi bilan: taqsimotlar o'z hujjatiga qaytadi, avans yopiladi
+            // Teskari yozuv — bekor qilingan kun (now()), kassa storno (today()) va sotuv/BQ bekor qilish kabi: yopilgan davr o'zgarmaydi
             jdbc.sql("""
                     SELECT applies_doc_type, applies_doc_id, sum(amount) AS amt FROM party_ledger
                     WHERE doc_type = :t AND doc_id = :i GROUP BY applies_doc_type, applies_doc_id HAVING sum(amount) <> 0""")
