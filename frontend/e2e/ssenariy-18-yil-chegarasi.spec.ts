@@ -242,7 +242,7 @@ test("31.12 kassa kunini kechikib yopish: kutilgan = 31.12 gacha (yanvar kirmayd
   await c.dispose();
 });
 
-test("Yanvar: 1-mijoz bugun MT «100000.10»", async () => {
+test("Joriy yil (01.01–bugun): 1-mijoz bugun MT «100000.10»", async () => {
   const c = await ceo();
   const i = await ids(c);
   const p = await c.post<Payment>("/api/payments/customer", mt(i, i.customers[0], MT2.typed, MT2.date));
@@ -317,12 +317,11 @@ test("SOLISHTIRISH qarzlar (API, tiyinigacha): hisobot = BQ − toʻlovlar = akt
 });
 
 /**
- * XATO (sinovchi, 01.01.2027): orqa sanali MT/YT mijoz/YB jurnaliga (party_ledger.occurred_at) hujjat sanasi bilan emas, oʻtkazilgan
- * payt (now()) bilan yoziladi — kassa koʻchirmasi toʻlovni 31.12 / 01.12 da koʻrsatadi, dekabr akt sverkasi esa koʻrmaydi (toʻlov
- * yanvarga tushadi). `Payments.doPost` / `SupplierPayments` → `parties.record(...)`; BQ uchun xuddi shu muammo `recordOn` bilan tuzatilgan.
+ * Sinovchi topgan xato (01.01.2027, tuzatilgan): orqa sanali MT/YT mijoz/YB jurnaliga oʻtkazilgan payt bilan yozilardi — kassa
+ * koʻchirmasi toʻlovni 31.12 / 01.12 da koʻrsatar, dekabr akt sverkasi esa koʻrmas edi. Endi `PartyLedger.recordDated` — hujjat sanasi bilan.
  * Kutilgan: dekabr akti yakuni = BQ − dekabr toʻlovlari = kassa koʻchirmasidagi dekabr; yanvar akti ochilishi = dekabr yakuni.
  */
-test("SOLISHTIRISH akt sverka davrlari (API): dekabr akti = BQ − dekabr toʻlovlari (kassa bilan bir xil); yanvar ochilishi = dekabr yakuni", async () => {
+test("SOLISHTIRISH akt sverka davrlari (API): dekabr akti = BQ − dekabr toʻlovlari (kassa bilan bir xil); 01.01–bugun akti ochilishi = dekabr yakuni", async () => {
   const c = await ceo();
   const i = await ids(c);
   const dec1 = await act(c, "customers", i.customers[0], i.branch, DEC1, DEC31);

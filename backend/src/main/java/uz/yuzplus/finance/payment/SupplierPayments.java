@@ -157,6 +157,7 @@ class SupplierPayments {
         if (date.isAfter(today())) {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
+        PaymentDateFloor.check(jdbc, r.branchId(), "SUPPLIER_DEBT", date);
         return new Checked(r.branchId(), r.supplierId(), acc.id(), date, amount, r.note() == null || r.note().isBlank() ? null : r.note().strip(),
                 BankRefs.of(r.payOrderNo(), r.bankDate(), r.checkNo()));
     }
@@ -276,6 +277,8 @@ class SupplierPayments {
         if (h.status() != expected) {
             throw YuzplusException.conflict(expected == SupplierPaymentStatus.PENDING ? "payment.notPending" : "payment.notDraft");
         }
+        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham
+        PaymentDateFloor.check(jdbc, h.branchId(), "SUPPLIER_DEBT", h.date());
         parties.lockParty(h.branchId(), h.supplierId(), Side.SUPPLIER);
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.supplierId(), Side.SUPPLIER).stream()
                 .filter(d -> d.open().isPositive())

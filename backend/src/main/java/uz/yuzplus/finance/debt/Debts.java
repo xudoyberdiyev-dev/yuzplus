@@ -217,7 +217,10 @@ class Debts {
         jdbc.sql("""
                 SELECT c.id, c.name, c.tin, c.phone, t.credit_limit, t.%s AS pay_days,
                        (SELECT max((p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date) FROM party_ledger p
-                        WHERE p.counterparty_id = c.id AND p.side = :s AND p.doc_type = :pd AND (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)) AS last_pay,
+                        WHERE p.counterparty_id = c.id AND p.side = :s AND p.doc_type = :pd AND p.amount < 0
+                          -- Bekor qilingan toʻlov (teskari yozuvi bor) — oxirgi toʻlov emas
+                          AND NOT EXISTS (SELECT 1 FROM party_ledger r WHERE r.doc_type = p.doc_type AND r.doc_id = p.doc_id AND r.amount > 0)
+                          AND (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)) AS last_pay,
                        rg.name AS region,
                        (SELECT string_agg(DISTINCT e.full_name, ', ') FROM counterparty_branch_terms ot JOIN employee e ON e.id = ot.operator_employee_id
                         WHERE ot.counterparty_id = c.id AND (CAST(:b AS BIGINT) IS NULL OR ot.branch_id = :b)) AS operator,
