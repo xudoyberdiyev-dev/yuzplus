@@ -41,11 +41,6 @@ export async function resetPinFailures(): Promise<void> {
   await SecureStore.setItemAsync(K.failed, "0");
 }
 
-/** HV-8: barmoq izi bilan muvaffaqiyatli kirish — toʻgʻri PIN kabi xato urinishlar hisoblagichi nolga tushadi. */
-export async function resetPinFailures(): Promise<void> {
-  await SecureStore.setItemAsync(K.failed, "0");
-}
-
 export async function clearPin(): Promise<void> {
   await Promise.all(Object.values(K).map((k) => SecureStore.deleteItemAsync(k)));
 }
