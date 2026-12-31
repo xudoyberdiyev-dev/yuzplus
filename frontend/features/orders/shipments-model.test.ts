@@ -1,7 +1,16 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { uzLatn } from "@/i18n/messages.generated";
-import { addMoney, agoText, deliveryDateState, groupByRegion, minutesSince, tripProgress, type ReadyOrder } from "./shipments-model";
+import {
+  addMoney,
+  agoText,
+  deliveryDateState,
+  groupByRegion,
+  minutesSince,
+  pickupCards,
+  tripProgress,
+  type ReadyOrder,
+} from "./shipments-model";
 
 const t = createTranslator({ locale: "uz-Latn", messages: uzLatn, namespace: "orders" });
 
@@ -64,5 +73,16 @@ describe("Joʻnatish (prototip Shipping)", () => {
     expect(tripProgress({ status: "PLANNED", orders: 4, delivered: 0, marked: 0 }, t)).toBe("0 / 4 yetkazildi");
     expect(tripProgress({ status: "IN_TRANSIT", orders: 4, delivered: 1, marked: 2 }, t)).toBe("2 / 4 bekat belgilandi");
     expect(tripProgress({ status: "DONE", orders: 4, delivered: 3, marked: 4 }, t)).toBe("3 / 4 yetkazildi");
+  });
+
+  it("«Oʻzi olib ketadi»: «Yoʻlda» qolib ketganlar alohida, kutayotganlar soniga kirmaydi", () => {
+    const row = (id: number) => ({ id, number: `BY-TSH-00000${id}`, customer: "Mijoz", total: "10.00" });
+    const picked = { ...order(5, null, "5.00"), delivery: "PICKUP" as const };
+    const { cards, waitingCount } = pickupCards([row(1), row(2)], [row(3), row(2)], [picked, order(6, null, "1.00")]);
+    expect(cards.map((c) => c.id)).toEqual([1, 2, 3, 5]);
+    expect(cards.map((c) => Boolean(c.stuck))).toEqual([false, false, true, false]);
+    expect(cards.find((c) => c.id === 3)?.waybill).toBe(true);
+    expect(cards.find((c) => c.id === 5)?.waybill).toBeUndefined();
+    expect(waitingCount).toBe(3);
   });
 });
