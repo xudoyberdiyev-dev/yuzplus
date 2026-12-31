@@ -27,7 +27,7 @@ regexes = [
   '''ci-smoke-parol-1234567890''',
   '''S1-yuklama-2026''',
   '''abcdefghijklmnopqrstuvwxyzABCDEFGH_-0123''',
-  '''yuzplus-(prod|stock)-[a-z]+-v[0-9]+''',
+  '''[a-z]+-(prod|stock)-[a-z]+-v[0-9]+''',
 ]
 paths = [
   '''frontend/lib/api/openapi\.json''',
