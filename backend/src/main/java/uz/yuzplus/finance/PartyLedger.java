@@ -130,6 +130,27 @@ public class PartyLedger {
         insert(doc, branchId, counterpartyId, side, amount, dueDate, note, null, date.atStartOfDay(TASHKENT).toOffsetDateTime());
     }
 
+    /**
+     * Hujjat sanasi bilan yozuv (MT/YT — {@code paymentDate}; kassa {@code money_move.move_date} bilan bir xil kun): hujjat sanasi bugun
+     * (Asia/Tashkent) bo'lsa — o'tkazilgan payt (ilova soati, kun ichidagi tartib saqlanadi); orqa sana bo'lsa — o'sha kunning oxiri
+     * (23:59:59.999999, Asia/Tashkent): akt sverka va sana bo'yicha hisobotlarda hujjat kuniga tushadi va o'sha kunning haqiqiy yozuvlaridan
+     * keyin turadi (bir kunning bir nechta orqa sanali yozuvi — {@code id} tartibida). Kelajak sana — xato (hujjat tekshiruvida ham taqiqlangan).
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void recordDated(LocalDate docDate, DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate,
+            String note, DocRef appliesTo) {
+        Objects.requireNonNull(docDate);
+        LocalDate today = LocalDate.now(clock.withZone(TASHKENT));
+        if (docDate.isAfter(today)) {
+            throw uz.yuzplus.shared.error.YuzplusException.badRequest("payment.dateFuture");
+        }
+        // Bugun — ilova soati (clock): money_move.move_date (today() — xuddi shu clock) bilan yarim tunda ham bir kun
+        java.time.OffsetDateTime at = docDate.isBefore(today)
+                ? docDate.plusDays(1).atStartOfDay(TASHKENT).minus(1, java.time.temporal.ChronoUnit.MICROS).toOffsetDateTime()
+                : java.time.OffsetDateTime.now(clock.withZone(TASHKENT)).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        insert(doc, branchId, counterpartyId, side, amount, dueDate, note, appliesTo, at);
+    }
+
     private void insert(DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note, DocRef appliesTo,
             java.time.OffsetDateTime occurredAt) {
         if (amount.isZero()) {

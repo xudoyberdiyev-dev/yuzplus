@@ -236,17 +236,20 @@ class ApprovalsQueue {
                 .query((rs, n) -> new ApprovalPayment(rs.getDate("payment_date").toLocalDate(), rs.getString("kind"),
                         new Money(rs.getBigDecimal("amount")).toString()))
                 .list();
-        // To'lov intizomi: to'lov yozuvi (manfiy, qarz hujjatiga qo'llangan) sanasi − o'sha hujjat to'lov muddati, so'nggi 6 oy
+        // To'lov intizomi: to'lov yozuvi (manfiy, qarz hujjatiga qo'llangan) haqiqiy o'tkazilgan kuni − o'sha hujjat to'lov muddati, so'nggi 6 oy
         YearMonth first = YearMonth.from(today).minusMonths(5);
         record Delay(String month, int days) {}
         List<Delay> delays = jdbc.sql("""
-                SELECT to_char((p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date, 'YYYY-MM') AS month,
-                       greatest(0, (p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date - d.due_date) AS days
-                FROM party_ledger p
-                JOIN party_ledger d ON d.doc_type = p.applies_doc_type AND d.doc_id = p.applies_doc_id AND d.amount > 0
-                     AND d.counterparty_id = p.counterparty_id AND d.branch_id = p.branch_id AND d.side = p.side AND d.due_date IS NOT NULL
-                WHERE p.counterparty_id = :c AND p.branch_id = :b AND p.side = 'CUSTOMER' AND p.amount < 0
-                  AND p.doc_type IN ('MT', 'PAY') AND (p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date >= :from""")
+                SELECT to_char(x.paid, 'YYYY-MM') AS month, greatest(0, x.paid - x.due_date) AS days
+                FROM (SELECT (coalesce(cp.posted_at, p.occurred_at) AT TIME ZONE 'Asia/Tashkent')::date AS paid, d.due_date
+                      FROM party_ledger p
+                      JOIN party_ledger d ON d.doc_type = p.applies_doc_type AND d.doc_id = p.applies_doc_id AND d.amount > 0
+                           AND d.counterparty_id = p.counterparty_id AND d.branch_id = p.branch_id AND d.side = p.side AND d.due_date IS NOT NULL
+                      -- Intizom — haqiqiy oʻtkazilgan kun (orqa sanali MT jurnalda hujjat sanasida turadi)
+                      LEFT JOIN customer_payment cp ON p.doc_type = 'MT' AND cp.id = p.doc_id AND cp.customer_id = p.counterparty_id
+                      WHERE p.counterparty_id = :c AND p.branch_id = :b AND p.side = 'CUSTOMER' AND p.amount < 0
+                        AND p.doc_type IN ('MT', 'PAY')) x
+                WHERE x.paid >= :from""")
                 .param("c", h.customerId())
                 .param("b", h.branchId())
                 .param("from", Date.valueOf(first.atDay(1)))
