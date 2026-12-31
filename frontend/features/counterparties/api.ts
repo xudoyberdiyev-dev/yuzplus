@@ -22,7 +22,7 @@ export function canEditCard(perms: string[] | undefined, customer: boolean, supp
   const p = perms ?? [];
   return (customer || supplier) && (!customer || p.includes("clients.create")) && (!supplier || p.includes("suppliers.create"));
 }
-
+import { formatDate, formatMoney, tashkentIsoDate } from "@/lib/format";
 export function canBlockCard(perms: string[] | undefined, customer: boolean, supplier: boolean): boolean {
   const p = perms ?? [];
   return (customer && p.includes("clients.block")) || (supplier && p.includes("suppliers.block"));
@@ -251,7 +251,7 @@ export function licenseState(validUntil: string | null | undefined, today: strin
 
 /** Bugungi sana Toshkent vaqtida (YYYY-MM-DD). */
 export function todayTashkent(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(now);
+  return tashkentIsoDate(now);
 }
 
 /** Summa: «15.000.000» yoki «15000000,50» → «15000000.50»; boʻsh — undefined; xato — null. */
