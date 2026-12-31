@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { tashkentIsoDate } from "@/lib/format";
 
 export type CounterpartyRow = components["schemas"]["CounterpartyRow"];
 export type CounterpartyDetail = components["schemas"]["CounterpartyDetail"];
@@ -22,7 +23,7 @@ export function canEditCard(perms: string[] | undefined, customer: boolean, supp
   const p = perms ?? [];
   return (customer || supplier) && (!customer || p.includes("clients.create")) && (!supplier || p.includes("suppliers.create"));
 }
-import { formatDate, formatMoney, tashkentIsoDate } from "@/lib/format";
+
 export function canBlockCard(perms: string[] | undefined, customer: boolean, supplier: boolean): boolean {
   const p = perms ?? [];
   return (customer && p.includes("clients.block")) || (supplier && p.includes("suppliers.block"));
