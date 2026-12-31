@@ -250,6 +250,52 @@ class ExcelUploadGuardTest {
         assertThat(ExcelUploadGuard.busyCompanies()).isZero();
     }
 
+    /** Ruxsat boshqa oqimda yopilsa — istisno, lekin oʻrin oqmaydi; asl oqimning keyingi permit() i haqiqiy oʻrin oladi. */
+    @Test
+    void boshqaOqimdaYopish_istisno_orinBoshatiladi() throws Exception {
+        Tenant a = company(41);
+        ExecutorService other = Executors.newSingleThreadExecutor();
+        try (TenantContext.Scope _ = TenantContext.enter(a)) {
+            ExcelUploadGuard.Permit outer = ExcelUploadGuard.permit();
+            ExcelUploadGuard.Permit inner = ExcelUploadGuard.permit();
+            assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+            var result = other.submit(() -> {
+                try {
+                    outer.close();
+                    return "yopildi";
+                } catch (IllegalStateException e) {
+                    return "istisno";
+                }
+            });
+            assertThat(result.get(10, TimeUnit.SECONDS)).isEqualTo("istisno");
+            assertThat(ExcelUploadGuard.inUse()).isZero();
+            assertThat(ExcelUploadGuard.busyCompanies()).isZero();
+
+            // asl oqim: eski HELD qolgan boʻlsa ham — yangi, haqiqiy oʻrin olinadi
+            try (ExcelUploadGuard.Permit fresh = ExcelUploadGuard.permit()) {
+                assertThat(fresh).isNotNull();
+                assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+                assertThat(ExcelUploadGuard.busyCompanies()).isEqualTo(1);
+                // eski ichki ruxsatni yopish yangi oʻrinni boʻshatmaydi
+                inner.close();
+                assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+            }
+            assertThat(ExcelUploadGuard.inUse()).isZero();
+            assertThat(ExcelUploadGuard.busyCompanies()).isZero();
+            // takroriy yopish — hech narsa qilmaydi
+            outer.close();
+            assertThat(ExcelUploadGuard.inUse()).isZero();
+        } finally {
+            other.shutdown();
+            assertThat(other.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        // ThreadLocal ham tozalangan: keyingi permit() yana oʻrin oladi va qaytaradi
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+            assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+        }
+        assertThat(ExcelUploadGuard.inUse()).isZero();
+    }
+
     private static byte[] ole2With(String... entries) throws IOException {
         try (POIFSFileSystem fs = new POIFSFileSystem();
                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
