@@ -171,14 +171,14 @@ class BackdatedSupplierPaymentActIT {
         assertThat(times("YT", y2)).hasSize(1);
         assertThat(times("YT", y2).getFirst()).startsWith(t.toString());
 
-        String upToD3 = act(cashier, "suppliers", s, b, d10, d3);
+        String upToD3 = act(director, "suppliers", s, b, d10, d3);
         assertThat(List.of(s(upToD3, "$.opening"), s(upToD3, "$.creditTotal"), s(upToD3, "$.closing")))
                 .as("YT o'z sanasidagi aktda (kassa koʻchirmasi bilan bir xil)")
                 .containsExactly("0.00", "1200.00", "6800.00");
         assertThat(JsonPath.<List<String>>read(upToD3, "$.lines[*].date")).containsExactly(d10.toString(), d3.toString(), d3.toString());
         assertThat(JsonPath.<List<Number>>read(upToD3, "$.lines[*].docId").stream().map(Number::longValue).toList())
                 .containsExactly(kr, y1, y3);
-        String after = act(cashier, "suppliers", s, b, d3.plusDays(1), t);
+        String after = act(director, "suppliers", s, b, d3.plusDays(1), t);
         assertThat(List.of(s(after, "$.opening"), s(after, "$.creditTotal"), s(after, "$.closing"))).containsExactly("6800.00", "500.00", "6300.00");
 
         // Bekor qilish — bugungi kunda: d3 gacha akt o'zgarmaydi
@@ -188,8 +188,8 @@ class BackdatedSupplierPaymentActIT {
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(times("YT", y1)).hasSize(2);
         assertThat(times("YT", y1).getLast()).startsWith(t.toString());
-        assertThat(s(act(cashier, "suppliers", s, b, d10, d3), "$.closing")).isEqualTo("6800.00");
-        String today = act(cashier, "suppliers", s, b, t, t);
+        assertThat(s(act(director, "suppliers", s, b, d10, d3), "$.closing")).isEqualTo("6800.00");
+        String today = act(director, "suppliers", s, b, t, t);
         assertThat(List.of(s(today, "$.debitTotal"), s(today, "$.creditTotal"), s(today, "$.closing"))).containsExactly("1000.00", "500.00", "7300.00");
 
         // Yopilgan kun: kecha yopilgan kassaga undan oldingi sana bilan YT o'tkazilmaydi — jurnalga ham yozilmaydi (bitta tranzaksiya)
