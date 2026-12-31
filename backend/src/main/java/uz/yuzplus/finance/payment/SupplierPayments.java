@@ -303,8 +303,9 @@ class SupplierPayments {
         }
         PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
         for (Allocator.Part p : res.parts()) {
-            parties.record(self, h.branchId(), h.supplierId(), Side.SUPPLIER, Money.ZERO.minus(p.amount()), null, "Toʻlov → " + p.doc().number(),
-                    new PartyLedger.DocRef(p.doc().type(), p.doc().id(), p.doc().number()));
+            // Jurnal — hujjat sanasi bilan (kassa money_move.move_date kabi): orqa sanali YT o'z davri akt sverkasiga tushadi
+            parties.recordDated(h.date(), self, h.branchId(), h.supplierId(), Side.SUPPLIER, Money.ZERO.minus(p.amount()), null,
+                    "Toʻlov → " + p.doc().number(), new PartyLedger.DocRef(p.doc().type(), p.doc().id(), p.doc().number()));
             jdbc.sql("INSERT INTO supplier_payment_alloc (payment_id, doc_type, doc_id, doc_number, amount) VALUES (:p, :t, :i, :n, :a)")
                     .param("p", h.id())
                     .param("t", p.doc().type())
@@ -314,7 +315,7 @@ class SupplierPayments {
                     .update();
         }
         if (res.advance().isPositive()) {
-            parties.record(self, h.branchId(), h.supplierId(), Side.SUPPLIER, Money.ZERO.minus(res.advance()), null, "Avans");
+            parties.recordDated(h.date(), self, h.branchId(), h.supplierId(), Side.SUPPLIER, Money.ZERO.minus(res.advance()), null, "Avans", null);
         }
         money.post(h.accountId(), h.date(), Money.ZERO.minus(h.amount()), new MoneyLedger.DocRef(DOC_TYPE, h.id(), h.number()), "YT");
         jdbc.sql("""
@@ -346,6 +347,7 @@ class SupplierPayments {
                     .param("i", h.id())
                     .query((rs, n) -> new Row(rs.getString("applies_doc_type"), (Long) rs.getObject("applies_doc_id"), rs.getBigDecimal("amt")))
                     .list();
+            // Teskari yozuv — bekor qilingan kun (now()), kassa storno (today()) kabi: yopilgan davr o'zgarmaydi
             for (Row r : rows) {
                 parties.record(self, h.branchId(), h.supplierId(), Side.SUPPLIER, Money.ZERO.minus(new Money(r.amount())), null, "Bekor: " + why,
                         r.type() == null ? null : new PartyLedger.DocRef(r.type(), r.id(), docNumber(r.type(), r.id())));
