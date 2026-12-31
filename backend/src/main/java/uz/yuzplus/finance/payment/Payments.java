@@ -207,6 +207,7 @@ class Payments implements CustomerPayments {
         if (date.isAfter(today())) {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
+        PaymentDateFloor.check(jdbc, r.branchId(), "CUSTOMER_DEBT", date);
         String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
         return new Checked(r.branchId(), r.customerId(), acc.id(), date, amount, note, BankRefs.of(r.payOrderNo(), r.bankDate(), r.checkNo()));
     }
@@ -304,6 +305,8 @@ class Payments implements CustomerPayments {
     }
 
     private void doPost(Actor actor, Head h, List<PaymentAllocationRequest> manual) {
+        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham
+        PaymentDateFloor.check(jdbc, h.branchId(), "CUSTOMER_DEBT", h.date());
         // Bir mijozning (filialda) to'lovlari ketma-ket taqsimlanadi
         parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.customerId(), Side.CUSTOMER).stream()
