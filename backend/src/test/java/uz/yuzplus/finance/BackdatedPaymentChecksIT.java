@@ -189,4 +189,70 @@ class BackdatedPaymentChecksIT {
         org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM party_ledger WHERE (doc_type = 'MT' AND doc_id = :a) OR (doc_type = 'YT' AND doc_id = :y)")
                 .param("a", early).param("y", earlyYt).query(Integer.class).single()).isZero();
     }
+    private void opening(long b, String kind, LocalDate cut) {
+        long by = jdbc.sql("SELECT id FROM employee WHERE branch_id = :b ORDER BY id LIMIT 1").param("b", b).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO opening_finance (number, kind, branch_id, cutoff_date, status, created_by, posted_by, posted_at)
+                VALUES (:n, :k, :b, :d, 'POSTED', :e, :e, now())""")
+                .param("n", "BQ-INT-" + UUID.randomUUID().toString().substring(0, 8)).param("k", kind).param("b", b)
+                .param("d", java.sql.Date.valueOf(cut)).param("e", by)
+                .update();
+    }
+
+    @Test
+    void customerDebtOpeningLimitsOnlyCustomerPaymentsAndLatestCutoffWins() throws Exception {
+        LocalDate t = today();
+        long b = branch();
+        long c = counterparty("is_customer");
+        long s = counterparty("is_supplier");
+        Cookie cashier = loginAs("CASHIER", b);
+        long k = kassa(cashier, b);
+        String mt = "{\"branchId\":" + b + ",\"customerId\":" + c + ",\"accountId\":" + k + ",\"paymentDate\":\"%s\",\"amount\":\"10\"}";
+        String yt = "{\"branchId\":" + b + ",\"supplierId\":" + s + ",\"accountId\":" + k + ",\"paymentDate\":\"%s\",\"amount\":\"10\"}";
+        // Faqat mijozlar qarzi BQ si (30 kun oldin): MT chegaralanadi, YT — yoʻq
+        opening(b, "CUSTOMER_DEBT", t.minusDays(30));
+        send(cashier, "/api/payments/customer", mt.formatted(t.minusDays(31)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.dateTooOld"));
+        id(send(cashier, "/api/payments/customer", mt.formatted(t.minusDays(30))));
+        id(send(cashier, "/api/payments/supplier", yt.formatted(t.minusDays(31))));
+        // Pul BQ si keyinroq (10 kun oldin) — ikkovidan eng kechkisi chegara (MT ham, YT ham)
+        opening(b, "MONEY", t.minusDays(10));
+        send(cashier, "/api/payments/customer", mt.formatted(t.minusDays(15)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.dateTooOld"));
+        send(cashier, "/api/payments/supplier", yt.formatted(t.minusDays(11)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.dateTooOld"));
+        id(send(cashier, "/api/payments/customer", mt.formatted(t.minusDays(10))));
+    }
+
+    @Test
+    void cancelledPaymentIsNotLastPayment() throws Exception {
+        LocalDate t = today();
+        long b = branch();
+        long c = counterparty("is_customer");
+        Cookie cashier = loginAs("CASHIER", b);
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        Cookie director = loginAs("DIRECTOR", b);
+        long k = kassa(cashier, b);
+        long sv = ThreadLocalRandom.current().nextLong(1_000_000L, 9_000_000L);
+        jdbc.sql("""
+                INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (now() - INTERVAL '20 days', :b, :c, 'CUSTOMER', 900.00, :d, 'SV', :i, :n)""")
+                .param("b", b).param("c", c).param("d", java.sql.Date.valueOf(t.plusDays(10))).param("i", sv).param("n", "SV-OT-" + sv)
+                .update();
+        String mt = "{\"branchId\":" + b + ",\"customerId\":" + c + ",\"accountId\":" + k + ",\"paymentDate\":\"%s\",\"amount\":\"%s\"}";
+        long p1 = id(send(cashier, "/api/payments/customer", mt.formatted(t.minusDays(8), "100")));
+        send(cashier, "/api/payments/customer/" + p1 + "/post", "{}").andExpect(status().isOk());
+        long p2 = id(send(cashier, "/api/payments/customer", mt.formatted(t.minusDays(3), "50")));
+        send(cashier, "/api/payments/customer/" + p2 + "/post", "{}").andExpect(status().isOk());
+        send(manager, "/api/payments/customer/" + p2 + "/cancel", "{\"reason\":\"Xato kiritildi\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        // «Oxirgi toʻlov» — bekor qilingan MT (va uning bugungi teskari yozuvi) emas, oldingi MT sanasi
+        mvc.perform(get("/api/debts/customers").param("branchId", "" + b).cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[?(@.counterpartyId == " + c + ")].lastPayment").value(org.hamcrest.Matchers.contains(t.minusDays(8).toString())));
+    }
 }

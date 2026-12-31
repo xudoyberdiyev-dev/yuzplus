@@ -305,10 +305,10 @@ class Payments implements CustomerPayments {
     }
 
     private void doPost(Actor actor, Head h, List<PaymentAllocationRequest> manual) {
-        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham
-        PaymentDateFloor.check(jdbc, h.branchId(), "CUSTOMER_DEBT", h.date());
         // Bir mijozning (filialda) to'lovlari ketma-ket taqsimlanadi
         parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
+        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham (qulfdan keyin)
+        PaymentDateFloor.check(jdbc, h.branchId(), "CUSTOMER_DEBT", h.date());
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.customerId(), Side.CUSTOMER).stream()
                 .filter(d -> d.open().isPositive())
                 .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
