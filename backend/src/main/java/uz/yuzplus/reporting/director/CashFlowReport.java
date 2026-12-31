@@ -320,7 +320,8 @@ class CashFlowReport {
                        -sum(amount) FILTER (WHERE doc_type = 'MT') AS paid6,
                        sum(amount) FILTER (WHERE doc_type = 'SV' AND applies_doc_type IS NULL AND amount > 0 AND occurred_at >= :f3) AS sold3,
                        -sum(amount) FILTER (WHERE doc_type = 'MT' AND occurred_at >= :f3) AS paid3,
-                       max((occurred_at AT TIME ZONE 'Asia/Tashkent')::date) FILTER (WHERE doc_type = 'MT') AS last_pay
+                       max((occurred_at AT TIME ZONE 'Asia/Tashkent')::date) FILTER (WHERE doc_type = 'MT' AND amount < 0 AND NOT EXISTS (
+                           SELECT 1 FROM party_ledger r WHERE r.doc_type = party_ledger.doc_type AND r.doc_id = party_ledger.doc_id AND r.amount > 0)) AS last_pay
                 FROM party_ledger
                 WHERE side = 'CUSTOMER' AND counterparty_id IN (:ids) AND occurred_at >= :f6 AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)
                 GROUP BY counterparty_id""")

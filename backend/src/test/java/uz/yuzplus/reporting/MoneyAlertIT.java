@@ -603,6 +603,39 @@ class MoneyAlertIT {
         });
     }
 
+    /** Orqa sanali MT: «kech yopilgan» — haqiqiy oʻtkazilgan kun boʻyicha (toʻlov sanasi muddatdan oldin, oʻtkazish — muddatdan keyin). */
+    @Test
+    void backdatedPaymentLateClosedCountsActualPosting() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            LocalDate today = LocalDate.now(TASHKENT);
+            long cust = customer("Dorixona Orqa " + rnd());
+            debt(b, cust, "1000.00", today.minusDays(45), "SV-OS1-" + rnd());
+            long late = debt(b, cust, "300.00", today.minusDays(20), "SV-OS2-" + rnd());
+            Session cashier = loginAs("CASHIER", b);
+            String accounts = mvc.perform(get("/api/money-accounts").param("branchId", "" + b).cookie(cashier.cookie()))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            long k = ((Number) com.jayway.jsonpath.JsonPath.read(accounts, "$[0].id")).longValue();
+            String created = mvc.perform(post("/api/payments/customer").with(csrf()).cookie(cashier.cookie()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"branchId\":" + b + ",\"customerId\":" + cust + ",\"accountId\":" + k + ",\"paymentDate\":\""
+                                    + today.minusDays(30) + "\",\"amount\":\"300\"}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            long mt = ((Number) com.jayway.jsonpath.JsonPath.read(created, "$.id")).longValue();
+            mvc.perform(post("/api/payments/customer/" + mt + "/post").with(csrf()).cookie(cashier.cookie()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"allocations\":[{\"docType\":\"SALE\",\"docId\":" + late + ",\"amount\":\"300\"}]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("POSTED"));
+            alerts.scan(Instant.now());
+
+            Session director = loginAs("DIRECTOR", b);
+            mvc.perform(get("/api/money-alerts").param("branchId", "" + b).param("kind", "DEBT_OVERDUE").cookie(director.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].closedTotal").value(1))
+                    .andExpect(jsonPath("$.items[0].lateClosed").value(1));
+        });
+    }
+
     /** Toʻlov tarixi: oxirgi 180 kunda yopilgan hujjatlardan kechikib yopilganlari; 180 kundan eski va ochiqlari hisobga kirmaydi. */
     @Test
     void paymentHistoryShare() throws Exception {

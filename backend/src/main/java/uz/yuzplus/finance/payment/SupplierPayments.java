@@ -277,9 +277,9 @@ class SupplierPayments {
         if (h.status() != expected) {
             throw YuzplusException.conflict(expected == SupplierPaymentStatus.PENDING ? "payment.notPending" : "payment.notDraft");
         }
-        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham
-        PaymentDateFloor.check(jdbc, h.branchId(), "SUPPLIER_DEBT", h.date());
         parties.lockParty(h.branchId(), h.supplierId(), Side.SUPPLIER);
+        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham (qulfdan keyin)
+        PaymentDateFloor.check(jdbc, h.branchId(), "SUPPLIER_DEBT", h.date());
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.supplierId(), Side.SUPPLIER).stream()
                 .filter(d -> d.open().isPositive())
                 .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
