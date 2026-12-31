@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { tashkentIsoDate } from "@/lib/format";
 
 export type CounterpartyRow = components["schemas"]["CounterpartyRow"];
 export type CounterpartyDetail = components["schemas"]["CounterpartyDetail"];
@@ -251,7 +252,7 @@ export function licenseState(validUntil: string | null | undefined, today: strin
 
 /** Bugungi sana Toshkent vaqtida (YYYY-MM-DD). */
 export function todayTashkent(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(now);
+  return tashkentIsoDate(now);
 }
 
 /** Summa: «15.000.000» yoki «15000000,50» → «15000000.50»; boʻsh — undefined; xato — null. */
