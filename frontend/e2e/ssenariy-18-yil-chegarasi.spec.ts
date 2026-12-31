@@ -312,3 +312,36 @@ test("SOLISHTIRISH qarzlar (API, tiyinigacha): hisobot = BQ − toʻlovlar = akt
   expect(cents((await act(c, "customers", i.customers[0], i.branch, shift(CUT, -29), CUT)).closing), "30.11 holati = BQ").toBe(BQ1);
   await c.dispose();
 });
+
+/**
+ * XATO (sinovchi, 01.01.2027): orqa sanali MT/YT mijoz/YB jurnaliga (party_ledger.occurred_at) hujjat sanasi bilan emas, oʻtkazilgan
+ * payt (now()) bilan yoziladi — kassa koʻchirmasi toʻlovni 31.12 / 01.12 da koʻrsatadi, dekabr akt sverkasi esa koʻrmaydi (toʻlov
+ * yanvarga tushadi). `Payments.doPost` / `SupplierPayments` → `parties.record(...)`; BQ uchun xuddi shu muammo `recordOn` bilan tuzatilgan.
+ * Kutilgan: dekabr akti yakuni = BQ − dekabr toʻlovlari = kassa koʻchirmasidagi dekabr; yanvar akti ochilishi = dekabr yakuni.
+ */
+test("SOLISHTIRISH akt sverka davrlari (API): dekabr akti = BQ − dekabr toʻlovlari (kassa bilan bir xil); yanvar ochilishi = dekabr yakuni", async () => {
+  const c = await ceo();
+  const i = await ids(c);
+  const dec1 = await act(c, "customers", i.customers[0], i.branch, DEC1, DEC31);
+  const jan1 = await act(c, "customers", i.customers[0], i.branch, JAN1, TODAY);
+  const dec2 = await act(c, "customers", i.customers[1], i.branch, DEC1, DEC31);
+  const decS = await act(c, "suppliers", i.supplier, i.branch, DEC1, DEC31);
+  const janS = await act(c, "suppliers", i.supplier, i.branch, JAN1, TODAY);
+  const got = {
+    "1-mijoz dekabr": actNums(dec1),
+    "1-mijoz yanvar": actNums(jan1),
+    "1-mijoz dekabr MT qatori sanasi": dec1.lines.filter((l) => cents(l.credit) > 0n).map((l) => l.date),
+    "2-mijoz dekabr (MT 01.12)": actNums(dec2),
+    "YB dekabr (YT 31.12)": actNums(decS),
+    "YB yanvar": actNums(janS),
+  };
+  expect(got, "akt sverka davrlari = kassa/bank koʻchirmasi sanalari").toEqual({
+    "1-mijoz dekabr": [BQ1, 0n, MT1.amount, BQ1 - MT1.amount],
+    "1-mijoz yanvar": [BQ1 - MT1.amount, 0n, MT2.amount, BQ1 - MT1.amount - MT2.amount],
+    "1-mijoz dekabr MT qatori sanasi": [DEC31],
+    "2-mijoz dekabr (MT 01.12)": [BQ2, 0n, MT3.amount, BQ2 - MT3.amount],
+    "YB dekabr (YT 31.12)": [SBQ, 0n, YT.amount, SBQ - YT.amount],
+    "YB yanvar": [SBQ - YT.amount, 0n, 0n, SBQ - YT.amount],
+  });
+  await c.dispose();
+});
