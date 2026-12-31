@@ -38,7 +38,7 @@ const SBQ = 200_000_000n; // YB qarzi BQ: 2 000 000,00
 const CASH0 = 30_000_000n; // kassa BQ: 300 000,00
 const BANK0 = 500_000_000n; // bank BQ: 5 000 000,00
 const MT1 = { amount: 25_000_025n, typed: "250 000,25", date: DEC31 }; // 1-mijoz, oy/yil oxiri
-const MT3 = { amount: 60_000_000n, typed: "600.000,00", date: DEC1 }; // 2-mijoz, oy boshi — qarzdan koʻp (avans 99 999,50)
+const MT3 = { amount: 60_000_000n, typed: "600 000,00", date: DEC1 }; // 2-mijoz, oy boshi — qarzdan koʻp (avans 99 999,50)
 const MT2 = { amount: 10_000_010n, typed: "100000.10", date: TODAY }; // 1-mijoz, yanvar (bugun)
 const YT = { amount: 75_000_075n, typed: "750 000,75", date: DEC31 }; // YB ga, bankdan, 31.12
 const CASH_DEC = CASH0 + MT1.amount + MT3.amount; // 31.12 yakuni: 1 150 000,25
@@ -175,6 +175,9 @@ test("Dekabr hujjatlari orqa sana bilan (01.01 dan keyin): MT 31.12 va 01.12, YT
   expect([future.status, problem(future).code], "ertangi sana").toEqual([400, "payment.dateFuture"]);
   const zero = await c.raw("/api/payments/customer", mt(i, i.customers[0], "0,00", DEC31));
   expect([zero.status, problem(zero).code], "0 summa").toEqual([400, "payment.amountInvalid"]);
+  // API qatʼiy: nuqta — faqat kasr ajratgich («600.000,00» — minglar nuqta bilan — rad; UI oʻzi normallashtiradi)
+  const dots = await c.raw("/api/payments/customer", mt(i, i.customers[1], "600.000,00", DEC1));
+  expect([dots.status, problem(dots).code], "«600.000,00»").toEqual([400, "payment.amountInvalid"]);
 
   // MT1: 1-mijoz, 31.12 — ikki marta «Oʻtkazish» parallel → bir marta
   const p1 = await c.post<Payment>("/api/payments/customer", mt(i, i.customers[0], MT1.typed, MT1.date));
