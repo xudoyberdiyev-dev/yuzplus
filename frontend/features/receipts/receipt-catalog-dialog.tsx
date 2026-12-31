@@ -13,6 +13,7 @@ import { zoneLabel, type Zone } from "@/features/organization/api";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { type CatalogInput, type CatalogPick, collectPicks, EMPTY_INPUT, productSlots, slotKey } from "./receipt-catalog";
 import { day } from "./receipts-page";
 
@@ -31,6 +32,7 @@ export function ReceiptCatalogPage({
   defaultZone,
   pricesVisible,
   existing,
+  fromBonus = false,
   header,
   onClose,
   onAdd,
@@ -41,11 +43,14 @@ export function ReceiptCatalogPage({
   defaultZone: string | null;
   pricesVisible: boolean;
   existing: Set<string>;
+  /** Bonus balansdan kirim (takror kaliti uchun). */
+  fromBonus?: boolean;
   header: string;
   onClose: () => void;
   onAdd: (lines: CatalogPick[]) => void;
 }) {
   const t = useTranslations("receipts.catalog");
+  const { of: scaleOf } = useQtyScale();
   const tr = useTranslations("receipts");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -81,7 +86,7 @@ export function ReceiptCatalogPage({
   const hidden = [...filledIds].filter((id) => !visibleIds.has(id) && known[id]).map((id) => known[id]!);
   const all = [...rows, ...hidden];
   const dp = tr("datePlaceholder");
-  const { picks, errors } = collectPicks(all, inputs, { zoneId: zone ? Number(zone) : null, pricesVisible, existing });
+  const { picks, errors } = collectPicks(all, inputs, { zoneId: zone ? Number(zone) : null, pricesVisible, existing, scaleOf, fromBonus });
   const hasErrors = Object.keys(errors).length > 0;
   const hiddenFilled = hidden.reduce((n, r) => n + productSlots(r.productId, inputs).length, 0);
 
@@ -128,7 +133,7 @@ export function ReceiptCatalogPage({
       value={inputs[key]?.[field] ?? ""}
       onChange={(x) => set(r, key, field, x)}
       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
-      inputMode={opts?.numeric || opts?.date ? "numeric" : undefined}
+      inputMode={opts?.numeric && scaleOf(r.productId) > 0 ? "decimal" : opts?.numeric || opts?.date ? "numeric" : undefined}
       placeholder={opts?.placeholder}
       className={`${width} [&>label]:sr-only`}
     />
@@ -248,7 +253,7 @@ export function ReceiptCatalogPage({
                           </button>
                         </span>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{formatQuantity(r.stock)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{formatQuantity(r.stock, scaleOf(r.productId))}</td>
                       <td className="px-2 py-2 text-caption whitespace-nowrap text-text-secondary">
                         {r.lastDate ? day(r.lastDate) : "—"}
                         {pricesVisible && r.lastPrice ? <div className="tabular-nums">{formatMoney(r.lastPrice)}</div> : null}

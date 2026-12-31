@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * Ochiq hujjat (SPEC 208): Operator yangi buyurtmaga qator qoʻshadi, saqlamasdan boshqa sahifaga oʻtadi va qaytadi —
@@ -14,11 +15,7 @@ function field(page: Page, label: string) {
 test("Operator: saqlanmagan buyurtma boshqa sahifadan qaytganda tiklanadi", async ({ page }) => {
   // Saqlanmagan oʻzgarishda brauzer «sahifadan chiqasizmi?» deb soʻraydi — e2e da «Ha»
   page.on("dialog", (d) => void d.accept());
-  await page.goto("/login");
-  await field(page, "Login").fill("operator.1");
-  await field(page, "Parol").fill(OPERATOR_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
 
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();

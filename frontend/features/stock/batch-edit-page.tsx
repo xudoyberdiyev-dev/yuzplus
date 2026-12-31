@@ -14,12 +14,14 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { moduleShown } from "@/features/auth/use-feature";
 import { ensureCsrf, useMe, useScopeBranchId } from "@/features/auth/session";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";
 import { useBranchList } from "@/features/organization/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { formatQuantity } from "@/lib/format";
 import { validateBatchEdit, type BatchEditForm } from "./batch-edit";
 
@@ -49,6 +51,7 @@ export function BatchEditPage() {
     return () => clearTimeout(h);
   }, [q]);
   const [edit, setEdit] = useState<Row | null>(null);
+  const { of: scaleOf } = useQtyScale();
   const list = useQuery({
     queryKey: ["stock", "batch-edit", branchId, debounced],
     queryFn: () => unwrap(api.GET("/api/stock/batch-edit", { params: { query: { branchId: branchId ?? 0, q: debounced || undefined } } })),
@@ -59,13 +62,14 @@ export function BatchEditPage() {
   if (list.error) return <ErrorState error={list.error} onRetry={() => list.refetch()} />;
 
   const rows = list.data?.items ?? [];
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const columns: TableColumn<Row>[] = [
     { key: "code", title: t("cCode"), width: 100, mono: true, render: (r) => r.productCode },
     { key: "name", title: t("cProduct"), wrap: true, render: (r) => r.productName },
     { key: "number", title: t("cNumber"), width: 160, mono: true, render: (r) => r.number },
     { key: "produced", title: t("cProduced"), width: 130, render: (r) => formatIsoDate(r.producedOn) || "—" },
-    { key: "expiry", title: t("cExpiry"), width: 130, render: (r) => formatIsoDate(r.expiryDate) },
-    { key: "qty", title: t("cQty"), width: 90, align: "right", render: (r) => formatQuantity(r.qty) },
+    ...(expiryOn ? [{ key: "expiry", title: t("cExpiry"), width: 130, render: (r: Row) => formatIsoDate(r.expiryDate) }] : []),
+    { key: "qty", title: t("cQty"), width: 90, align: "right", render: (r) => formatQuantity(r.qty, scaleOf(r.productId)) },
     {
       key: "edits",
       title: t("cEdits"),
@@ -126,6 +130,10 @@ export function BatchEditPage() {
 function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; onClose: () => void }) {
   const t = useTranslations("stock.batchEdit");
   const qc = useQueryClient();
+  const me = useMe();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
+  const scale = scaleOf(row.productId);
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const [f, setF] = useState<BatchEditForm>({
     number: row.number,
     produced: formatIsoDate(row.producedOn),
@@ -133,7 +141,7 @@ function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; on
     reason: "",
   });
   const [tried, setTried] = useState(false);
-  const errors = validateBatchEdit(f, row, parseUzDate);
+  const errors = validateBatchEdit(f, row, parseUzDate, expiryOn);
   const history = useQuery({
     queryKey: ["stock", "batch-edit", "history", row.batchId, branchId],
     queryFn: () =>
@@ -149,7 +157,7 @@ function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; on
             branchId,
             number: f.number.trim(),
             producedOn: parseUzDate(f.produced) ?? undefined,
-            expiryDate: parseUzDate(f.expiry) ?? "",
+            expiryDate: expiryOn ? (parseUzDate(f.expiry) ?? "") : undefined,
             reason: f.reason.trim(),
           },
         }),
@@ -180,9 +188,11 @@ function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; on
       }}
     >
       <div className="flex flex-col gap-4">
-        <p className="text-caption text-text-secondary">{t("dlgHint", { q: formatQuantity(row.qty) })}</p>
+        <p className="text-caption text-text-secondary">
+          {t("dlgHint", { q: qtyTotals([row], scaleOf, unitOf), frac: scale > 0 ? "yes" : "no" })}
+        </p>
         <TextField label={t("cNumber")} required value={f.number} onChange={set("number")} error={err("number")} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={expiryOn ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "grid grid-cols-1 gap-3"}>
           <TextField
             variant="date"
             label={t("cProduced")}
@@ -192,16 +202,18 @@ function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; on
             inputMode="numeric"
             error={err("produced")}
           />
-          <TextField
-            variant="date"
-            label={t("cExpiry")}
-            required
-            value={f.expiry}
-            onChange={set("expiry")}
-            placeholder="kk.oo.yyyy"
-            inputMode="numeric"
-            error={err("expiry")}
-          />
+          {expiryOn ? (
+            <TextField
+              variant="date"
+              label={t("cExpiry")}
+              required
+              value={f.expiry}
+              onChange={set("expiry")}
+              placeholder="kk.oo.yyyy"
+              inputMode="numeric"
+              error={err("expiry")}
+            />
+          ) : null}
         </div>
         <TextField label={t("reason")} required value={f.reason} onChange={set("reason")} error={err("reason")} hint={t("reasonHint")} />
         {serverErr ? <Alert tone="danger" title={serverErr} /> : null}
@@ -222,7 +234,8 @@ function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; on
                     {new Date(h.at).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent" })} · {h.employee ?? "—"}
                   </div>
                   <div>
-                    {h.oldNumber} → {h.newNumber}; {formatIsoDate(h.oldExpiry)} → {formatIsoDate(h.newExpiry)}
+                    {h.oldNumber} → {h.newNumber}
+                    {expiryOn ? `; ${formatIsoDate(h.oldExpiry)} → ${formatIsoDate(h.newExpiry)}` : ""}
                     {h.oldProduced !== h.newProduced
                       ? `; ${formatIsoDate(h.oldProduced) || "—"} → ${formatIsoDate(h.newProduced) || "—"}`
                       : ""}

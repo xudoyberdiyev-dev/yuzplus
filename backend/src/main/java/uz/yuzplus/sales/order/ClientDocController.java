@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** FT6: mijoz hujjatlari toʻplami (hisob varaq-faktura, tijorat taklifi, spetsifikatsiya) — kirim narxi bilan, alohida ruxsat. */
 @RestController
@@ -48,6 +49,7 @@ class ClientDocController {
         return docs.setContract(actor(), id, r.contractId());
     }
 
+    @HeavyRequest
     @GetMapping("/api/orders/{id}/client-docs/{kind}/xlsx")
     @PreAuthorize(CAN)
     @Operation(summary = "Bitta hujjat .xlsx", description = "INVOICE — hisob varaq-faktura, OFFER — tijorat taklifi, SPECIFICATION — spetsifikatsiya. "
@@ -60,6 +62,7 @@ class ClientDocController {
                 .body(docs.xlsx(d, kind));
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/orders/{id}/client-docs/{kind}/pdf", produces = org.springframework.http.MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(CAN)
     @Operation(summary = "Bitta hujjat PDF", description = "Excel bilan bir xil ma'lumot va matnlar.")
@@ -71,6 +74,7 @@ class ClientDocController {
                 .body(docs.pdf(d, kind));
     }
 
+    @HeavyRequest
     @GetMapping("/api/orders/{id}/client-docs/zip")
     @PreAuthorize(CAN)
     @Operation(summary = "Uchala hujjat bitta arxivda (.zip): .xlsx va .pdf")

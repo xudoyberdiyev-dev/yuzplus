@@ -55,11 +55,20 @@ public class SlowRequestLog extends OncePerRequestFilter {
         }
     }
 
+    /** Yoʻl oʻzgaruvchisida maxfiy qiymat (taklif / parol tiklash havolasi) — haqiqiy manzil logga yozilmaydi, faqat qolip. */
+    private static final java.util.regex.Pattern SECRET_VARIABLE =
+            java.util.regex.Pattern.compile("\\{[^}]*(token|secret)[^}]*}", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Qolip nomaʼlum boʻlsa (masalan, 404): maxfiy qiymatli yoʻllar qisqartiriladi. */
+    static String safeUri(String uri) {
+        return SafePaths.safeUri(uri);
+    }
+
     /** Log qatori: {@code slow-request GET /api/orders/{id} uri=/api/orders/15 status=200 ms=1530 user=operator1}. */
     static String line(String method, String uri, String pattern, int status, long ms, String user) {
-        StringBuilder sb = new StringBuilder("slow-request ").append(method).append(' ').append(pattern == null ? uri : pattern);
-        if (pattern != null && !pattern.equals(uri)) {
-            sb.append(" uri=").append(uri);
+        StringBuilder sb = new StringBuilder("slow-request ").append(method).append(' ').append(pattern == null ? safeUri(uri) : pattern);
+        if (pattern != null && !pattern.equals(uri) && !SECRET_VARIABLE.matcher(pattern).find()) {
+            sb.append(" uri=").append(safeUri(uri));
         }
         sb.append(" status=").append(status).append(" ms=").append(ms);
         if (user != null && !user.isBlank() && !"anonymousUser".equals(user)) {

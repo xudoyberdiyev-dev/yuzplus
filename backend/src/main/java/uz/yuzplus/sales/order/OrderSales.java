@@ -14,12 +14,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.finance.CustodyJournal;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
@@ -42,9 +45,13 @@ class OrderSales {
     private final AuditLog audit;
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final CustodyJournal custody;
+    private final QtyScales qtyScales;
 
     OrderSales(JdbcClient jdbc, StockLedger stock, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit, Clock clock,
-            org.springframework.context.ApplicationEventPublisher events) {
+            org.springframework.context.ApplicationEventPublisher events, CustodyJournal custody, QtyScales qtyScales) {
+        this.custody = custody;
+        this.qtyScales = qtyScales;
         this.events = events;
         this.jdbc = jdbc;
         this.stock = stock;
@@ -69,7 +76,7 @@ class OrderSales {
                 WHERE o.id = :id FOR UPDATE OF o""")
                 .param("id", orderId)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getString("code"),
-                        rs.getLong("warehouse_id"), rs.getLong("customer_id"), rs.getString("status"), (Integer) rs.getObject("payment_days")))
+                        rs.getLong("warehouse_id"), rs.getLong("customer_id"), rs.getString("status"), Rows.intOrNull(rs, "payment_days")))
                 .single();
         if (!actor.canAccessBranch(h.branchId())) {
             throw YuzplusException.notFound("error.notFound");
@@ -77,6 +84,8 @@ class OrderSales {
         if (!OrderModels.OrderStatus.LOADING.name().equals(h.status())) {
             throw YuzplusException.conflict("order.badStatus", h.status());
         }
+        // Ochiq buyurtma qarzga aylanadi — limit tekshiruvi bilan ketma-ket
+        Orders.lockCredit(jdbc, h.branchId(), h.customerId());
         List<Piece> pieces = jdbc.sql("""
                 WITH picked AS (SELECT line_id, batch_id, to_zone_id AS z, sum(qty) AS q FROM sales_order_pick WHERE order_id = :o
                                 GROUP BY line_id, batch_id, to_zone_id),
@@ -114,15 +123,16 @@ class OrderSales {
         Money total = Money.ZERO;
         Money vatTotal = Money.ZERO;
         Money costTotal = Money.ZERO;
+        QtyScales.Scales sc = qtyScales.of(pieces.stream().map(Piece::productId).toList());
         for (Piece p : pieces) {
-            Money amount = new Money(p.price()).times(p.qty());
+            Money amount = sc.amount(new Money(p.price()), p.productId(), p.qty());
             // Narx QQS bilan: QQS = summa × stavka / (100 + stavka), HALF_UP
             Money vat = new Money(amount.amount().multiply(p.vatRate())
                     .divide(BigDecimal.valueOf(100).add(p.vatRate()), Money.SCALE, RoundingMode.HALF_UP));
             calcs.add(new Calc(p, amount, vat));
             total = total.plus(amount);
             vatTotal = vatTotal.plus(vat);
-            costTotal = costTotal.plus(new Money(p.cost()).times(p.qty()));
+            costTotal = costTotal.plus(sc.amount(new Money(p.cost()), p.productId(), p.qty()));
         }
         long saleId = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
@@ -175,7 +185,7 @@ class OrderSales {
         // S1: berilgan chegirma (E7) — savdo hisoboti uchun bir marta yoziladi (har hisobotda qatorlardan qayta hisoblanmaydi)
         jdbc.sql("""
                 UPDATE sale SET discount_total = (
-                    SELECT coalesce(sum(sl.qty * greatest(coalesce(ol.list_price, sl.price) - sl.price, 0)), 0)
+                    SELECT coalesce(sum(yuzplus_qty_amount(greatest(coalesce(ol.list_price, sl.price) - sl.price, 0), sl.qty, ol.product_id)), 0)
                     FROM sale_line sl JOIN sales_order_line ol ON ol.id = sl.order_line_id WHERE sl.sale_id = :s)
                 WHERE id = :s""")
                 .param("s", saleId)
@@ -244,18 +254,19 @@ class OrderSales {
                 .change(Map.of("status", "IN_TRANSIT"), Map.of("status", "UNDELIVERED", "sale", sale.number())).withReason(why));
     }
 
-    record PendingReturn(long id, long orderId, String orderNumber, String customer, String product, String batch, int qty, java.time.Instant createdAt) {}
+    record PendingReturn(long id, long orderId, String orderNumber, String customer, long productId, String product, String batch, int qty,
+            java.time.Instant createdAt) {}
 
     @Transactional(readOnly = true)
     List<PendingReturn> pendingReturns(Actor actor) {
         return jdbc.sql("""
-                SELECT r.id, r.order_id, o.number, c.name AS customer, p.name AS product, b.number AS batch, r.qty, r.created_at, o.branch_id
+                SELECT r.id, r.order_id, o.number, c.name AS customer, r.product_id, p.name AS product, b.number AS batch, r.qty, r.created_at, o.branch_id
                 FROM sales_return_pending r JOIN sales_order o ON o.id = r.order_id JOIN counterparty c ON c.id = o.customer_id
                 JOIN product p ON p.id = r.product_id JOIN batch b ON b.id = r.batch_id
                 WHERE r.received_at IS NULL ORDER BY r.created_at, r.id""")
                 .query((rs, n) -> actor.canAccessBranch(rs.getLong("branch_id"))
                         ? new PendingReturn(rs.getLong("id"), rs.getLong("order_id"), rs.getString("number"), rs.getString("customer"),
-                                rs.getString("product"), rs.getString("batch"), rs.getInt("qty"), rs.getTimestamp("created_at").toInstant())
+                                rs.getLong("product_id"), rs.getString("product"), rs.getString("batch"), rs.getInt("qty"), rs.getTimestamp("created_at").toInstant())
                         : null)
                 .list()
                 .stream()
@@ -300,6 +311,8 @@ class OrderSales {
                 .param("by", actor.employeeId())
                 .param("id", returnId)
                 .update();
+        // V2-M4-3: kelgan miqdor haydovchidan omborga; kam kelgani haydovchi javobgarligida qoladi
+        custody.returnReceived(actor, returnId, receivedQty);
         if (receivedQty < r.qty()) {
             jdbc.sql("""
                     INSERT INTO sales_order_issue (order_id, stage, reason, note, created_by) VALUES (:o, :st, 'SHORTAGE', :n, :by)""")
@@ -318,12 +331,12 @@ class OrderSales {
     @Transactional(readOnly = true)
     List<uz.yuzplus.sales.OrderDispatch.SaleLine> saleLines(long orderId) {
         return jdbc.sql("""
-                SELECT sl.id, p.name AS product, b.number AS batch, sl.qty, sl.price, sl.amount, p.marked
+                SELECT sl.id, sl.product_id, p.name AS product, b.number AS batch, sl.qty, sl.price, sl.amount, p.marked
                 FROM sale_line sl JOIN sale s ON s.id = sl.sale_id JOIN product p ON p.id = sl.product_id JOIN batch b ON b.id = sl.batch_id
                 JOIN sales_order_line l ON l.id = sl.order_line_id
                 WHERE s.order_id = :o AND s.status = 'POSTED' ORDER BY l.line_no, sl.id""")
                 .param("o", orderId)
-                .query((rs, n) -> new uz.yuzplus.sales.OrderDispatch.SaleLine(rs.getLong("id"), rs.getString("product"), rs.getString("batch"),
+                .query((rs, n) -> new uz.yuzplus.sales.OrderDispatch.SaleLine(rs.getLong("id"), rs.getLong("product_id"), rs.getString("product"), rs.getString("batch"),
                         rs.getInt("qty"), new Money(rs.getBigDecimal("price")).toString(), new Money(rs.getBigDecimal("amount")).toString(),
                         rs.getBoolean("marked")))
                 .list();
@@ -382,18 +395,19 @@ class OrderSales {
         Money total = Money.ZERO;
         Money vatTotal = Money.ZERO;
         Money costTotal = Money.ZERO;
+        QtyScales.Scales sc = qtyScales.of(lines.values().stream().map(L::productId).toList());
         for (L l : lines.values()) {
             int q = returned.getOrDefault(l.id(), 0);
             if (q == 0) {
                 continue;
             }
-            Money amount = new Money(l.price()).times(q);
+            Money amount = sc.amount(new Money(l.price()), l.productId(), q);
             Money vat = new Money(amount.amount().multiply(l.vatRate())
                     .divide(BigDecimal.valueOf(100).add(l.vatRate()), Money.SCALE, RoundingMode.HALF_UP));
             calcs.add(new C(l, q, amount, vat));
             total = total.plus(amount);
             vatTotal = vatTotal.plus(vat);
-            costTotal = costTotal.plus(new Money(l.cost()).times(q));
+            costTotal = costTotal.plus(sc.amount(new Money(l.cost()), l.productId(), q));
         }
         long qmId = jdbc.sql("""
                 INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, trip_id, return_date, total, vat_total,

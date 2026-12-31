@@ -2,7 +2,7 @@
 
 > **NOM (egasi qarori 18.11.2026):** loyiha nomi **«100+»**, kod/identifikatorlardagi texnik nomi **`yuzplus`**. Oldingi (O21 gacha ishlatilgan) nom **bizning nomimiz emas**: yangi kod, matn, hujjat, commit va hisobotda ISHLATMANG (O21 da olib tashlandi; faqat vaqtinchalik env/cookie fallback nomlari qolgan — PLAN.md → O21). Hisobot sarlavhasi: «100+ · DD.MM.YYYY HH:MM sessiya».
 
-Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + Claude. Kod avtonom **zanjir** sessiyalarida yoziladi (pastdagi «Zanjir rejimi»: har kuni 00:00–05:00, 06:00–11:00 va 14:00–18:00, ba'zan egasi so'rasa 20:00–22:30, Toshkent) va egasi ochgan sessiyalarda.
+Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + Claude. Kod avtonom **zanjir** sessiyalarida yoziladi (pastdagi «Zanjir rejimi»: har kuni 00:00–05:00, 06:00–11:00, 14:00–19:00 va 19:00–24:00 — kuniga 20 soat, Toshkent) va egasi ochgan sessiyalarda.
 
 ## Haqiqat manbalari (shu tartibda)
 1. `docs/SPEC.md` — loyihaning to'liq tavsifi (rollar, jarayonlar, biznes qoidalari, texnologiyalar, arxitektura). **Har sessiyada kerakli bo'limini o'qing.**
@@ -16,8 +16,10 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
 |---|---|---|
 | Tungi | 00:00–05:00 | har kuni (egasi qarori 05.11; 08.11 dan 00:00 da boshlanadi) |
 | Ertalab | 06:00–11:00 | har kuni |
-| Kunduz | 14:00–18:00 | har kuni |
-| Kechki | 20:00–22:30 | **faqat egasi o'sha kuni so'rasa** (alohida bir martalik ishga tushirish) |
+| Kunduz | 14:00–19:00 | har kuni (egasi qarori 21.12.2026: kuniga 20 soat) |
+| Kechki | 19:00–23:55 | har kuni (egasi qarori 21.12.2026); 23:55 gacha hisobot commit qilinadi — 00:00 oynasi bilan toʻqnashmasin |
+
+> **⏱ VAQTINCHA, 27.12.2026 – 02.01.2027 (egasi 26.12.2026 18:38: «3-yanvargacha hammasi toʻliq boʻlishi kerak, kerak boʻlsa ish soatini, agentlarni oshir»):** 11:00–13:55 ham ish oynasi (hisobot 13:55 gacha), quruvchilar **4 ta** — A, B, C + **D (reliz oqimi)**: `ish/d-<nom>`. Sifat qoidalari oʻzgarmaydi: har ishga yangi tekshiruvchi, CI yashil; muhitda 2 yadro — ogʻir buyruqlar navbat bilan. 03.01.2027 dan odatdagi 20 soat va 3 quruvchi, 11:00–14:00 tanaffus qaytadi.
 
 **11:00–14:00 — tanaffus, QAT'IY ishlamaslik** (egasi limitni o'zi ishlatadi). Oynadan tashqarida yangi ish boshlanmaydi.
 
@@ -34,6 +36,42 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
    - **Katta oʻzgarishlar (menyu, yangi sahifa oqimi, ish tartibini oʻzgartiradigan narsa) — oʻchirilgan holda chiqadi:** kompaniya sozlamasidagi «Yangi imkoniyatlar» kaliti (feature flag, standart — oʻchiq); egasi xodimlarni oʻqitgach Sozlamalarda oʻzi yoqadi. Kalit oʻchiq boʻlsa eski koʻrinish toʻliq ishlaydi.
    - Flyway migratsiyalar relizda qoʻllanadi — orqaga mos (eski kod ham ishlay oladigan) boʻlishi shart. CI qizil boʻlsa — hech narsa main’ga chiqmaydi. Hech qachon main’ga toʻgʻridan-toʻgʻri push / force-push yoʻq. Sinov muhiti hozircha yoʻq (egasi 16.12).
 6. Limit tugasa sessiya o'zi yopiladi — zaxira ishga tushirishlar (har oyna ichida soatlik :30 da) zanjirni qayta ulaydi.
+
+## Parallel jamoa (egasi qarori 22.12.2026 16:29: «agentlarni koʻpaytir, hammasini tartib bilan ishlat, ish ham sifatli, ham tezroq boʻlsin»; 21.12 dagi 1+1 oʻrniga)
+**Tarkib:** sessiyaning oʻzi — **boshqaruvchi**; `Agent` vositasi bilan (`general-purpose`): **3 quruvchi** (A, B va C oqim) + har ish uchun **yangi kod tekshiruvchisi** + **xavfsizlik tekshiruvchisi** (alohida agent, pastda) + **ekran sinovchisi** (UI ishi boʻlganda) — egasi 23.12.2026 12:35: «ishchilar koʻpaytirish kerak, tekshiruvchidan tashqari xavfsizlikni ham tekshiradigan». Bitta sessiya qoidasi oʻzgarmaydi: boshqaruvchi bitta, agentlar uning ichida.
+
+**Oqimlar** (PLAN.md → NAVBAT da yozilgan; faqat egasi tasdiqlagan ishlar):
+- Oqimlar faqat **turli modullarda** ishlaydi. Bir-biriga bogʻliq yoki bir xil fayllarga tegadigan ish — bitta oqimda ketma-ket.
+- Tasdiqlangan mustaqil ish bitta qolsa — bitta quruvchi. Agent boʻsh turmasin deb tasdiqlanmagan ish BOSHLANMAYDI. Mustaqil ish 3 tadan kam boʻlsa — quruvchi ham shuncha.
+
+**Tartib:**
+1. Boshqaruvchi vazifani 40–90 daqiqalik qismga boʻladi va quruvchiga aniq topshiriq beradi: PLAN/reja bandi, SPEC boʻlimi, dizayn yoʻli, tegishi mumkin boʻlgan papkalar, ajratilgan migratsiya raqami (`V…`/`P…` — raqamni FAQAT boshqaruvchi beradi).
+2. Har quruvchi alohida nusxada (`git worktree`) va oʻz branch’ida ishlaydi: `ish/a-<nom>`, `ish/b-<nom>`, `ish/c-<nom>`. develop’ga quruvchi push qilmaydi.
+3. Quruvchi branch’ini push qiladi, CI shu branch’da qoʻlda ishga tushiriladi (`gh workflow run ci.yml --ref ish/…`) — oqimlar bir-birining CI’sini bekor qilmaydi. OpenAPI/i18n:cyrl/mobil api-schema fayllari qayta yaratiladi, qoʻlda birlashtirilmaydi.
+4. Ishni koʻrmagan yangi **kod tekshiruvchisi** diff’ni koʻradi (pastdagi roʻyxat). UI oʻzgarsa — **ekran sinovchisi** sahifani Playwright bilan ochadi: dizaynga moslik, uch til, boʻsh/yuklanish/xato/ruxsat yoʻq holatlari, 360 va 1440 px, konsol xatosi.
+5. **develop’ga faqat:** kod tekshiruvi «QABUL» + (kerak boʻlgan ishda) xavfsizlik tekshiruvi «QABUL» + branch CI yashil. Birlashtirishni boshqaruvchi qiladi, bittalab: develop’ni branch’ga oladi → ziddiyat boʻlsa hal qilib CI’ni qaytaradi → merge → push. Boshqa oqimlar shundan keyin develop’ni oladi. Tugagan branch va worktree oʻchiriladi.
+6. Boshqaruvchi har 20 daqiqada develop’ga yozadi (birlashtirish yoki `status/heartbeat.txt`). Mahalliy ogʻir buyruqlar (`pnpm build`, toʻliq `pnpm test`, Playwright) bir vaqtda bitta — `flock /tmp/yuzplus-build.lock …` (muhitda 2 yadro).
+7. Oyna/kontekst tugashidan 20 daqiqa oldin yangi qism berilmaydi; tugamagan branch push qilinadi va PLAN jurnaliga «branch, nima qoldi» yoziladi — keyingi sessiya shundan davom etadi. Fon agenti ishlab turganda sessiya tugatilmaydi.
+
+**Kod tekshiruvchisi koʻradi:** SPEC/biznes qoidalari; pul va qoldiq (BigDecimal, jurnal, bitta tranzaksiya, testlar); filial va kompaniya filtri, `@PreAuthorize`; dizayn (tokenlar, matn, `ʻ/ʼ`, formatlar); uch tilda kalitlar; testlar; xavfsizlik. Natija — «QABUL» yoki kamchiliklar roʻyxati (fayl:qator, nima notoʻgʻri, qanday tuzatish). Pul, qoldiq, ruxsat va tashqi integratsiya kodida jiddiy kamchilik tuzatilgach — tekshiruv yangi agent bilan takrorlanadi. Tekshiruvchi kod yozmaydi va commit qilmaydi. Kichik ishlar (hisobot, PLAN, matn) tekshiruvsiz.
+
+**Xavfsizlik tekshiruvchisi (egasi 23.12.2026 12:35: «tuynuk va aylanib oʻtish mumkin boʻlganlarni ham aniqlasin»):** ishni koʻrmagan alohida agent, hujumchi koʻzi bilan qaraydi: «buni qanday aylanib oʻtaman?»
+- **1) Har ishda** — diff API, ruxsat, kirish/seans, pul, qoldiq, fayl yuklash/eksport, tashqi integratsiya, super admin yoki ochiq (kirishsiz) sahifaga tegsa. Faqat matn/koʻrinish oʻzgarsa — kerak emas.
+- **2) Har oynada bitta soha** develop’da toʻliq koʻriladi (navbat bilan, qaysi biri koʻrilgani PLAN jurnaliga): kirish, seans, PIN → rol va filialni chetlab oʻtish (boshqa birovning hujjatini id bilan ochish) → kompaniyalar orasidagi devor → pul va tasdiqni chetlab oʻtish (tasdiqsiz oʻtkazish, ikki marta yuborish, parallel soʻrov, manfiy/kasr miqdor, narx/tannarx sizishi) → fayl yuklash, Excel/PDF → super admin → integratsiya kalitlari va webhook → mobil ilova → bogʻliqliklar va CI. Oxirigacha yetgach — boshidan.
+- **Natija:** «QABUL» yoki topilma: jiddiyligi, qayerda, qanday chetlab oʻtiladi, qanday yopiladi. Tekshiruvchi kod yozmaydi. Tasdiqlangan har tuynuk uchun quruvchi avval uni koʻrsatadigan **test** yozadi, keyin tuzatadi; tuzatilgach yangi agent qayta tekshiradi. Jiddiy tuynuk navbatdagi ishdan OLDIN yopiladi; production’da ham boʻlsa — `tuzatish/` tartibi (6a).
+- **Chegara:** faqat kod oʻqish va CI/mahalliy test muhiti. Production’ga, mijoz yoki tashqi tizimga hujum, skaner, yuklama YOʻQ.
+- **Sir:** repo ochiq — tuzatilmagan tuynuk tafsiloti repoga, commit xabariga, hisobotga va Telegram’ga YOZILMAYDI; faqat «N ta topildi, M tasi yopildi». Biznes qoidasi yoki egasi qarori kerak boʻlsa — «Egasiga savollar» ga umumiy soʻz bilan.
+
+**Sinovchi xodim (egasi 24.12.2026 12:14 «ha»):** har oynada bitta agent, quruvchilardan alohida. Bitta ishni emas, **butun zanjirni** sinaydi: kirim → narx → buyurtma → yigʻish → markirovka → yetkazish → toʻlov → qaytarish → kassa yopish.
+- Har oynada 1–2 yangi ssenariy yozadi (`frontend/e2e/`, `ssenariy-*.spec.ts`; branch `ish/s-<nom>`), CI e2e da ishlaydi. Oxirida **solishtirish shart**: qoldiq = jurnal, mijoz qarzi = hujjatlar − toʻlovlar, kassa = tushum − chiqim, hisobotlar shu raqamlarga teng — tiyinigacha.
+- Ataylab xato qiladi: ikki marta bosish, orqaga qaytish, ikki xodim bir vaqtda, nuqta/vergul/boʻsh joy bilan summa, uzilgan soʻrovni qaytarish, 0 va juda katta son, oy va yil chegarasi, kalit yoqilgan va oʻchiq holat.
+- Ssenariylar navbati: (1) toʻliq savdo zanjiri; (2) qisman toʻlov, avans, qaytarish; (3) kassa yopish va kam pul; (4) filiallar orasida koʻchirish; (5) inventarizatsiya va hisobdan chiqarish; (6) yangi imkoniyatlar kalitini yoqib-oʻchirish. Tugagach — yangi ishlar boʻyicha.
+- Topilgan xato: qayta takrorlash qadamlari + yiqiladigan test → tegishli oqim quruvchisiga. Pul yoki qoldiq xatosi navbatdagi ishdan OLDIN tuzatiladi. CI e2e chegarasi (25 daqiqa) oshsa — ssenariylar alohida job’ga ajratiladi. Reliz branch’ida 1–3-ssenariy oʻtmasa, egasiga aytiladi.
+
+**Tezlik va tozalash agenti (egasi 24.12.2026 12:14 «ha»):** haftada 1 marta, shanba tungi oynada (reliz haftasida ham develop’da, reliz branch’iga tegmaydi). Sekin soʻrov va sahifalar (indeks, N+1, katta roʻyxat), takrorlangan va ishlatilmaydigan kod. Koʻrinish va biznes qoidasi OʻZGARMAYDI; eng foydali 3–5 tuzatish, har biri oʻlchov bilan (oldin → keyin) va odatdagi tekshiruvdan oʻtib qoʻshiladi. Pul va qoldiq kodi «chiroyli boʻlsin» deb qayta yozilmaydi.
+
+**Sifat tezlikdan ustun:** ketma-ket 2 ta birlashtirishdan keyin develop CI qizil boʻlsa yoki oqimlar bir-biriga xalaqit bersa — oʻsha oynada bitta quruvchiga qaytiladi va hisobotda yoziladi.
+**Hisobotda:** «👥 Jamoa: A — …, B — …, C — …; 🔍 N ta ish tekshirildi, M ta kamchilik tuzatildi; 🛡 xavfsizlik: soha …, N topildi / M yopildi; 🧪 sinovchi: ssenariy …, N xato; CI: X yashil / Y qizil».
 
 ## Kontekstni tejash (sessiyani uzoqroq ishlatish uchun)
 - Buyruq chiqishini doim qisqartiring: `| tail -40`, `| grep -E "error|FAIL|Exception" | head -30`. CI logini to'liq o'qimang: `gh run view <id> --log-failed | grep -E -A5 "FAILED|error:|Exception" | head -60`.
@@ -102,7 +140,7 @@ docs/  design/  reports/  PLAN.md
 - TypeScript: `strict`, `any` taqiqlangan; API tiplari faqat OpenAPI'dan.
 - **Tillar (uz-Latn, uz-Cyrl, ru):** til `YUZPLUS_LOCALE` cookie'da (URL'da emas). Frontend matni — `frontend/messages/uz-Latn.json` + `ru.json` (qo'lda), `useTranslations`; server matni — `messages.properties` + `messages_ru.properties` (qo'lda). Kirill ikkalasida ham avtomatik: `cd frontend && pnpm i18n:cyrl` (tuzatish — `messages/uz-Cyrl.overrides.json`). Yangi kalit = uch tilda; testlar kalit va o'rinbosar mosligini tekshiradi.
 - Prototipdagi demo vositalari (demo soat, demo skaner, demo rejimi) haqiqiy dasturga o'tkazilmaydi.
-- Bir vaqtda bitta modul.
+- Bir oqimda bir vaqtda bitta modul (oqimlar — «Parallel jamoa»).
 
 **UI (design/system/README.md):** faqat tokenlar (HEX yozmang), bitta asosiy tugma, tugma matni fe'l, holat = ikonka + so'z + rang, xato = nima bo'ldi + nima qilish kerak, `ʻ`/`ʼ` belgilari, pul `1 250 000,00` va miqdor `1 240` (minglar — uzilmaydigan boʻsh joy U+00A0, egasi 08.12.2026 T8-2), sana `04.10.2026`, faqat Lucide (stroke 1.5), har jadvalda bo'sh/yuklanish/xato/ruxsat yo'q holatlari.
 

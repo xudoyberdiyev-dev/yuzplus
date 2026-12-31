@@ -50,6 +50,8 @@ const ABBR: Record<string, string> = { YB: "ЕБ", Online: "Онлайн", onlin
 const KEEP = new Set([
   "PDF",
   "JPG",
+  "JPEG",
+  "WEBP",
   "PNG",
   "MB",
   "SVG",
@@ -68,7 +70,11 @@ const KEEP = new Set([
   "SKU",
   "csv",
   "EAN",
+  "GTIN",
   "Farm",
+  // Mahsulot/xizmat nomlari (INT-0): «Didox», «ERP» kirillda ham lotincha
+  "ERP",
+  "Didox",
   // Hujjat turlari prefikslari — hujjat raqamida lotincha (QM-TSH-000012), matnda ham shunday qoladi.
   ...["BY", "KR", "SV", "QM", "QY", "HC", "MT", "YT", "KO", "BO", "IO", "NO", "OK", "ZK", "BQ", "AH", "AS", "FS", "BNS", "RS", "IV"],
 ]);
@@ -87,6 +93,13 @@ function plain(text: string): string {
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
+    // Havola (https://…) va oʻzgaruvchi nomi (tolov_havolasi, _havolasi) lotincha qoladi.
+    const literal = isLetter(text[i - 1]) ? null : text.slice(i).match(/^(?:https?:\/\/[^\s]*|[A-Za-z0-9]*_[A-Za-z0-9_]+)/);
+    if (literal) {
+      out += literal[0];
+      i += literal[0].length;
+      continue;
+    }
     if (isLetter(ch) && !isLetter(text[i - 1])) {
       // Butun soʻzni oʻqiymiz — KEEP roʻyxati va raqamli kodlar (GS1, A4) oʻgirilmaydi.
       let j = i;
@@ -166,6 +179,14 @@ export function toCyrillic(message: string): string {
         continue;
       }
       if (ch === "}" && stopAtBrace) break;
+      // t.rich teglari (<b>, </money>) oʻgirilmaydi — aks holda «<б>» kirill tilida xato beradi
+      const tag = ch === "<" ? message.slice(pos).match(/^<\/?[A-Za-z][\w-]*>/) : null;
+      if (tag) {
+        out += plain(buf) + tag[0];
+        buf = "";
+        pos += tag[0].length;
+        continue;
+      }
       buf += ch;
       pos++;
     }

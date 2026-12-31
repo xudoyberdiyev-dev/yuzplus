@@ -27,6 +27,8 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.telegram.TelegramNotifier;
 import uz.yuzplus.shared.telegram.TelegramOrderActions;
+import uz.yuzplus.shared.tenant.PlatformDirectory;
+import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
@@ -56,10 +58,18 @@ public class TelegramApprovals implements TelegramNotifier {
     private final SecureRandom random = new SecureRandom();
     private final TransactionTemplate tx;
 
+    private final PlatformDirectory directory;
+    private final uz.yuzplus.identity.company.MaintenanceGate maintenance;
+    private final uz.yuzplus.shared.text.Texts texts;
+
     TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders,
             org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks, Clock clock,
             @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
-            TransactionTemplate tx, org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses) {
+            TransactionTemplate tx, org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses,
+            PlatformDirectory directory, uz.yuzplus.identity.company.MaintenanceGate maintenance, uz.yuzplus.shared.text.Texts texts) {
+        this.directory = directory;
+        this.texts = texts;
+        this.maintenance = maintenance;
         this.tx = tx;
         this.cashCloses = cashCloses;
         this.jdbc = jdbc;
@@ -99,9 +109,12 @@ public class TelegramApprovals implements TelegramNotifier {
         }
         byte[] b = new byte[12];
         random.nextBytes(b);
-        String code = HexFormat.of().formatHex(b);
+        // SA0-3 (7a-15): 2-kompaniyadan boshlab kodda kompaniya («c<id>-…»); 1-kompaniya — avvalgi koʻrinish. Bazada — prefikssiz
+        // (webhook prefiksni kompaniyani tanlash uchun ajratib oladi va qolganini qidiradi)
+        String secret = HexFormat.of().formatHex(b);
+        String code = companyPrefix("-") + secret;
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
-        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", code)
+        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
                 .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
         TelegramLink s = status(employeeId);
         String url = botUsername.isEmpty() ? null : "https://t.me/" + botUsername + "?start=" + code;
@@ -182,8 +195,8 @@ public class TelegramApprovals implements TelegramNotifier {
                       AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key = 'cash.closeApprove')""")
                     .param("b", branchId).query(Long.class).list();
             List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
-            rows.add(List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", "ka:" + closeId),
-                    Map.of("text", "✕ Rad etish", "callback_data", "kr:" + closeId)));
+            rows.add(List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("ka:" + closeId)),
+                    Map.of("text", "✕ Rad etish", "callback_data", cb("kr:" + closeId))));
             if (!appUrl.isEmpty()) {
                 rows.add(List.of(Map.of("text", "Dasturda ochish", "url", appUrl + "/cash?tab=close")));
             }
@@ -252,7 +265,7 @@ public class TelegramApprovals implements TelegramNotifier {
         }
         List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
         if (taskId != null) {
-            rows.add(List.of(Map.of("text", "✓ Bajarildi", "callback_data", "td:" + taskId)));
+            rows.add(List.of(Map.of("text", "✓ Bajarildi", "callback_data", cb("td:" + taskId))));
         }
         if (!appUrl.isEmpty() && path != null) {
             rows.add(List.of(Map.of("text", "Dasturda ochish", "url", appUrl + path)));
@@ -260,9 +273,49 @@ public class TelegramApprovals implements TelegramNotifier {
         return bot.send(chat.get(), text, rows.isEmpty() ? null : Map.of("inline_keyboard", rows)).isPresent();
     }
 
+    /**
+     * AI2-3: shaxsiy xabar bir nechta «dasturda ochish» tugmasi bilan (har biri alohida qatorda; {@code app.url} boʻlmasa — tugmasiz).
+     *
+     * @param buttons tugma matni → dastur ichidagi yoʻl (masalan {@code /money-alerts})
+     */
+    boolean personalPaths(long employeeId, String text, List<Map.Entry<String, String>> buttons) {
+        if (!bot.enabled()) {
+            return false;
+        }
+        Optional<Long> chat = jdbc.sql("""
+                SELECT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id
+                WHERE t.employee_id = :e AND e.status = 'ACTIVE'""").param("e", employeeId).query(Long.class).optional();
+        if (chat.isEmpty()) {
+            return false;
+        }
+        List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
+        if (!appUrl.isEmpty()) {
+            for (Map.Entry<String, String> b : buttons) {
+                rows.add(List.of(Map.of("text", b.getKey(), "url", appUrl + b.getValue())));
+            }
+        }
+        return bot.send(chat.get(), text, rows.isEmpty() ? null : Map.of("inline_keyboard", rows)).isPresent();
+    }
+
+    @Override
+    public boolean personalLink(long employeeId, String text, String buttonText, String url) {
+        if (!bot.enabled()) {
+            return false;
+        }
+        Optional<Long> chat = jdbc.sql("""
+                SELECT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id
+                WHERE t.employee_id = :e AND e.status = 'ACTIVE'""").param("e", employeeId).query(Long.class).optional();
+        if (chat.isEmpty()) {
+            return false;
+        }
+        Object markup = buttonText == null || buttonText.isBlank() || url == null || url.isBlank() ? null
+                : Map.of("inline_keyboard", List.of(List.of(Map.of("text", buttonText, "url", url))));
+        return bot.send(chat.get(), text, markup).isPresent();
+    }
+
     private Object keyboard(long orderId) {
-        List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", "oa:" + orderId),
-                Map.of("text", "✕ Rad etish", "callback_data", "or:" + orderId));
+        List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("oa:" + orderId)),
+                Map.of("text", "✕ Rad etish", "callback_data", cb("or:" + orderId)));
         List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
         rows.add(row1);
         if (!appUrl.isEmpty()) {
@@ -276,18 +329,106 @@ public class TelegramApprovals implements TelegramNotifier {
     /** Telegram yangilanishi (update): /start &lt;kod&gt; yoki tugma bosilishi. */
     void handle(JsonNode update) {
         JsonNode cb = update.path("callback_query");
+        // SA6-5: texnik ishlar davomida kompaniya maʼlumotiga hech narsa yozilmaydi (tugma, /start). Javob 200 qoladi —
+        // aks holda Telegram yangilanishni qayta-qayta yuboradi; foydalanuvchiga sabab va muddat aytiladi.
+        Optional<uz.yuzplus.identity.company.MaintenanceGate.Window> off = maintenance.active();
+        if (off.isPresent()) {
+            String text = maintenanceText(off.get());
+            if (!cb.isMissingNode() && !cb.isNull()) {
+                bot.answer(cb.path("id").asString(""), text);
+            } else {
+                // Guruh/kanalga javob yozilmaydi — faqat bot bilan shaxsiy chatda.
+                JsonNode m = update.path("message");
+                long chat = m.path("chat").path("id").asLong(0);
+                if (chat != 0 && "private".equals(m.path("chat").path("type").asString(""))) {
+                    bot.send(chat, text, null);
+                }
+            }
+            return;
+        }
         if (!cb.isMissingNode() && !cb.isNull()) {
             callback(cb);
             return;
         }
-        JsonNode msg = update.path("message");
+        // Kanaldagi xabar Telegram'da "channel_post" boʻlib keladi.
+        JsonNode msg = update.path("message").isMissingNode() ? update.path("channel_post") : update.path("message");
         String text = msg.path("text").asString("");
         long chat = msg.path("chat").path("id").asLong(0);
-        if (chat != 0 && text.startsWith("/start")) {
-            String code = text.substring("/start".length()).strip();
-            String reply = tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), code));
+        Optional<String> payload = startPayload(text);
+        if (chat != 0 && payload.isPresent()) {
+            // Ulash faqat bot bilan shaxsiy chatda; kod oʻchirilmaydi — shaxsiy chatda qayta ishlatish mumkin.
+            if (!"private".equals(msg.path("chat").path("type").asString(""))) {
+                // Guruh/kanal: kod ochiq joyda koʻrinib qoldi — jimgina bekor qilinadi (javob yozilmaydi).
+                revoke(payload.get());
+                return;
+            }
+            // Yuboruvchi chatga mos kelmasa (shaxsiy chatda Telegram uchun doim chat = yuboruvchi) — jim eʼtiborsiz.
+            if (msg.path("from").path("id").asLong(0) != chat) {
+                return;
+            }
+            String raw = payload.get();
+            Routed r = route(raw, '-');
+            String reply = r.tenant().isEmpty() ? "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling."
+                    : TenantContext.callAs(r.tenant().get(), () -> tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), r.rest())));
             bot.send(chat, reply, null);
         }
+    }
+
+    private static final java.util.regex.Pattern START = java.util.regex.Pattern.compile("/start(?:@[A-Za-z0-9_]+)?(?:\\s+(.*))?",
+            java.util.regex.Pattern.DOTALL);
+
+    /**
+     * {@code /start}, {@code /start <kod>} va guruhdagi {@code /start@BotNomi <kod>} → kod (boʻsh boʻlishi mumkin);
+     * boshqa matn ({@code /started} kabi) — boʻsh Optional.
+     */
+    static Optional<String> startPayload(String text) {
+        java.util.regex.Matcher m = START.matcher(text.strip());
+        if (!m.matches()) {
+            return Optional.empty();
+        }
+        return Optional.of(m.group(1) == null ? "" : m.group(1).strip());
+    }
+
+    /** Ochiq chatda koʻringan bogʻlash kodini oʻchiradi (javobsiz). Kompaniyasi topilmasa yoki kod boʻsh boʻlsa — hech narsa. */
+    private void revoke(String raw) {
+        Routed r = route(raw, '-');
+        if (r.rest().isEmpty() || r.tenant().isEmpty()) {
+            return;
+        }
+        TenantContext.runAs(r.tenant().get(), () -> tx.executeWithoutResult(s -> jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c")
+                .param("c", r.rest()).update()));
+    }
+
+    /** Bot xabarlari — oʻzbekcha (lotin), {@code Texts.UZ}. */
+    private String maintenanceText(uz.yuzplus.identity.company.MaintenanceGate.Window w) {
+        return texts.get("maintenance.telegram", java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+                .withZone(java.time.ZoneId.of("Asia/Tashkent")).format(w.endsAt()));
+    }
+
+    /** SA0-3 (7a-15): kod / tugma maʼlumoti → kompaniya. Prefikssiz — 1-kompaniya (eski xabarlar ham ishlaydi). */
+    record Routed(Optional<Tenant> tenant, String rest) {}
+
+    Routed route(String value, char separator) {
+        return route(value, separator, directory::activeById);
+    }
+
+    static Routed route(String value, char separator, java.util.function.LongFunction<Optional<Tenant>> lookup) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("c(\\d{1,9})" + java.util.regex.Pattern.quote(String.valueOf(separator)) + "(.*)")
+                .matcher(value);
+        if (!m.matches()) {
+            return new Routed(Optional.of(Tenant.DEFAULT), value);
+        }
+        long id = Long.parseLong(m.group(1));
+        return new Routed(id == Tenant.DEFAULT.companyId() ? Optional.of(Tenant.DEFAULT) : lookup.apply(id), m.group(2));
+    }
+
+    private static String companyPrefix(String separator) {
+        long id = TenantContext.effective().companyId();
+        return id == Tenant.DEFAULT.companyId() ? "" : "c" + id + separator;
+    }
+
+    private static String cb(String data) {
+        return companyPrefix(".") + data;
     }
 
     private String link(long chat, String username, String code) {
@@ -314,8 +455,9 @@ public class TelegramApprovals implements TelegramNotifier {
         String data = cb.path("data").asString("");
         long chat = cb.path("from").path("id").asLong(0);
         String answer;
+        Routed r = route(data, '.');
         try {
-            answer = decide(chat, data);
+            answer = r.tenant().isEmpty() ? "Topilmadi yoki ruxsat yoʻq." : TenantContext.callAs(r.tenant().get(), () -> decide(chat, r.rest()));
         } catch (YuzplusException e) {
             answer = switch (e.code()) {
                 case "order.badStatus", "order.notPending" -> "Bu buyurtma allaqachon hal qilingan.";
@@ -328,7 +470,7 @@ public class TelegramApprovals implements TelegramNotifier {
                 default -> "Bajarilmadi: dasturda oching.";
             };
         } catch (RuntimeException e) {
-            log.warn("Telegram callback xatosi: {}", e.getMessage());
+            log.warn("Telegram callback xatosi: {}", e.getClass().getSimpleName());
             answer = "Bajarilmadi: dasturda oching.";
         }
         if (!id.isEmpty()) {

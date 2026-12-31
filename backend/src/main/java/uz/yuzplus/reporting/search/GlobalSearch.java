@@ -43,10 +43,24 @@ public class GlobalSearch {
 
     /** V1T-2(a): operator (clients.zoneOnly) — faqat oʻz zonasi mijozlari va oʻzi yaratgan buyurtmalar. Id — son, SQL ga xavfsiz qoʻshiladi. */
     private static String orderZone(Actor actor) {
+        return docZone(actor, "o.customer_id", "o.created_by");
+    }
+
+    /** Mijoz hujjati (buyurtma, QM) koʻrinishi — roʻyxatdagidek: mijoz operator zonasida yoki hujjatni oʻzi yaratgan. */
+    private static String docZone(Actor actor, String customerExpr, String creatorExpr) {
         if (!uz.yuzplus.shared.security.Authorities.has(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
             return "";
         }
-        return " AND " + uz.yuzplus.shared.security.ClientZoneScope.orderPredicate("o.customer_id", "o.created_by")
+        return " AND " + uz.yuzplus.shared.security.ClientZoneScope.orderPredicate(customerExpr, creatorExpr)
+                .replace(":" + uz.yuzplus.shared.security.ClientZoneScope.PARAM, Long.toString(actor.employeeId()));
+    }
+
+    /** Mijoz toʻlovi (MT) koʻrinishi — roʻyxat va kartadagidek: faqat mijoz operator zonasida. */
+    private static String customerZone(Actor actor, String customerExpr) {
+        if (!uz.yuzplus.shared.security.Authorities.has(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
+            return "";
+        }
+        return " AND " + uz.yuzplus.shared.security.ClientZoneScope.predicate(customerExpr)
                 .replace(":" + uz.yuzplus.shared.security.ClientZoneScope.PARAM, Long.toString(actor.employeeId()));
     }
 
@@ -86,7 +100,8 @@ public class GlobalSearch {
         if (any(permissions, "qm.view", "qm.create", "qm.approve", "qm.cancelPosted")) {
             hits.addAll(documents(actor, Kind.CUSTOMER_RETURN, """
                     SELECT d.id, d.number, c.name AS sub FROM customer_return d JOIN counterparty c ON c.id = d.customer_id
-                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""", "d", raw, id -> "/customer-returns/" + id));
+                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""" + docZone(actor, "d.customer_id", "d.created_by"), "d", raw,
+                    id -> "/customer-returns/" + id));
         }
         if (any(permissions, "qy.view", "qy.create", "qy.approve")) {
             hits.addAll(documents(actor, Kind.SUPPLIER_RETURN, """
@@ -112,7 +127,8 @@ public class GlobalSearch {
         if (permissions.contains("payments.view")) {
             hits.addAll(documents(actor, Kind.CUSTOMER_PAYMENT, """
                     SELECT d.id, d.number, c.name AS sub FROM customer_payment d JOIN counterparty c ON c.id = d.customer_id
-                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""", "d", raw, id -> "/payments/mt/" + id));
+                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""" + customerZone(actor, "d.customer_id"), "d", raw,
+                    id -> "/payments/mt/" + id));
             hits.addAll(documents(actor, Kind.SUPPLIER_PAYMENT, """
                     SELECT d.id, d.number, c.name AS sub FROM supplier_payment d JOIN counterparty c ON c.id = d.supplier_id
                     WHERE lower(d.number) LIKE :q ESCAPE '\\'""", "d", raw, id -> "/payments/yt/" + id));
@@ -189,8 +205,9 @@ public class GlobalSearch {
         Map<String, Object> params = new HashMap<>();
         params.put("exact", q);
         String scope = customers && suppliers ? "(c.is_customer OR c.is_supplier)" : customers ? "c.is_customer" : "c.is_supplier";
-        // OK2: operator (clients.zoneOnly) — mijozlardan faqat oʻz zonalaridagilari
-        if (customers && permissions.contains(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
+        // OK2: operator (clients.zoneOnly) — mijozlardan faqat oʻz zonalaridagilari; shart faqat zoneOnly ga bogʻliq
+        // (faqat suppliers.view boʻlsa ham mijoz-taʼminotchi begona zonadan chiqmaydi — sharhdagidek NOT c.is_customer OR zona)
+        if (permissions.contains(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
             scope = "(" + scope + ") AND (NOT c.is_customer OR " + uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id") + ")";
             params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, zoneOperatorId);
         }

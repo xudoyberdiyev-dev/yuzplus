@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bucketOf, fitsPay, inPayTab } from "./payables-model";
+import { bucketOf, fitsPay, inPayTab, isReceipt, rowHref, rowKey } from "./payables-model";
 
 const inv = (o: Partial<Parameters<typeof bucketOf>[0]>) => ({
   number: "KR-TSH-000100",
@@ -33,5 +33,13 @@ describe("YB qarzi kirimlar boʻyicha", () => {
     expect(fitsPay(inv({}), { ...f, q: "ново" })).toBe(true);
     expect(fitsPay(inv({}), { ...f, payTypes: ["TRANSFER"] })).toBe(false);
     expect(fitsPay(inv({ owner: null }), { ...f, owners: [""] })).toBe(true);
+  });
+
+  it("boshlangʻich qarz (BQ) qatori kirimga havola bermaydi", () => {
+    const bq = { receiptId: 0, number: "BQ-TSH-000003", branchId: 1, supplierId: 7, supplier: "Novo Nordisk" };
+    expect(isReceipt(bq)).toBe(false);
+    expect(rowHref(bq)).toBe("/debts/suppliers/7?name=Novo%20Nordisk");
+    expect(rowKey(bq)).not.toBe(rowKey({ ...bq, supplierId: 8 }));
+    expect(rowHref({ ...bq, receiptId: 12, number: "KR-TSH-000100" })).toBe("/receipts/12");
   });
 });

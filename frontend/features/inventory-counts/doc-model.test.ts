@@ -83,5 +83,10 @@ describe("sanoq ekrani", () => {
     expect(parseCount("")).toBeNull();
     expect(parseCount(" 1.200 ")).toBe(1200);
     expect(parseCount("12a")).toBeNaN();
+    // KS5-4: kasr birlikda vergul/nuqta — kasr, minglar ajratgichi emas
+    expect(parseCount("1,25", 3)).toBe(1250);
+    expect(parseCount("1.2", 3)).toBe(1200);
+    expect(parseCount(" ", 3)).toBeNull();
+    expect(parseCount("1,2345", 3)).toBeNaN();
   });
 });

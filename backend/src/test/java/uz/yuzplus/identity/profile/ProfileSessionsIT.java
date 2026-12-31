@@ -90,4 +90,25 @@ class ProfileSessionsIT {
                 .andExpect(jsonPath("$[0].action").value("employee.endSessions"));
         mvc.perform(get("/api/profile/sessions")).andExpect(status().isUnauthorized());
     }
+
+    /** «Boshqalarini tugatish» — mobil ilova tokenlari va Telegram bogʻlanishi ham bekor qilinadi. */
+    @Test
+    void endOthersAlsoEndsDevicesAndTelegram() throws Exception {
+        String login = employee();
+        long id = jdbc.sql("SELECT id FROM employee WHERE login = :l").param("l", login).query(Long.class).single();
+        Cookie laptop = login(login, "Chrome 130 · Windows");
+        jdbc.sql("INSERT INTO mobile_device_token (employee_id, token_hash) VALUES (:e, :h)")
+                .param("e", id).param("h", String.format("%064d", id)).update();
+        jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id) VALUES (:e, :c)")
+                .param("e", id).param("c", 8_100_000_000L + id).update();
+        mvc.perform(post("/api/profile/sessions/end-others").with(csrf()).cookie(laptop))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ended").value(1));
+        org.assertj.core.api.Assertions.assertThat(jdbc.sql(
+                        "SELECT count(*) FROM mobile_device_token WHERE employee_id = :e AND revoked_at IS NULL")
+                .param("e", id).query(Long.class).single()).isZero();
+        org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram WHERE employee_id = :e")
+                .param("e", id).query(Long.class).single()).isZero();
+        mvc.perform(get("/api/auth/me").cookie(laptop)).andExpect(status().isOk());
+    }
 }

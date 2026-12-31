@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ErrorState, ForbiddenState } from "@/components/ui/system-states";
+import { TariffLimitNotice } from "@/features/organization/tariff-limits";
 import { useWarehouses } from "@/features/organization/api";
 import { ApiError } from "@/lib/api/client";
 import { useBranches, useEmployees } from "./api";
@@ -19,11 +20,14 @@ export function StaffPage() {
   if (list.error instanceof ApiError && list.error.isForbidden) return <ForbiddenState description={t("forbidden")} />;
   if (branches.error) return <ErrorState error={branches.error} onRetry={() => branches.refetch()} />;
   return (
-    <StaffManager
-      page
-      branches={(branches.data ?? []).map((b) => ({ id: b.id, name: b.name }))}
-      warehouses={(warehouses.data ?? []).map((w) => ({ id: w.id, branchId: w.branchId, name: w.name }))}
-      onOpenEmp={(e) => router.push(`/settings/employees/${e.id}`)}
-    />
+    <>
+      <TariffLimitNotice kind="users" className="mb-4" />
+      <StaffManager
+        page
+        branches={(branches.data ?? []).map((b) => ({ id: b.id, name: b.name }))}
+        warehouses={(warehouses.data ?? []).map((w) => ({ id: w.id, branchId: w.branchId, name: w.name }))}
+        onOpenEmp={(e) => router.push(`/settings/employees/${e.id}`)}
+      />
+    </>
   );
 }

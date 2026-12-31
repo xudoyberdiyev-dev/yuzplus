@@ -25,6 +25,7 @@ import { AutosaveNote } from "@/features/warehouse-transfers/ok-draft-form";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { parseZkPreset } from "@/features/stock/expiry-actions";
 import { formatDate, formatQuantity } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   linesFrom,
   needsApproval,
@@ -41,6 +42,7 @@ import {
 import { zkDraftKey, zkSteps, type ZkDraft } from "./doc-model";
 import { useLineErrorText } from "./line-error";
 import { ZoneTransferStatusBadge } from "./zone-transfers-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -61,8 +63,10 @@ export function NewZoneTransferFromUrl() {
 export type ZkPreset = ReturnType<typeof parseZkPreset>;
 
 export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneTransferDetail | null; preset?: ZkPreset }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("zoneTransfers");
   const td = useTranslations("warehouseTransfers.doc");
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const te = useTranslations("warehouseTransfers.edit");
   const tz = useTranslations("zoneTransfers.doc");
   const tn = useTranslations("zoneTransfers.newDoc");
@@ -114,8 +118,9 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const selfApprove = approval && can(me.data, TRANSFER_QUAR);
   const toApproval = approval && !selfApprove;
   const rows = useMemo(() => fefo(stock.data ?? []), [stock.data]);
-  const picked = linesFrom(rows, qty);
-  const total = picked.lines.reduce((s, l) => s + l.qty, 0);
+  const picked = linesFrom(rows, qty, scaleOf);
+  // KS5-5: jami birlik boʻyicha — partiya → mahsulot (aniqlik va birlik nomi)
+  const pickedQty = picked.lines.map((l) => ({ productId: rows.find((r) => r.batchId === l.batchId)?.productId ?? 0, qty: l.qty }));
   const branch = branches.data?.find((b) => b.id === warehouse?.branchId)?.name ?? "";
   const whPlace = warehouse ? [branch, warehouse.name].filter(Boolean).join(" · ") : "";
   const zoneName = (z: (typeof zones)[number]) => (z.name === ZONE_LABELS[z.type] ? z.name : `${z.name} · ${zoneLabel(z.type)}`);
@@ -190,7 +195,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
       ),
     },
     { key: "batchNumber", title: td("cBatch"), mono: true },
-    { key: "expiryDate", title: td("cExpiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: td("cExpiry"), render: (r) => day(r.expiryDate) },
     { key: "fromZone", title: td("cFromZone"), render: () => (from ? <ZoneCell name={from.name} /> : "—") },
     {
       key: "free",
@@ -198,9 +203,11 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
       align: "right",
       render: (r) => (
         <span className="flex flex-col items-end tabular-nums">
-          {formatQuantity(r.free)}
+          {formatQuantity(r.free, scaleOf(r.productId))}
           {r.reserved ? (
-            <span className="text-caption text-text-secondary">{te("reserved", { q: formatQuantity(r.reserved) })}</span>
+            <span className="text-caption text-text-secondary">
+              {te("reserved", { q: formatQuantity(r.reserved, scaleOf(r.productId)) })}
+            </span>
           ) : null}
         </span>
       ),
@@ -216,9 +223,9 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
             className="[&>label]:sr-only"
             value={qty[r.batchId] ?? ""}
             onChange={(v) => (setQty((q) => ({ ...q, [r.batchId]: v })), setError(null))}
-            placeholder={r.free > 0 ? `≤ ${r.free}` : "0"}
+            placeholder={r.free > 0 ? `≤ ${formatQuantity(r.free, scaleOf(r.productId))}` : "0"}
             disabled={r.free === 0}
-            inputMode="numeric"
+            inputMode={scaleOf(r.productId) > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),
@@ -353,7 +360,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
         </div>
         <aside className="flex min-w-0 flex-col gap-3">
           <SideCard label={td("sLines")} value={formatQuantity(picked.lines.length)} />
-          <SideCard label={td("sQty")} value={formatQuantity(total)} />
+          <SideCard label={td("sQty", { frac: fracOf(pickedQty, scaleOf) })} value={qtyTotals(pickedQty, scaleOf, unitOf)} />
           <SideCard
             label={tz("sBy")}
             value={doc?.createdBy ?? me.data?.fullName ?? "—"}
@@ -387,7 +394,8 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
               a: from ? zoneName(from) : "",
               b: to ? zoneName(to) : "",
               n: picked.lines.length,
-              q: formatQuantity(total),
+              q: qtyTotals(pickedQty, scaleOf, unitOf),
+              frac: fracOf(pickedQty, scaleOf),
             })}
           </li>
         </ul>

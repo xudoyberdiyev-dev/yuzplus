@@ -36,7 +36,10 @@ export function checkKkFile(file: { name: string; type: string; size: number }):
 }
 
 /** Qatorlar jami (narx — «12500.50» satr, tiyinlarda hisoblanadi): narxsiz qator boʻlsa `missing`. */
-export function kkTotal(lines: { qty: number; price: string | null | undefined }[]): { cents: bigint; missing: boolean } {
+export function kkTotal(lines: { qty: number; price: string | null | undefined; scale?: number }[]): {
+  cents: bigint;
+  missing: boolean;
+} {
   let cents = 0n;
   let missing = false;
   for (const l of lines) {
@@ -46,7 +49,10 @@ export function kkTotal(lines: { qty: number; price: string | null | undefined }
       continue;
     }
     const [i, f = ""] = p.split(".");
-    cents += (BigInt(i) * 100n + BigInt((f + "00").slice(0, 2))) * BigInt(l.qty);
+    const raw = (BigInt(i) * 100n + BigInt((f + "00").slice(0, 2))) * BigInt(l.qty);
+    // KS5: kasr birlikda miqdor kichik birlikda — qator summasi HALF_UP (server bilan bir xil)
+    const div = 10n ** BigInt(l.scale ?? 0);
+    cents += div === 1n ? raw : (raw * 2n + div) / (2n * div);
   }
   return { cents, missing };
 }

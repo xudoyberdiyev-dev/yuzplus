@@ -1,4 +1,5 @@
 import type { TransferLine } from "./api";
+import { parseQuantity, qtyText } from "@/lib/format";
 
 /** Farq sababi (prototip `TR_REASONS`): Kam keldi / Shikastlangan / Boshqa. */
 export const RECEIVE_REASONS = ["SHORT", "DAMAGED", "OTHER"] as const;
@@ -11,7 +12,7 @@ export interface ReceiveRow {
   zoneId: number | null;
 }
 
-export type RowError = { kind: "num" } | { kind: "over"; sent: number } | { kind: "reason" } | { kind: "zone" };
+export type RowError = { kind: "num" } | { kind: "over"; sent: number; scale?: number } | { kind: "reason" } | { kind: "zone" };
 
 export interface ReceivePlan {
   errors: Record<number, RowError[]>;
@@ -27,7 +28,11 @@ export interface ReceivePlan {
  * Qabul rejasi (prototip `TransferReceive`): har qatorda kelgan (yaroqli) miqdor ≤ joʻnatilgan butun son; farq boʻlsa sabab majburiy;
  * zona majburiy. «Shikastlangan» farqi — jismonan keldi, Karantinga qabul qilinadi (`damagedQty`), kamomad hisoblanmaydi.
  */
-export function receivePlan(lines: TransferLine[], rows: Record<number, ReceiveRow>): ReceivePlan {
+export function receivePlan(
+  lines: TransferLine[],
+  rows: Record<number, ReceiveRow>,
+  scaleOf: (productId: number) => number = () => 0,
+): ReceivePlan {
   const errors: Record<number, RowError[]> = {};
   const out: ReceivePlan["lines"] = [];
   let sent = 0;
@@ -35,13 +40,15 @@ export function receivePlan(lines: TransferLine[], rows: Record<number, ReceiveR
   let diff = 0;
   let damaged = 0;
   for (const l of lines) {
-    const r = rows[l.id] ?? { recv: String(l.qty), reason: null, zoneId: null };
+    // KS5-4: kasr birlikda «1,25» → butun kichik birlik
+    const sc = scaleOf(l.productId);
+    const r = rows[l.id] ?? { recv: qtyText(l.qty, sc), reason: null, zoneId: null };
     const errs: RowError[] = [];
     sent += l.qty;
     const raw = r.recv.trim();
-    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    const n = parseQuantity(raw, sc) ?? NaN;
     if (Number.isNaN(n)) errs.push({ kind: "num" });
-    else if (n > l.qty) errs.push({ kind: "over", sent: l.qty });
+    else if (n > l.qty) errs.push({ kind: "over", sent: l.qty, ...(sc ? { scale: sc } : {}) });
     const d = Number.isNaN(n) || n > l.qty ? 0 : l.qty - n;
     if (d > 0 && !r.reason) errs.push({ kind: "reason" });
     if (r.zoneId === null) errs.push({ kind: "zone" });

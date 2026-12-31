@@ -425,4 +425,414 @@ class OpeningImportIT {
         Cookie admin = loginAs("ADMIN", null);
         mvc.perform(get("/api/opening-import/template").cookie(admin)).andExpect(status().isOk());
     }
+
+    // ===== KOʻCH: maʼlumotnomalar faqat fayldagi qiymatlar boʻyicha — natija butun katalog yuklangandagi bilan bir xil =====
+
+    private long productWith(String code, String name, Long maker, boolean active) {
+        return jdbc.sql("""
+                INSERT INTO product (code, name, unit_id, search_text, manufacturer_id, active)
+                SELECT :c, :n, id, lower(:n), :m, :a FROM unit WHERE short_name = 'dona' RETURNING id""")
+                .param("c", code)
+                .param("n", name)
+                .param("m", maker)
+                .param("a", active)
+                .query(Long.class)
+                .single();
+    }
+
+    private static String code8() {
+        return String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
+    }
+
+    private static byte[] refsBook(List<List<String>> goods, List<List<String>> customers) throws Exception {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            sheet(wb, "Tovar", List.of("Филиал", "Склад", "Код", "Штрихкод", "Наименование", "Серия", "Срок годности", "Себестоимость", "Количество"),
+                    goods);
+            sheet(wb, "Mijozlar qarzi", List.of("Filial", "STIR", "Mijoz", "Summa", "Toʻlov muddati", "Asos №"), customers);
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private long debt(long party) {
+        return jdbc.sql("SELECT count(*) FROM party_ledger WHERE counterparty_id = :c AND doc_type = 'BQ'").param("c", party).query(Long.class).single();
+    }
+
+    @Test
+    void referencesByFileValuesGiveSameResultAsWholeCatalog() throws Exception {
+        Place p = place();
+        Cookie admin = loginAs("ADMIN", null);
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        // Katalogda fayldagidan boshqa mahsulotlar ham bor — natijaga taʼsir qilmaydi
+        for (int i = 0; i < 30; i++) {
+            product();
+        }
+        Product byCode = product();
+        Product byBarcode = product();
+        Product codeIsBarcode = product();
+        Product byName = product();
+        String barcode = "RB-" + tag;
+        String barcode2 = "RC-" + tag;
+        jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :b)").param("p", byBarcode.id()).param("b", barcode).update();
+        jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :b)").param("p", codeIsBarcode.id()).param("b", barcode2).update();
+        // Bir xil nomli ikki mahsulot (turli ishlab chiqaruvchi) — nom boʻyicha noaniq
+        String twin = "BQ1 egizak " + tag;
+        for (int i = 0; i < 2; i++) {
+            long maker = jdbc.sql("INSERT INTO manufacturer (name) VALUES (:n) RETURNING id").param("n", "BQ1 zavod " + i + " " + tag)
+                    .query(Long.class).single();
+            productWith(code8(), twin, maker, true);
+        }
+        // Nofaol mahsulot — kodi boʻyicha topilmaydi
+        String inactiveCode = code8();
+        productWith(inactiveCode, "BQ1 nofaol " + tag, null, false);
+        Party byTin = party(false);
+        Party named = party(false);
+        String namedName = jdbc.sql("SELECT name FROM counterparty WHERE id = :i").param("i", named.id()).query(String.class).single();
+        String twinParty = "BQ1 egizak mijoz " + tag;
+        for (int i = 0; i < 2; i++) {
+            jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, false)")
+                    .param("t", String.valueOf(710_000_000L + ThreadLocalRandom.current().nextLong(89_999_999L)))
+                    .param("n", twinParty)
+                    .update();
+        }
+
+        List<List<String>> okGoods = List.of(
+                List.of(p.code(), p.warehouse(), byCode.code(), "", "", "R-1", "30.09.2028", "100", "1"),
+                List.of(p.code(), p.warehouse(), "", barcode, "", "R-2", "30.09.2028", "100", "2"),
+                List.of(p.code(), p.warehouse(), barcode2, "", "", "R-3", "30.09.2028", "100", "3"),
+                // Nom kaliti: katta-kichik harf va ortiqcha boʻshliqlar
+                List.of(p.code(), p.warehouse(), "", "", "  " + byName.name().toUpperCase(java.util.Locale.ROOT).replace(" ", "   ") + " ", "R-4",
+                        "30.09.2028", "100", "4"));
+        List<List<String>> badGoods = List.of(
+                List.of(p.code(), p.warehouse(), "", "", twin, "R-5", "30.09.2028", "100", "5"),
+                List.of(p.code(), p.warehouse(), inactiveCode, "", "", "R-6", "30.09.2028", "100", "6"));
+        List<List<String>> okDebt = List.of(List.of(p.code(), byTin.tin(), "", "1000", "", ""), List.of(p.code(), "", namedName.toUpperCase(), "2000", "", ""));
+        List<List<String>> badDebt = List.of(List.of(p.code(), "", twinParty, "3000", "", ""));
+
+        List<List<String>> goods = new java.util.ArrayList<>(okGoods);
+        goods.addAll(badGoods);
+        List<List<String>> debt = new java.util.ArrayList<>(okDebt);
+        debt.addAll(badDebt);
+        byte[] bad = refsBook(goods, debt);
+        upload("preview", admin, bad, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.errors", hasSize(3)))
+                .andExpect(jsonPath("$.errors[0].sheet").value("Tovar"))
+                .andExpect(jsonPath("$.errors[0].row").value(6))
+                .andExpect(jsonPath("$.errors[0].message", containsString("bir necha mahsulotga")))
+                .andExpect(jsonPath("$.errors[1].row").value(7))
+                .andExpect(jsonPath("$.errors[1].message", containsString(inactiveCode)))
+                .andExpect(jsonPath("$.errors[2].sheet").value("Mijozlar qarzi"))
+                .andExpect(jsonPath("$.errors[2].row").value(4))
+                .andExpect(jsonPath("$.errors[2].message", containsString(twinParty)));
+        // Tekshirish = qoʻllash: oʻsha xatolar, hech narsa yozilmaydi
+        upload("apply", admin, bad, false)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.issues", hasSize(3)))
+                .andExpect(jsonPath("$.issues[0].row").value(6))
+                .andExpect(jsonPath("$.issues[1].row").value(7))
+                .andExpect(jsonPath("$.issues[2].row").value(4));
+        assertThat(jdbc.sql("SELECT count(*) FROM opening_balance WHERE warehouse_id = :w").param("w", p.warehouseId()).query(Long.class).single())
+                .isZero();
+
+        byte[] ok = refsBook(okGoods, okDebt);
+        upload("preview", admin, ok, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.canApply").value(true))
+                .andExpect(jsonPath("$.sections[0].rows").value(4))
+                .andExpect(jsonPath("$.sections[0].qty").value(10))
+                .andExpect(jsonPath("$.sections[1].rows").value(2));
+        upload("apply", admin, ok, true).andExpect(status().isOk()).andExpect(jsonPath("$.posted").value(true));
+        assertThat(stock(p.main(), byCode.id())).isEqualTo(1);
+        assertThat(stock(p.main(), byBarcode.id())).isEqualTo(2);
+        assertThat(stock(p.main(), codeIsBarcode.id())).isEqualTo(3);
+        assertThat(stock(p.main(), byName.id())).isEqualTo(4);
+        assertThat(debt(byTin.id())).isEqualTo(1);
+        assertThat(debt(named.id())).isEqualTo(1);
+    }
+
+    /**
+     * Hujjatlar yaratish va oʻtkazish tartibi fayldagi qator / varaq tartibiga bogʻliq emas (tovar → pul → qarz, filial id, ombor id):
+     * bir xil fayl → har doim bir xil hujjatlar tartibi. Qatorlari teskari tartibdagi ikki fayl bir vaqtda oʻtkaziladi — deadlock / 500 /
+     * kutib qolish yoʻq: har biri 200 yoki (ikkinchisi birinchisi commit boʻlgach reja tuzsa) 400 {@code openingImport.goodsPosted},
+     * kamida bittasi 200, qoldiq faqat oʻtganlarniki (qulflar — ombor, filial × tur — bir xil tartibda olinadi).
+     */
+    @Test
+    void documentsAreOrderedIndependentOfFileAndParallelImportsDoNotDeadlock() throws Exception {
+        Place p1 = place();
+        Place p2 = place();
+        Place lo = p1.branchId() < p2.branchId() ? p1 : p2;
+        Place hi = lo == p1 ? p2 : p1;
+        Product a = product();
+        Product b = product();
+        Product c = product();
+        Product d = product();
+        Account cash1 = cash(p1.branchId());
+        Account cash2 = cash(p2.branchId());
+        Cookie admin = loginAs("ADMIN", null);
+
+        // Qarz, pul va tovar aralash; qatorlar «yuqori» filialdan boshlanadi
+        Party customer = party(false);
+        byte[] mixed = workbook(
+                List.of(List.of(hi.code(), hi.warehouse(), a.code(), "", "OR-1", "30.09.2028", "100", "3"),
+                        List.of(lo.code(), lo.warehouse(), b.code(), "", "OR-2", "30.09.2028", "100", "4")),
+                List.of(List.of(hi.code(), customer.tin(), "", "1000", "", "")),
+                List.of(),
+                List.of(List.of(hi.code(), (hi == p1 ? cash1 : cash2).name(), "500")));
+        String first = upload("apply", admin, mixed, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String again = upload("apply", admin, mixed, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> order = List.of("GOODS:" + lo.branchId(), "GOODS:" + hi.branchId(), "MONEY:" + hi.branchId(), "CUSTOMER_DEBT:" + hi.branchId());
+        assertThat(docOrder(first)).isEqualTo(order);
+        // Qayta yuklash — oʻsha qoralamalar, oʻsha tartib
+        assertThat(docOrder(again)).isEqualTo(order);
+        assertThat(JsonPath.<List<Integer>>read(again, "$.documents[*].id")).isEqualTo(JsonPath.<List<Integer>>read(first, "$.documents[*].id"));
+        upload("apply", admin, mixed, true).andExpect(status().isOk());
+        assertThat(stock(hi.main(), a.id())).isEqualTo(3);
+        assertThat(stock(lo.main(), b.id())).isEqualTo(4);
+
+        // Ikki fayl: biri q1 → q2, ikkinchisi q2 → q1 (boshqa mahsulotlar) — bir vaqtda. Yangi omborlar: oʻtkazilgan tovar BQ li omborga
+        // fayldan ikkinchi BQ kiritilmaydi (openingImport.goodsPosted).
+        Place q1 = place();
+        Place q2 = place();
+        byte[] forward = workbook(
+                List.of(List.of(q1.code(), q1.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "5"),
+                        List.of(q2.code(), q2.warehouse(), c.code(), "", "PF-1", "30.09.2028", "100", "6")),
+                List.of(), List.of(), List.of());
+        byte[] backward = workbook(
+                List.of(List.of(q2.code(), q2.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "7"),
+                        List.of(q1.code(), q1.warehouse(), d.code(), "", "PB-1", "30.09.2028", "100", "8")),
+                List.of(), List.of(), List.of());
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        boolean[] ok = new boolean[2];
+        try {
+            var f1 = pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return upload("apply", admin, forward, true).andReturn().getResponse();
+            });
+            var f2 = pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return upload("apply", admin, backward, true).andReturn().getResponse();
+            });
+            var r1 = f1.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            var r2 = f2.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            for (var r : List.of(r1, r2)) {
+                if (r.getStatus() != 200) {
+                    // Faqat «omborda BQ allaqachon oʻtkazilgan» (openingImport.goodsPosted) — boshqa xato yoʻq
+                    String body = r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                    assertThat(r.getStatus()).as(body).isEqualTo(400);
+                    assertThat(JsonPath.<String>read(body, "$.code")).isEqualTo("openingImport.hasErrors");
+                    assertThat(JsonPath.<List<String>>read(body, "$.issues[*].message")).as(body).isNotEmpty()
+                            .allMatch(m -> m.contains("allaqachon oʻtkazilgan") || m.contains("уже проведён") || m.contains("аллақачон ўтказилган"));
+                }
+            }
+            ok[0] = r1.getStatus() == 200;
+            ok[1] = r2.getStatus() == 200;
+            assertThat(ok[0] || ok[1]).isTrue();
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(List.of(stock(q1.main(), c.id()), stock(q2.main(), c.id()))).containsExactly(ok[0] ? 5L : 0L, ok[0] ? 6L : 0L);
+        assertThat(List.of(stock(q2.main(), d.id()), stock(q1.main(), d.id()))).containsExactly(ok[1] ? 7L : 0L, ok[1] ? 8L : 0L);
+    }
+
+    // ===== Bir omborga parallel import: «omborda BQ allaqachon oʻtkazilgan» tekshiruvi oʻtkazish navbati ichida =====
+
+    /** Ikki soʻrovni bir vaqtda yuboradi (darvoza bilan) — javoblar tartibda. */
+    private List<org.springframework.mock.web.MockHttpServletResponse> together(java.util.concurrent.Callable<MvcResult> a,
+            java.util.concurrent.Callable<MvcResult> b) throws Exception {
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var f1 = pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return a.call().getResponse();
+            });
+            var f2 = pool.submit(() -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return b.call().getResponse();
+            });
+            gate.countDown();
+            return List.of(f1.get(60, java.util.concurrent.TimeUnit.SECONDS), f2.get(60, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    private static String body(org.springframework.mock.web.MockHttpServletResponse r) throws Exception {
+        return r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Yutqazgan import: 400 {@code openingImport.hasErrors}, izohi — faqat {@code openingImport.goodsPosted} (shu ombor nomi bilan). */
+    private static void assertGoodsPosted(org.springframework.mock.web.MockHttpServletResponse r, String warehouse) throws Exception {
+        String body = body(r);
+        assertThat(r.getStatus()).as(body).isEqualTo(400);
+        assertThat(JsonPath.<String>read(body, "$.code")).as(body).isEqualTo("openingImport.hasErrors");
+        assertThat(JsonPath.<List<String>>read(body, "$.issues[*].message")).as(body).hasSize(1)
+                .allMatch(m -> m.contains(warehouse) && (m.contains("allaqachon oʻtkazilgan") || m.contains("уже проведён")
+                        || m.contains("аллақачон ўтказилган")));
+    }
+
+    private long docs(long warehouse, String status) {
+        return jdbc.sql("SELECT count(*) FROM opening_balance WHERE warehouse_id = :w AND status = :s")
+                .param("w", warehouse)
+                .param("s", status)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Qoldiq jadvali = jurnal (ombor boʻyicha, har zona × partiya). */
+    private void assertStockMatchesLedger(long warehouse) {
+        long diff = jdbc.sql("""
+                SELECT count(*) FROM (
+                    SELECT zone_id, batch_id, sum(qty) AS q FROM stock_move WHERE warehouse_id = :w GROUP BY zone_id, batch_id
+                ) m FULL JOIN (
+                    SELECT b.zone_id, b.batch_id, b.qty AS q FROM stock_balance b JOIN zone z ON z.id = b.zone_id WHERE z.warehouse_id = :w
+                ) s ON s.zone_id = m.zone_id AND s.batch_id = m.batch_id
+                WHERE coalesce(m.q, 0) <> coalesce(s.q, 0)""")
+                .param("w", warehouse)
+                .query(Long.class)
+                .single();
+        assertThat(diff).as("qoldiq = jurnal").isZero();
+    }
+
+    /**
+     * Bir omborga ikki import bir vaqtda (oʻtkazish bilan): faqat bittasi oʻtadi, ikkinchisi — 400 {@code openingImport.goodsPosted}
+     * (reja tuzishdagi tekshiruv bilan bir xil). Turli mahsulotli fayllar ham (partiya takrori yoʻq — oʻtkazishdagi partiya tekshiruvi
+     * ushlamaydi): omborda bitta oʻtkazilgan BQ, qoldiq = jurnal = faqat oʻtganniki. Bir xil fayl — qoldiq ikki baravar emas.
+     */
+    @Test
+    void parallelImportsIntoOneWarehousePostOnlyOneOpening() throws Exception {
+        Cookie admin = loginAs("ADMIN", null);
+        for (int round = 0; round < 4; round++) {
+            boolean sameFile = round % 2 == 1;
+            Place p = place();
+            Product a = product();
+            Product b = sameFile ? a : product();
+            byte[] first = workbook(List.of(List.of(p.code(), p.warehouse(), a.code(), "", "PL-1", "30.09.2028", "100", "5")),
+                    List.of(), List.of(), List.of());
+            byte[] second = sameFile ? first
+                    : workbook(List.of(List.of(p.code(), p.warehouse(), b.code(), "", "PL-2", "30.09.2028", "100", "7")),
+                            List.of(), List.of(), List.of());
+            var rs = together(() -> upload("apply", admin, first, true).andReturn(), () -> upload("apply", admin, second, true).andReturn());
+            boolean firstOk = rs.get(0).getStatus() == 200;
+            boolean secondOk = rs.get(1).getStatus() == 200;
+            assertThat(firstOk ^ secondOk).as("round " + round + ": " + body(rs.get(0)) + " | " + body(rs.get(1))).isTrue();
+            assertGoodsPosted(firstOk ? rs.get(1) : rs.get(0), p.warehouse());
+            assertThat(docs(p.warehouseId(), "POSTED")).isEqualTo(1);
+            assertThat(docs(p.warehouseId(), "DRAFT")).isZero();
+            if (sameFile) {
+                assertThat(stock(p.main(), a.id())).isEqualTo(5);
+            } else {
+                assertThat(List.of(stock(p.main(), a.id()), stock(p.main(), b.id()))).containsExactly(firstOk ? 5L : 0L, firstOk ? 0L : 7L);
+            }
+            assertStockMatchesLedger(p.warehouseId());
+        }
+    }
+
+    /** Faqat qoralama (post=false) — ikki parallel import bir omborda bitta qoralama qoldiradi (ikkinchisi birinchisini almashtiradi). */
+    @Test
+    void parallelDraftImportsKeepOneDraftPerWarehouse() throws Exception {
+        Cookie admin = loginAs("ADMIN", null);
+        Place p = place();
+        Product a = product();
+        Product b = product();
+        byte[] first = workbook(List.of(List.of(p.code(), p.warehouse(), a.code(), "", "PD-1", "30.09.2028", "100", "5")), List.of(), List.of(), List.of());
+        byte[] second = workbook(List.of(List.of(p.code(), p.warehouse(), b.code(), "", "PD-2", "30.09.2028", "100", "7"),
+                List.of(p.code(), p.warehouse(), a.code(), "", "PD-3", "30.09.2028", "100", "1")), List.of(), List.of(), List.of());
+        var rs = together(() -> upload("apply", admin, first, false).andReturn(), () -> upload("apply", admin, second, false).andReturn());
+        assertThat(rs.get(0).getStatus()).as(body(rs.get(0))).isEqualTo(200);
+        assertThat(rs.get(1).getStatus()).as(body(rs.get(1))).isEqualTo(200);
+        assertThat(docs(p.warehouseId(), "DRAFT")).isEqualTo(1);
+        long lines = jdbc.sql("SELECT count(*) FROM opening_balance_line l JOIN opening_balance o ON o.id = l.opening_id WHERE o.warehouse_id = :w")
+                .param("w", p.warehouseId())
+                .query(Long.class)
+                .single();
+        assertThat(lines).isIn(1L, 2L);
+        assertThat(stock(p.main(), a.id())).isZero();
+    }
+
+    /** Bekor qilingan BQ hisobga olinmaydi: bekor qilingach shu fayl qayta import qilinadi — qoldiq bir marta. */
+    @Test
+    void importPassesAgainAfterCancel() throws Exception {
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie director = loginAs("DIRECTOR", null);
+        Place p = place();
+        Product a = product();
+        byte[] file = workbook(List.of(List.of(p.code(), p.warehouse(), a.code(), "", "PC-1", "30.09.2028", "100", "6")), List.of(), List.of(), List.of());
+        String res = upload("apply", admin, file, true).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long doc = JsonPath.<Number>read(res, "$.documents[0].id").longValue();
+        assertGoodsPosted(upload("apply", admin, file, true).andReturn().getResponse(), p.warehouse());
+        mvc.perform(post("/api/opening-balances/" + doc + "/cancel").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Qayta yuklash\"}"))
+                .andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isZero();
+        upload("apply", admin, file, true).andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isEqualTo(6);
+        assertThat(docs(p.warehouseId(), "POSTED")).isEqualTo(1);
+        assertThat(docs(p.warehouseId(), "CANCELLED")).isEqualTo(1);
+        assertStockMatchesLedger(p.warehouseId());
+    }
+
+    /** Turli omborlarga parallel importlar bir-birini toʻsmaydi: ikkalasi ham oʻtadi. */
+    @Test
+    void parallelImportsIntoDifferentWarehousesBothPass() throws Exception {
+        Cookie admin = loginAs("ADMIN", null);
+        Place p1 = place();
+        Place p2 = place();
+        Product a = product();
+        byte[] f1 = workbook(List.of(List.of(p1.code(), p1.warehouse(), a.code(), "", "PW-1", "30.09.2028", "100", "3")), List.of(), List.of(), List.of());
+        byte[] f2 = workbook(List.of(List.of(p2.code(), p2.warehouse(), a.code(), "", "PW-1", "30.09.2028", "100", "4")), List.of(), List.of(), List.of());
+        var rs = together(() -> upload("apply", admin, f1, true).andReturn(), () -> upload("apply", admin, f2, true).andReturn());
+        assertThat(rs.get(0).getStatus()).as(body(rs.get(0))).isEqualTo(200);
+        assertThat(rs.get(1).getStatus()).as(body(rs.get(1))).isEqualTo(200);
+        assertThat(stock(p1.main(), a.id())).isEqualTo(3);
+        assertThat(stock(p2.main(), a.id())).isEqualTo(4);
+        assertStockMatchesLedger(p1.warehouseId());
+        assertStockMatchesLedger(p2.warehouseId());
+    }
+
+    /**
+     * Qoʻlda oʻtkazish (BQ sahifasidagi «Oʻtkazish») va shu omborga import bir vaqtda — qulflar bir xil tartibda (ombor navbati → hujjat
+     * qatori): deadlock / 500 yoʻq, omborda bitta oʻtkazilgan BQ, qoldiq ikki baravar emas.
+     */
+    @Test
+    void manualPostAndImportIntoOneWarehouseDoNotDeadlock() throws Exception {
+        Cookie admin = loginAs("ADMIN", null);
+        for (int round = 0; round < 3; round++) {
+            Place p = place();
+            Product a = product();
+            byte[] file = workbook(List.of(List.of(p.code(), p.warehouse(), a.code(), "", "PM-1", "30.09.2028", "100", "9")), List.of(), List.of(), List.of());
+            String res = upload("apply", admin, file, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            long draft = JsonPath.<Number>read(res, "$.documents[0].id").longValue();
+            var rs = together(() -> mvc.perform(post("/api/opening-balances/" + draft + "/post").with(csrf()).cookie(admin)).andReturn(),
+                    () -> upload("apply", admin, file, true).andReturn());
+            var manual = rs.get(0);
+            var imported = rs.get(1);
+            assertThat(manual.getStatus()).as(body(manual)).isLessThan(500);
+            if (imported.getStatus() == 200) {
+                // Import qoralamani oʻzi oʻtkazdi — qoʻlda oʻtkazish «qoralama emas» (409)
+                assertThat(manual.getStatus()).as(body(manual)).isEqualTo(409);
+            } else {
+                assertThat(manual.getStatus()).as(body(manual)).isEqualTo(200);
+                assertGoodsPosted(imported, p.warehouse());
+            }
+            assertThat(docs(p.warehouseId(), "POSTED")).isEqualTo(1);
+            assertThat(stock(p.main(), a.id())).isEqualTo(9);
+            assertStockMatchesLedger(p.warehouseId());
+        }
+    }
+
+    /** Natijadagi hujjatlar: «BOʻLIM:filial» tartibda. */
+    private static List<String> docOrder(String json) {
+        List<String> sections = JsonPath.read(json, "$.documents[*].section");
+        List<Number> branches = JsonPath.read(json, "$.documents[*].branchId");
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < sections.size(); i++) {
+            out.add(sections.get(i) + ":" + branches.get(i).longValue());
+        }
+        return out;
+    }
 }

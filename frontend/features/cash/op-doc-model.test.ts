@@ -29,9 +29,24 @@ describe("op-doc-model", () => {
   it("faqat kassadan limitdan katta chiqim tasdiqqa ketadi", () => {
     expect(needsApproval("ko", "OUT", "2000000.00")).toBe(false);
     expect(needsApproval("ko", "OUT", "2000000.01")).toBe(true);
+    // Chegara Sozlamalardan: 5 mln boʻlsa 3 mln darhol oʻtadi, 5 000 000,01 — tasdiqqa
+    expect(needsApproval("ko", "OUT", "3000000.00", false, "5000000.00")).toBe(false);
+    expect(needsApproval("ko", "OUT", "5000000.01", false, "5000000.00")).toBe(true);
+    expect(needsApproval("io", "OUT", "1500000.00", true, "1000000.00")).toBe(true);
     expect(needsApproval("ko", "IN", "9000000.00")).toBe(false);
     expect(needsApproval("bo", "OUT", "9000000.00")).toBe(false);
     expect(needsApproval("ko", "OUT", "")).toBe(false);
+    expect(needsApproval("io", "OUT", "9000000.00")).toBe(false);
+  });
+
+  it("«Yangi imkoniyatlar» yoqilganda — istalgan hisobdan chiqim va koʻchirma ham tasdiqqa", () => {
+    expect(needsApproval("bo", "OUT", "2000000.01", true)).toBe(true);
+    expect(needsApproval("bo", "OUT", "2000000.00", true)).toBe(false);
+    expect(needsApproval("bo", "IN", "9000000.00", true)).toBe(false);
+    expect(needsApproval("io", "IN", "9000000.00", true)).toBe(true);
+    expect(needsApproval("io", "OUT", "2000000.00", true)).toBe(false);
+    expect(needsApproval("ko", "OUT", "9000000.00", true)).toBe(true);
+    expect(needsApproval("io", "OUT", "", true)).toBe(false);
   });
 
   it("amaldan keyingi qoldiq tiyin aniqligida", () => {

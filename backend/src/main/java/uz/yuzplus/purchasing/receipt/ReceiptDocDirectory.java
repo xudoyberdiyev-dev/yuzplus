@@ -48,7 +48,7 @@ class ReceiptDocDirectory implements DocumentDirectory {
         String sql = type == DocType.RECEIPT
                 ? """
                   SELECT d.id, d.number, c.name, d.status, d.updated_at AS since, d.branch_id, d.created_by, d.owner_id,
-                         (SELECT sum(l.qty * l.price) FROM receipt_line l WHERE l.receipt_id = d.id) AS amount
+                         (SELECT sum(yuzplus_qty_amount(l.price, l.qty, l.product_id)) FROM receipt_line l WHERE l.receipt_id = d.id) AS amount
                   FROM receipt d JOIN counterparty c ON c.id = d.supplier_id WHERE"""
                 : """
                   SELECT d.id, d.number, c.name, d.status, d.updated_at AS since, d.branch_id, d.created_by, NULL::bigint AS owner_id,

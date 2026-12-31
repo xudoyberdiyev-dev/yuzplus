@@ -19,7 +19,7 @@ export const CASH_CLOSE = "cash.close";
 /** Q12-3: kunni yopishni tasdiqlash — faqat Direktor va Bosh administrator. */
 export const CASH_CLOSE_APPROVE = "cash.closeApprove";
 
-/** Kassadan shu summadan katta chiqim Filial rahbari tasdigʻini talab qiladi (SPEC 5.5). */
+/** Tasdiq chegarasining standarti (V72) — haqiqiy qiymat Sozlamalardan (`useThresholds().cashApproveLimit`). */
 export const APPROVAL_LIMIT = "2000000.00";
 
 export const OP_STATUS: Record<CashOpStatus, string> = {
@@ -156,8 +156,8 @@ export function countedTotal(counts: Record<number, string>, coins: string): str
   return fromCents(total);
 }
 
-export function isOverApprovalLimit(amount: string): boolean {
-  return toCents(amount) > toCents(APPROVAL_LIMIT);
+export function isOverApprovalLimit(amount: string, limit: string = APPROVAL_LIMIT): boolean {
+  return toCents(amount) > toCents(limit);
 }
 
 type AccountLike = { id: number; kind: "CASH" | "TERMINAL" | "BANK"; active: boolean; cashierId?: number };

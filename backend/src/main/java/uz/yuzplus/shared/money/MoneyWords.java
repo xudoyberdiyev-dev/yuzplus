@@ -14,13 +14,23 @@ public final class MoneyWords {
 
     private static final String[] ONES = {"", "bir", "ikki", "uch", "toʻrt", "besh", "olti", "yetti", "sakkiz", "toʻqqiz"};
     private static final String[] TENS = {"", "oʻn", "yigirma", "oʻttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "toʻqson"};
-    private static final String[] SCALES = {"", "ming", "million", "milliard", "trillion"};
+    private static final String[] SCALES = {"", "ming", "million", "milliard", "trillion", "kvadrillion"};
     private static final BigInteger THOUSAND = BigInteger.valueOf(1000);
+
+    /** Soʻz bilan yoziladigan eng katta daraja — kvadrillion; undan kattasi (≥ 10^18) raqam bilan yoziladi. */
+    private static final BigDecimal WORDS_LIMIT = BigDecimal.TEN.pow(18);
 
     private MoneyWords() {}
 
+    private static boolean tooLarge(BigDecimal rounded) {
+        return rounded.abs().compareTo(WORDS_LIMIT) >= 0;
+    }
+
     public static String of(Money money) {
         BigDecimal a = money.amount().setScale(2, RoundingMode.HALF_UP);
+        if (tooLarge(a)) {
+            return new Money(a).format() + " soʻm";
+        }
         boolean negative = a.signum() < 0;
         a = a.abs();
         BigInteger integer = a.toBigInteger();
@@ -32,9 +42,6 @@ public final class MoneyWords {
             integer = qr[0];
             if (g == 0) {
                 continue;
-            }
-            if (i >= SCALES.length) {
-                throw new IllegalArgumentException("Summa juda katta: " + money.amount());
             }
             List<String> part = triple(g);
             if (!SCALES[i].isEmpty()) {
@@ -75,11 +82,15 @@ public final class MoneyWords {
     private static final String[] RU_HUNDREDS = {"", "сто", "двести", "триста", "четыреста", "пятьсот", "шестьсот", "семьсот", "восемьсот",
             "девятьсот"};
     private static final String[][] RU_SCALES = {{"", "", ""}, {"тысяча", "тысячи", "тысяч"}, {"миллион", "миллиона", "миллионов"},
-            {"миллиард", "миллиарда", "миллиардов"}, {"триллион", "триллиона", "триллионов"}};
+            {"миллиард", "миллиарда", "миллиардов"}, {"триллион", "триллиона", "триллионов"},
+            {"квадриллион", "квадриллиона", "квадриллионов"}};
 
     /** Rus tilida, bosh harf bilan. */
     public static String ru(Money money) {
         BigDecimal a = money.amount().setScale(2, RoundingMode.HALF_UP);
+        if (tooLarge(a)) {
+            return new Money(a).format() + " сум";
+        }
         boolean negative = a.signum() < 0;
         a = a.abs();
         BigInteger integer = a.toBigInteger();
@@ -91,9 +102,6 @@ public final class MoneyWords {
             integer = qr[0];
             if (g == 0) {
                 continue;
-            }
-            if (i >= RU_SCALES.length) {
-                throw new IllegalArgumentException("Summa juda katta: " + money.amount());
             }
             List<String> part = new ArrayList<>();
             int h = g / 100;

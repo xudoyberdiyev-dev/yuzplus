@@ -43,7 +43,8 @@ import { makeBundle } from "@/lib/api/bundle";
 import type { components } from "@/lib/api/schema";
 import { MobileActionBar, usePhone } from "@/components/ui/mobile-action-bar";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatQuantity, hasExpiry } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useOrder } from "./api";
 import { IssueButton } from "./issues";
 import { batchLabel, OtherBatchModal, type PickBatch } from "./other-batch-modal";
@@ -52,6 +53,7 @@ import { day } from "./orders-page";
 import type { OrdersT } from "./i18n";
 import { repickLines, sortByLocation } from "./pick-sheet";
 import { QueueBadges } from "./queue";
+import { downloadFile, openFile } from "@/lib/files";
 
 /** Qolgan vaqt: musbat — «12:05», manfiy — «Kechikdi: N daqiqa» (SPEC 5.2). */
 export function timerText(deadline: Date, now: Date, t: OrdersT): { text: string; late: boolean } {
@@ -316,6 +318,7 @@ function NextPanel(props: {
 }
 
 type PlanLineData = {
+  productId: number;
   location?: string | null;
   productCode: string;
   productName: string;
@@ -324,13 +327,16 @@ type PlanLineData = {
 };
 
 function PlanLine({ line, t }: { line: PlanLineData; t: OrdersT }) {
+  // KS5-4: kasr birlikda «dona» yozilmaydi — «1,250»
+  const sc = useQtyScale().of(line.productId);
+  const qty = (q: number) => (sc > 0 ? formatQuantity(q, sc) : t("picking.qty", { qty: formatQuantity(q) }));
   return (
     <>
       <div className="flex items-start justify-between gap-3">
         <span>
           <span className="font-mono text-text-secondary">{line.productCode}</span> {line.productName}
         </span>
-        <span className="font-semibold whitespace-nowrap tabular-nums">{t("picking.qty", { qty: formatQuantity(line.qty) })}</span>
+        <span className="font-semibold whitespace-nowrap tabular-nums">{qty(line.qty)}</span>
       </div>
       {line.location ? (
         <div className="mt-1 flex items-center gap-1.5 text-table font-medium text-link">
@@ -343,9 +349,9 @@ function PlanLine({ line, t }: { line: PlanLineData; t: OrdersT }) {
       {line.reserved.map((r) => (
         <div key={`${r.batch}-${r.zone}`} className="mt-1 flex flex-wrap gap-x-3 text-caption text-text-secondary">
           <span className="font-mono">{r.batch}</span>
-          <span>{t("picking.exp", { date: day(r.expiryDate) })}</span>
+          {hasExpiry(r.expiryDate) ? <span>{t("picking.exp", { date: day(r.expiryDate) })}</span> : null}
           <span>{r.zone}</span>
-          <span className="tabular-nums">{t("picking.qty", { qty: formatQuantity(r.qty) })}</span>
+          <span className="tabular-nums">{qty(r.qty)}</span>
         </div>
       ))}
     </>
@@ -373,7 +379,7 @@ function saveByPlace(v: boolean) {
 
 /** Terish varagʻi yangi oynada ochiladi va oʻzi chop etish oynasini chaqiradi. */
 function openPickSheet(ids: number[]) {
-  window.open(`/api/orders/pick-sheet/pdf?ids=${ids.join(",")}`, "_blank", "noopener");
+  void openFile(`/api/orders/pick-sheet/pdf?ids=${ids.join(",")}`);
 }
 
 function ActivePick({ item, now }: { item: QueueItem; now: Date }) {
@@ -539,7 +545,7 @@ function ActivePick({ item, now }: { item: QueueItem; now: Date }) {
             key={f.type}
             variant="tertiary"
             icon={FileSpreadsheet}
-            onClick={() => window.open(`/api/orders/${id}/invoice-forms/${f.type}/xlsx`, "_blank", "noopener")}
+            onClick={() => void downloadFile(`/api/orders/${id}/invoice-forms/${f.type}/xlsx`)}
           >
             {f.title}
           </Button>

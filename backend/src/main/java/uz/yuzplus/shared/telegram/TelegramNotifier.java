@@ -21,6 +21,11 @@ public interface TelegramNotifier {
         return false;
     }
 
+    /** SA4: shaxsiy xabar + havolali tugma (platforma xabarlari, masalan «Toʻlash»); bogʻlanmagan/sozlanmagan — {@code false}. */
+    default boolean personalLink(long employeeId, String text, String buttonText, String url) {
+        return false;
+    }
+
     /**
      * Q12-3: kassa kunini yopish tasdigʻi — Telegram bogʻlagan, shu filialda {@code cash.closeApprove} ruxsati bor xodimlarga (Direktor,
      * Bosh administrator) inline «✓ Tasdiqlash / ✕ Rad etish» tugmalari bilan (tranzaksiya yakunlangach).

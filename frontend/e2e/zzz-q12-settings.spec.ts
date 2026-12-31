@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * Q12-5 (egasi 12.12.2026): Sozlamalar — kompaniya rekvizitlari (Chop etish), PIN ikki sozlamasi bitta «PIN himoyasi» qatorida,
@@ -8,22 +9,8 @@ test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "Rol-parol-2026";
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("Direktor: rekvizitlar, PIN himoyasi, hozirgi taʼsir va kunlik hisobot", async ({ page }) => {
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Sozlamalar", level: 1 })).toBeVisible();
 

@@ -84,7 +84,7 @@
     "total": "Jami",
     "totalMissing": "(narxsiz qatorlar hisobga olinmagan)",
     "errProduct": "Mahsulotni roʻyxatdan tanlang.",
-    "errQty": "Soni musbat butun son boʻlsin.",
+    "errQty": "Soni musbat son boʻlsin (kasr birlikda — masalan, 1,25).",
     "errPrice": "Narx notoʻgʻri. Masalan: 12500,00.",
     "errDate": "Sana notoʻgʻri. KK.OO.YYYY koʻrinishida kiriting.",
     "errRequired": "Ombor, yetkazib beruvchi, yuk xati № va sanasini kiriting.",

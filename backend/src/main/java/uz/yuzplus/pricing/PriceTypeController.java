@@ -175,7 +175,7 @@ class PriceTypeController {
         }
         String name = r.name().strip();
         // Nom tekshiruvi va tartib raqami parallel qoʻshishda toʻqnashmasin
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('price_type'))").query(Object.class).single();
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('price_type')::bigint # yuzplus_lock_salt())").query(Object.class).single();
         boolean dup = jdbc.sql("SELECT EXISTS (SELECT 1 FROM price_type WHERE lower(name) = lower(:n))").param("n", name)
                 .query(Boolean.class).single();
         if (dup) {

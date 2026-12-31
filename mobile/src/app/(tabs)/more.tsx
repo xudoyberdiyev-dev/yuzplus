@@ -5,6 +5,7 @@ import Constants from "expo-constants";
 import { CalendarClock, ChevronRight, CloudCheck, CloudOff, KeyRound, Languages, LifeBuoy, LogOut, MoonStar } from "lucide-react-native";
 import { LOCALES, useT, type MessageKey } from "../../i18n";
 import { logout } from "../../lib/auth";
+import { confirmLogout } from "../../ui/confirm-logout";
 import { readJson } from "../../lib/queue";
 import { getMe, type Me } from "../../lib/session";
 import { myHistory } from "../../lib/trips";
@@ -95,7 +96,16 @@ export default function More() {
             disabled={busy}
             onPress={() => {
               setBusy(true);
-              void logout().then(() => router.replace("/login"));
+              void confirmLogout(
+                {
+                  title: t("profile.unsentTitle"),
+                  body: (count) => t("profile.unsentBody", { count }),
+                  confirm: t("profile.unsentConfirm"),
+                  cancel: t("profile.unsentCancel"),
+                },
+                () => void logout({ wipe: true }).then(() => router.replace("/login")),
+                () => setBusy(false),
+              );
             }}
           />
         </Card>

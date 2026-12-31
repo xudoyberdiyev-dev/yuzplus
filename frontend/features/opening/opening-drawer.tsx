@@ -1,10 +1,11 @@
 "use client";
 
 import { Check, CircleAlert, Download, FileSpreadsheet, Trash2, Upload, X } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { FileLink } from "@/components/ui/file-link";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { formatIsoDate, parseMoneyInput, parseUzDate, todayTashkent } from "@/features/counterparties/api";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { useBranchList, useWarehouses, zoneLabel, useWarehouseOptions } from "@/features/organization/api";
@@ -29,14 +31,18 @@ import { InfoRow } from "@/features/warehouse-transfers/transfer-doc-page";
 import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, parseQuantity, qtyText } from "@/lib/format";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
+import { fracOf, qtyTotals, useQtyScale, type QtyScaleOf } from "@/features/qty/use-qty-scale";
 import {
   OPENING_APPROVE,
   OPENING_CANCEL,
   OPENING_CREATE,
   OPENING_GOODS,
   duplicateKey,
+  fetchOpening,
   lineTotal,
+  openingKey,
   tiyinToMoney,
   uploadOpening,
   useCancelOpening,
@@ -49,10 +55,20 @@ import {
 } from "./api";
 import { OpeningStatusBadge } from "./opening-page";
 
+/**
+ * Mutatsiyalar muharrirdan tashqarida: saqlash qatorlar sonini (yoki holatni) oʻzgartirsa muharrir qayta quriladi (key),
+ * lekin «saqlash → oʻtkazish» zanjiri, uning xabarlari va `isPending` yoʻqolmasligi kerak.
+ */
+function useOpeningMutations() {
+  return { save: useSaveOpening(), post: usePostOpening(), cancel: useCancelOpening() };
+}
+type OpeningMutations = ReturnType<typeof useOpeningMutations>;
+
 export function OpeningDrawer(props: { id: number | null; canEdit: boolean; onClose: () => void; onCreated: (id: number) => void }) {
   const t = useTranslations("opening");
   const KIND = t("title");
   const doc = useOpening(props.id);
+  const mutations = useOpeningMutations();
   if (props.id !== null && doc.error)
     return (
       <Drawer open onClose={props.onClose} size="lg" kind={KIND} title="BQ">
@@ -67,7 +83,11 @@ export function OpeningDrawer(props: { id: number | null; canEdit: boolean; onCl
     );
   const d = doc.data ?? null;
   // Import yoki saqlashdan keyin qatorlar serverdan qayta oʻqiladi — muharrir yangidan quriladi.
-  return <Editor key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"} doc={d} {...props} />;
+  return (
+    <QtyScaleGate>
+      <Editor key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"} doc={d} {...props} {...mutations} />
+    </QtyScaleGate>
+  );
 }
 
 /** BQ (tovar) hujjati — toʻliq sahifa (prototip `OpeningDoc`): `/opening/goods/new` va `/opening/goods/[id]`. */
@@ -76,6 +96,7 @@ export function OpeningDocPage({ id }: { id: number | null }) {
   const me = useMe();
   const router = useRouter();
   const doc = useOpening(id);
+  const mutations = useOpeningMutations();
   if (me.data && !canAny(me.data, ["opening.list", "opening.view"])) return <ForbiddenState description={t("forbidden")} />;
   if (id !== null && doc.error) return <ErrorState onRetry={() => doc.refetch()} />;
   if (id !== null && !doc.data)
@@ -87,19 +108,24 @@ export function OpeningDocPage({ id }: { id: number | null }) {
     );
   const d = doc.data ?? null;
   return (
-    <Editor
-      key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"}
-      doc={d}
-      page
-      canEdit={can(me.data, OPENING_CREATE) && can(me.data, OPENING_GOODS)}
-      onClose={() => router.push("/opening")}
-      onCreated={(nid) => router.replace(`/opening/goods/${nid}`)}
-    />
+    <QtyScaleGate>
+      <Editor
+        key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"}
+        doc={d}
+        {...mutations}
+        page
+        canEdit={can(me.data, OPENING_CREATE) && can(me.data, OPENING_GOODS)}
+        onClose={() => router.push("/opening")}
+        onCreated={(nid) => router.replace(`/opening/goods/${nid}`)}
+      />
+    </QtyScaleGate>
   );
 }
 
-function toDraft(d: OpeningDetail): DraftLine[] {
+/** KS5: miqdor matni haqiqiy birlikda («1,5» kg) — API dagi kichik birlikdan. */
+function toDraft(d: OpeningDetail, scaleOf: QtyScaleOf): DraftLine[] {
   return d.lines.map((l) => ({
+    id: l.id,
     productId: l.productId,
     productCode: l.productCode,
     productName: l.productName,
@@ -107,9 +133,9 @@ function toDraft(d: OpeningDetail): DraftLine[] {
     batchNumber: l.batchNumber,
     producedOn: formatIsoDate(l.producedOn),
     expiryDate: formatIsoDate(l.expiryDate),
-    cost: l.cost ?? "0",
+    cost: l.cost ?? null,
     bonus: l.bonus,
-    qty: String(l.qty),
+    qty: qtyText(l.qty, scaleOf(l.productId)),
   }));
 }
 
@@ -130,7 +156,10 @@ function Editor({
   onClose,
   onCreated,
   page = false,
-}: {
+  save,
+  post,
+  cancel,
+}: OpeningMutations & {
   doc: OpeningDetail | null;
   canEdit: boolean;
   onClose: () => void;
@@ -141,24 +170,35 @@ function Editor({
   const t = useTranslations("opening");
   const KIND = t("title");
   const me = useMe();
+  // KS4: «Partiya va muddat» moduli oʻchiq — partiya muddatsiz (server 9999-12-31 yozadi)
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
+  const scales = useQtyScale();
+  /** Qator miqdori kichik birlikda (butun, ≥ 1) yoki null — notoʻgʻri kiritish. */
+  const qtyOf = (productId: number, text: string): number | null => {
+    const v = parseQuantity(text.trim(), scales.of(productId));
+    return v !== null && v >= 1 ? v : null;
+  };
   const warehouses = useWarehouses();
   const branches = useBranchList();
-  const save = useSaveOpening();
-  const post = usePostOpening();
-  const cancel = useCancelOpening();
   const editable = canEdit && (!doc || doc.status === "DRAFT");
   const canPost = can(me.data, OPENING_APPROVE);
   const canCancelPosted = can(me.data, OPENING_CANCEL);
   const [warehouseId, setWarehouseId] = useState<string | null>(doc ? String(doc.warehouseId) : null);
   const [date, setDate] = useState(formatIsoDate(doc?.cutoffDate ?? todayTashkent()));
   const [note, setNote] = useState(doc?.note ?? "");
-  const [lines, setLines] = useState<DraftLine[]>(doc ? toDraft(doc) : []);
+  const [lines, setLines] = useState<DraftLine[]>(doc ? toDraft(doc, scales.of) : []);
   const [adding, setAdding] = useState(emptyAdd);
   const [local, setLocal] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"cancel" | "import" | null>(null);
   const [tab, setTab] = useState<"doc" | "hist">("doc");
   const seen = useRef(new Map<string, { code: string; name: string }>());
-  const err = describeError(save.error ?? post.error);
+  const err = describeError(save.error);
+  const postErr = post.error ? describeError(post.error).message : null;
+  const busy = save.isPending || post.isPending;
+  // `busy` keyingi chizilishda yangilanadi — tez ikkinchi bosish undan oʻtib ketadi; ref darhol qulflaydi
+  const locked = useRef(false);
+  // Yangi hujjat saqlandi, sahifa hali almashmadi: keyingi saqlash shu hujjatga yoziladi (ikkinchi hujjat yaratilmaydi)
+  const createdId = useRef<number | undefined>(undefined);
 
   const activeWarehouses = (warehouses.data ?? []).filter((w) => w.active || String(w.id) === warehouseId);
   const warehouseOptions = useWarehouseOptions(activeWarehouses);
@@ -170,15 +210,18 @@ function Editor({
   const today = todayTashkent();
 
   let total = 0n;
-  let qtyTotal = 0;
+  const counted: { productId: number; qty: number }[] = [];
   for (const l of lines) {
-    const c = l.bonus ? "0" : parseMoneyInput(l.cost);
-    const q = Number(l.qty);
-    if (c && Number.isInteger(q)) {
-      total += lineTotal(c, q);
-      qtyTotal += q;
-    }
+    const c = l.bonus ? "0" : parseMoneyInput(l.cost ?? "");
+    const q = qtyOf(l.productId, l.qty);
+    if (q === null) continue;
+    // tannarx yashirin boʻlsa ham miqdor sanaladi
+    counted.push({ productId: l.productId, qty: q });
+    if (c) total += lineTotal(c, q, scales.of(l.productId));
   }
+  // KS5: jami miqdor birlik boʻyicha («12 · 3,5 kg»); kasr birlik boʻlsa «dona» yozilmaydi
+  const qtyTotalText = qtyTotals(counted, scales.of, scales.unit);
+  const qtyFrac = fracOf(counted, scales.of);
   const cutoffIso = parseUzDate(date);
   const expiredCount = lines.filter((l) => {
     const e = parseUzDate(l.expiryDate);
@@ -193,21 +236,22 @@ function Editor({
     const out = [];
     for (const [i, l] of lines.entries()) {
       const where = t("errors.where", { row: String(i + 1), name: l.productName });
-      const expiry = parseUzDate(l.expiryDate);
-      if (!expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
+      const expiry = expiryOn ? parseUzDate(l.expiryDate) : undefined;
+      if (expiryOn && !expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
       const produced = parseUzDate(l.producedOn);
       if (produced === null) return (setLocal(t("errors.lineProduced", { where })), null);
-      const cost = l.bonus ? "0" : parseMoneyInput(l.cost);
-      if (!cost) return (setLocal(t("errors.lineCost", { where })), null);
-      const qty = Number(l.qty);
-      if (!/^\d+$/.test(l.qty.trim()) || qty < 1) return (setLocal(t("errors.lineQty", { where })), null);
+      const cost = l.bonus ? "0" : l.cost === null ? undefined : parseMoneyInput(l.cost);
+      if (l.cost !== null && !cost) return (setLocal(t("errors.lineCost", { where })), null);
+      const qty = qtyOf(l.productId, l.qty);
+      if (qty === null) return (setLocal(t("errors.lineQty", { where })), null);
       out.push({
+        id: l.id,
         productId: l.productId,
         zoneId: l.zoneId,
         batchNumber: l.batchNumber.trim(),
         producedOn: produced,
-        expiryDate: expiry,
-        cost,
+        expiryDate: expiry ?? undefined,
+        cost: cost ?? undefined,
         bonus: l.bonus,
         qty,
       });
@@ -216,14 +260,22 @@ function Editor({
     return { branchId: warehouse.branchId, warehouseId: warehouse.id, cutoffDate: iso, note: note.trim() || undefined, lines: out };
   }
 
+  /** `then` berilsa qulfni u ochadi (saqlash → oʻtkazish — bitta amal). */
   function saveDraft(then?: (id: number) => void) {
+    if (busy || locked.current) return;
     const b = body();
     if (!b) return;
+    locked.current = true;
     save.mutate(
-      { id: doc?.id, body: b },
+      { id: doc?.id ?? createdId.current, body: b },
       {
+        onError: () => {
+          locked.current = false;
+        },
         onSuccess: (d) => {
+          createdId.current = d.id;
           if (then) return then(d.id);
+          locked.current = false;
           toast({ tone: "success", title: t("drawer.draftSaved"), description: d.number });
           if (!doc) onCreated(d.id);
         },
@@ -236,9 +288,9 @@ function Editor({
     if (!adding.product || !label) return setLocal(t("errors.product"));
     if (!adding.zone) return setLocal(t("errors.zone"));
     if (!adding.batch.trim()) return setLocal(t("errors.batch"));
-    if (!parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
+    if (expiryOn && !parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
     if (!adding.bonus && !parseMoneyInput(adding.cost)) return setLocal(t("errors.cost"));
-    if (!/^\d+$/.test(adding.qty.trim()) || Number(adding.qty) < 1) return setLocal(t("errors.qty"));
+    if (qtyOf(Number(adding.product), adding.qty) === null) return setLocal(t("errors.qty"));
     const line: DraftLine = {
       productId: Number(adding.product),
       productCode: label.code,
@@ -265,11 +317,16 @@ function Editor({
           toast({
             tone: "success",
             title: t("drawer.posted"),
-            description: t("drawer.postedDescription", { number: d.number, qty: formatQuantity(d.totalQty) }),
+            description: t("drawer.postedDescription", {
+              number: d.number,
+              qty: qtyTotals(d.lines, scales.of, scales.unit),
+              frac: fracOf(d.lines, scales.of),
+            }),
           });
           if (!doc) onCreated(d.id);
         },
         onError: () => {
+          locked.current = false;
           if (!doc) onCreated(id);
         },
       }),
@@ -287,11 +344,16 @@ function Editor({
       </Button>
       {editable ? (
         <>
-          <Button variant={canPost ? "secondary" : "primary"} loading={save.isPending && !post.isPending} onClick={() => saveDraft()}>
+          <Button
+            variant={canPost ? "secondary" : "primary"}
+            loading={save.isPending && !post.isPending}
+            disabled={post.isPending}
+            onClick={() => saveDraft()}
+          >
             {t("drawer.saveDraft")}
           </Button>
           {canPost ? (
-            <Button icon={Check} loading={post.isPending} onClick={postNow}>
+            <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
               {t("drawer.post")}
             </Button>
           ) : null}
@@ -387,13 +449,15 @@ function Editor({
             onChange={(v) => setAdding((a) => ({ ...a, produced: v }))}
             placeholder="KK.OO.YYYY"
           />
-          <TextField
-            variant="date"
-            label={t("drawer.expiry")}
-            value={adding.expiry}
-            onChange={(v) => setAdding((a) => ({ ...a, expiry: v }))}
-            placeholder="KK.OO.YYYY"
-          />
+          {expiryOn ? (
+            <TextField
+              variant="date"
+              label={t("drawer.expiry")}
+              value={adding.expiry}
+              onChange={(v) => setAdding((a) => ({ ...a, expiry: v }))}
+              placeholder="KK.OO.YYYY"
+            />
+          ) : null}
           <TextField
             label={t("drawer.qty")}
             value={adding.qty}
@@ -424,6 +488,11 @@ function Editor({
 
       {local ? <Alert tone="danger" title={local} /> : null}
       {err.message ? <Alert tone="danger" title={err.message} /> : null}
+      {post.error ? (
+        <Alert tone="danger" title={t("fin.postFailed")}>
+          {postErr}
+        </Alert>
+      ) : null}
       {expiredCount > 0 ? (
         <Alert tone="warning" title={t("drawer.expiredCount", { count: expiredCount })}>
           {t("drawer.expiredHint")}
@@ -434,7 +503,7 @@ function Editor({
         <h3 className="text-subtitle">
           {t("drawer.lines", { count: formatQuantity(lines.length) })}
           <span className="ml-3 text-body font-normal text-text-secondary">
-            {t("drawer.linesQty", { qty: formatQuantity(qtyTotal) })}
+            {t("drawer.linesQty", { qty: qtyTotalText, frac: qtyFrac })}
             {showCost ? ` · ${t("drawer.linesSum", { sum: formatMoney(tiyinToMoney(total)) })}` : ""}
           </span>
         </h3>
@@ -452,7 +521,7 @@ function Editor({
               <th className="px-3 py-2 font-medium">{t("drawer.product")}</th>
               <th className="px-3 py-2 font-medium">{t("drawer.zone")}</th>
               <th className="px-3 py-2 font-medium">{t("drawer.batch")}</th>
-              <th className="px-3 py-2 font-medium">{t("drawer.expiry")}</th>
+              {expiryOn ? <th className="px-3 py-2 font-medium">{t("drawer.expiry")}</th> : null}
               <th className="px-3 py-2 text-right font-medium">{t("drawer.qty")}</th>
               {showCost ? <th className="px-3 py-2 text-right font-medium">{t("drawer.costColumn")}</th> : null}
               {editable ? <th className="w-10" /> : null}
@@ -481,19 +550,26 @@ function Editor({
                         {l.bonus ? <Badge tone="info">{t("drawer.bonus")}</Badge> : null}
                       </span>
                     </td>
-                    <td className="px-3 py-2 tabular-nums">
-                      {expired ? (
-                        <Badge tone="danger" icon={CircleAlert}>
-                          {t("drawer.expired", { date: l.expiryDate })}
-                        </Badge>
-                      ) : (
-                        l.expiryDate
-                      )}
+                    {expiryOn ? (
+                      <td className="px-3 py-2 tabular-nums">
+                        {expired ? (
+                          <Badge tone="danger" icon={CircleAlert}>
+                            {t("drawer.expired", { date: l.expiryDate })}
+                          </Badge>
+                        ) : (
+                          l.expiryDate
+                        )}
+                      </td>
+                    ) : null}
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {(() => {
+                        const v = qtyOf(l.productId, l.qty);
+                        return v === null ? l.qty : formatQuantity(v, scales.of(l.productId));
+                      })()}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{/^\d+$/.test(l.qty) ? formatQuantity(Number(l.qty)) : l.qty}</td>
                     {showCost ? (
                       <td className="px-3 py-2 text-right tabular-nums">
-                        {parseMoneyInput(l.cost) ? formatMoney(parseMoneyInput(l.cost)!) : l.cost}
+                        {parseMoneyInput(l.cost ?? "") ? formatMoney(parseMoneyInput(l.cost ?? "")!) : (l.cost ?? "—")}
                       </td>
                     ) : null}
                     {editable ? (
@@ -518,7 +594,15 @@ function Editor({
 
   const dialogs = (
     <>
-      {dialog === "import" && doc ? <ImportDialog id={doc.id} onClose={() => setDialog(null)} /> : null}
+      {dialog === "import" && doc ? (
+        <ImportDialog
+          id={doc.id}
+          onClose={() => setDialog(null)}
+          // Kalit oʻzgarmasa ham (shu nom, shu qator soni) muharrir qatorlari serverdagi yangi qatorlar bilan almashadi —
+          // aks holda «Oʻtkazish» eski qatorlarni saqlab oʻtkazadi (sinovchi 13-ssenariy)
+          onLoaded={(fresh) => setLines(toDraft(fresh, scales.of))}
+        />
+      ) : null}
       {dialog === "cancel" && doc ? (
         <DeactivateDialog
           title={t("drawer.cancelTitle", { number: doc.number })}
@@ -579,12 +663,13 @@ function Editor({
                   <Button
                     variant={canPost ? "secondary" : "primary"}
                     loading={save.isPending && !post.isPending}
+                    disabled={post.isPending}
                     onClick={() => saveDraft()}
                   >
                     {t("drawer.saveDraft")}
                   </Button>
                   {canPost ? (
-                    <Button icon={Check} loading={post.isPending} onClick={postNow}>
+                    <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
                       {t("drawer.post")}
                     </Button>
                   ) : null}
@@ -633,14 +718,15 @@ function Editor({
 }
 
 /** Excelʼdan qatorlar: avval tekshiriladi, xato boʻlmasa — qoralama qatorlari almashtiriladi (hammasi yoki hech narsa). */
-function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
+function ImportDialog({ id, onClose, onLoaded }: { id: number; onClose: () => void; onLoaded: (fresh: OpeningDetail) => void }) {
   const t = useTranslations("opening.import");
   const input = useRef<HTMLInputElement>(null);
-  const reload = useOpening(id);
+  const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<OpeningImportResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [reloadFailed, setReloadFailed] = useState(false);
   const err = describeError(error);
   const ready = result !== null && result.errors.length === 0 && result.rows > 0;
 
@@ -653,11 +739,34 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
       setResult(r);
       if (r.applied) {
         toast({ tone: "success", title: t("loaded"), description: t("loadedDescription", { count: formatQuantity(r.rows) }) });
-        await reload.refetch();
-        onClose();
+        await refresh();
       }
     } catch (e) {
       setError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** Qatorlar serverda almashtirildi; muharrir yangi qatorlarni olmaguncha dialog yopilmaydi (aks holda eski qatorlar oʻtkaziladi). */
+  async function refresh() {
+    let fresh: OpeningDetail;
+    try {
+      fresh = await fetchOpening(id);
+    } catch {
+      setReloadFailed(true);
+      return;
+    }
+    setReloadFailed(false);
+    qc.setQueryData(openingKey(id), fresh);
+    onLoaded(fresh);
+    onClose();
+  }
+
+  async function retryRefresh() {
+    setPending(true);
+    try {
+      await refresh();
     } finally {
       setPending(false);
     }
@@ -670,9 +779,11 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
       size="lg"
       title={t("title")}
       primaryAction={
-        ready
-          ? { label: t("apply", { count: formatQuantity(result.rows) }), loading: pending, onClick: () => run(true) }
-          : { label: t("check"), loading: pending, disabled: !file, onClick: () => run(false) }
+        reloadFailed
+          ? { label: t("reloadRetry"), loading: pending, onClick: () => void retryRefresh() }
+          : ready
+            ? { label: t("apply", { count: formatQuantity(result.rows) }), loading: pending, onClick: () => run(true) }
+            : { label: t("check"), loading: pending, disabled: !file, onClick: () => run(false) }
       }
     >
       <div className="flex flex-col gap-4">
@@ -689,16 +800,21 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
             {file ? t("chooseOther") : t("choose")}
           </Button>
           <span className="text-text-secondary">{file ? file.name : t("noFile")}</span>
-          <a
+          <FileLink
             href="/api/opening-balances/import-template"
             className="ml-auto inline-flex items-center gap-1 text-primary hover:underline"
             download
           >
             <Download size={16} strokeWidth={1.5} aria-hidden />
             {t("template")}
-          </a>
+          </FileLink>
         </div>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
+        {reloadFailed ? (
+          <Alert tone="danger" title={t("reloadFailed")}>
+            {t("reloadFailedHint")}
+          </Alert>
+        ) : null}
         {result ? (
           result.errors.length > 0 ? (
             <div className="flex flex-col gap-2">

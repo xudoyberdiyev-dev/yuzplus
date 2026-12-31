@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { collectPicks, EMPTY_INPUT, productSlots, slotKey } from "./receipt-catalog";
+import { receiptBatchKeys } from "@/lib/batch-key";
+import { collectPicks, EMPTY_INPUT, hasBonusQty, productSlots, slotKey } from "./receipt-catalog";
 
 const rows = [
   { productId: 1, code: "0001", name: "Ibuprofen", lastPrice: "15000.50" },
@@ -56,6 +57,22 @@ describe("collectPicks", () => {
       },
     );
     expect(ok.picks[0]?.price).toBe("");
+  });
+
+  it("takror — server kaliti bilan: koʻzga bir xil raqam va bonus «-B» partiyasi", () => {
+    const opts = { zoneId: 7, pricesVisible: false, existing: new Set(receiptBatchKeys(3, "AB-1", false, false)) };
+    const lookalike = collectPicks(rows, { 3: { ...EMPTY_INPUT, batch: "\u0430\u0432 \u2013 1", expiry: "01.01.2028", qty: "2" } }, opts);
+    expect(lookalike.errors).toEqual({ 3: "duplicate" });
+    // Qoralamada «X» bonus soni bilan — katalogdagi «X-B» oʻsha bonus partiya
+    const withBonus = { ...opts, existing: new Set(receiptBatchKeys(1, "X", true, false)) };
+    expect(collectPicks(rows, { 1: { ...EMPTY_INPUT, batch: "x-b", expiry: "01.01.2028", qty: "1" } }, withBonus).errors).toEqual({
+      1: "duplicate",
+    });
+    // Bonus soni «0» — bonus partiya yoʻq
+    expect(hasBonusQty("0")).toBe(false);
+    expect(hasBonusQty("0,5")).toBe(true);
+    const zero = { ...opts, existing: new Set(receiptBatchKeys(1, "X", hasBonusQty("0"), false)) };
+    expect(collectPicks(rows, { 1: { ...EMPTY_INPUT, batch: "X-B", expiry: "01.01.2028", qty: "1" } }, zero).errors).toEqual({});
   });
 });
 

@@ -22,6 +22,7 @@ import { okHistory, okSteps } from "@/features/warehouse-transfers/doc-model";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   FS_VIEW_KEYS,
   TRANSFER_FS,
@@ -34,6 +35,9 @@ import {
 import { AutosaveNote, OkDraftForm, type SaveState } from "@/features/warehouse-transfers/ok-draft-form";
 import { BranchSaleReceiveModal } from "./branch-sale-drawer";
 import { BranchSaleShortagePanel } from "./shortage-panel";
+import { useExpiryShown } from "@/features/auth/use-feature";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -55,10 +59,12 @@ export function BranchSaleDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: BranchSaleDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tb = useTranslations("branchSales");
   const tf = useTranslations("branchSales.doc");
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const send = useSendBranchSale();
   const cancel = useCancelBranchSale();
@@ -82,7 +88,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
   const steps = okSteps(st).map((s) => ({ label: t(`step.${s.key}`), state: s.state }));
   const events = okHistory(doc);
   const at = (iso?: string | null) => (iso ? formatDateTime(new Date(iso)) : "");
-  const print = () => window.open(`/api/branch-sales/${doc.id}/pdf`, "_blank", "noopener");
+  const print = () => void openFile(`/api/branch-sales/${doc.id}/pdf`);
 
   const columns: TableColumn<BranchSaleLine>[] = [
     { key: "lineNo", title: "№", render: (l) => <span className="text-text-secondary">{l.lineNo}</span> },
@@ -98,13 +104,13 @@ function View({ doc }: { doc: BranchSaleDetail }) {
       ),
     },
     { key: "batchNumber", title: t("cBatch"), mono: true },
-    { key: "expiryDate", title: t("cExpiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("cExpiry"), render: (l) => day(l.expiryDate) },
     { key: "fromZone", title: t("cFromZone"), render: () => <ZoneCell name={doc.fromZone.name} /> },
     {
       key: "qty",
       title: received ? t("cSent") : t("cQty"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     ...(received
       ? [
@@ -112,7 +118,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
             key: "receivedQty",
             title: t("cReceived"),
             align: "right" as const,
-            render: (l: BranchSaleLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0)}</span>,
+            render: (l: BranchSaleLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0, scaleOf(l.productId))}</span>,
           },
           {
             key: "diff",
@@ -120,7 +126,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
             align: "right" as const,
             render: (l: BranchSaleLine) => {
               const d = (l.receivedQty ?? 0) - l.qty;
-              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d)}</span> : "—";
+              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d, scaleOf(l.productId))}</span> : "—";
             },
           },
         ]
@@ -223,7 +229,9 @@ function View({ doc }: { doc: BranchSaleDetail }) {
         onChange={setTab}
       />
       {tab === "doc" && editable ? (
-        <OkDraftForm doc={doc} onState={setDraft} kind="FS" />
+        <QtyScaleGate>
+          <OkDraftForm doc={doc} onState={setDraft} kind="FS" />
+        </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="flex min-w-0 flex-col gap-4">
@@ -250,7 +258,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={t("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={t("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={t("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             {money && doc.total ? <SideCard label={tb("view.total")} value={formatMoney(doc.total)} /> : null}
             {money && doc.vatTotal ? <SideCard label={tb("view.vat")} value={formatMoney(doc.vatTotal)} /> : null}
             <SideCard
@@ -293,7 +301,12 @@ function View({ doc }: { doc: BranchSaleDetail }) {
         <ul className="flex flex-col gap-2 text-body">
           <li className="flex items-start gap-2">
             <Truck size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />
-            {t("cfSend", { w: `${fromPlace} · ${doc.fromZone.name}`, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+            {t("cfSend", {
+              w: `${fromPlace} · ${doc.fromZone.name}`,
+              q: qtyTotals(doc.lines, scaleOf, unitOf),
+              n: doc.lines.length,
+              frac: fracOf(doc.lines, scaleOf),
+            })}
           </li>
           <li className="flex items-start gap-2">
             <Receipt size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />

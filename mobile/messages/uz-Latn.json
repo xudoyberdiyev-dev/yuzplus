@@ -21,6 +21,7 @@
     "locked": "Juda koʻp notoʻgʻri urinish. Birozdan keyin qayta urining yoki Ombor mudiriga murojaat qiling.",
     "passwordChange": "Vaqtinchalik parol bilan kirdingiz. Yangi parol oʻrnating — keyingi safar shu parol bilan kirasiz.",
     "blocked": "Hisobingiz bloklangan. ombor mudiri yoki filial rahbariga murojaat qiling.",
+    "maintenance": "Texnik ishlar olib borilmoqda. Birozdan keyin qayta kirib koʻring.",
     "newPassword": "Yangi parol",
     "repeatPassword": "Yangi parolni takrorlang",
     "passwordRules": "Kamida 8 belgi, kamida bitta harf va bitta raqam.",
@@ -45,7 +46,10 @@
     "locked": "PIN 5 marta xato kiritildi. Login va parol bilan qayta kiring.",
     "forgot": "PIN kodni unutdim",
     "delete": "Oʻchirish",
-    "progress": "PIN: {count} ta raqam kiritildi"
+    "progress": "PIN: {count} ta raqam kiritildi",
+    "currentStep": "Joriy PIN",
+    "currentTitle": "Joriy PIN kodni kiriting",
+    "currentIntro": "PIN kodni almashtirish uchun avval hozirgisini kiriting."
   },
   "lang": {
     "uz-Latn": "Oʻzbekcha",
@@ -62,7 +66,8 @@
   "common": {
     "retry": "Qayta urinish",
     "loadError": "Maʼlumotni yuklab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.",
-    "saveError": "Saqlab boʻlmadi. Internetni tekshirib, qayta urinib koʻring."
+    "saveError": "Saqlab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.",
+    "sessionGone": "Sessiya tugadi — qayta kiring. Kiritgan maʼlumotingiz saqlanmadi."
   },
   "weekday": {
     "0": "Yakshanba",
@@ -145,6 +150,10 @@
   "profile": {
     "logout": "Chiqish",
     "logoutHint": "Chiqqandan keyin login, parol va yangi PIN soʻraladi",
+    "unsentTitle": "Yuborilmagan maʼlumot bor",
+    "unsentBody": "Telefonda {count} ta yuborilmagan amal yoki xabar bor. Chiqsangiz, ular oʻchiriladi va serverga bormaydi. Avval internetga ulanib, yuborilishini kuting.",
+    "unsentConfirm": "Baribir chiqish",
+    "unsentCancel": "Qolish",
     "version": "Ilova versiyasi"
   },
   "stop": {
@@ -181,6 +190,7 @@
     "partialIntro": "Mijoz olmagan miqdorni kiriting. Qaytgan qism omborga (karantin) qaytadi, mijoz qarzi kamayadi.",
     "returned": "Qaytdi",
     "line": "{qty} dona × {price}",
+    "lineFrac": "{qty} {unit} × {price}",
     "customerPays": "Mijoz toʻlaydi",
     "estimate": "Taxminiy — aniq summani server hisoblaydi",
     "markPartial": "Qisman yetkazildi deb belgilash",
@@ -461,7 +471,8 @@
       "sign": "Imzo",
       "step": "{n}-qadam",
       "stepDone": "{n}-qadam bajarildi",
-      "lineSub": "{qty} dona × {price} · partiya {batch}"
+      "lineSub": "{qty} dona × {price} · partiya {batch}",
+      "lineSubFrac": "{qty} {unit} × {price} · partiya {batch}"
     },
     "pay": {
       "howMuch": "Mijoz qancha toʻlayapti?",
@@ -544,5 +555,15 @@
       "title": "{customer} yonidasiz — yetkazdingizmi?",
       "body": "Bu yerda 5 daqiqadan koʻp turibsiz, manzil hali belgilanmagan. Bosing — manzil ochiladi."
     }
+  },
+  "orphans": {
+    "title": "Telefonda egasi aniqlanmagan {count} ta yuborilmagan amal bor",
+    "hint": "Ular ilova yangilanishidan oldin, sessiyasiz saqlangan. Siz yaratgan boʻlsangiz — yuboring, aks holda oʻchiring.",
+    "claim": "Men yaratganman — yuborish",
+    "discard": "Oʻchirish",
+    "confirmTitle": "Amallar oʻchirilsinmi?",
+    "confirmBody": "{count} ta yuborilmagan amal telefondan butunlay oʻchiriladi. Buni qaytarib boʻlmaydi.",
+    "cancel": "Bekor qilish",
+    "error": "Amal bajarilmadi. Qayta urinib koʻring; takrorlansa — qayta kiring."
   }
 }

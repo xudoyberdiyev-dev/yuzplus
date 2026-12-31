@@ -33,6 +33,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Reyslar (RS) va hujjatlashtirish. Ruxsatlar (T12): ko'rish — shipments.view, reys tuzish/bekor qilish — shipments.trip. */
 @RestController
@@ -108,8 +109,10 @@ class TripController {
     private final TripSheetPdf sheet;
 
     private final TripPayments stopPayments;
+    private final PickupHandovers pickups;
 
-    TripController(Trips trips, TripSheetPdf sheet, CurrentActor currentActor, TripPayments stopPayments) {
+    TripController(Trips trips, TripSheetPdf sheet, CurrentActor currentActor, TripPayments stopPayments, PickupHandovers pickups) {
+        this.pickups = pickups;
         this.stopPayments = stopPayments;
         this.trips = trips;
         this.sheet = sheet;
@@ -134,6 +137,7 @@ class TripController {
         return trips.find(actor(), id);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/sheet/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('shipments.view')")
     @Operation(summary = "Yo'l varaqasi — PDF (chop etish)")
@@ -261,7 +265,62 @@ class TripController {
     @PreAuthorize("hasAuthority('shipments.ship')")
     @Operation(summary = "«O'zi olib ketadi» — mijoz olib chiqdi", description = "Sotuv va hisob-faktura; «Yetkazildi».")
     HandoverResult handover(@PathVariable long orderId) {
+        if (pickups.proofRequired()) {
+            // OLIB-RASM: «Yangi imkoniyatlar» yoqilgan — topshirish faqat isbot bilan (rasm + kim olib ketdi)
+            throw YuzplusException.badRequest("pickup.photoRequired");
+        }
         return new HandoverResult(trips.handover(actor(), orderId));
+    }
+
+    record ProofResult(@Schema(nullable = true, description = "Isbot yoʻq (eski topshirish yoki hali topshirilmagan) — null")
+            PickupHandovers.PickupProof proof) {}
+
+    @PostMapping(value = "/pickup/{orderId}/handover-proof", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('shipments.ship')")
+    @Operation(summary = "OLIB-RASM: mijozga topshirish isbot bilan",
+            description = "«Yangi imkoniyatlar» yoqilganda. photos — 1…3 ta rasm (JPEG/PNG/WEBP, ≤ 5 MB), receiverName — majburiy, "
+                    + "receiverPhone va signature (imzo rasmi) — ixtiyoriy. Sotuv va hisob-faktura; «Yetkazildi». Takroriy soʻrov — oʻsha sotuv.")
+    HandoverResult handoverProof(@PathVariable long orderId,
+            @RequestParam(value = "photos", required = false) List<org.springframework.web.multipart.MultipartFile> photos,
+            @RequestParam(value = "signature", required = false) org.springframework.web.multipart.MultipartFile signature,
+            @RequestParam(value = "receiverName", required = false) String receiverName,
+            @RequestParam(value = "receiverPhone", required = false) String receiverPhone) throws java.io.IOException {
+        pickups.requireProofEnabled();
+        if (photos != null && photos.size() > PickupHandovers.MAX_PHOTOS) {
+            throw YuzplusException.badRequest("pickup.tooManyPhotos", PickupHandovers.MAX_PHOTOS);
+        }
+        List<PickupHandovers.Upload> shots = new java.util.ArrayList<>();
+        for (var f : photos == null ? List.<org.springframework.web.multipart.MultipartFile>of() : photos) {
+            shots.add(new PickupHandovers.Upload(f.getContentType(), f.getBytes()));
+        }
+        PickupHandovers.Upload sign = signature == null || signature.isEmpty() ? null
+                : new PickupHandovers.Upload(signature.getContentType(), signature.getBytes());
+        return new HandoverResult(pickups.handover(actor(), orderId, shots, sign, receiverName, receiverPhone));
+    }
+
+    @GetMapping("/pickup/{orderId}/proof")
+    @PreAuthorize("hasAnyAuthority('orders.view', 'shipments.view')")
+    @Operation(summary = "OLIB-RASM: «Topshirish isboti»", description = "Filial doirasida; isbot boʻlmasa proof = null.")
+    ProofResult proof(@PathVariable long orderId) {
+        return new ProofResult(pickups.proof(actor(), orderId).orElse(null));
+    }
+
+    @GetMapping("/pickup/{orderId}/proof/photos/{photoId}")
+    @PreAuthorize("hasAnyAuthority('orders.view', 'shipments.view')")
+    @Operation(summary = "OLIB-RASM: isbot rasmi")
+    ResponseEntity<byte[]> proofPhoto(@PathVariable long orderId, @PathVariable long photoId) {
+        PickupHandovers.Photo p = pickups.photo(actor(), orderId, photoId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(p.contentType()))
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox; default-src 'none'")
+                .header("Content-Disposition", "inline; filename=\"isbot-" + photoId + "." + switch (p.contentType()) {
+                    case "image/png" -> "png";
+                    case "image/webp" -> "webp";
+                    default -> "jpg";
+                } + "\"")
+                .body(p.data());
     }
 
     @PostMapping(value = "/{id}/stops/{stopId}/photos", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -393,7 +452,11 @@ class TripController {
     @Operation(summary = "Online toʻlov cheki (rasm)")
     ResponseEntity<byte[]> onlineReceipt(@PathVariable long onlineId) {
         TripPayments.Receipt r = stopPayments.receipt(actor(), onlineId);
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(r.contentType())).body(r.data());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(r.contentType()))
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox; default-src 'none'")
+                .body(r.data());
     }
 
     @GetMapping("/cash")

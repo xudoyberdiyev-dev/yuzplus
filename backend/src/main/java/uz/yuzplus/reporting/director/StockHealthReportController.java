@@ -16,9 +16,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.shared.money.QtyScales;
+import uz.yuzplus.shared.pdf.PdfFormat;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** DH4 · Ombor salomatligi: reports.all / reports.view (filial doirasida) + prices.cost (qiymat tannarxda). «Aksiya ro'yxati» — .xlsx. */
 @RestController
@@ -34,10 +38,12 @@ class StockHealthReportController {
 
     private final StockHealthReport report;
     private final CurrentActor currentActor;
+    private final QtyScales qtyScales;
 
-    StockHealthReportController(StockHealthReport report, CurrentActor currentActor) {
+    StockHealthReportController(StockHealthReport report, CurrentActor currentActor, QtyScales qtyScales) {
         this.report = report;
         this.currentActor = currentActor;
+        this.qtyScales = qtyScales;
     }
 
     private StockHealthReport.StockHealthView build(Long branchId, Integer limit) {
@@ -52,6 +58,7 @@ class StockHealthReportController {
         return build(branchId, limit);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/director/stock-health/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Aksiya roʻyxati .xlsx: muddatigacha sotilib ulgurmaydigan partiyalar")
@@ -77,19 +84,23 @@ class StockHealthReportController {
                 c.setCellStyle(bold);
             }
             int n = 3;
+            QtyScales.Scales scales = qtyScales.of(r.risks().stream().map(StockHealthReport.RiskBatch::productId).toList());
             for (StockHealthReport.RiskBatch b : r.risks()) {
+                int sc = scales.scale(b.productId()); // KS5: kasr birlik — «1,500» kg
                 Row x = sheet.createRow(n++);
                 x.createCell(0).setCellValue(b.product());
                 x.createCell(1).setCellValue(b.batch());
                 x.createCell(2).setCellValue(b.expiry() == null ? "" : b.expiry().toString());
                 x.createCell(3).setCellValue(b.daysLeft());
-                x.createCell(4).setCellValue(b.qty());
-                x.createCell(5).setCellValue(b.daily().replace('.', ','));
-                x.createCell(6).setCellValue(b.sellable() + " (" + b.sellablePct() + "%)");
+                x.createCell(4).setCellValue(sc == 0 ? b.qty() : java.math.BigDecimal.valueOf(b.qty(), sc).doubleValue());
+                x.createCell(5).setCellValue((sc == 0 ? b.daily() : new java.math.BigDecimal(b.daily()).movePointLeft(sc)
+                        .setScale(sc, java.math.RoundingMode.HALF_UP).toPlainString()).replace('.', ','));
+                x.createCell(6).setCellValue(PdfFormat.qty(b.sellable(), sc) + " (" + b.sellablePct() + "%)");
                 Cell m = x.createCell(7);
-                m.setCellValue(Money.of(b.atRisk()).format());
+                m.setCellValue(Money.ofStored(b.atRisk()).format());
                 m.setCellStyle(right);
                 x.createCell(8).setCellValue(ADVICE.get(b.advice()));
+                ExcelCells.protect(x);
             }
             int[] widths = {40, 16, 12, 10, 10, 12, 16, 18, 26};
             for (int i = 0; i < widths.length; i++) {

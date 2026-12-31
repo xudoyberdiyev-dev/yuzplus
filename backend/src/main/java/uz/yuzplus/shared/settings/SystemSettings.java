@@ -32,7 +32,7 @@ public class SystemSettings {
     }
 
     public Money money(SettingKey key) {
-        return Money.of(value(key).toPlainString());
+        return Money.ofStored(value(key).toPlainString());
     }
 
     /** Berilgan sanada amaldagi QQS stavkasi (foiz). */

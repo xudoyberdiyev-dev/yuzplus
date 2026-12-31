@@ -53,6 +53,9 @@ import uz.yuzplus.shared.money.Money;
 class OrderIT {
 
     private static final String PASSWORD = "Sinov-parol-2026";
+    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'};
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+    private static final byte[] NOT_IMAGE = "<html><script>alert(1)</script>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
     @Autowired
     MockMvc mvc;
@@ -487,7 +490,8 @@ class OrderIT {
         // Ro'yxatda ⚠ belgisi (prototip): limitdan oshgan summa — faqat ochiq buyurtmada
         mvc.perform(get("/api/orders").param("customerId", "" + c).param("statuses", "PENDING_APPROVAL").cookie(manager))
                 .andExpect(jsonPath("$.items[0].id").value(big))
-                .andExpect(jsonPath("$.items[0].credit.overLimit").value("50000.00"))
+                // boshqa ochiq buyurtma (small, navbatda 110 000) ham hisobga olinadi — yuborishdagi sabab bilan bir xil
+                .andExpect(jsonPath("$.items[0].credit.overLimit").value("160000.00"))
                 .andExpect(jsonPath("$.items[0].credit.blocked").value(false));
         mvc.perform(get("/api/orders").param("customerId", "" + c).param("statuses", "QUEUED").cookie(manager))
                 .andExpect(jsonPath("$.items[0].id").value(small))
@@ -537,6 +541,161 @@ class OrderIT {
                 .update();
         long od2 = draft(operator, order(p, c2, new long[][] {{a, 1}}));
         send(post("/api/orders/" + od2 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+
+    /** Kredit limiti: hali sotuvga aylanmagan ochiq buyurtmalar ham hisobga olinadi (ketma-ket va parallel yuborish). */
+    @Test
+    void openOrdersCountTowardCreditLimit() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "BY Ochiq limit", "1000", 1000, null, null);
+
+        long c = customer(p.branchId(), "100000");
+        long first = draft(operator, order(p, c, new long[][] {{a, 60}}));
+        long second = draft(operator, order(p, c, new long[][] {{a, 60}}));
+        send(post("/api/orders/" + first + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(get("/api/orders/" + second + "/advice").cookie(operator)).andExpect(jsonPath("$.outcome").value("APPROVAL"));
+        send(post("/api/orders/" + second + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 20\u00A0000,00 soʻm oshadi")));
+        // «Qolgan limit» ham server qoidasi bilan bir xil: 100 000 − 60 000 (navbatda) − 60 000 (tasdiqlashda)
+        mvc.perform(get("/api/orders/customer-credit").param("warehouseId", String.valueOf(p.warehouseId())).param("customerId", String.valueOf(c))
+                        .cookie(operator))
+                .andExpect(jsonPath("$.limitLeft").value("-20000.00"));
+        Cookie director = loginAs("DIRECTOR", null);
+        // Kontragent kartochkasi — manfiy boʻlmaydi
+        mvc.perform(get("/api/counterparties/" + c + "/summary").param("role", "CUSTOMER").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.branches[0].limitLeft").value("0.00"));
+        // Bekor qilingan buyurtma hisobga olinmaydi
+        send(post("/api/orders/" + second + "/cancel"), operator, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
+        long third = draft(operator, order(p, c, new long[][] {{a, 30}}));
+        // birinchisi (60, navbatda) + 30 = 90 — limit ichida
+        send(post("/api/orders/" + third + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(get("/api/orders/customer-credit").param("warehouseId", String.valueOf(p.warehouseId())).param("customerId", String.valueOf(c))
+                        .cookie(operator))
+                .andExpect(jsonPath("$.limitLeft").value("10000.00"));
+        mvc.perform(get("/api/counterparties/" + c + "/summary").param("role", "CUSTOMER").cookie(director))
+                .andExpect(jsonPath("$.branches[0].limitLeft").value("10000.00"));
+        // Qoralama detalida — shu buyurtmaning oʻzi «qolgan limit»dan ayrilmaydi
+        long fourth = draft(operator, order(p, c, new long[][] {{a, 5}}));
+        mvc.perform(get("/api/orders/" + fourth).cookie(operator)).andExpect(jsonPath("$.credit.limitLeft").value("10000.00"));
+
+        // Parallel: ikkita 60 lik — bittasi navbatga, ikkinchisi tasdiqqa
+        long c2 = customer(p.branchId(), "100000");
+        long x = draft(operator, order(p, c2, new long[][] {{a, 60}}));
+        long y = draft(operator, order(p, c2, new long[][] {{a, 60}}));
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (long doc : new long[] {x, y}) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/orders/" + doc + "/submit"), operator, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        pool.shutdown();
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id IN (:x, :y) ORDER BY status").param("x", x).param("y", y)
+                        .query(String.class).list())
+                .containsExactly("PENDING_APPROVAL", "QUEUED");
+    }
+
+    /**
+     * Tasdiq kutayotgan ikki buyurtma bir-birini oshirmaydi: tasdiqlashda boshqa «Tasdiqlashda»lar hisobga olinmaydi (yuborishda — olinadi),
+     * tasdiq mijoz qulfi ostida ketma-ket — parallel tasdiqda ikkinchisi birinchisini (endi navbatda) koʻradi.
+     */
+    @Test
+    void pendingOrdersDoNotInflateEachOtherAndApprovalsAreSerialized() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", null);
+        long a = product(p, "BY Kutish limit", "1000", 1000, null, null);
+
+        // x: 110 000 (limitdan 10%) — Filial rahbari; y: 50 000 — x bilan birga 60% — Direktor
+        long c = customer(p.branchId(), "100000");
+        long x = draft(operator, order(p, c, new long[][] {{a, 110}}));
+        send(post("/api/orders/" + x + "/submit"), operator, "").andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        long y = draft(operator, order(p, c, new long[][] {{a, 50}}));
+        send(post("/api/orders/" + y + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalLevel").value("DIRECTOR"));
+        // x sababi va roʻyxatda — y (tasdiq kutmoqda) qoʻshilmaydi (issues faqat qoralamada; yuborilganda — approvalReasons)
+        mvc.perform(get("/api/orders/" + x).cookie(manager))
+                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10\u00A0000,00 soʻm oshadi")));
+        mvc.perform(get("/api/orders").param("customerId", "" + c).param("statuses", "PENDING_APPROVAL").cookie(manager))
+                .andExpect(jsonPath("$.items[?(@.id == " + x + ")].credit.overLimit").value(hasItem("10000.00")));
+        // Filial rahbari x ni tasdiqlay oladi (y tufayli Direktorga oshmaydi)
+        send(post("/api/orders/" + x + "/approve"), manager, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+        // y — endi navbatdagi x bilan: Direktor
+        send(post("/api/orders/" + y + "/approve"), manager, "").andExpect(status().isForbidden());
+        send(post("/api/orders/" + y + "/approve"), director, "").andExpect(jsonPath("$.status").value("QUEUED"));
+
+        // Parallel tasdiq: u (105 000, 5%) va v (10 000; u bilan 15%) — ikkalasi Filial rahbari darajasida kutmoqda.
+        // Keyin qarz 10 000 paydo boʻldi: alohida — ichida (≤ 20%), birga — 25% (Direktor). Bittasi oʻtadi, ikkinchisi «daraja oshdi».
+        long c2 = customer(p.branchId(), "100000");
+        long u = draft(operator, order(p, c2, new long[][] {{a, 105}}));
+        send(post("/api/orders/" + u + "/submit"), operator, "").andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        long v = draft(operator, order(p, c2, new long[][] {{a, 10}}));
+        send(post("/api/orders/" + v + "/submit"), operator, "").andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', 10000, :d, 'SV', 1, :n)""")
+                .param("b", p.branchId())
+                .param("c", c2)
+                .param("d", java.sql.Date.valueOf(today().plusDays(10)))
+                .param("n", "SV-LIM-" + c2)
+                .update();
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (long doc : new long[] {u, v}) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/orders/" + doc + "/approve"), manager, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        List<Integer> codes = new java.util.ArrayList<>();
+        for (var f : futures) {
+            codes.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+        assertThat(codes).containsExactlyInAnyOrder(200, 409);
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id IN (:u, :v) ORDER BY status").param("u", u).param("v", v)
+                        .query(String.class).list())
+                .containsExactly("PENDING_APPROVAL", "QUEUED");
+    }
+
+    /** Tasdiqlashda daraja oshgan bo'lsa (masalan, muddati o'tgan qarz paydo bo'ldi) — tasdiqlovchining huquqi qayta tekshiriladi. */
+    @Test
+    void approvalLevelRaisedSinceSubmitNeedsHigherApprover() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", null);
+        long a = product(p, "BY Daraja", "1000", 50, null, 4);
+        long doc = draft(operator, order(p, c, new long[][] {{a, 5}}));
+        send(post("/api/orders/" + doc + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', 5000, :d, 'SV', 1, 'SV-TST-000002')""")
+                .param("b", p.branchId())
+                .param("c", c)
+                .param("d", java.sql.Date.valueOf(today().minusDays(40)))
+                .update();
+        send(post("/api/orders/" + doc + "/approve"), manager, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("order.levelChanged"));
+        mvc.perform(get("/api/orders/" + doc).cookie(manager)).andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        send(post("/api/orders/" + doc + "/approve"), director, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
     }
 
     @Test
@@ -630,7 +789,7 @@ class OrderIT {
         assertThat(first).extracting(a -> a.batchNumber() + ":" + a.qty()).containsExactly("EARLY:4", "LATE:1");
 
         // Qolgan 5 dona — 6 ta parallel so'rov (har biri 2): aniq 2 tasi muvaffaqiyatli
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+        var pool = uz.yuzplus.TestTenants.pool(6);
         var start = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -789,6 +948,33 @@ class OrderIT {
         send(post("/api/orders/" + o1 + "/cancel"), keeper, "{\"reason\":\"Mijoz voz kechdi\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(qtyIn(shipping, prod)).isEqualTo(3);
         assertThat(qtyIn(p.main(), prod)).isEqualTo(17);
+    }
+
+    @Test
+    void markingModuleOffSkipsMarkingStageAndClosesMarkingApi() throws Exception {
+        // KS1-2: «Markirovka» moduli oʻchiq — yigʻishdan keyin darhol «Hisobdan oʻtkazish», markirovka API’si 403 module.off
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "BY Modulsiz", "1000", 5, null, null);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie marker = loginAs("MARKER", p.branchId());
+        long o = draft(operator, order(p, c, new long[][] {{a, 2}}));
+        send(post("/api/orders/" + o + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + o + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o + "/pick/start"), picker, "").andExpect(status().isOk());
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_marking'").update();
+        try {
+            mvc.perform(get("/api/marking/queue").cookie(marker))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("module.off"));
+            mvc.perform(get("/api/reserve-codes").cookie(keeper)).andExpect(status().isForbidden());
+            send(post("/api/orders/" + o + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("CHECKING"));
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_marking'").update();
+        }
+        mvc.perform(get("/api/marking/queue").cookie(marker)).andExpect(status().isOk());
     }
 
     @Test
@@ -1156,7 +1342,7 @@ class OrderIT {
 
         // Parallel «Keyingisi»: o1 va yangi o3 — har biri bitta markirovkachiga
         long o3 = markedOrder(p, c, prod, 1, operator, keeper, picker);
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(3);
         java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
         List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
         for (Cookie m : new Cookie[] {markerA, markerC, loginAs("MARKER", p.branchId())}) {
@@ -1321,7 +1507,7 @@ class OrderIT {
         send(post("/api/marking/orders/" + o3 + "/start"), marker2, "").andExpect(status().isOk());
 
         // Parallel: ikki markirovkachi bir kodni bir vaqtda — faqat bittasi qabul qiladi
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -2103,7 +2289,7 @@ class OrderIT {
                 .andExpect(jsonPath("$.codesMode").value("FULL"))
                 .andExpect(jsonPath("$.lineOwners.length()").value(2));
         // Parallel tanlov (ikki so'rov bir vaqtda) — qatorda bitta yozuv, natija ikkisidan biri
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         try {
             var a = pool.submit(() -> send(post(path + l1 + "/owner"), marker, "{\"owner\":\"CUSTOMER\"}").andReturn());
             var b = pool.submit(() -> send(post(path + l1 + "/owner"), keeper, "{\"owner\":\"RESERVE\"}").andReturn());
@@ -2317,6 +2503,18 @@ class OrderIT {
                 .andExpect(jsonPath("$.code").value("trip.driverBusy"));
         send(post("/api/trips/" + t1 + "/cancel"), keeper, "{\"reason\":\"Mashina buzildi\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(statusOf(o1)).isEqualTo("DOCUMENTING");
+        // V2-M4-7: javobgarlik limiti — haydovchida 500 (jurnal) + 0 tasdiqlanmagan qarz > 400 → reys berilmaydi; 0 — oʻchiq
+        jdbc.sql("""
+                INSERT INTO custody_entry (branch_id, event, from_type, from_id, to_type, to_id, amount)
+                VALUES (:b, 'OPENING', 'OPENING', :b, 'DRIVER', :d, 500)""").param("b", p.branchId()).param("d", driver).update();
+        jdbc.sql("UPDATE app_setting SET value = 400 WHERE key = 'driverLimit'").update();
+        try {
+            send(post("/api/trips"), keeper, body.replace("[" + o1 + "," + o2 + "]", "[" + o1 + "]"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("trip.driverLimit"));
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'driverLimit'").update();
+        }
         long t2 = id(send(post("/api/trips"), keeper, body.replace("[" + o1 + "," + o2 + "]", "[" + o1 + "]")).andExpect(status().isCreated())
                 .andReturn());
         assertThat(jdbc.sql("SELECT waybill_number FROM sales_order WHERE id = :o").param("o", o1).query(String.class).single()).isEqualTo(nk1);
@@ -2408,6 +2606,26 @@ class OrderIT {
                 .andExpect(jsonPath("$.expeditor").value("Ali Valiyev"))
                 .andExpect(jsonPath("$.tripDate").value(today().plusDays(1).toString()))
                 .andExpect(jsonPath("$.plateNumber").isNotEmpty());
+        // V2-M4-7: haydovchini almashtirishda ham javobgarlik limiti; oʻsha haydovchi qolsa — tekshirilmaydi
+        loginAs("DRIVER", p.branchId());
+        long driver2 = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        for (long d : new long[] {driver, driver2}) {
+            jdbc.sql("""
+                    INSERT INTO custody_entry (branch_id, event, from_type, from_id, to_type, to_id, amount)
+                    VALUES (:b, 'OPENING', 'OPENING', :b, 'DRIVER', :d, 500)""").param("b", p.branchId()).param("d", d).update();
+        }
+        jdbc.sql("UPDATE app_setting SET value = 400 WHERE key = 'driverLimit'").update();
+        try {
+            send(put("/api/trips/" + t), keeper, head.replace("\"driverId\":" + driver, "\"driverId\":" + driver2).formatted(today().plusDays(1)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("trip.driverLimit"));
+            send(put("/api/trips/" + t), keeper, head.formatted(today().plusDays(1))).andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'driverLimit'").update();
+        }
+        send(put("/api/trips/" + t), keeper, head.replace("\"driverId\":" + driver, "\"driverId\":" + driver2).formatted(today().plusDays(1)))
+                .andExpect(status().isOk());
 
         // Bekor qilingan reys o'zgarmaydi
         send(post("/api/trips/" + t + "/cancel"), keeper, "{\"reason\":\"Mashina buzildi\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
@@ -2441,6 +2659,56 @@ class OrderIT {
                 .param("o", o1).query().singleRow();
         assertThat(sale.get("total")).isEqualTo("1900.00");
         assertThat(sale.get("discount")).isEqualTo("100.00");
+    }
+
+    /** KS5-3: kasr miqdorli (kg, aniqlik 3) buyurtma → sotuv: summa, chegirma, tannarx va mijoz qarzi = narx × miqdor / 1000, HALF_UP. */
+    @Test
+    void fractionalQtySaleUsesUnitScale() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        jdbc.sql("UPDATE counterparty_branch_terms SET discount_pct = 5 WHERE counterparty_id = :c").param("c", c).update();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie driverSession = loginAs("DRIVER", p.branchId());
+        long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        long kg = jdbc.sql("INSERT INTO unit (name, short_name, scale) VALUES (:n, 'kg', 3) RETURNING id")
+                .param("n", "Kilogramm KS5 " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+        // 5,000 kg qoldiq (tannarx 100,00/kg); birlik qoldiq kiritilishidan oldin kg ga oʻtkaziladi
+        long prod = product(p, "KS5 Shakar sotuv", "1000.01", 0, null, null);
+        jdbc.sql("UPDATE product SET unit_id = :u WHERE id = :p").param("u", kg).param("p", prod).update();
+        tx.executeWithoutResult(s -> {
+            long b = ledger.createBatch(prod, "S-" + prod, null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", prod, "BQ-TST-" + prod), List.of(Move.in(p.main(), b, 5000)));
+        });
+        // 1,250 kg: chegirma 5% → 950,0095 → narx 950,01; summa 950,01 × 1,25 = 1 187,5125 → 1 187,51
+        long o1 = documenting(p, c, prod, 1250, 1, "DELIVERY", operator, keeper, picker);
+        long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                .param("b", p.branchId()).param("p", "10" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+        MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                + "\",\"orderIds\":[" + o1 + "]}").andExpect(status().isCreated()).andReturn();
+        long trip = id(t);
+        long stop = ((Number) JsonPath.read(t.getResponse().getContentAsString(), "$.stops[0].id")).longValue();
+        send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
+        send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
+        var sale = jdbc.sql("SELECT id, total::text AS total, cost_total::text AS cost, discount_total::text AS discount FROM sale WHERE order_id = :o")
+                .param("o", o1).query().singleRow();
+        String price = jdbc.sql("SELECT price::text FROM sales_order_line WHERE order_id = :o").param("o", o1).query(String.class).single();
+        String expected = Money.of(price).times(1250, 3).amount().toPlainString();
+        assertThat(sale.get("total")).isEqualTo(expected);
+        // Tannarx: 100,00 × 1,25 = 125,00; chegirma: (narxlar farqi) × 1,25, HALF_UP
+        assertThat(sale.get("cost")).isEqualTo("125.00");
+        String list = jdbc.sql("SELECT coalesce(list_price, price)::text FROM sales_order_line WHERE order_id = :o").param("o", o1)
+                .query(String.class).single();
+        assertThat(sale.get("discount")).isEqualTo(Money.of(list).minus(Money.of(price)).times(1250, 3).amount().toPlainString());
+        assertThat(jdbc.sql("SELECT coalesce(sum(amount), 0)::text FROM party_ledger WHERE counterparty_id = :c AND side = 'CUSTOMER'")
+                .param("c", c).query(String.class).single()).isEqualTo(expected);
+        assertThat(jdbc.sql("SELECT sum(amount)::text FROM sale_line WHERE sale_id = :s").param("s", sale.get("id")).query(String.class).single())
+                .isEqualTo(expected);
+        // Buyurtma jamisi ham aniqlik bilan (narx × 1,25)
+        assertThat(jdbc.sql("SELECT total::text FROM sales_order WHERE id = :o").param("o", o1).query(String.class).single())
+                .isEqualTo(expected);
     }
 
     @Test
@@ -2495,6 +2763,14 @@ class OrderIT {
         send(post("/api/orders/" + o1 + "/cancel"), keeper, "{\"reason\":\"Kech\"}").andExpect(status().isConflict());
         assertThatThrownBy(() -> jdbc.sql("UPDATE sale SET total = 1 WHERE order_id = :o").param("o", o1).update()).hasMessageContaining("oʻzgarmaydi");
 
+        // «Muammo bor»: boshqa haydovchi (bu buyurtma uning reysida emas) — holatni ochmaydigan 404; oʻz reysidagi — qabul
+        Cookie otherDriver = loginAs("DRIVER", p.branchId());
+        send(post("/api/orders/" + o1 + "/issues"), otherDriver, "{\"reason\":\"DAMAGED\"}")
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("error.notFound"));
+        send(post("/api/orders/999999999/issues"), otherDriver, "{\"reason\":\"DAMAGED\"}")
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("error.notFound"));
+        send(post("/api/orders/" + o1 + "/issues"), driverSession, "{\"reason\":\"DAMAGED\"}").andExpect(status().isCreated());
+
         // Yetkazildi: rasm majburiy, naqd ≤ summa; reys yakuni — naqd bor → «Qaytish kutilmoqda»
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(jsonPath("$.code").value("trip.photoRequired"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
@@ -2502,14 +2778,30 @@ class OrderIT {
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isBadRequest());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", NOT_IMAGE))
+                        .with(csrf()).cookie(driverSession))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.photoInvalid"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "imzo.png", "image/png", new byte[] {4, 5}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "imzo.png", "image/jpeg", PNG))
                         .param("signature", "true")
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
+        assertThat(jdbc.sql("SELECT content_type FROM delivery_photo WHERE stop_id = :s AND kind = 'SIGNATURE'").param("s", stop)
+                .query(String.class).single()).isEqualTo("image/png");
+        // Bitta manzilga koʻpi bilan 10 ta rasm
+        for (int i = 0; i < 8; i++) {
+            jdbc.sql("""
+                    INSERT INTO delivery_photo (stop_id, content_type, size_bytes, data, kind, created_by)
+                    VALUES (:s, 'image/jpeg', 1, '\\x01', 'SIGNATURE', :by)""").param("s", stop).param("by", driver).update();
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
+                        .with(csrf()).cookie(driverSession))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.stopPhotoTooMany"));
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{\"cash\":\"5000\"}")
                 .andExpect(jsonPath("$.code").value("trip.payOver"));
         send(post("/api/trips/" + trip + "/finish"), driverSession, "").andExpect(jsonPath("$.code").value("trip.stopsOpen"));
@@ -2577,9 +2869,31 @@ class OrderIT {
                 .isEqualTo(1);
         long ret = jdbc.sql("SELECT id FROM sales_return_pending WHERE order_id = :o").param("o", o3).query(Long.class).single();
         mvc.perform(get("/api/orders/returns").cookie(keeper)).andExpect(jsonPath("$[*].id", hasItem((int) ret)));
+        // V2-M4-3: qaytgan tovar qabul qilinguncha haydovchi javobgarligida (ombordan olingan 2 ta, sotuv narxida 2 000)
+        assertThat(jdbc.sql("""
+                SELECT event || ':' || from_type || '>' || to_type || ':' || qty || ':' || value FROM custody_goods_entry WHERE pending_id = :r""")
+                .param("r", ret).query(String.class).single())
+                .isEqualTo("RETURN_TO_CARRY:WAREHOUSE>DRIVER:2:2000.00");
+        mvc.perform(get("/api/custody/goods").param("branchId", String.valueOf(p.branchId())).cookie(driver2)).andExpect(status().isForbidden());
+        Cookie goodsViewer = loginAs("BRANCH_MANAGER", p.branchId());
+        mvc.perform(get("/api/custody/goods").param("branchId", String.valueOf(p.branchId())).cookie(goodsViewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].openQty").value(hasItem(2)))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].driverId").value(hasItem((int) driver2Id)));
         send(post("/api/orders/returns/" + ret + "/accept"), keeper, "{\"receivedQty\":3}").andExpect(status().isBadRequest());
         send(post("/api/orders/returns/" + ret + "/accept"), keeper, "{\"receivedQty\":1}").andExpect(status().isOk());
         assertThat(qtyIn(p.quarantine(), prod)).isEqualTo(1);
+        // 1 tasi keldi — omborga; 1 tasi (1 000) haydovchida qoladi
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || qty || ':' || value, ',' ORDER BY id) FROM custody_goods_entry
+                WHERE pending_id = :r""").param("r", ret).query(String.class).single())
+                .isEqualTo("RETURN_TO_CARRY:WAREHOUSE>DRIVER:2:2000.00,RETURN_RECEIVED:DRIVER>WAREHOUSE:1:1000.00");
+        mvc.perform(get("/api/custody/goods").param("branchId", String.valueOf(p.branchId())).cookie(goodsViewer))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].openQty").value(hasItem(1)))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].received").value(hasItem(1)))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].openValue").value(hasItem("1000.00")));
+        assertThatThrownBy(() -> jdbc.sql("UPDATE custody_goods_entry SET qty = 2 WHERE pending_id = :r").param("r", ret).update())
+                .hasMessageContaining("faqat qoʻshiladi");
         assertThat(jdbc.sql("SELECT count(*) FROM sales_order_issue WHERE order_id = :o AND reason = 'SHORTAGE'").param("o", o3).query(Long.class)
                         .single())
                 .isEqualTo(1);
@@ -2663,7 +2977,7 @@ class OrderIT {
         // Rasm majburiy; hammasi qaytsa — «Yetkazilmadi»; 0 — xato; ko'p — xato
         send(post(path), driverSession, two + "}").andExpect(jsonPath("$.code").value("trip.photoRequired"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post(path), driverSession, two.replace("\"qty\":2", "\"qty\":5") + "}").andExpect(jsonPath("$.code").value("partial.allReturned"));
@@ -2948,7 +3262,7 @@ class OrderIT {
                 CROSS JOIN generate_series(1, 2) g WHERE sa.order_id = :o""")
                 .param("o", o).param("s", serial).update();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
@@ -3040,7 +3354,7 @@ class OrderIT {
                 CROSS JOIN generate_series(1, :n) g WHERE sa.order_id = :o""")
                 .param("o", o).param("s", serial).param("n", codes).update();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
@@ -3121,7 +3435,7 @@ class OrderIT {
                 .andReturn();
         List<Number> ids = JsonPath.read(codes.getResponse().getContentAsString(), "$[*].id");
         String idsBody = "{\"ids\":" + ids + ",\"note\":\"Parallel\"}";
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         var start = new java.util.concurrent.CountDownLatch(1);
         try {
             var f1 = pool.submit(() -> {
@@ -3275,6 +3589,8 @@ class OrderIT {
         long fileId = efIds.getFirst().longValue();
         mvc.perform(get("/api/invoice-tasks/files/" + fileId).cookie(operator))
                 .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Content-Security-Policy", containsString("sandbox")))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(pdf));
         mvc.perform(get("/api/invoice-tasks/files/" + fileId).cookie(otherAccountant)).andExpect(status().isNotFound());
         mvc.perform(get("/api/invoice-tasks").param("q", number).param("status", "SENT").cookie(accountant))
@@ -3308,7 +3624,7 @@ class OrderIT {
         send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
         send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
@@ -3329,7 +3645,7 @@ class OrderIT {
         assertThat(statusOf(o)).isEqualTo("LOADING");
 
         // Ikki marta bosish (parallel): aniq bittasi o'tadi, sotuv va qarz bir marta
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         var conflict = new java.util.concurrent.atomic.AtomicInteger();
@@ -3397,6 +3713,133 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o").param("o", o2).query(Long.class).single()).isEqualTo(1);
         send(post("/api/trips/pickup/" + o2 + "/handover"), keeper, "").andExpect(status().isConflict());
         assertThat(saleNo).isNotEqualTo(sale2);
+    }
+
+    private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder proofRequest(long order, Cookie session,
+            String name, String phone, int photos, boolean signature) {
+        var b = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/pickup/" + order + "/handover-proof");
+        for (int i = 0; i < photos; i++) {
+            b.file(new org.springframework.mock.web.MockMultipartFile("photos", "r" + i + ".png", "image/png", PNG));
+        }
+        if (signature) {
+            b.file(new org.springframework.mock.web.MockMultipartFile("signature", "imzo.png", "image/png", PNG));
+        }
+        if (name != null) {
+            b.param("receiverName", name);
+        }
+        if (phone != null) {
+            b.param("receiverPhone", phone);
+        }
+        b.with(csrf()).cookie(session);
+        return b;
+    }
+
+    /** OLIB-RASM: «Yangi imkoniyatlar» yoqilganda topshirish faqat isbot bilan; ikki marta (parallel) bosish — bitta sotuv va isbot. */
+    @Test
+    void pickupHandoverWithProof() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Olib ketish isboti", "1000", 20, null, null);
+        long o = documenting(p, c, prod, 2, 1, "PICKUP", operator, keeper, picker);
+        send(post("/api/trips/pickup"), keeper, "{\"orderId\":" + o + "}").andExpect(status().isOk());
+
+        // kalit oʻchiq — isbotli yoʻl ishlamaydi (eski oqim oʻzgarmaydi)
+        mvc.perform(proofRequest(o, keeper, "Dilshod Karimov", null, 1, false)).andExpect(status().isForbidden());
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            // eski (isbotsiz) topshirish endi rad etiladi
+            send(post("/api/trips/pickup/" + o + "/handover"), keeper, "").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.photoRequired"));
+            // rasmsiz / ismsiz / notoʻgʻri fayl / koʻp rasm — 400, sotuv yozilmaydi
+            mvc.perform(proofRequest(o, keeper, "Dilshod Karimov", null, 0, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.photoRequired"));
+            mvc.perform(proofRequest(o, keeper, "  ", null, 1, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.receiverRequired"));
+            mvc.perform(proofRequest(o, keeper, null, null, 1, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.receiverRequired"));
+            mvc.perform(proofRequest(o, keeper, "Dilshod", "telefon", 1, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.phoneInvalid"));
+            mvc.perform(proofRequest(o, keeper, "Dilshod", null, 4, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.tooManyPhotos"));
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/pickup/" + o + "/handover-proof")
+                            .file(new org.springframework.mock.web.MockMultipartFile("photos", "x.png", "image/png", "<svg/>".getBytes()))
+                            .param("receiverName", "Dilshod").with(csrf()).cookie(keeper))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("trip.photoInvalid"));
+            assertThat(statusOf(o)).isEqualTo("LOADING");
+            assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o").param("o", o).query(Long.class).single()).isZero();
+            // boshqa filial — topilmaydi
+            Cookie foreign = loginAs("WAREHOUSE_MANAGER", place().branchId());
+            mvc.perform(proofRequest(o, foreign, "Dilshod", null, 1, false)).andExpect(status().isNotFound());
+
+            // ikki marta bosish (parallel): ikkalasi ham oʻsha sotuv raqamini oladi, sotuv/isbot/rasm — bir marta
+            var pool = uz.yuzplus.TestTenants.pool(2);
+            var go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                futures.add(pool.submit(() -> {
+                    go.await();
+                    MvcResult r = mvc.perform(proofRequest(o, keeper, " Dilshod Karimov ", "+998 90 123 45 67", 2, true)).andReturn();
+                    assertThat(r.getResponse().getStatus()).isEqualTo(200);
+                    return JsonPath.read(r.getResponse().getContentAsString(), "$.sale");
+                }));
+            }
+            go.countDown();
+            List<String> sales = new java.util.ArrayList<>();
+            for (var f : futures) {
+                sales.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            }
+            pool.shutdown();
+            assertThat(sales.get(0)).matches("SV-[A-Z]{3}-\\d{6}").isEqualTo(sales.get(1));
+            assertThat(statusOf(o)).isEqualTo("DELIVERED");
+            assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o").param("o", o).query(Long.class).single()).isEqualTo(1);
+            assertThat(debtOf(c)).isEqualTo("2000.00");
+            assertThat(jdbc.sql("SELECT count(*) FROM pickup_handover WHERE order_id = :o").param("o", o).query(Long.class).single()).isEqualTo(1);
+            assertThat(jdbc.sql("""
+                    SELECT string_agg(ph.kind, ',' ORDER BY ph.kind, ph.id) FROM pickup_handover_photo ph
+                    JOIN pickup_handover h ON h.id = ph.handover_id WHERE h.order_id = :o""").param("o", o).query(String.class).single())
+                    .isEqualTo("PHOTO,PHOTO,SIGNATURE");
+
+            // «Topshirish isboti» — buyurtma kartasi uchun; boshqa filialga — yoʻq
+            MvcResult proof = mvc.perform(get("/api/trips/pickup/" + o + "/proof").cookie(operator))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.proof.sale").value(sales.get(0)))
+                    .andExpect(jsonPath("$.proof.receiverName").value("Dilshod Karimov"))
+                    .andExpect(jsonPath("$.proof.receiverPhone").value("+998 90 123 45 67"))
+                    .andExpect(jsonPath("$.proof.handedBy").value("Sinov WAREHOUSE_MANAGER"))
+                    .andExpect(jsonPath("$.proof.photos.length()").value(3))
+                    .andReturn();
+            long photo = ((Number) JsonPath.read(proof.getResponse().getContentAsString(), "$.proof.photos[0].id")).longValue();
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(operator))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("image/png"))
+                    .andExpect(content().bytes(PNG));
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof").cookie(foreign)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.proof").doesNotExist());
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(foreign)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/trips/pickup/" + (o + 100000) + "/proof/photos/" + photo).cookie(operator)).andExpect(status().isNotFound());
+            // shu filialdagi boshqa operator (mijoz uning zonasida emas, buyurtmani u yaratmagan) — isbot va rasm koʻrinmaydi
+            // (testlarda tizim OPERATOR idan clients.zoneOnly olib tashlangan — afterMigrate.sql; zona cheklovi nusxa rol bilan)
+            String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_PICKUP_PROOF", "OPERATOR", "clients.zoneOnly", "orders.view",
+                    "shipments.ship");
+            Cookie otherOperator = loginAs(zoneRole, p.branchId());
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof").cookie(otherOperator)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.proof").doesNotExist());
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(otherOperator)).andExpect(status().isNotFound());
+            // yozish yoʻli ham zona doirasida: zonadan tashqari xodim — topilmaydi (mavjud sotuv raqami ham oshkor qilinmaydi)
+            mvc.perform(proofRequest(o, otherOperator, "Dilshod", null, 1, false)).andExpect(status().isNotFound());
+
+            // isbot va rasm — faqat qoʻshiladi
+            assertThatThrownBy(() -> jdbc.sql("UPDATE pickup_handover SET receiver_name = 'Boshqa' WHERE order_id = :o").param("o", o).update())
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThatThrownBy(() -> jdbc.sql("DELETE FROM pickup_handover_photo WHERE id = :p").param("p", photo).update())
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
     }
 
     private String debtOf(long customer) {
@@ -3483,7 +3926,7 @@ class OrderIT {
                 .hasMessageContaining("hal qilingan");
 
         // Qolgan 2 dona — 4 ta parallel so'rov (har biri 2): aniq bittasi yaratiladi
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        var pool = uz.yuzplus.TestTenants.pool(4);
         var start = new java.util.concurrent.CountDownLatch(1);
         var created = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -3696,7 +4139,7 @@ class OrderIT {
         send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
         for (int i = 0; i < cash.length; i++) {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stops[i] + "/photos")
-                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                             .with(csrf()).cookie(driverSession))
                     .andExpect(status().isCreated());
             send(post("/api/trips/" + trip + "/stops/" + stops[i] + "/deliver"), driverSession, "{\"cash\":\"" + cash[i] + "\"}")
@@ -3704,6 +4147,53 @@ class OrderIT {
         }
         send(post("/api/trips/" + trip + "/finish"), driverSession, "").andExpect(jsonPath("$.status").value("RETURN_WAIT"));
         return new CashTrip(trip, driver, driverSession, stops, customers);
+    }
+
+    /** Ikki reys bir xil mijozlarni teskari tartibda olib ketadi — parallel boshlash bir-birini kutib qolmaydi. */
+    @Test
+    void parallelTripStartsWithSharedCustomersDoNotDeadlock() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Reys parallel", "1000", 50, null, null);
+        long ca = customer(p.branchId(), "1000000");
+        long cb = customer(p.branchId(), "1000000");
+        long[][] plan = {{ca, cb}, {cb, ca}};
+        long[] trips = new long[2];
+        Cookie[] drivers = new Cookie[2];
+        for (int i = 0; i < 2; i++) {
+            drivers[i] = loginAs("DRIVER", p.branchId());
+            long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                    .query(Long.class).single();
+            long o1 = documenting(p, plan[i][0], prod, 1, 1, "DELIVERY", operator, keeper, picker);
+            long o2 = documenting(p, plan[i][1], prod, 1, 1, "DELIVERY", operator, keeper, picker);
+            long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                    .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+            trips[i] = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                    + "\",\"orderIds\":[" + o1 + "," + o2 + "]}").andExpect(status().isCreated()).andReturn());
+            for (long stop : jdbc.sql("SELECT id FROM trip_stop WHERE trip_id = :t").param("t", trips[i]).query(Long.class).list()) {
+                send(post("/api/trips/" + trips[i] + "/stops/" + stop + "/load"), drivers[i], "{\"places\":1}").andExpect(status().isOk());
+            }
+        }
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            long trip = trips[i];
+            Cookie who = drivers[i];
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/trips/" + trip + "/start"), who, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        pool.shutdown();
+        assertThat(debt(ca)).isEqualTo("2000.00");
+        assertThat(debt(cb)).isEqualTo("2000.00");
     }
 
     private long kassa(long branchId) {
@@ -3801,9 +4291,368 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT string_agg(kind || ':' || amount::text, ',' ORDER BY id) FROM employee_shortage WHERE employee_id = :e")
                         .param("e", ct.driver()).query(String.class).single())
                 .isEqualTo("SHORTAGE:500.00,REPAID:300.00,WRITTEN_OFF:200.00");
+        // V2-M4-2: javobgarlik jurnali — 6 000 olindi; 1 000 «toʻlamagan» mijozga qaytdi; 5 000 kassaga; 500 kamomad haydovchida,
+        // 300 qaytardi, 200 hisobdan chiqarildi → haydovchi qoʻlida 0
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || amount, ',' ORDER BY id) FROM custody_entry
+                WHERE branch_id = :b AND ((from_type = 'DRIVER' AND from_id = :e) OR (to_type = 'DRIVER' AND to_id = :e))
+                  AND event IN ('CASH_UNPAID', 'DRIVER_SHORTAGE', 'SHORTAGE_REPAID', 'SHORTAGE_WRITTEN_OFF')""")
+                .param("b", p.branchId()).param("e", ct.driver()).query(String.class).single())
+                .isEqualTo("CASH_UNPAID:DRIVER>CUSTOMER:1000.00,DRIVER_SHORTAGE:CASHBOX>DRIVER:500.00,SHORTAGE_REPAID:DRIVER>CASHBOX:300.00,"
+                        + "SHORTAGE_WRITTEN_OFF:DRIVER>LOSS:200.00");
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(CASE WHEN to_type = 'DRIVER' THEN amount ELSE -amount END), 0) FROM custody_entry
+                WHERE branch_id = :b AND ((from_type = 'DRIVER' AND from_id = :e) OR (to_type = 'DRIVER' AND to_id = :e))""")
+                .param("b", p.branchId()).param("e", ct.driver()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("0");
+        assertThat(jdbc.sql("SELECT coalesce(sum(amount), 0) FROM custody_entry WHERE branch_id = :b AND event = 'CASH_HANDOVER' AND from_id = :e")
+                .param("b", p.branchId()).param("e", ct.driver()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("5000");
+        mvc.perform(get("/api/custody/balances").param("branchId", String.valueOf(p.branchId())).cookie(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + ct.driver() + ")]").isEmpty());
         // Kamomad KO si qo'lda bekor qilinmaydi
         long ko = jdbc.sql("SELECT id FROM cash_op WHERE account_id = :a AND source = 'SHORTAGE' AND direction = 'OUT'").param("a", k).query(Long.class).single();
         send(post("/api/cash-ops/" + ko + "/cancel"), director, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.code").value("cash.shortageOp"));
+    }
+
+    @Test
+    void fefoHintShowsNearExpirySeriesFirst() throws Exception {
+        // TK-2: buyurtma qatori va katalogda FEFO boʻyicha birinchi seriya; muddati yaqin (≤ expiryWarnDays = 90) — «near»,
+        // katalogda «Muddati yaqin» filtri va soni; minimal qoldiq muddati boʻyicha mijozga yaroqsiz seriya chiqmaydi
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long near = product(p, "FEFO Paratsetamol " + UUID.randomUUID().toString().substring(0, 4), "1000", 0, null, null);
+        long far = product(p, "FEFO Ibuprofen " + UUID.randomUUID().toString().substring(0, 4), "1000", 0, null, null);
+        tx.executeWithoutResult(st -> {
+            long b1 = ledger.createBatch(near, "PR-2291", null, today().plusDays(40), Money.of("100"), false, "BQ", null);
+            long b2 = ledger.createBatch(near, "PR-3000", null, today().plusDays(400), Money.of("100"), false, "BQ", null);
+            long b3 = ledger.createBatch(far, "IB-1", null, today().plusDays(300), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", near, "BQ-TST-F" + near), List.of(Move.in(p.main(), b1, 240), Move.in(p.main(), b2, 100),
+                    Move.in(p.main(), b3, 50)));
+        });
+        MvcResult created = send(post("/api/orders"), operator, order(p, c, new long[][] {{near, 5}, {far, 2}}))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].fefo.series").value("PR-2291"))
+                .andExpect(jsonPath("$.lines[0].fefo.qty").value(240))
+                .andExpect(jsonPath("$.lines[0].fefo.daysLeft").value(40))
+                .andExpect(jsonPath("$.lines[0].fefo.near").value(true))
+                .andExpect(jsonPath("$.lines[1].fefo.series").value("IB-1"))
+                .andExpect(jsonPath("$.lines[1].fefo.near").value(false))
+                .andReturn();
+        String w = String.valueOf(p.warehouseId());
+        mvc.perform(get("/api/orders/catalog").param("warehouseId", w).param("q", "fefo").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.facets.flags.nearExpiry").value(1))
+                .andExpect(jsonPath("$.items[?(@.productId == " + near + ")].fefo.series").value(hasItem("PR-2291")));
+        mvc.perform(get("/api/orders/catalog").param("warehouseId", w).param("q", "fefo").param("flags", "NEAR_EXPIRY").cookie(operator))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].productId").value((int) near));
+        // Mijoz kamida 60 kunlik muddat talab qilsa — 40 kunlik seriya unga sotilmaydi: birinchi seriya PR-3000
+        jdbc.sql("UPDATE counterparty_branch_terms SET min_shelf_life_days = 60 WHERE counterparty_id = :c").param("c", c).update();
+        mvc.perform(get("/api/orders/" + id(created)).cookie(operator))
+                .andExpect(jsonPath("$.lines[0].fefo.series").value("PR-3000"))
+                .andExpect(jsonPath("$.lines[0].fefo.near").value(false));
+        // Zahiralangan qism boʻsh qoldiqqa kirmaydi (boshqa buyurtma 200 tani zahiraladi)
+        jdbc.sql("UPDATE counterparty_branch_terms SET min_shelf_life_days = NULL WHERE counterparty_id = :c").param("c", c).update();
+        long other = customer(p.branchId(), null);
+        long o2 = draft(operator, order(p, other, new long[][] {{near, 200}}));
+        send(post("/api/orders/" + o2 + "/submit"), operator, "").andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + id(created)).cookie(operator))
+                .andExpect(jsonPath("$.lines[0].fefo.series").value("PR-2291"))
+                .andExpect(jsonPath("$.lines[0].fefo.qty").value(40));
+    }
+
+    @Test
+    void recallTraceShowsStockAndCustomersOfSeries() throws Exception {
+        // TK-4/1: seriya izi — qoldiq (zona boʻyicha), mijozlarga ketgani; filial filtri, ruxsat, kalit
+        Place p = place();
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallTrace(p);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private void recallTrace(Place p) throws Exception {
+        CashTrip ct = cashTrip(p, 2, "2000", "2000");
+        record Sold(long product, long batch, String number) {}
+        Sold sold = jdbc.sql("""
+                SELECT l.product_id, l.batch_id, b.number FROM sale_line l JOIN sale s ON s.id = l.sale_id JOIN batch b ON b.id = l.batch_id
+                WHERE s.customer_id = :c LIMIT 1""")
+                .param("c", ct.customers()[0])
+                .query((rs, n) -> new Sold(rs.getLong(1), rs.getLong(2), rs.getString(3))).single();
+        int stock = jdbc.sql("SELECT coalesce(sum(qty), 0)::int FROM stock_balance WHERE batch_id = :b").param("b", sold.batch())
+                .query(Integer.class).single();
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        String url = "/api/recalls/trace?productId=" + sold.product() + "&series=";
+        mvc.perform(get(url + " " + sold.number().toLowerCase(java.util.Locale.ROOT) + " ").cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.batches[0].series").value(sold.number()))
+                .andExpect(jsonPath("$.totals.stock").value(stock))
+                .andExpect(jsonPath("$.totals.sold").value(4))
+                .andExpect(jsonPath("$.totals.returned").value(0))
+                .andExpect(jsonPath("$.totals.atCustomers").value(4))
+                .andExpect(jsonPath("$.totals.customers").value(2))
+                .andExpect(jsonPath("$.customers[*].customerId", hasItem((int) ct.customers()[1])));
+        // boshqa filial xodimi bu filial sotuvlarini koʻrmaydi
+        Place other = place();
+        mvc.perform(get(url + sold.number()).cookie(loginAs("WAREHOUSE_MANAGER", other.branchId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.sold").value(0))
+                .andExpect(jsonPath("$.totals.stock").value(0));
+        mvc.perform(get(url + "  ").cookie(keeper)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("recall.seriesRequired"));
+        mvc.perform(get(url + sold.number()).cookie(loginAs("OPERATOR", p.branchId()))).andExpect(status().isForbidden());
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        mvc.perform(get(url + sold.number()).cookie(keeper)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void recallCreatesCustomerReturnDraftsPerDeliveredSale() throws Exception {
+        // TK-4/3: rekolkatsiyadan har yetkazilgan sotuv uchun QM loyihasi (RECALL, qolgan miqdor); takror — yangi yoʻq; qabul — «Qaytdi»
+        Place p = place();
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallCustomerReturns(p);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private void recallCustomerReturns(Place p) throws Exception {
+        long c1 = customer(p.branchId(), null);
+        long c2 = customer(p.branchId(), null);
+        long prod = product(p, "RQ Mijozdan qaytarish", "1000", 30, null, null);
+        String series = "S-" + prod;
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long o1 = delivered(p, c1, prod, 5, operator, keeper, picker);
+        delivered(p, c2, prod, 3, operator, keeper, picker);
+        long sale1 = jdbc.sql("SELECT id FROM sale WHERE order_id = :o").param("o", o1).query(Long.class).single();
+        long line1 = jdbc.sql("SELECT id FROM sale_line WHERE sale_id = :s").param("s", sale1).query(Long.class).single();
+        String qmBody = "{\"saleId\":" + sale1 + ",\"lines\":[{\"saleLineId\":" + line1 + ",\"qty\":1,\"reason\":\"%s\"}]}";
+        // RECALL sababi qoʻlda qoʻyilmaydi; oddiy QM (1 dona) — kutilmoqda, rekolkatsiya qolgan 4 tani oladi
+        send(post("/api/customer-returns"), operator, qmBody.formatted("RECALL")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("qm.recallReasonManual"));
+        send(post("/api/customer-returns"), operator, qmBody.formatted("DAMAGED")).andExpect(jsonPath("$.status").value("PENDING"));
+
+        MvcResult created = send(post("/api/recalls"), keeper, "{\"productId\":" + prod + ",\"series\":\"" + series
+                + "\",\"reason\":\"Xat 9\"}").andExpect(status().isOk()).andReturn();
+        long recall = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.recall.id")).longValue();
+        String rqNumber = JsonPath.read(created.getResponse().getContentAsString(), "$.recall.number");
+        String url = "/api/recalls/" + recall + "/customer-returns";
+        send(post(url), operator, "").andExpect(status().isForbidden());
+        send(post(url), keeper, "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created.length()").value(2))
+                .andExpect(jsonPath("$.created[*].status", everyItem(is("PENDING"))))
+                .andExpect(jsonPath("$.created[*].qty", org.hamcrest.Matchers.containsInAnyOrder(4, 3)))
+                .andExpect(jsonPath("$.inTransit").value(0))
+                .andExpect(jsonPath("$.all.length()").value(2));
+        assertThat(jdbc.sql("""
+                SELECT count(*)::int FROM customer_return_line l JOIN customer_return h ON h.id = l.customer_return_id
+                WHERE h.recall_id = :r AND l.reason = 'RECALL' AND h.note LIKE :n""")
+                .param("r", recall).param("n", rqNumber + ": Xat 9").query(Integer.class).single()).isEqualTo(2);
+        // takror bosish — yangi hujjat yoʻq (kutilayotgan QM qolgandan ayriladi)
+        send(post(url), keeper, "").andExpect(jsonPath("$.created.length()").value(0)).andExpect(jsonPath("$.all.length()").value(2));
+        // izda: kutilmoqda
+        String trace = "/api/recalls/trace?productId=" + prod + "&series=" + series;
+        mvc.perform(get(trace).cookie(keeper))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c1 + ")].pending", hasItem(5)))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c2 + ")].pending", hasItem(3)));
+
+        // ombor qabul qiladi — «Qaytdi» (POSTED), mijozda 0
+        long qm2 = jdbc.sql("SELECT id FROM customer_return WHERE recall_id = :r AND customer_id = :c").param("r", recall).param("c", c2)
+                .query(Long.class).single();
+        send(post("/api/customer-returns/" + qm2 + "/approve"), keeper, "").andExpect(jsonPath("$.status").value("POSTED"));
+        mvc.perform(get(url).cookie(keeper))
+                .andExpect(jsonPath("$[?(@.id == " + qm2 + ")].status", hasItem("POSTED")));
+        mvc.perform(get(trace).cookie(keeper))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c2 + ")].remaining", hasItem(0)))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c2 + ")].pending", hasItem(0)));
+        // boshqa filial — hujjatlarni koʻrmaydi va yaratmaydi
+        Cookie foreign = loginAs("WAREHOUSE_MANAGER", place().branchId());
+        mvc.perform(get(url).cookie(foreign)).andExpect(jsonPath("$.length()").value(0));
+        send(post(url), foreign, "").andExpect(jsonPath("$.created.length()").value(0));
+        // TK-4/4 yopish: kutilayotgan QM → 409; qabul qilingach qoldiq bor → 409; begona filial → 403; hisobdan chiqarilgach → yopiladi
+        String close = "/api/recalls/" + recall + "/close";
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.pendingReturns"));
+        long qm1 = jdbc.sql("SELECT id FROM customer_return WHERE recall_id = :r AND customer_id = :c").param("r", recall).param("c", c1)
+                .query(Long.class).single();
+        send(post("/api/customer-returns/" + qm1 + "/approve"), keeper, "").andExpect(jsonPath("$.status").value("POSTED"));
+        // seriya boʻyicha oddiy (rekolkatsiyasiz) kutilayotgan QM ham yopishni toʻsadi
+        mvc.perform(get("/api/recalls/" + recall).cookie(keeper))
+                .andExpect(jsonPath("$.report.customerReturned").value(7))
+                .andExpect(jsonPath("$.report.pendingReturns").value(1))
+                .andExpect(jsonPath("$.report.canClose").value(false));
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.pendingReturns"));
+        long manual = jdbc.sql("SELECT id FROM customer_return WHERE recall_id IS NULL AND sale_id = :s AND status = 'PENDING'")
+                .param("s", sale1).query(Long.class).single();
+        send(post("/api/customer-returns/" + manual + "/reject"), keeper, "{\"reason\":\"Rekolkatsiya QM bilan qaytdi\"}")
+                .andExpect(status().isOk());
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.stockLeft"));
+        send(post(close), foreign, "{}").andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("recall.closeForeign"));
+        record Bal(long zone, long batch, int qty) {}
+        List<Bal> left = jdbc.sql("""
+                SELECT zone_id, batch_id, qty FROM stock_balance WHERE qty > 0
+                  AND batch_id IN (SELECT batch_id FROM batch_recall_batch WHERE recall_id = :r)""")
+                .param("r", recall).query((rs, n) -> new Bal(rs.getLong(1), rs.getLong(2), rs.getInt(3))).list();
+        tx.executeWithoutResult(st -> ledger.post(new DocRef("HS", recall, "HS-TST-" + recall),
+                left.stream().map(b -> Move.out(b.zone(), b.batch(), b.qty())).toList()));
+        send(post(close), keeper, "{\"note\":\" Hammasi yoʻq qilindi \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recall.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closeNote").value("Hammasi yoʻq qilindi"))
+                .andExpect(jsonPath("$.report.stockLeft").value(0))
+                .andExpect(jsonPath("$.report.outflows[*].docType", hasItem("HS")));
+        assertThat(jdbc.sql("SELECT count(*)::int FROM batch_recall_batch WHERE recall_id = :r AND active").param("r", recall)
+                .query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*)::int FROM audit_log WHERE action = 'recall.close' AND entity_id = :r")
+                .param("r", String.valueOf(recall)).query(Integer.class).single()).isEqualTo(1);
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.closed"));
+        send(post(url), keeper, "").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.closed"));
+    }
+
+    @Test
+    void recallBlocksSeriesReleasesReservationsAndMovesStockToQuarantine() throws Exception {
+        // TK-4/2: rekolkatsiya — blok + zahira boʻshatish (buyurtmaga muammo) + Karantinga ZK, bitta tranzaksiyada; parallel zahira
+        Place p = place();
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallDocument(p);
+            recallVersusParallelReservations(place());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private long addBatch(Place p, long product, String number, int years, int qty) {
+        return tx.execute(s -> {
+            long b = ledger.createBatch(product, number, null, LocalDate.now().plusYears(years), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", b, "BQ-TST-B" + b), List.of(Move.in(p.main(), b, qty)));
+            return b;
+        });
+    }
+
+    private int zoneQty(long zone, long batch) {
+        return jdbc.sql("SELECT coalesce(sum(qty), 0)::int FROM stock_balance WHERE zone_id = :z AND batch_id = :b")
+                .param("z", zone).param("b", batch).query(Integer.class).single();
+    }
+
+    private void recallDocument(Place p) throws Exception {
+        long c = customer(p.branchId(), null);
+        long prod = product(p, "RQ Rekolkatsiya", "1000", 30, null, null);
+        long bad = jdbc.sql("SELECT id FROM batch WHERE product_id = :p").param("p", prod).query(Long.class).single();
+        String series = "S-" + prod;
+        long good = addBatch(p, prod, "T-" + prod, 3, 5);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long o = draft(operator, order(p, c, new long[][] {{prod, 4}}));
+        send(post("/api/orders/" + o + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        String reserved = "SELECT coalesce(sum(qty), 0)::int FROM stock_reservation WHERE doc_type = 'BY' AND doc_id = :o AND batch_id = :b AND status = 'ACTIVE'";
+        assertThat(jdbc.sql(reserved).param("o", o).param("b", bad).query(Integer.class).single()).isEqualTo(4);
+
+        String body = "{\"productId\":" + prod + ",\"series\":\" " + series.toLowerCase(java.util.Locale.ROOT) + " \",\"reason\":\"Ishlab chiqaruvchi xati 7\"}";
+        send(post("/api/recalls"), operator, body).andExpect(status().isForbidden());
+        send(post("/api/recalls"), keeper, "{\"productId\":" + prod + ",\"series\":\"YOQ-1\",\"reason\":\"x\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("recall.seriesUnknown"));
+        MvcResult created = send(post("/api/recalls"), keeper, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recall.number").value(matchesPattern("^RQ-[A-Z]{3}-\\d{6}$")))
+                .andExpect(jsonPath("$.recall.series").value(series))
+                .andExpect(jsonPath("$.recall.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.batches.length()").value(1))
+                .andExpect(jsonPath("$.quarantined").value(30))
+                .andExpect(jsonPath("$.transfers.length()").value(1))
+                .andExpect(jsonPath("$.released[0].docId").value(o))
+                .andExpect(jsonPath("$.released[0].qty").value(4))
+                .andReturn();
+        long recall = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.recall.id")).longValue();
+        // qoldiq Karantinda (ZK jurnali), toza seriya joyida; zahira boʻshadi, buyurtmaga muammo yozildi
+        assertThat(zoneQty(p.main(), bad)).isZero();
+        assertThat(zoneQty(p.quarantine(), bad)).isEqualTo(30);
+        assertThat(zoneQty(p.main(), good)).isEqualTo(5);
+        assertThat(jdbc.sql("""
+                SELECT count(*)::int FROM stock_move m JOIN batch_recall_transfer rt ON rt.zone_transfer_id = m.doc_id
+                WHERE m.doc_type = 'ZK' AND rt.recall_id = :r AND m.batch_id = :b""").param("r", recall).param("b", bad)
+                .query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql(reserved).param("o", o).param("b", bad).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT reason FROM sales_order_issue WHERE order_id = :o").param("o", o).query(String.class).list())
+                .containsExactly("WRONG_BATCH");
+        assertThat(jdbc.sql("SELECT count(*)::int FROM audit_log WHERE action = 'recall.create' AND entity_id = :r")
+                .param("r", String.valueOf(recall)).query(Integer.class).single()).isEqualTo(1);
+        // blok: yangi buyurtma faqat toza seriyadan zahiralanadi; qaytgan (sotuv zonasiga kelgan) qoldiq ham sotuvga berilmaydi
+        addStockTo(p, bad, 3);
+        // shu seriya rekolkatsiyadan keyin yana kirim qilinsa (yangi partiya) — u ham bloklanadi (blok seriya boʻyicha)
+        long again = addBatch(p, prod, series, 1, 6);
+        assertThat(again).isNotEqualTo(bad);
+        assertThat(tx.execute(s -> reservations.plan(p.warehouseId(), today(), java.util.Map.of(prod, 10))).get(prod))
+                .extracting(x -> x.batchId() + ":" + x.qty()).containsExactly(good + ":5");
+        long o2 = draft(operator, order(p, c, new long[][] {{prod, 5}}));
+        send(post("/api/orders/" + o2 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        assertThat(jdbc.sql(reserved).param("o", o2).param("b", good).query(Integer.class).single()).isEqualTo(5);
+        assertThat(jdbc.sql(reserved).param("o", o2).param("b", bad).query(Integer.class).single()).isZero();
+        // takror — 409; roʻyxat, karta, seriya izi
+        send(post("/api/recalls"), keeper, body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("recall.alreadyActive"));
+        mvc.perform(get("/api/recalls").cookie(keeper)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem((int) recall)));
+        mvc.perform(get("/api/recalls/" + recall).cookie(keeper)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.recall.reason").value("Ishlab chiqaruvchi xati 7"));
+        mvc.perform(get("/api/recalls/trace?productId=" + prod + "&series=" + series).cookie(keeper)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeRecall.id").value(recall))
+                .andExpect(jsonPath("$.totals.quarantine").value(30));
+        // hujjat oʻzgarmaydi (trigger)
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("UPDATE batch_recall SET reason = 'x' WHERE id = :r")
+                .param("r", recall).update()).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    private void addStockTo(Place p, long batch, int qty) {
+        tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", batch + 7, "BQ-TST-A" + batch), List.of(Move.in(p.main(), batch, qty))));
+    }
+
+    /** Rekolkatsiya va parallel FEFO zahiralar: qaysi biri oldin boʻlmasin, oxirida qaytarilgan seriyada faol zahira qolmaydi. */
+    private void recallVersusParallelReservations(Place p) throws Exception {
+        long prod = product(p, "RQ Parallel", "1000", 40, null, null);
+        String series = "S-" + prod;
+        long bad = jdbc.sql("SELECT id FROM batch WHERE product_id = :p").param("p", prod).query(Long.class).single();
+        long good = addBatch(p, prod, "T-" + prod, 3, 40);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        var pool = uz.yuzplus.TestTenants.pool(7);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+        futures.add(pool.submit(() -> {
+            go.await();
+            send(post("/api/recalls"), keeper, "{\"productId\":" + prod + ",\"series\":\"" + series + "\",\"reason\":\"Parallel\"}")
+                    .andExpect(status().isOk());
+            return null;
+        }));
+        for (int i = 0; i < 6; i++) {
+            long doc = 910_000 + i;
+            futures.add(pool.submit(() -> {
+                go.await();
+                tx.executeWithoutResult(s -> reservations.reserve("TT", doc, "TT-" + doc, p.warehouseId(), today(),
+                        List.of(new uz.yuzplus.inventory.StockReservations.Request(doc, prod, 5, "RQ Parallel"))));
+                return null;
+            }));
+        }
+        go.countDown();
+        for (var f : futures) {
+            f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        pool.shutdown();
+        assertThat(jdbc.sql("SELECT count(*)::int FROM stock_reservation WHERE batch_id = :b AND status = 'ACTIVE'").param("b", bad)
+                .query(Integer.class).single()).isZero();
+        assertThat(zoneQty(p.main(), bad)).isZero();
+        assertThat(zoneQty(p.quarantine(), bad)).isEqualTo(40);
+        assertThat(jdbc.sql("SELECT count(*)::int FROM stock_balance WHERE product_id = :p AND qty < 0").param("p", prod)
+                .query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT coalesce(sum(qty), 0)::int FROM stock_reservation WHERE batch_id = :b AND status = 'ACTIVE'")
+                .param("b", good).query(Integer.class).single()).isLessThanOrEqualTo(40);
     }
 
     @Test
@@ -3822,6 +4671,26 @@ class OrderIT {
                 .andExpect(jsonPath("$.points[0].kind").value("ARRIVED"))
                 .andExpect(jsonPath("$.points[0].lat").value("41.311081"))
                 .andExpect(jsonPath("$.points[0].stopId").value(ct.stops()[0]));
+        // HT-3: mijoz nuqtasi — «Yetib keldim» va aniqligi past nuqta yozmaydi; yetkazilgan nuqta boʻsh boʻlsa yozadi, ustidan yozmaydi
+        long customer = jdbc.sql("SELECT o.customer_id FROM trip_stop s JOIN sales_order o ON o.id = s.order_id WHERE s.id = :s")
+                .param("s", ct.stops()[0]).query(Long.class).single();
+        jdbc.sql("UPDATE counterparty SET geo_lat = NULL, geo_lng = NULL, geo_source = NULL, geo_at = NULL WHERE id = :c").param("c", customer).update();
+        String geo = "SELECT coalesce(geo_lat::text || ',' || geo_lng::text || ',' || geo_source, '-') FROM counterparty WHERE id = :c";
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("-");
+        send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"DELIVERED\",\"lat\":41.2,\"lng\":69.1,\"accuracy\":500}")
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("-");
+        send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"DELIVERED\",\"lat\":41.311081,\"lng\":69.240562,\"accuracy\":15}")
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("41.311081,69.240562,DRIVER");
+        // HV-9: haydovchi reysida bekatning mijoz nuqtasi koʻrinadi (eslatma uchun)
+        mvc.perform(get("/api/trips/mine").cookie(ct.driverSession()))
+                .andExpect(jsonPath("$.id").value(ct.trip()))
+                .andExpect(jsonPath("$.stops[?(@.id == " + ct.stops()[0] + ")].lat").value("41.311081"))
+                .andExpect(jsonPath("$.stops[?(@.id == " + ct.stops()[0] + ")].lng").value("69.240562"));
+        send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"PARTIAL\",\"lat\":40.1,\"lng\":68.1,\"accuracy\":5}")
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("41.311081,69.240562,DRIVER");
         // HD1: yangi reys haqida haydovchiga bildirishnoma; push tokeni ro'yxatdan o'tadi
         assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE employee_id = :e AND kind = 'trip.assigned'").param("e", ct.driver())
                         .query(Long.class).single())
@@ -3851,7 +4720,7 @@ class OrderIT {
         // Parallel: ikki kassir bir vaqtda — faqat bittasi qabul qiladi
         Cookie cashier2 = loginAs("CASHIER", p.branchId());
         String body = "{\"accountId\":" + k + ",\"received\":\"2300\",\"note\":\"ortiqcha\",\"overageStopId\":" + ct.stops()[0] + "}";
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -3879,13 +4748,23 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT count(*) FROM employee_shortage WHERE employee_id = :e").param("e", ct.driver()).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT overage_stop_id FROM trip_cash_accept WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single())
                 .isEqualTo(ct.stops()[0]);
+        // V2-M4-2: ortiqcha 300 jismonan haydovchidan keldi — haydovchi qoldigʻi 2 000 − 2 000 − 300 = −300 (oʻz choʻntagidan bergan)
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || amount, ',' ORDER BY id) FROM custody_entry
+                WHERE trip_id = :t AND event IN ('CASH_HANDOVER', 'CASH_OVERAGE')""").param("t", ct.trip()).query(String.class).single())
+                .isEqualTo("CASH_HANDOVER:DRIVER>CASHBOX:1000.00,CASH_OVERAGE:DRIVER>CASHBOX:300.00,CASH_HANDOVER:DRIVER>CASHBOX:1000.00");
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(CASE WHEN to_type = 'DRIVER' THEN amount ELSE -amount END), 0) FROM custody_entry
+                WHERE trip_id = :t AND ((from_type = 'DRIVER' AND from_id = :e) OR (to_type = 'DRIVER' AND to_id = :e))""")
+                .param("t", ct.trip()).param("e", ct.driver()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("-300");
     }
 
     // ===== T8-1: haydovchi ilovasi «Xarajatlar» — reyssiz xarajat =====
 
     private ResultActions driverPhoto(long expenseId, Cookie session) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/driver/expenses/" + expenseId + "/photos")
-                .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", JPEG))
                 .with(csrf()).cookie(session));
     }
 
@@ -3917,6 +4796,10 @@ class OrderIT {
         // Yoqilgʻi rasmsiz tasdiqlanmaydi; bir nechta rasm
         send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true,\"accountId\":" + k + "}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.expensePhotoRequired"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/driver/expenses/" + e1 + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", NOT_IMAGE))
+                        .with(csrf()).cookie(driver))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.photoInvalid"));
         driverPhoto(e1, driver).andExpect(status().isCreated());
         driverPhoto(e1, driver).andExpect(status().isCreated());
         mvc.perform(get("/api/trip-expenses/" + e1 + "/photos").cookie(driver)).andExpect(jsonPath("$.length()").value(2));
@@ -4031,7 +4914,7 @@ class OrderIT {
         send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other + ",\"approve\":false}]}")
                 .andExpect(jsonPath("$.code").value("trip.expensePhotoRequired"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(trip + "/expenses/" + fuel + "/photo")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", new byte[] {7, 7, 7}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(ct.driverSession()))
                 .andExpect(status().isCreated());
         send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other + ",\"approve\":false}]}")
@@ -4088,7 +4971,9 @@ class OrderIT {
 
         // Chek rasmi va hisobot
         mvc.perform(get("/api/trip-expenses/" + fuel + "/photo").cookie(cashier))
-                .andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
+                .andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Content-Security-Policy", containsString("sandbox")));
         mvc.perform(get("/api/trip-expenses").param("branchId", String.valueOf(p.branchId())).param("driverId", String.valueOf(ct.driver()))
                         .cookie(cashier))
                 .andExpect(status().isOk())
@@ -4158,7 +5043,7 @@ class OrderIT {
         send(post(t + "/start"), drv, "").andExpect(status().isOk());
         for (int i = 0; i < 2; i++) {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(t + "/stops/" + stops[i] + "/photos")
-                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                             .with(csrf()).cookie(drv))
                     .andExpect(status().isCreated());
         }
@@ -4227,7 +5112,7 @@ class OrderIT {
 
     private void photo(long trip, long stop, Cookie driverSession) throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
     }
@@ -4290,6 +5175,11 @@ class OrderIT {
         for (long s : stops) {
             photo(trip, s, driverSession);
         }
+        // V2-M4-1: 2-bekatda mijoz imzosi bor — qarz tasdiqlangan boʻladi
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stops[1] + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "s.png", "image/png", PNG))
+                        .param("signature", "true").with(csrf()).cookie(driverSession))
+                .andExpect(status().isCreated());
 
         // HD2: aralash (naqd 600 + online 400 Click) — to'liq; usulsiz online / ortiqcha summa taqiqlanadi
         String d1 = base + "/stops/" + stops[0] + "/deliver";
@@ -4331,6 +5221,34 @@ class OrderIT {
                 .andExpect(jsonPath("$.stops[2].debtRequest").value("APPROVED"))
                 .andExpect(jsonPath("$.stops[2].cashCollected").doesNotExist());
         assertThat(debt(c3)).isEqualTo("1000.00");
+
+        // V2-M4-1: qarz tasdigʻi — toʻliq toʻlangan bekatda yozuv yoʻq; imzoli — CONFIRMED; faqat rasm — UNCONFIRMED
+        assertThat(jdbc.sql("SELECT count(*) FROM debt_confirmation WHERE stop_id = :s").param("s", stops[0]).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT status || ':' || evidence || ':' || amount FROM debt_confirmation WHERE stop_id = :s").param("s", stops[1])
+                .query(String.class).single()).isEqualTo("CONFIRMED:SIGNATURE:1700.00");
+        long dc3 = jdbc.sql("SELECT id FROM debt_confirmation WHERE stop_id = :s AND status = 'UNCONFIRMED' AND evidence = 'PHOTO' AND amount = 1000")
+                .param("s", stops[2]).query(Long.class).single();
+        mvc.perform(get("/api/debt-confirmations").cookie(driverSession)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/debt-confirmations").param("branchId", String.valueOf(p.branchId())).param("status", "UNCONFIRMED").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + dc3 + ")].orderId").value(hasItem((int) o3)))
+                .andExpect(jsonPath("$[?(@.stopId == " + stops[1] + ")]").isEmpty());
+        String dcUrl = "/api/debt-confirmations/" + dc3 + "/decide";
+        send(post(dcUrl), driverSession, "{\"decision\":\"CONFIRMED\",\"note\":\"x\"}").andExpect(status().isForbidden());
+        send(post(dcUrl), manager, "{\"decision\":\"CUSTOMER_CLAIMS_PAID\",\"note\":\" \"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.debtConfirmNoteRequired"));
+        send(post(dcUrl), manager, "{\"decision\":\"CUSTOMER_CLAIMS_PAID\",\"note\":\"Dorixona mudiri: naqd haydovchiga berdik\"}")
+                .andExpect(status().isNoContent());
+        send(post(dcUrl), manager, "{\"decision\":\"CONFIRMED\",\"note\":\"Telefonda tasdiqladi\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.debtConfirmDecided"));
+        assertThat(notificationsOf(driver, "trip.debtClaimPaid")).isEqualTo(1);
+        // Mijoz qarzi oʻzgarmaydi (javobgarlik qatlami); yozuv oʻchirilmaydi va qaror qayta yozilmaydi
+        assertThat(debt(c3)).isEqualTo("1000.00");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE debt_confirmation SET status = 'CONFIRMED', evidence = 'MANAGER' WHERE id = :i")
+                .param("i", dc3).update()).hasMessageContaining("oʻzgartirilmaydi");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM debt_confirmation WHERE id = :i").param("i", dc3).update())
+                .hasMessageContaining("oʻchirilmaydi");
+
         // Naqd bor — kassir qabul qilguncha «Qaytish kutilmoqda»
         send(post(base + "/finish"), driverSession, "").andExpect(jsonPath("$.status").value("RETURN_WAIT"));
 
@@ -4348,7 +5266,7 @@ class OrderIT {
         long terminal = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'TERMINAL', :c, 'Terminal') RETURNING id")
                 .param("b", p.branchId()).param("c", "T-" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
         // Parallel: ikki kassir bir vaqtda tasdiqlaydi — faqat bitta MT
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -4386,6 +5304,34 @@ class OrderIT {
         send(post(base + "/cash/accept"), cashier, "{\"accountId\":" + kassa(p.branchId()) + ",\"received\":\"600\"}").andExpect(status().isOk());
         assertThat(debt(c1)).isEqualTo("0.00");
         assertThat(jdbc.sql("SELECT status FROM trip WHERE id = :t").param("t", trip).query(String.class).single()).isEqualTo("DONE");
+
+        // V2-M4-2: javobgarlik jurnali — har harakat «kimdan → kimga»; qoldiq faqat jurnaldan
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || amount, ',' ORDER BY id) FROM custody_entry WHERE trip_id = :t""")
+                .param("t", trip).query(String.class).single())
+                .isEqualTo("ONLINE_PENDING:CUSTOMER>ONLINE:400.00,CASH_COLLECTED:CUSTOMER>DRIVER:600.00,ONLINE_PENDING:CUSTOMER>ONLINE:300.00,"
+                        + "DEBT_CLAIMED_PAID:CUSTOMER>DRIVER:1000.00,ONLINE_CONFIRMED:ONLINE>CASHBOX:400.00,ONLINE_REJECTED:ONLINE>CUSTOMER:300.00,"
+                        + "CASH_HANDOVER:DRIVER>CASHBOX:600.00");
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(CASE WHEN to_type = 'ONLINE' THEN amount ELSE -amount END), 0) FROM custody_entry
+                WHERE trip_id = :t AND (to_type = 'ONLINE' OR from_type = 'ONLINE')""").param("t", trip).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("0");
+        mvc.perform(get("/api/custody/balances").cookie(driverSession)).andExpect(status().isForbidden());
+        // Haydovchi qoʻlida: naqd 600 topshirildi, «mijoz haydovchiga toʻladim dedi» 1 000 — haydovchi javobgarligida
+        mvc.perform(get("/api/custody/balances").param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + driver + ")].balance").value(hasItem("1000.00")))
+                .andExpect(jsonPath("$[?(@.id == " + driver + ")].type").value(hasItem("DRIVER")));
+        mvc.perform(get("/api/custody/entries").param("type", "DRIVER").param("holderId", String.valueOf(driver))
+                        .param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].event").value("CASH_HANDOVER"))
+                .andExpect(jsonPath("$[0].tripId").value((int) trip));
+        assertThatThrownBy(() -> jdbc.sql("UPDATE custody_entry SET amount = 1 WHERE trip_id = :t").param("t", trip).update())
+                .hasMessageContaining("faqat qoʻshiladi");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM custody_entry WHERE trip_id = :t").param("t", trip).update())
+                .hasMessageContaining("faqat qoʻshiladi");
     }
 
     // ===== ET (01.12.2026): quti etiketkalari =====
@@ -4542,7 +5488,7 @@ class OrderIT {
         long a = queued(operator, keeper, p, c, prod);
         long b = queued(operator, keeper, p, c, prod);
         Cookie[] pickers = {loginAs("PICKER", p.branchId()), loginAs("PICKER", p.branchId()), loginAs("PICKER", p.branchId())};
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(pickers.length);
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(pickers.length);
         java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
         List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
         for (Cookie pk : pickers) {

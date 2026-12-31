@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/accounting/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buxgalteriya paneli: oy boʻyicha kirim, sotuv, qaytarishlar va faktura navbati
+         * @description Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — faqat prices.cost bilan; sotuv, QQS, sof sotuv va qaytarish summasi — faqat reports.all / reports.view bilan. Yil: 2000…joriy+1.
+         */
+        get: operations["get_34"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/advance-offsets/customer": {
         parameters: {
             query?: never;
@@ -108,6 +128,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-4: faol eʼlonlar
+         * @description Joriy kompaniya va foydalanuvchi (yopilganlari — yoʻq); foydalanuvchi tilida.
+         */
+        get: operations["list_53"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/announcements/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-4: bannerni yopish
+         * @description Faqat shu foydalanuvchiga. Boshqa kompaniya eʼloni — 404, yopilmaydigan — 409.
+         */
+        post: operations["dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/approvals": {
         parameters: {
             query?: never;
@@ -145,6 +205,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inventar roʻyxati
+         * @description V2-M1: qidiruv (nom, inventar raqami, xona, masʼul), holat, toifa, filial va masʼul boʻyicha filtr; filial doirasi serverda. ≤ 1000 qator.
+         */
+        get: operations["assetList"];
+        put?: never;
+        /**
+         * Buyum qoʻshish
+         * @description V2-M1: inventar raqami kompaniyada takrorlanmaydi; qiymati ≥ 0.
+         */
+        post: operations["assetCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/by-employee/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xodimdagi buyumlar
+         * @description V2-M1: xodim kartasi va ishdan ketishda — undagi buyumlar.
+         */
+        get: operations["assetsByEmployee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inventar roʻyxati .xlsx
+         * @description V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar foydalanuvchi tilida; qiymati — raqamli katak. ≤ 50 000 qator.
+         */
+        get: operations["assetListExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topshirish uchun faol xodimlar */
+        get: operations["assetHolders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buyum kartasi va tarixi */
+        get: operations["assetCard"];
+        /**
+         * Buyumni tahrirlash
+         * @description V2-M1: version majburiy (boshqa xodim oʻzgartirgan boʻlsa — 409).
+         */
+        put: operations["assetUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/history/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyum tarixi .xlsx
+         * @description V2-M1: topshirish, qaytarish, holat va hisobdan chiqarish jurnali.
+         */
+        get: operations["assetHistoryExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xodimga topshirish
+         * @description V2-M1: jurnalga yozuv va joriy masʼul — bitta tranzaksiyada.
+         */
+        post: operations["assetIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xodimdan qaytarish */
+        post: operations["assetReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Holat: ishlayapti / taʼmirda */
+        post: operations["assetStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hisobdan chiqarish
+         * @description V2-M1: sabab majburiy; shundan keyin buyum oʻzgartirilmaydi.
+         */
+        post: operations["assetWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI yordamchiga savol
+         * @description Savol (≤ 500) va joriy sahifa yoʻli. Javob faqat qoʻllanmadan, faqat matn. STIR, telefon, karta, summa, pasport, e-pochta va hujjat raqamlari yuborishdan oldin yashiriladi; ism, manzil va mijoz nomi yashirilmaydi. Kalit oʻchiq — 403; cheklov — 429; AI javob bermasa — 503 (ikkalasida ham «Muammo yuborish»).
+         */
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Koʻp soʻralgan va javobsiz savollar
+         * @description Egasi/Direktor uchun; savol matni yashirilgan holda.
+         */
+        get: operations["questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/{id}/helpful": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Yordam berdi» belgisi
+         * @description Faqat oʻz savoli.
+         */
+        post: operations["helpful"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -153,7 +469,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_40"];
+        get: operations["list_52"];
         put?: never;
         post?: never;
         delete?: never;
@@ -170,7 +486,7 @@ export interface paths {
             cookie?: never;
         };
         /** Excel eksport uchun yozuvlar (filtr boʻyicha, koʻpi bilan 5000 ta) */
-        get: operations["export_8"];
+        get: operations["export_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -213,6 +529,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mening kompaniyalarim
+         * @description «100+ ID» faol aʼzoliklari; oxirgi foydalanilgani birinchi.
+         */
+        get: operations["companies_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kompaniyani almashtirish
+         * @description Faqat oʻz aʼzoligi boʻlgan faol kompaniyaga. Eski sessiya bekor, yangisi ochiladi.
+         */
+        post: operations["switchCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/csrf": {
         parameters: {
             query?: never;
@@ -243,7 +599,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Tizimga kirish */
-        post: operations["login_1"];
+        post: operations["login_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -278,7 +634,7 @@ export interface paths {
             cookie?: never;
         };
         /** Joriy foydalanuvchi */
-        get: operations["me_1"];
+        get: operations["me_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -301,6 +657,30 @@ export interface paths {
          * @description Birinchi kirishda majburiy.
          */
         post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/support-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-2: joriy nomidan kirish seansi
+         * @description Oddiy seansda {active:false}. Seans yaroqliligi har soʻrovda tekshiriladi (tugagan boʻlsa — 401 supportAccess.ended).
+         */
+        get: operations["current"];
+        put?: never;
+        /**
+         * SA5-2: nomidan kirish seansini boshlash
+         * @description Bir martalik token (2 daqiqa) → alohida, faqat koʻrish uchun kompaniya seansi. Shu brauzerdagi oldingi seans (platforma ham) yopiladi. Yaroqsiz token — 401.
+         */
+        post: operations["redeem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -400,10 +780,10 @@ export interface paths {
             cookie?: never;
         };
         /** Hisob boʻyicha solishtirishlar tarixi */
-        get: operations["list_28"];
+        get: operations["list_35"];
         put?: never;
         /** Solishtirishni yozish (farq boʻlsa — izoh majburiy) */
-        post: operations["create_29"];
+        post: operations["create_36"];
         delete?: never;
         options?: never;
         head?: never;
@@ -458,7 +838,7 @@ export interface paths {
          * Etiketka uchun buyurtmalar
          * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
          */
-        get: operations["list_39"];
+        get: operations["list_51"];
         put?: never;
         post?: never;
         delete?: never;
@@ -538,13 +918,13 @@ export interface paths {
          * Filiallararo to'lovlar
          * @description Filial to'lovchi yoki oluvchi bo'lganlari.
          */
-        get: operations["list_27"];
+        get: operations["list_34"];
         put?: never;
         /**
          * Filialga to'lov
          * @description Darhol o'tkaziladi: to'lovchi hisobidan chiqim, oluvchi hisobiga kirim, filiallararo qarz kamayadi. Qarzdan oshmaydi.
          */
-        post: operations["create_28"];
+        post: operations["create_35"];
         delete?: never;
         options?: never;
         head?: never;
@@ -602,13 +982,13 @@ export interface paths {
          * FS hujjatlari
          * @description branchId — sotuvchi yoki xaridor filial.
          */
-        get: operations["list_26"];
+        get: operations["list_33"];
         put?: never;
         /**
          * Filiallararo savdo (qoralama)
          * @description Tovar joʻnatilguncha joyida qoladi.
          */
-        post: operations["create_27"];
+        post: operations["create_34"];
         delete?: never;
         options?: never;
         head?: never;
@@ -626,7 +1006,7 @@ export interface paths {
          * Filiallararo qarz
          * @description Guruh ichidagi qarz qoldiqlari (mijoz / YB qarzi jamiga kirmaydi).
          */
-        get: operations["balances"];
+        get: operations["balances_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -809,7 +1189,7 @@ export interface paths {
          * FS kamomadini hal qilish
          * @description WRITE_OFF + BUYER — HC xaridor zonasida, qarz o'zgarmaydi; WRITE_OFF + SELLER — HC sotuvchi zonasida, xaridor qarzi kamayadi; RETURN — topildi, sotuvchi zonaga qaytariladi, xaridor qarzi kamayadi. HC tasdiq qoidalari amal qiladi.
          */
-        post: operations["resolve_1"];
+        post: operations["resolve_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -824,10 +1204,10 @@ export interface paths {
             cookie?: never;
         };
         /** Ko'rish mumkin bo'lgan filiallar */
-        get: operations["list_25"];
+        get: operations["list_32"];
         put?: never;
         /** Filial qo'shish */
-        post: operations["create_26"];
+        post: operations["create_33"];
         delete?: never;
         options?: never;
         head?: never;
@@ -943,7 +1323,7 @@ export interface paths {
          * Kunni yopish (tasdiqqa yuborish)
          * @description Q12-3: kupyuralar sanogʻi → «Yopilmoqda»; tasdiq — faqat Direktor / Bosh administrator (cash.closeApprove; oʻzi yopsa — darhol). Farq chegaradan katta boʻlsa — izoh majburiy.
          */
-        post: operations["close_1"];
+        post: operations["close_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1036,7 +1416,7 @@ export interface paths {
         put?: never;
         /**
          * Kirim yoki chiqim (KO/BO)
-         * @description Kassadan 2 000 000 so'mdan katta chiqim «Tasdiqlashda» turadi, qolgani darhol o'tkaziladi.
+         * @description Kassadan Sozlamalardagi chegaradan katta chiqim «Tasdiqlashda» turadi («Yangi imkoniyatlar» yoqilganda — istalgan hisobdan), qolgani darhol o'tkaziladi.
          */
         post: operations["createOp"];
         delete?: never;
@@ -1181,7 +1561,128 @@ export interface paths {
          * Kassalar roʻyxati (kartalar)
          * @description Qoldiq, masʼul, bugungi kirim/chiqim, oxirgi yopilgan kun.
          */
-        get: operations["overview_7"];
+        get: operations["overview_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sertifikatlar roʻyxati
+         * @description SERT: filial omborlariga kirgan har partiya; sertifikatsizlar tepada. counts — tablar soni (filtr va qidiruv bilan). Qoldiq filial doirasida, sertifikat hamma filialga.
+         */
+        get: operations["certificateList"];
+        put?: never;
+        /**
+         * Sertifikat yuklash yoki almashtirish
+         * @description SERT: PDF/JPG/PNG (mazmuni boʻyicha), ≤ 10 MB; 1…50 partiya. Partiyaning oldingi sertifikati tarixga oʻtadi. Bonus («-B») partiya oʻrniga asl partiyaga yoziladi.
+         */
+        post: operations["certificateUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Partiya sertifikati va tarixi */
+        get: operations["certificateBatchCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filtr variantlari
+         * @description SERT: filial doirasidagi omborlar va yetkazib beruvchilar.
+         */
+        get: operations["certificateOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yuklash oynasi: partiyasi bor dorilar
+         * @description SERT: ≤ 30 ta.
+         */
+        get: operations["certificateProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/products/{productId}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yuklash oynasi: dori partiyalari
+         * @description SERT: qoldigʻi borlar birinchi, ≤ 200.
+         */
+        get: operations["certificateProductBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/certificates/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sertifikat faylini koʻrish yoki yuklab olish
+         * @description SERT: hamma filialga; download=true — yuklab olish.
+         */
+        get: operations["certificateFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1207,6 +1708,26 @@ export interface paths {
          * @description Audit jurnaliga eski → yangi qiymat yoziladi.
          */
         put: operations["rename_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/company/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA2-2: tarif limitlari
+         * @description Faol filiallar, faol xodimlar va omborlar soni hamda tarif limiti. Filial va foydalanuvchi limiti — ogohlantirish (oshsa qoʻshimcha toʻlov), ombor limiti — qatʼiy. Kompaniyada ombor limiti yozilmagan boʻlsa (1-kompaniya) — cheklovsiz.
+         */
+        get: operations["limits"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1262,10 +1783,10 @@ export interface paths {
          * Kontragentlar
          * @description Qidiruv: nom, STIR, telefon, kontakt (lotin/kirill farqsiz).
          */
-        get: operations["list_24"];
+        get: operations["list_31"];
         put?: never;
         /** Kontragent qo'shish */
-        post: operations["create_25"];
+        post: operations["create_32"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1283,7 +1804,7 @@ export interface paths {
          * Excel'ga eksport (.xlsx)
          * @description Jadvaldagi filtrlar va saralash bilan; ko'pi bilan 50 000 qator. Mijozlar — clients.view, YB — suppliers.view; telefon va kontakt — clients.contact / suppliers.contact bilan.
          */
-        get: operations["export_7"];
+        get: operations["export_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1356,6 +1877,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparties/managers/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * V2-M2: ommaviy biriktirish / boshqa xodimga oʻtkazish
+         * @description Doira: hammasi / filial / savdo zonasi / tanlanganlar / bir xodimdan. Xodimning filial doirasi bilan toraytiriladi.
+         */
+        post: operations["assign_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/counterparties/overview": {
         parameters: {
             query?: never;
@@ -1367,7 +1908,7 @@ export interface paths {
          * Mijozlar / Yetkazib beruvchilar ro'yxati (prototip Counterparties)
          * @description To'liq ro'yxat: filial shartlari, litsenziya, qarz, oxirgi sotuv/kirim. branchId — faqat barcha filiallarni ko'radiganlar uchun.
          */
-        get: operations["overview_6"];
+        get: operations["overview_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1448,7 +1989,7 @@ export interface paths {
          * Bloklash
          * @description Bloklangan mijozga buyurtma kiritilmaydi.
          */
-        post: operations["block_1"];
+        post: operations["block_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1577,6 +2118,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparties/{id}/manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * V2-M2: mijozning masʼul menejeri
+         * @description employeeId NULL — masʼulni olib tashlash. Auditga yoziladi.
+         */
+        put: operations["setManager"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counterparties/{id}/point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** HT-1: mijozning xaritadagi nuqtasini qoʻlda belgilash */
+        put: operations["setPoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/counterparties/{id}/products": {
         parameters: {
             query?: never;
@@ -1605,7 +2183,7 @@ export interface paths {
             cookie?: never;
         };
         /** Kartochka o'ng paneli: filiallar bo'yicha qarz, limit, oxirgi sotuv/kirim va to'lov */
-        get: operations["summary_1"];
+        get: operations["summary_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1644,7 +2222,107 @@ export interface paths {
         get?: never;
         put?: never;
         /** Blokdan chiqarish */
-        post: operations["unblock_1"];
+        post: operations["unblock_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kim qoʻlida qancha
+         * @description type boʻyicha (standart DRIVER) 0 dan farqli qoldiqlar, kattasi avval. Faqat jurnaldan.
+         */
+        get: operations["balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Javobgarlik jurnali
+         * @description Egasi (type + holderId) yoki reys boʻyicha; yangilari avval, 500 tagacha.
+         */
+        get: operations["entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/goods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Haydovchilardagi qaytgan tovar
+         * @description Omborga hali qabul qilinmagan yoki kam kelgan vozvrat qatorlari (miqdor, sotuv narxida qiymat), eskisi avval, 500 tagacha.
+         */
+        get: operations["goods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/unallocated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Taqsimlanmagan pullar
+         * @description Mijozdan qabul qilingan, lekin qarz hujjatiga yopilmagan summalar (har hujjat alohida), eskisi avval; minDays — shu kundan koʻp turganlari.
+         */
+        get: operations["unallocated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/waybills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yuk xatlari boʻyicha qarz
+         * @description Ochiq qarzi bor har sotuv alohida: mijoz turi, mijoz, menejer, kassir, haydovchi, toʻlov turi, qarz; muddati koʻp oʻtgani avval, 500 tagacha.
+         */
+        get: operations["waybills"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1662,13 +2340,13 @@ export interface paths {
          * QM hujjatlari
          * @description Qidiruv: raqam, mijoz, sotuv raqami.
          */
-        get: operations["list_23"];
+        get: operations["list_30"];
         put?: never;
         /**
          * Mijozdan qaytarish
          * @description «Qabul kutilmoqda» holatida yaratiladi; yaratuvchida qm.approve bo'lsa darhol qabul qilinadi.
          */
-        post: operations["create_24"];
+        post: operations["create_31"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1803,6 +2481,46 @@ export interface paths {
          * @description Hech narsa o'zgarmaydi; qaytarish miqdori bo'shaydi.
          */
         post: operations["reject_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debt-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qarzga berilgan summalar va mijoz tasdigʻi
+         * @description status boʻsh — hammasi; 500 tagacha, yangilari avval.
+         */
+        get: operations["list_50"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debt-confirmations/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tasdiqlanmagan qarz boʻyicha qaror
+         * @description CONFIRMED — mijoz tasdiqladi; CUSTOMER_CLAIMS_PAID — «haydovchiga toʻladim» dedi (haydovchi javobgarligi). Bir marta.
+         */
+        post: operations["decide_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2056,7 +2774,7 @@ export interface paths {
          * Boshqa ma'lumotnomalar: soni va oxirgi o'zgarish
          * @description branchId — mashina/haydovchi soni shu filial bo'yicha (F1).
          */
-        get: operations["overview_5"];
+        get: operations["overview_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2073,10 +2791,10 @@ export interface paths {
             cookie?: never;
         };
         /** Ma'lumotnoma yozuvlari (faollari birinchi) */
-        get: operations["list_22"];
+        get: operations["list_29"];
         put?: never;
         /** Yozuv qo'shish */
-        post: operations["create_23"];
+        post: operations["create_30"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2189,7 +2907,7 @@ export interface paths {
             cookie?: never;
         };
         /** Faol xodimlar (tanlash uchun) */
-        get: operations["list_38"];
+        get: operations["list_49"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2209,10 +2927,10 @@ export interface paths {
          * Xodimlar ro'yxati
          * @description branchId — faqat shu filial xodimlari (F1).
          */
-        get: operations["list_21"];
+        get: operations["list_28"];
         put?: never;
         /** Xodim qo'shish */
-        post: operations["create_22"];
+        post: operations["create_29"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2306,7 +3024,7 @@ export interface paths {
          * Xodimni bloklash
          * @description Ochiq sessiyalari darhol tugatiladi.
          */
-        post: operations["block"];
+        post: operations["block_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2391,7 +3109,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Blokdan chiqarish */
-        post: operations["unblock"];
+        post: operations["unblock_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2409,13 +3127,13 @@ export interface paths {
          * KK hujjatlari
          * @description open — Yo'lda va Qisman; late — kutilgan sana o'tgan. Summa — narx ko'rish huquqi bilan.
          */
-        get: operations["list_20"];
+        get: operations["list_27"];
         put?: never;
         /**
          * KK yaratish (qoralama)
          * @description Qarz hali yozilmaydi — «Tasdiqlash» da.
          */
-        post: operations["create_21"];
+        post: operations["create_28"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2593,7 +3311,7 @@ export interface paths {
          * Yakuniy qabul
          * @description Qisman holatida: qolgan kelmagan soni hisobdan chiqariladi («qarzga» — qarz kamayadi).
          */
-        post: operations["close"];
+        post: operations["close_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2648,10 +3366,10 @@ export interface paths {
             cookie?: never;
         };
         /** Moddalar */
-        get: operations["list_19"];
+        get: operations["list_26"];
         put?: never;
         /** Modda qo'shish */
-        post: operations["create_20"];
+        post: operations["create_27"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2703,6 +3421,26 @@ export interface paths {
         put?: never;
         /** Nofaol qilish */
         post: operations["deactivate_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Muammo yuborish
+         * @description Ekran rasmi (PNG/JPEG ≤ 2 MB), sahifa yoʻli (soʻrov parametrlarisiz), izoh (≤ 500). Xodim, rol, filial, kompaniya — sessiyadan. Cheklov: xodimga daqiqasiga 1 ta, kuniga 20 ta (429).
+         */
+        post: operations["submit_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2831,6 +3569,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Integratsiyalar roʻyxati va holati
+         * @description branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.
+         */
+        get: operations["list_48"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/asl-belgisi/orders/{orderId}/codes-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oxirgi tekshiruv natijasi */
+        get: operations["latest"];
+        put?: never;
+        /**
+         * Kodlarni Asl Belgisida tekshirish
+         * @description POST /public/api/cod/public/codes — 1 000 tadan, soniyasiga koʻpi bilan 10 soʻrov. Xizmat ishlamasa kodlar «tekshirib boʻlmadi» va buyurtma toʻxtamaydi (ogohlantirish rejimi).
+         */
+        post: operations["check_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kalitni kiritish (ulash) va darhol tekshirish
+         * @description Kalit AES-GCM bilan shifrlanib saqlanadi; master-kalit sozlanmagan boʻlsa — 409. Didox — «tez kunda» (409).
+         */
+        put: operations["connect"];
+        post?: never;
+        /** Uzish — kalit bazadan oʻchiriladi */
+        delete: operations["disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/{provider}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ulanishni tekshirish
+         * @description Asl Belgisi: GET /public/api/v1/party/parties/tin/api-keys/check — kalit shu filial STIR’igami va muddati. Xizmat ishlamasa holat ERROR + sabab; ERP ishlashda davom etadi.
+         */
+        post: operations["check_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/{provider}/strict-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * INT-1: qatʼiy rejimni yoqish/oʻchirish
+         * @description Yoqilsa — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi; xizmat ishlamasa toʻxtatmaydi. Standart — oʻchiq.
+         */
+        put: operations["strictCodes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts": {
         parameters: {
             query?: never;
@@ -2842,13 +3682,13 @@ export interface paths {
          * Inventarizatsiyalar
          * @description Kamomad / ortiqcha tannarxi — faqat prices.cost.
          */
-        get: operations["list_18"];
+        get: operations["list_25"];
         put?: never;
         /**
          * Inventarizatsiya yaratish
          * @description Qoralama. Bitta omborda bitta faol inventarizatsiya.
          */
-        post: operations["create_19"];
+        post: operations["create_26"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2863,7 +3703,7 @@ export interface paths {
             cookie?: never;
         };
         /** Inventarizatsiya: holatlar soni va har ombor boʻyicha oxirgi toʻliq inventarizatsiya */
-        get: operations["overview_4"];
+        get: operations["overview_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3069,7 +3909,7 @@ export interface paths {
          * Sanoqni ochish
          * @description Qoldiq surati olinadi, qamrovdagi zonalarda ombor harakati to'xtatiladi.
          */
-        post: operations["start_3"];
+        post: operations["start_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3107,7 +3947,7 @@ export interface paths {
          * Faktura navbati
          * @description Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.
          */
-        get: operations["list_37"];
+        get: operations["list_47"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3295,7 +4135,7 @@ export interface paths {
          * OK5: operator bosh sahifasi — joriy reja, savdo, qarz, KPI
          * @description Reja boʻlmasa — joriy oy.
          */
-        get: operations["me"];
+        get: operations["me_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3332,7 +4172,7 @@ export interface paths {
             cookie?: never;
         };
         /** Operatorlar KPI .xlsx */
-        get: operations["export_6"];
+        get: operations["export_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3350,6 +4190,166 @@ export interface paths {
         };
         /** Bitta operator KPI kartasi (Direktor) */
         get: operations["operator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lapsed-customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qoʻngʻiroq roʻyxati
+         * @description TK-1: odatiy buyurtma oraligʻidan oʻtgan mijozlar (oxirgi 180 kun, kamida 3 xil buyurtma kuni, oraliq ≤ 45 kun; kechikish — oraliq + max(2, ⌈oraliq/2⌉) kundan koʻp). Avval bugun qoʻngʻiroq qilinishi kerak boʻlganlar, oylik savdosi kattasi birinchi. Filial xodimi — oʻz filiali; zona cheklovli operator — oʻz zonasi.
+         */
+        get: operations["lapsedCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lapsed-customers/{customerId}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qoʻngʻiroq qildim
+         * @description TK-1: qoʻngʻiroq belgisi (gaplashdi / javob bermadi, izoh ixtiyoriy). Javob bermagan mijoz ertaga yana roʻyxatda; gaplashilgani — odatiy oraliq oʻtgach (shu orada buyurtma bermasa).
+         */
+        post: operations["lapsedCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6: qabul kutilayotgan versiyalar
+         * @description Administrator uchun: amaldagi (kuchga kirgan — blocking) va rejalashtirilgan, kompaniya hali qabul qilmagan versiyalar; foydalanuvchi tilida. Boshqa xodimlarga — boʻsh.
+         */
+        get: operations["pending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-6: versiyani qabul qilish
+         * @description Joriy kompaniya nomidan (sessiyadan). Arxiv versiya — 409, yoʻq — 404, takror — jim. Qabul yozuvi oʻzgarmaydi. Auditga yoziladi.
+         */
+        post: operations["accept_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: versiya PDF
+         * @description Eʼlon qilingan versiya toʻliq matni foydalanuvchi tilida (ommaviy hujjat). Qoralama — yoʻq (404).
+         */
+        get: operations["legalPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/code-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK2: kodlar qoldigʻi — dori × filial × holat
+         * @description Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − sotilmagan buyurtmalardagi faol dona kodlari, reyestrda yoʻqlari ham; manfiy emas), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.
+         */
+        get: operations["markingCodeBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/code-balance/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK2: kodlar qoldigʻi .xlsx
+         * @description Roʻyxat bilan bir xil filtr va filial doirasi; sarlavhalar foydalanuvchi tilida, sonlar — raqamli katak, oxirida jami. ≤ 50 000 qator.
+         */
+        get: operations["markingCodeBalanceExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/code-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar
+         * @description Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma hali sotilmagan yoki sotuvi bekor qilinib tovar omborga qabul qilingan (tovar qoldiqda). q — dori nomi yoki (kamida 6 belgi) markirovka kodi. withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
+         */
+        get: operations["markingCodeStock"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3423,6 +4423,30 @@ export interface paths {
         get: operations["importTemplate_1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/inventory-counts/{id}/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK2: inventarizatsiya kod boʻyicha — solishtiruv
+         * @description Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan va topilmagan kodlar (har biri ≤ 200). Koʻr sanoqda «Sanoq» holatida inventory.openCount boʻlmasa kutilgan/topilmagan (expected, missing, missingTotal) yuborilmaydi — faqat skanerlangan kodlar va natijasi. Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.
+         */
+        get: operations["inventoryCountCodes"];
+        put?: never;
+        /**
+         * MK2: inventarizatsiyada bitta kod (skaner)
+         * @description Faqat «Sanoq» holatida; GS1 dona kodi; shu inventarizatsiyada takror — 409. Natija: MATCH — shu filialda «Omborda»/«Zaxirada», FOREIGN — boshqa filial yoki chiqib ketgan, UNKNOWN — reyestrda yoʻq. Qoldiqqa tegmaydi.
+         */
+        post: operations["inventoryCountCodeScan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3559,7 +4583,7 @@ export interface paths {
          * Q12-1: navbatsiz berish (markirovkachiga)
          * @description Boshlanmagan «Markirovkada» buyurtma tanlangan markirovkachiga — uning «Keyingisi»da birinchi chiqadi; sabab majburiy, audit, bildirishnoma.
          */
-        post: operations["assign"];
+        post: operations["assign_1"];
         /** Q12-1: navbatsiz berishni bekor qilish */
         delete: operations["unassign"];
         options?: never;
@@ -3600,7 +4624,7 @@ export interface paths {
          * Markirovkasiz qatorlarni tasdiqlash
          * @description E1: markirovkasiz qatorlar skanerlanmaydi — Markirovkachi «Tasdiqlash» bilan o'tkazadi (bittalab yoki hammasi).
          */
-        post: operations["confirm"];
+        post: operations["confirm_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3700,7 +4724,7 @@ export interface paths {
          * Markirovkani boshlash
          * @description Bir markirovkachida bitta faol buyurtma.
          */
-        post: operations["start_2"];
+        post: operations["start_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3758,6 +4782,70 @@ export interface paths {
         get: operations["queue"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/receipts/{id}/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK1: kirim hujjatining markirovka kodlari
+         * @description Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni (filtrsiz) va kodlar roʻyxati (oxirgisi birinchi, sahifalab). q — kod boʻyicha qidiruv (skanerlangan toʻliq kod, GTIN yoki seriya qismi), status — holat filtri; total — filtr boʻyicha soni. Filial doirasida.
+         */
+        get: operations["receiptMarkingCodes"];
+        put?: never;
+        /**
+         * MK1: kirimga bitta kod (skaner)
+         * @description GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. Faqat qabul qilingan yoki oʻtkazilgan kirimga (qoralamaga va bekor qilinganiga — yoʻq). Qoldiqqa tegmaydi.
+         */
+        post: operations["receiptMarkingCodeAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/receipts/{id}/codes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MK1: taʼminotchining kodlar fayli (.xlsx / .csv)
+         * @description Ustun «kod» (yoki «Markirovka kodi», «KM», «DataMatrix»). Har kod alohida tekshiriladi: mos kelganlari saqlanadi, qolgani xato roʻyxatida qaytadi — butun fayl yiqilmaydi.
+         */
+        post: operations["receiptMarkingCodeImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/receipts/{id}/codes/{codeId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MK1: kodni kirimdan olib tashlash (sabab bilan)
+         * @description Qabul qilingan yoki oʻtkazilgan kirim, faqat «Omborda» holatidagi kod (zaxirada yoki chiqib ketgani — yoʻq). Kod «Bekor qilingan» boʻladi (tarixda qoladi, jurnal va audit yoziladi) va qayta kiritilishi mumkin. Qoldiqqa tegmaydi.
+         */
+        post: operations["receiptMarkingCodeRemove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3997,7 +5085,7 @@ export interface paths {
          * Yangi xabar
          * @description Bitta xodimga — mavjud shaxsiy suhbatga qo'shiladi; bir nechta xodim, rol yoki filialga — yangi guruh suhbati.
          */
-        post: operations["start_1"];
+        post: operations["start_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4129,7 +5217,131 @@ export interface paths {
          * Topshiriq holati
          * @description Ijrochi: IN_PROGRESS, DONE (o'z holati). Yuboruvchi: NEW — «Qayta ochish», CANCELLED — «Bekor qilish».
          */
-        post: operations["status_1"];
+        post: operations["status_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Koʻchirishlar tarixi
+         * @description Oxirgi 100 ta; hamma filialni koʻrmaydigan — faqat oʻzi boshlaganlari.
+         */
+        get: operations["runs"];
+        put?: never;
+        /**
+         * Koʻchirishni boshlash — fayllarni tekshirish
+         * @description Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami). plan (ixtiyoriy) — mahsulot/mijoz/taʼminotchi varaqlari ustun moslashi: ulardagi yozuvlar qoldiq va qarz tekshiruvida «topildi» deb sanaladi.
+         */
+        post: operations["start_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Koʻchirishni qoʻllash (bitta tranzaksiya)
+         * @description Tekshirilgan fayllarning oʻzi (SHA-256) va mahsulot/mijoz/taʼminotchi varaqlari uchun ustun moslash (plan). Tartib: mahsulotlar → mijozlar → taʼminotchilar → BQ qoralamalari; mode=POST — oʻtkaziladi (opening.approve). Katalogda xato qatorlar oʻtkazib yuboriladi (mavjud kartaga tegilmaydi); qoldiq/qarz/kassada xato — hech narsa yozilmaydi. Ruxsatlar: products.create, clients.create, suppliers.create, opening.create.
+         */
+        post: operations["apply_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs/{id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xatolar fayli (.xlsx)
+         * @description Ustada koʻrsatilgan xatolar: har varaqning xatoli qatorlari asl ustunlari bilan + «Xato» ustuni — tuzatib, qayta yuklash uchun.
+         */
+        post: operations["errors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs/{id}/missing-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Yetishmayotgan mahsulotlar» fayli (.xlsx)
+         * @description Qoldiq faylida boʻlib katalogda va shu koʻchirishning mahsulot varaqlarida yoʻq mahsulotlar — mahsulot shabloni ustunlarida (kod, nom, shtrix-kod toʻldirilgan). Toʻldirib, ustaga «Mahsulotlar» varagʻi sifatida qayta yuklanadi.
+         */
+        post: operations["missingProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs/{id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yakuniy solishtirish: manba fayl ↔ dastur
+         * @description Har ombor (tovar) va filial × tur (qarz, kassa) boʻyicha: qatorlar, dona, summa. Tovar summasi — faqat prices.cost bilan.
+         */
+        get: operations["reconcile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 100+ shabloni (.xlsx, 7 varaq)
+         * @description Mahsulotlar, Mijozlar, Taʼminotchilar (faqat sarlavha) va boshlangʻich qoldiqning 4 varagʻi (izoh va namuna bilan).
+         */
+        get: operations["template_2"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4146,7 +5358,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Mobil ilovaga kirish (faqat haydovchi) */
-        post: operations["login"];
+        post: operations["login_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4163,7 +5375,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Mobil ilovadan chiqish — shu qurilma tokeni bekor qilinadi */
-        post: operations["logout"];
+        post: operations["logout_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4195,10 +5407,10 @@ export interface paths {
             cookie?: never;
         };
         /** Filial hisoblari (qoldiq bilan) */
-        get: operations["list_17"];
+        get: operations["list_24"];
         put?: never;
         /** Yangi hisob (kassa, Terminal yoki bank) */
-        post: operations["create_18"];
+        post: operations["create_25"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4279,6 +5491,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/money-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qarz va pul nazorati ogohlantirishlari
+         * @description Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.
+         */
+        get: operations["list_46"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-alerts/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ogohlantirishni «Koʻrildi» deb belgilash
+         * @description Faqat belgi — boshqa hech narsa oʻzgarmaydi; qayta bosilsa oʻzgarmaydi.
+         */
+        post: operations["seen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/money-transfers": {
         parameters: {
             query?: never;
@@ -4291,9 +5543,26 @@ export interface paths {
         put?: never;
         /**
          * O'tkazma (IO)
-         * @description Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim.
+         * @description Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. «Yangi imkoniyatlar» yoqilganda chegaradan katta o'tkazma (istalgan hisoblar orasida) — «Tasdiqlashda».
          */
         post: operations["createTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-transfers/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Katta o'tkazmani tasdiqlash (o'tkaziladi) */
+        post: operations["approveTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4311,6 +5580,23 @@ export interface paths {
         put?: never;
         /** O'tkazmani bekor qilish */
         post: operations["cancelTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-transfers/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Katta o'tkazmani rad etish */
+        post: operations["rejectTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4345,7 +5631,7 @@ export interface paths {
             cookie?: never;
         };
         /** Oxirgi 50 ta bildirishnoma va o'qilmaganlar soni */
-        get: operations["list_36"];
+        get: operations["list_45"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4413,13 +5699,13 @@ export interface paths {
             cookie?: never;
         };
         /** BQ hujjatlari */
-        get: operations["list_16"];
+        get: operations["list_23"];
         put?: never;
         /**
          * BQ qoralamasi
          * @description Raqam darhol beriladi (BQ-TSH-000001). Qoralama qoldiqqa ta'sir qilmaydi.
          */
-        post: operations["create_17"];
+        post: operations["create_24"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4555,10 +5841,10 @@ export interface paths {
          * BQ (pul turlari) ro'yxati
          * @description Oxirgi 500 ta.
          */
-        get: operations["list_15"];
+        get: operations["list_22"];
         put?: never;
         /** Qoralama */
-        post: operations["create_16"];
+        post: operations["create_23"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4709,13 +5995,13 @@ export interface paths {
          * Buyurtmalar
          * @description operatorId — kiritgan xodim; soldFrom/soldTo — shu davrda sotilgan yoki qaytarilgan (Savdo hisoboti qatoridan hujjatlarga o'tish, SPEC 8); orderFrom/orderTo — buyurtma sanasi; customerId/operatorId/statuses/deliveryType/paymentType/regionId/salesZoneId — bir nechta qiymat (prototip filtr chiplari); q — raqam, STIR yoki mijoz nomi (lotin/kirill farqsiz); overdue — yetkazish sanasi oʻtgan jarayondagi buyurtmalar; sort/desc — saralash (standart: kiritilgan vaqti, yangisi tepada).
          */
-        get: operations["list_14"];
+        get: operations["list_21"];
         put?: never;
         /**
          * Buyurtma qoralamasi
          * @description Raqam darhol beriladi (BY-TSH-000001). Qoldiq va qarzga ta'sir qilmaydi.
          */
-        post: operations["create_15"];
+        post: operations["create_22"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5246,7 +6532,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tasdiqlash */
+        /**
+         * Tasdiqlash
+         * @description TK-9: tannarxdan past sotuv — Direktor yoki approvals.belowCost (Bosh admin).
+         */
         post: operations["approve_4"];
         delete?: never;
         options?: never;
@@ -5326,7 +6615,7 @@ export interface paths {
             cookie?: never;
         };
         /** Hujjatlar oynasi: shartnoma, mijoz shartnomalari, bo'sh rekvizitlar */
-        get: operations["info"];
+        get: operations["info_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5903,10 +7192,10 @@ export interface paths {
             cookie?: never;
         };
         /** MT ro'yxati */
-        get: operations["list_13"];
+        get: operations["list_20"];
         put?: never;
         /** MT qoralamasi */
-        post: operations["create_14"];
+        post: operations["create_21"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6028,6 +7317,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payments/customer/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** V2-M4-8: MT cheklari (skrinshot / bank hujjati) */
+        get: operations["receiptList"];
+        put?: never;
+        /**
+         * V2-M4-8: chek qoʻshish
+         * @description JPEG/PNG/WEBP/PDF, ≤ 5 MB, bitta MT ga ≤ 5 ta; bekor qilingan MT ga — yoʻq.
+         */
+        post: operations["receiptAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/customer/{id}/receipts/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** V2-M4-8: chek faylini koʻrish */
+        get: operations["receiptFile"];
+        put?: never;
+        post?: never;
+        /**
+         * V2-M4-8: chekni oʻchirish
+         * @description Faqat qoralama MT da.
+         */
+        delete: operations["receiptDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payments/overview": {
         parameters: {
             query?: never;
@@ -6036,7 +7367,7 @@ export interface paths {
             cookie?: never;
         };
         /** To'lovlar ro'yxati: MT + YT bitta jadvalda (prototip Payments) */
-        get: operations["overview_3"];
+        get: operations["overview_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6209,6 +7540,1547 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-4: eʼlonlar
+         * @description Oʻchirilmaganlari: faol, rejalashtirilgan, qoralama, yakunlangan; qabul qiluvchilar soni.
+         */
+        get: operations["list_19"];
+        put?: never;
+        /**
+         * SA6-4: eʼlon yaratish
+         * @description Oʻzbekcha matn majburiy, ruscha ixtiyoriy (sarlavha va matn birga). draft=true — qoralama; aks holda eʼlon qilinadi (boshlanish boʻsh yoki oʻtgan — hozirdan). Auditga yoziladi.
+         */
+        post: operations["create_20"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * SA6-4: eʼlonni oʻchirish
+         * @description Roʻyxatdan va ERP’dan olib tashlanadi (yozuv tarix uchun qoladi). Auditga yoziladi.
+         */
+        delete: operations["remove_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/announcements/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-4: eʼlonni hozir yakunlash
+         * @description Faol yoki rejalashtirilgan; boshqasi — 409. Auditga yoziladi.
+         */
+        post: operations["end_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/announcements/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-4: qoralamani eʼlon qilish
+         * @description Qoralama emas — 409. Auditga yoziladi.
+         */
+        post: operations["publish_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platforma auditi
+         * @description Super admin amallari, yangidan eskiga; beforeId — sahifalash. SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi). SA6-2: results — natijalar (done,denied,failed); accountId — xodim (0 — tizim, avtomatik harakatlar); companyId — kompaniya; total — filtr boʻyicha jami.
+         */
+        get: operations["audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-2: audit jurnali .xlsx
+         * @description Roʻyxat filtrlari bilan (q, actions, results, accountId, companyId, from, to). ≤ 10 000 yozuv; oshsa — 400 «platform.auditExportTooMany». Eksport auditga yoziladi (platform.auditExport).
+         */
+        get: operations["export_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-1: audit zanjirini tekshirish
+         * @description Barcha yozuvlar xeshi qayta hisoblanadi (SHA-256) va oldingi yozuvga bogʻlanishi tekshiriladi.
+         */
+        get: operations["auditIntegrity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-2: audit yozuvi tafsiloti
+         * @description Yon panel: kim, IP, qurilma, obyekt, tafsilot kalitlari (oldin → keyin, sabab).
+         */
+        get: operations["auditDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/backup-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: zaxira kodlarni qayta yaratish
+         * @description Telefon ilovasidagi joriy kod bilan tasdiqlanadi; eski kodlar ishlamay qoladi.
+         */
+        post: operations["backupCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/billing/debtors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-2: qarzdorlar
+         * @description Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar: qarz, eng eski muddati oʻtgan hisob-faktura, kechikish kuni, avto-toʻxtatish sanasi (muddat + 14 kun) va bosqich (Toʻlov kutilmoqda → 2 kun oldin ogohlantirish → toʻxtatish). Eng uzoq kechikkan birinchi.
+         */
+        get: operations["debtors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/billing/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-3: toʻlovlar va hisob-fakturalar .xlsx
+         * @description Davr (from, to) — «overview» bilan bir xil qoida (berilmasa — joriy oy, koʻpi bilan 366 kun). Ikki varaq: Toʻlovlar, Hisob-fakturalar. Platforma auditiga yoziladi.
+         */
+        get: operations["export_7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/billing/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-3: toʻlovlar va hisob-fakturalar (barcha kompaniyalar)
+         * @description KPI: davrda tushgan, kutilayotgan, qarz, avans; davr boshi oraliqdagi hisob-fakturalar va toʻlov sanasi oraliqdagi toʻlovlar (har biri ≤ 500, eng yangisi birinchi). Oraliq koʻpi bilan 366 kun; berilmasa — joriy oy (Toshkent). Asosiy kompaniya kirmaydi.
+         */
+        get: operations["overview_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kompaniyalar
+         * @description Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik. SA-KARKAS: «sort» — ruxsat etilgan ustunlardan biri (name, tin, tariff, status, branches, users, lastActivity, createdAt), «dir» — asc/desc; boʻsh qiymatlar doim oxirida. Nomaʼlum ustun — 400.
+         */
+        get: operations["companies"];
+        put?: never;
+        /**
+         * Yangi kompaniya
+         * @description Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).
+         */
+        post: operations["create_19"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA2-3: kompaniyalar .xlsx
+         * @description Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry, payment (OVERDUE — toʻlov kutilmoqda, CURRENT — kechikmagan; faqat billing.view bilan hisobga olinadi).
+         */
+        get: operations["export_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kompaniya kartasi
+         * @description Umumiy holat: xodimlar, filiallar, oxirgi faollik, platforma amallari. Savdo, qarz, mijoz maʼlumoti yoʻq.
+         */
+        get: operations["company_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3: kompaniya balansi, hisob-fakturalar va toʻlovlar
+         * @description Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.
+         */
+        get: operations["summary_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/billing/auto-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-2: avto-faktura holati
+         * @description Keyingi davr (langar — birinchi qoʻlda hisob-faktura kuni), chiqarish sanasi va holat: WAITING, DUE, STALLED (kech qoldi — davrni qoʻlda chiqaring, aks holda avto-faktura toʻxtab turadi), NOT_ELIGIBLE.
+         */
+        get: operations["autoInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3: hisob-faktura yaratish
+         * @description Raqam HF-YYYY-NNNN. Summa — joriy tarif + limitdan oshish (filial, foydalanuvchi). Shu davrga bekor qilinmagan hisob-faktura bor boʻlsa — 409. Avans boʻlsa — darhol ayriladi. Platforma auditiga yoziladi.
+         */
+        post: operations["createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KS1: kompaniya modullari
+         * @description Umumiy yadro — modul emas, doim bor. «Tez orada» modullar yoqilmaydi.
+         */
+        get: operations["modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/modules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * KS1: modulni yoqish yoki oʻchirish
+         * @description Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. Platforma auditiga yoziladi.
+         */
+        put: operations["moduleSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3: toʻlovni qoʻlda kiritish
+         * @description Shu tranzaksiyada ochiq hisob-fakturalarga taqsimlanadi; ortgani — avans. Kim, qachon, usul va izoh platforma auditiga yoziladi.
+         */
+        post: operations["pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kompaniyani toʻxtatish yoki yoqish
+         * @description 1-kompaniyani toʻxtatib boʻlmaydi.
+         */
+        post: operations["status_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-2: kompaniya bergan kirish ruxsati
+         * @description Faol ruxsat (boʻlmasa — null) va oxirgi kirishlar.
+         */
+        get: operations["state_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/support-access/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA5-2: kompaniya nomidan kirish (token)
+         * @description Faol ruxsat yoʻq / kompaniya faol emas — 409. Seans faqat koʻrish uchun, ruxsat muddati tugaguncha.
+         */
+        post: operations["start_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/tariff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SA2: kompaniya tarifini oʻzgartirish
+         * @description Sabab majburiy. Yangi tarifga kirmagan yoqilgan modullar oʻchiriladi (maʼlumot saqlanadi). Arxivlangan tarifga oʻtkazib boʻlmaydi. Platforma auditiga yoziladi.
+         */
+        put: operations["changeTariff"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/term": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KS3: kompaniya atamasi
+         * @description «Dori» / «Tovar» / «Mahsulot» — ilova matnlarida.
+         */
+        get: operations["term"];
+        /**
+         * KS3: kompaniya atamasini oʻrnatish
+         * @description null — avtomatik. Platforma auditiga yoziladi.
+         */
+        put: operations["termSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA2: sinovni uzaytirish
+         * @description Faqat «Sinov» holatida; jami sinov yaratilgandan koʻpi bilan 30 kun. Sabab majburiy, platforma auditiga yoziladi.
+         */
+        post: operations["extendTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA-KARKAS: platforma holati
+         * @description Versiya, baza, migratsiyalar va 24 soatlik server xatolari. Ichki sirlar, ulanish satri, host/IP yoʻq. Faqat «system.health» ruxsati bilan. Javob serverda 30 soniya keshlanadi (checkedAt — haqiqiy tekshiruv vaqti).
+         */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/invite/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA1-3: taklif havolasi
+         * @description Notoʻgʻri/ishlatilgan/bekor qilingan — 404, muddati oʻtgan — 409.
+         */
+        get: operations["invite_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/invite/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: taklifni qabul qilish
+         * @description Parol oʻrnatiladi, hisob va platforma xodimi yaratiladi, havola yaroqsiz boʻladi. Javob — SETUP: telefon ilovasini ulash (/totp/confirm), soʻng zaxira kodlar.
+         */
+        post: operations["accept_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/invoices/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3: hisob-fakturani bekor qilish
+         * @description Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlangan qism avansga qaytadi va boshqa ochiq hisob-fakturalarga yoziladi.
+         */
+        post: operations["cancelInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6: hujjat versiyalari
+         * @description Har tur: amaldagi, rejalashtirilgan, arxiv versiyalar va qabul qilganlar soni.
+         */
+        get: operations["overview"];
+        put?: never;
+        /**
+         * SA6-6: yangi versiyani eʼlon qilish
+         * @description Kuchga kirish ≥ bugun + 30 kun (400); versiya va sana shu turdagi oxirgisidan katta (409). Eʼlon qilingan versiya oʻzgarmaydi. Auditga yoziladi.
+         */
+        post: operations["publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: amaldagi versiyalar (yangi kompaniya ustasi)
+         * @description Har tur uchun kuchga kirgan versiya; ustada belgilanadi va kompaniya yaratilganda uning nomidan qabul qilinadi.
+         */
+        get: operations["legalCurrent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-6b: qoralama yaratish
+         * @description Tur majburiy, qolgani ixtiyoriy; shu turda ochiq qoralama boʻlsa — 409. Qoralama hech kimga koʻrinmaydi va hech kimni bloklamaydi.
+         */
+        post: operations["legalDraftCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: qoralama matni
+         * @description Eʼlon qilingani — 404.
+         */
+        get: operations["legalDraft"];
+        /**
+         * SA6-6b: qoralamani saqlash
+         * @description Eʼlon qilingani — 409 (oʻzgarmaydi); rowVersion mos kelmasa — 409.
+         */
+        put: operations["legalDraftUpdate"];
+        post?: never;
+        /**
+         * SA6-6b: qoralamani oʻchirish
+         * @description Eʼlon qilingani — 409.
+         */
+        delete: operations["legalDraftDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/drafts/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-6b: qoralamani eʼlon qilish
+         * @description Eʼlon qoidalari toʻliq tekshiriladi (≥ 30 kun — 400, tartib — 409); versiya yoziladi va qoralama qotadi. Auditga yoziladi.
+         */
+        post: operations["legalDraftPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SA6-6: versiya matni */
+        get: operations["text"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/{id}/not-accepted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6: qabul qilmagan kompaniyalar
+         * @description Ishlayotgan (Faol + Sinov) kompaniyalar, ≤ 1000.
+         */
+        get: operations["notAccepted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: versiya PDF
+         * @description lang=ru — ruscha matn (boʻlmasa — oʻzbekcha); standart — oʻzbekcha (lotin).
+         */
+        get: operations["platformLegalPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Super admin kirishi
+         * @description Login + parol + telefon ilovasi kodi. Birinchi marta — SETUP: ilovaga ulash.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Super admin chiqishi */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-5: texnik ishlar
+         * @description Yoqilgan, rejalashtirilganlar va oxirgi tugaganlar; kira olmaydigan kompaniyalar soni.
+         */
+        get: operations["list_18"];
+        put?: never;
+        /**
+         * SA6-5: texnik ishlarni rejalashtirish
+         * @description Boshlanish kelajakda, davr ≤ 72 soat, boshqa davr bilan kesishmaydi (409). 24 soat oldin ERP’da banner. Auditga yoziladi.
+         */
+        post: operations["plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/maintenance/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-5: texnik ishlar rejimini hozir yoqish
+         * @description Favqulodda: tasdiq soʻzi «Texnik ishlar» (400). Boshqa yoqilgan davr boʻlsa — 409. ERP va haydovchi ilovasiga kirish darhol yopiladi. Auditga yoziladi.
+         */
+        post: operations["now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/maintenance/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-5: bekor qilish / rejimni oʻchirish
+         * @description Rejalashtirilgan — bekor qilinadi, yoqilgan — oʻchiriladi (kirish darhol ochiladi). Tugagan — 409. Auditga yoziladi.
+         */
+        post: operations["end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Super admin */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: xabar shablonlari
+         * @description Guruhlar, kanallar (yoqilgani), oxirgi oʻzgarish; kanal holatlari (SMS — provayder ulanmagan, Email — sozlanmagan, Telegram — bot tokeni boʻyicha) va avtomatik yuborish (standart oʻchiq).
+         */
+        get: operations["messageTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: shablon
+         * @description Kanal boʻyicha matnlar (uz-Latn, uz-Cyrl, ru; Email — mavzu bilan), oʻzgaruvchilar va namuna.
+         */
+        get: operations["messageTemplate"];
+        /**
+         * SA4: shablonni saqlash
+         * @description Barcha kanallar bir soʻrovda; kamida bittasi yoqilgan. Roʻyxatda yoʻq oʻzgaruvchi — 400. Standart bilan bir xil matn — standart sifatida saqlanadi; uz-Cyrl boʻsh — lotinchadan avtomatik. Eski versiya — 409. Auditga yoziladi.
+         */
+        put: operations["updateMessageTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: shablon yuborishlari
+         * @description Yuborish jurnali (yangisi birinchi): avtomatik xabarlar va sinovlar. Qabul qiluvchi — faqat turi (telefon, chat, manzil koʻrsatilmaydi). Filtr: holat, kanal; koʻpi bilan 200 ta.
+         */
+        get: operations["messageTemplateLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA4: standart matnga qaytarish
+         * @description Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.
+         */
+        post: operations["resetMessageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA4: sinov xabarini yuborish
+         * @description Saqlangan matn namuna qiymatlari bilan joriy platforma xodimiga: Telegram — bot orqali (xodim Telegram’ni bogʻlagan boʻlishi kerak); SMS — provayder ulanmagan, Email — pochta xizmati sozlanmagan (SKIPPED). Natija yuborishlar jurnaliga yoziladi. Bir daqiqada koʻpi bilan 5 ta — aks holda 429.
+         */
+        post: operations["testMessageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/password/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oʻz parolini almashtirish
+         * @description Joriy parol + telefon ilovasidagi kod. Shu seansdan boshqa barcha super admin seanslari va kompaniyalardagi seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.
+         */
+        post: operations["changeOwn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: parolni unutdim
+         * @description Har doim 204 (email borligi oshkor qilinmaydi). Soʻrov auditga yoziladi — pochta xizmati ulanmaguncha havolani Egasi xodim panelidan yaratadi.
+         */
+        post: operations["forgot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/password/reset/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: yangi parol (tiklash havolasi boʻyicha)
+         * @description Havola 1 soat, bir martalik; barcha seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.
+         */
+        post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/payments/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3-2: toʻlovni qaytarish
+         * @description Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409. Toʻliq toʻlangan hisob-faktura qayta ochilsa — `reopenedInvoices`, `warning` va 14 kunlik avto-toʻxtatish imtiyozi.
+         */
+        post: operations["refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA1-2: platforma xodimlari
+         * @description Xodimlar (faol va bloklangan) va ochiq takliflar.
+         */
+        get: operations["list_44"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: xodimni taklif qilish
+         * @description Havola 48 soat amal qiladi, bir marta ishlatiladi. Email band boʻlsa — 409. Xat yuborish — pochta xizmati ulangach (hozircha havola Egasiga koʻrsatiladi).
+         */
+        post: operations["invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/invites/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: taklifni qayta yuborish
+         * @description Eski havola darhol yaroqsiz, yangisi 48 soat.
+         */
+        post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/invites/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SA1-2: taklifni bekor qilish */
+        post: operations["revoke_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SA1-2: xodimning oxirgi 5 harakati */
+        get: operations["recent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: bloklash
+         * @description Sabab majburiy; barcha seanslar darhol tugaydi. Oʻzini va oxirgi faol Egasini bloklab boʻlmaydi.
+         */
+        post: operations["block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: parolni tiklash havolasi
+         * @description 1 soat, bir martalik; avvalgi ochiq havolalar bekor qilinadi. Sabab majburiy. Pochta xizmati ulanmaguncha havolani Egasi xodimga oʻzi yetkazadi.
+         */
+        post: operations["passwordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SA1-2: rolni oʻzgartirish
+         * @description Sabab majburiy. Oʻz rolini va oxirgi faol Egasining rolini oʻzgartirib boʻlmaydi.
+         */
+        put: operations["role"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA1-2: xodimning faol seanslari
+         * @description Tugatilmagan va oxirgi 30 daqiqada faol, yangidan eskiga.
+         */
+        get: operations["sessions_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/sessions/end-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: barcha seanslarni tugatish
+         * @description Oʻzi uchun — joriy seansdan tashqari hammasi. Tugatilganlar soni.
+         */
+        post: operations["endAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/sessions/{sessionId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: seansni tugatish
+         * @description Seans darhol yaroqsiz boʻladi.
+         */
+        post: operations["endOne"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/totp-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: 2FA’ni qayta oʻrnatish
+         * @description Sabab majburiy. Telefon ilovasi uziladi, seanslar tugaydi — keyingi kirishda ilova qayta ulanadi. Oʻzinikini bu yerda qayta oʻrnatib boʻlmaydi.
+         */
+        post: operations["totpReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: qayta yoqish
+         * @description Sabab majburiy.
+         */
+        post: operations["unblock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-1: masʼul tanlash roʻyxati
+         * @description Faol platforma xodimlari.
+         */
+        get: operations["staff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-1: murojaatlar
+         * @description Ochiq murojaatlar (birinchi javob muddati boʻyicha) va oxirgi 7 kunda hal qilingan/yopilganlar; segment MINE / UNASSIGNED / ALL, filtr holat, ustuvorlik, kanal, qidiruv (raqam, kompaniya, mavzu). Son belgilari — faqat ochiq murojaatlar.
+         */
+        get: operations["list_17"];
+        put?: never;
+        /**
+         * SA5-1: murojaat yaratish
+         * @description Telefon yoki boshqa kanaldan kelgan soʻrov; tavsif — mijoz xabari sifatida. Birinchi javob muddati ustuvorlikdan hisoblanadi. Masʼul — faqat support.assign bilan.
+         */
+        post: operations["create_18"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-1: murojaat kartasi
+         * @description Suhbat (mijoz xabarlari, javoblar, ichki eslatmalar, tizim hodisalari), SLA.
+         */
+        get: operations["detail_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support/tickets/{id}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SA5-1: masʼul tayinlash
+         * @description Faol platforma xodimi yoki null. Eski versiya — 409.
+         */
+        put: operations["assign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support/tickets/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA5-1: javob yoki ichki eslatma
+         * @description Javob — birinchi javob vaqti yoziladi, murojaatchiga xabar («Murojaatga javob» shabloni, avto-yuborish yoqilgan boʻlsa). Yopilgan murojaatga — 409.
+         */
+        post: operations["reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support/tickets/{id}/priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SA5-1: ustuvorlik
+         * @description Javob berilmagan boʻlsa — birinchi javob muddati qayta hisoblanadi.
+         */
+        put: operations["priority"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/support/tickets/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SA5-1: holat
+         * @description Ochiq holatlar orasida — support.work; «Hal qilindi» va «Yopilgan» — support.assign. Yopilgan — oxirgi; ochiqdan toʻgʻridan-toʻgʻri yopib boʻlmaydi. Eski versiya — 409.
+         */
+        put: operations["status"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tariffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA2: tariflar
+         * @description Limitlar va modullar; narxlar faqat «tariffs.view» ruxsati bilan.
+         */
+        get: operations["tariffs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telefon ilovasini ulashni tasdiqlash
+         * @description Kirishdagi SETUP dan keyin ilova koʻrsatgan kod bilan.
+         */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/price-changes": {
         parameters: {
             query?: never;
@@ -6217,13 +9089,13 @@ export interface paths {
             cookie?: never;
         };
         /** NO hujjatlari */
-        get: operations["list_12"];
+        get: operations["list_16"];
         put?: never;
         /**
          * NO qoralamasi
          * @description Raqam darhol beriladi (NO-TSH-000001).
          */
-        post: operations["create_13"];
+        post: operations["create_17"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6387,13 +9259,13 @@ export interface paths {
             cookie?: never;
         };
         /** Narx turlari */
-        get: operations["list_11"];
+        get: operations["list_15"];
         put?: never;
         /**
          * Yangi narx turi (egasi E10)
          * @description Bazaviy tur bitta: yangisi bazaviy boʻlsa oldingisi oddiy turga oʻtadi. Bazaviy tur partiyaga bogʻliq boʻlmaydi.
          */
-        post: operations["create_12"];
+        post: operations["create_16"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6408,7 +9280,7 @@ export interface paths {
             cookie?: never;
         };
         /** Narx turlari jadvali (filial bo'yicha statistika bilan, nofaollari ham) */
-        get: operations["overview_2"];
+        get: operations["overview_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6585,13 +9457,13 @@ export interface paths {
          * Mahsulotlar ro'yxati
          * @description Qidiruv lotin/kirill farqsiz: nom, kod, shtrix-kod, IKPU, Farm ID, ishlab chiqaruvchi. Yorliqlar soni va filtr variantlari (soni bilan) bilan.
          */
-        get: operations["list_10"];
+        get: operations["list_14"];
         put?: never;
         /**
          * Mahsulot qo'shish
          * @description 8 raqamli kod: berilsa — shu (band bo'lsa 409), aks holda avtomatik.
          */
-        post: operations["create_11"];
+        post: operations["create_15"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6819,6 +9691,26 @@ export interface paths {
          * @description Bir xil ishlab chiqaruvchi, nomi bir xil yoki oʻxshash (≥ 0,6); qoldiq va oxirgi harakat bilan. 300 tagacha juft.
          */
         get: operations["possibleDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/qty-scales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kasr miqdorli mahsulotlar aniqligi
+         * @description Faqat aniqligi 0 dan katta mahsulotlar (odatda boʻsh).
+         */
+        get: operations["scales"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7111,6 +10003,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recalls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rekolkatsiyalar
+         * @description TK-4/2: faol (hamma filiallar) va oʻz filialining yopilganlari, yangisi birinchi.
+         */
+        get: operations["list_12"];
+        put?: never;
+        /**
+         * Seriyani qaytarib olish
+         * @description TK-4/2: seriya sotuvdan bloklanadi, faol zahiralar boʻshatiladi (buyurtmalarga «Muammo»), sotuv zonalaridagi qoldiq Karantinga ZK bilan koʻchiriladi — bitta tranzaksiya.
+         */
+        post: operations["create_13"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recalls/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seriya izi
+         * @description TK-4/1: seriya qoldigʻi (ombor, zona), faol zahiralar va mijozlarga ketgani (sotilgan − qaytgan). Filial xodimi — faqat oʻz filiali.
+         */
+        get: operations["trace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recalls/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rekolkatsiya
+         * @description TK-4/2: partiyalar, Karantinga koʻchirish hujjatlari (ZK), boʻshatilgan zahiralar.
+         */
+        get: operations["detail_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recalls/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rekolkatsiyani yopish
+         * @description TK-4/4: kutilayotgan QM yoʻq va seriyadan omborlarda qoldiq qolmagan (QY bilan taʼminotchiga qaytarilgan yoki hisobdan chiqarilgan) boʻlsa — «Yopildi», seriya bloki olinadi.
+         */
+        post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recalls/{id}/customer-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rekolkatsiya QM hujjatlari
+         * @description TK-4/3: mijozlardan qaytarish hujjatlari va holati (POSTED — qaytdi).
+         */
+        get: operations["list_13"];
+        put?: never;
+        /**
+         * Mijozlardan qaytarish
+         * @description TK-4/3: har yetkazilgan sotuv uchun QM loyihasi (sabab RECALL, qolgan miqdor, «Qabul kutilmoqda») — ombor tovarni sanab qabul qiladi. Qayta bosilsa faqat yangi qolganlar uchun.
+         */
+        post: operations["create_14"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/receipts": {
         parameters: {
             query?: never;
@@ -7122,13 +10122,13 @@ export interface paths {
          * Kirimlar
          * @description Yorliqlar soni (holat filtrisiz), filtr variantlari va kartalar bilan.
          */
-        get: operations["list_9"];
+        get: operations["list_11"];
         put?: never;
         /**
          * Kirim qoralamasi
          * @description Raqam darhol beriladi (KR-TSH-000001). Qoralama qoldiq va qarzga ta'sir qilmaydi.
          */
-        post: operations["create_10"];
+        post: operations["create_12"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7336,6 +10336,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recon-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Akt sverka eʼtirozlari
+         * @description status boʻsh — hammasi; ochiqlari va eskisi avval, 500 tagacha.
+         */
+        get: operations["list_43"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recon-cases/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ishni yopish
+         * @description Natija matni majburiy; bir marta. Akt imzolanganda ish avtomatik yopiladi.
+         */
+        post: operations["resolve_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reconciliations": {
         parameters: {
             query?: never;
@@ -7347,10 +10387,30 @@ export interface paths {
          * Akt sverkalar roʻyxati
          * @description Filial tanlanmasa — xodim koʻradigan barcha filiallar.
          */
-        get: operations["list_8"];
+        get: operations["list_10"];
         put?: never;
         /** Akt sverka tuzish (AS-…) */
-        post: operations["create_9"];
+        post: operations["create_11"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reconciliations/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oylik akt toʻplami
+         * @description Filialda oy davomida harakati boʻlgan yoki oy oxirida qoldigʻi bor har mijozga akt; shu davrga akti borlar oʻtkazib yuboriladi.
+         */
+        post: operations["batch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7404,7 +10464,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Holat: Yuborildi / Imzolandi / Farq bor (kontragent qoldigʻi + izoh) */
-        post: operations["status"];
+        post: operations["status_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7540,7 +10600,7 @@ export interface paths {
             cookie?: never;
         };
         /** Solishtirish natijasi */
-        get: operations["detail_1"];
+        get: operations["detail_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7895,7 +10955,7 @@ export interface paths {
          * Markirovka kodlari hisoboti
          * @description Davr — skanerlangan sana (standart: oy boshidan bugungacha); mijoz, mahsulot, egasi (mijoz / zaxira), holat, qidiruv. Olib tashlangan kodlar — faqat status=REMOVED bilan.
          */
-        get: operations["list_35"];
+        get: operations["list_42"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8219,7 +11279,7 @@ export interface paths {
          * Zaxira kodlar
          * @description Filtrlar: filial (barcha filiallar doirasida), mahsulot, holat, davr (zaxiraga tushgan sana), qidiruv.
          */
-        get: operations["list_34"];
+        get: operations["list_41"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8378,7 +11438,7 @@ export interface paths {
             cookie?: never;
         };
         /** Rollar ro'yxati */
-        get: operations["list_33"];
+        get: operations["list_40"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8488,7 +11548,7 @@ export interface paths {
          * Savdo rejasi qoʻshish
          * @description Bir operatorda kesishgan faol rejalar boʻlmaydi.
          */
-        post: operations["create_8"];
+        post: operations["create_10"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8543,10 +11603,10 @@ export interface paths {
          * Savdo zonalari (filial doirasida)
          * @description branchId — bitta filial; activeOnly — faqat faollari; q — nom bo'yicha.
          */
-        get: operations["list_7"];
+        get: operations["list_9"];
         put?: never;
         /** Savdo zonasi qo'shish */
-        post: operations["create_7"];
+        post: operations["create_9"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8741,6 +11801,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/screen-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ekran kalitlari roʻyxati (tokenning oʻzi qaytarilmaydi) */
+        get: operations["list_8"];
+        put?: never;
+        /** Yangi ekran kaliti: token faqat shu javobda bir marta koʻrsatiladi */
+        post: operations["create_8"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/screen-keys/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ekran kalitini bekor qilish — darhol ishlamaydi */
+        post: operations["revoke_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/screen/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ekran turi, nomi va filiali */
+        get: operations["info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/screen/manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rahbar ekrani: bugungi sotuv, kelgan pul, oylik reja, eʼtibor talab qiladigan narsalar */
+        get: operations["manager"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/screen/warehouse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ombor ekrani: navbat, yigʻilayotgan, kechikkan, keyingi bosqichlar, kun yetakchilari (top 3) — pul va tannarxsiz */
+        get: operations["warehouse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -8813,7 +11959,7 @@ export interface paths {
          * Kompaniya kalitlari
          * @description «Yangi imkoniyatlar» va keyingi modul kalitlari; standart — oʻchiq.
          */
-        get: operations["list_32"];
+        get: operations["list_39"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8890,7 +12036,7 @@ export interface paths {
             cookie?: never;
         };
         /** Tizim holati: server xatolari (24 soat, 7 kun), eng koʻp uchraganlari va oxirgi 20 tasi */
-        get: operations["status_3"];
+        get: operations["status_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8908,7 +12054,7 @@ export interface paths {
         };
         /**
          * Telegram kunlik hisobot qabul qiluvchilari
-         * @description Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.
+         * @description Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga ertalabki xulosa ham ketadi (TK-10).
          */
         get: operations["telegramReportRecipients"];
         /**
@@ -8971,7 +12117,7 @@ export interface paths {
             cookie?: never;
         };
         /** Usta holati */
-        get: operations["status_2"];
+        get: operations["status_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8989,6 +12135,23 @@ export interface paths {
         };
         /** Sozlash roʻyxati: kompaniya, filiallar, omborlar, xodimlar, narxlar, mijozlar, mahsulotlar, boshlangʻich qoldiq */
         get: operations["checklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup-checklist/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ishga tushirish roʻyxati: kompaniya → filiallar → omborlar → xodimlar → mahsulotlar → boshlangʻich qoldiq → mijozlar va eski qarz → zaxira kodlar */
+        get: operations["launch"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9166,7 +12329,47 @@ export interface paths {
          * Xodim kamomadlari
          * @description Qoldiqlar (ochiq / hammasi) va jurnal (oxirgi 300 ta).
          */
-        get: operations["list_31"];
+        get: operations["list_38"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shortages/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kassa kamomadlari (oy)
+         * @description KASSA-KAM: kunni yopishdagi farqlar — kamomad va ortiqcha alohida; jamiga faqat tasdiqlangan kunlar. month — yyyy-MM (boʻsh — joriy oy, Toshkent). Kassir — faqat oʻzi yopgan kunlar. «Yangi imkoniyatlar» kaliti.
+         */
+        get: operations["cashReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shortages/cash/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kassa kamomadlari .xlsx
+         * @description KASSA-KAM: sahifa bilan bir xil filtrlar va doira; kunlar va kassirlar varaqlari.
+         */
+        get: operations["cashReportExport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9226,7 +12429,7 @@ export interface paths {
          * Qoldiqlar (zona × partiya)
          * @description expiringWithinDays — muddat nazorati: shu kun ichida tugaydigan yoki o'tganlar.
          */
-        get: operations["list_30"];
+        get: operations["list_37"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9246,7 +12449,7 @@ export interface paths {
          * Partiya kartasi (BatchPanel)
          * @description Partiya × zona: muddat, taqsimot (mavjud / band / yopiq), tafsilotlar, kirim hujjati va shu zonadagi barcha harakatlar (qoldiq bilan). Filial doirasida.
          */
-        get: operations["batch"];
+        get: operations["batch_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9477,7 +12680,7 @@ export interface paths {
             cookie?: never;
         };
         /** Filialdagi YB bonus balanslari va kutilayotgan bonuslar */
-        get: operations["list_29"];
+        get: operations["list_36"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9511,7 +12714,7 @@ export interface paths {
             cookie?: never;
         };
         /** Bitta YB: bonus harakatlari (BNS, bonus hisobidan kirim) va kutilayotgan bonuslar */
-        get: operations["detail"];
+        get: operations["detail_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9531,13 +12734,13 @@ export interface paths {
          * QY hujjatlari
          * @description Summa — faqat prices.cost.
          */
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         /**
          * YB ga qaytarish
          * @description «Tasdiqda» holatida yaratiladi; yaratuvchida qy.approve bo'lsa darhol o'tkaziladi (tovar chiqadi, YB qarzi kamayadi).
          */
-        post: operations["create_6"];
+        post: operations["create_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9641,6 +12844,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/support/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-2: yordam xizmatiga kirish ruxsati
+         * @description Faol ruxsat, oxirgi ruxsatlar va kirishlar tarixi. Faqat Direktor va Bosh administrator.
+         */
+        get: operations["state"];
+        put?: never;
+        /**
+         * SA5-2: ruxsat berish (1 soat)
+         * @description «Yangi imkoniyatlar» kaliti oʻchiq — 403. Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.
+         */
+        post: operations["grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/support/access/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA5-2: ruxsatni bekor qilish
+         * @description Ochiq kirish seanslari darhol yopiladi. Faol ruxsat yoʻq — 404.
+         */
+        post: operations["revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-1: kompaniya murojaatlari
+         * @description Faqat joriy kompaniya; ochiqlari birinchi.
+         */
+        get: operations["list_6"];
+        put?: never;
+        /**
+         * SA5-1: murojaat yuborish
+         * @description Kanal — ERP, ustuvorlik — Oʻrta (qoʻllab-quvvatlash xodimi oʻzgartiradi).
+         */
+        post: operations["create_6"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/support/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-1: murojaat suhbati
+         * @description Boshqa kompaniya murojaati — 404.
+         */
+        get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/support/tickets/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA5-1: murojaatga yozish
+         * @description Kutish yoki hal qilingan murojaat — «Jarayonda»ga qaytadi; yopilgan — 409.
+         */
+        post: operations["message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/telemetry/timings": {
         parameters: {
             query?: never;
@@ -9658,6 +12969,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/temperature/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nuqtalar va bugungi oʻlchovlar
+         * @description TK-5: ombor tanlanmasa — xodim filialining birinchi ombori. Har nuqta: meʼyor, bugungi oʻlchovlar, ertalabki (12:00 gacha) va kunduzgi (12:00 dan keyin) oʻlchov bor-yoʻqligi, hozir kerakligi.
+         */
+        get: operations["temperaturePoints"];
+        put?: never;
+        /**
+         * Nuqta qoʻshish
+         * @description TK-5: sovutkich yoki xona, meʼyor (°C, min < max); omborda nomi takrorlanmaydi.
+         */
+        post: operations["temperaturePointCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/points/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Nuqtani tahrirlash
+         * @description TK-5: nom, meʼyor, faol/nofaol. Oldingi oʻlchovlar oʻz meʼyori bilan qoladi.
+         */
+        put: operations["temperaturePointUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/points/{id}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oʻlchov yozish
+         * @description TK-5: harorat −40…+60 °C. Meʼyordan tashqarida sabab va chora majburiy — Direktor va Ombor mudiriga xabar ketadi. Yozuv oʻzgartirilmaydi va oʻchirilmaydi.
+         */
+        post: operations["temperatureReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Harorat jurnali
+         * @description TK-5: ombor boʻyicha davrdagi oʻlchovlar (yangisi birinchi, ≤ 2000). Davr ≤ 366 kun; boʻsh — oxirgi 30 kun.
+         */
+        get: operations["temperatureReadings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/readings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Harorat jurnali .xlsx
+         * @description TK-5: tekshiruv (GDP) uchun — sana, nuqta, harorat, meʼyor, holat, sabab, chora, xodim.
+         */
+        get: operations["temperatureReadingsExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transfers/overview": {
         parameters: {
             query?: never;
@@ -9669,7 +13084,7 @@ export interface paths {
          * Ko'chirishlar (ZK, OK, FS)
          * @description Har turdan oxirgi 200 ta; branchId — filial.
          */
-        get: operations["overview_1"];
+        get: operations["overview_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10135,6 +13550,63 @@ export interface paths {
          * @description Sotuv va hisob-faktura; «Yetkazildi».
          */
         post: operations["handover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/pickup/{orderId}/handover-proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OLIB-RASM: mijozga topshirish isbot bilan
+         * @description «Yangi imkoniyatlar» yoqilganda. photos — 1…3 ta rasm (JPEG/PNG/WEBP, ≤ 5 MB), receiverName — majburiy, receiverPhone va signature (imzo rasmi) — ixtiyoriy. Sotuv va hisob-faktura; «Yetkazildi». Takroriy soʻrov — oʻsha sotuv.
+         */
+        post: operations["handoverProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/pickup/{orderId}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OLIB-RASM: «Topshirish isboti»
+         * @description Filial doirasida; isbot boʻlmasa proof = null.
+         */
+        get: operations["proof"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/pickup/{orderId}/proof/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OLIB-RASM: isbot rasmi */
+        get: operations["proofPhoto"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10876,7 +14348,7 @@ export interface paths {
             cookie?: never;
         };
         /** Omborlar va zonalar sahifasi: filial → ombor, omborchi, zonalar qoldig'i bilan */
-        get: operations["overview"];
+        get: operations["overview_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11328,6 +14800,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInvite: {
+            password: string;
+        };
         AcceptLine: {
             /** Format: int32 */
             damagedQty: number;
@@ -11348,6 +14823,11 @@ export interface components {
         };
         AcceptRequest: {
             lines: components["schemas"]["AcceptLine"][];
+        };
+        Accepted: {
+            /** @description Yangi «100+ ID» logini (kirishda email ham ishlaydi) */
+            login: string;
+            setup: components["schemas"]["PlatformLoginResult"];
         };
         Account: {
             accountNo?: string;
@@ -11459,6 +14939,28 @@ export interface components {
             /** Format: int32 */
             ytPending: number;
         };
+        AccountingSummaryView: {
+            /**
+             * Format: int64
+             * @description null — barcha filiallar
+             */
+            branchId?: number;
+            /** Format: date */
+            from: string;
+            invoices: components["schemas"]["InvoiceTotals"];
+            /** @description YYYY-MM */
+            month: string;
+            /** @description Sof sotuv = sotuvlar − mijoz qaytarishlari (faqat reports.all / reports.view) */
+            netSales?: string;
+            receipts: components["schemas"]["DocTotal"];
+            sales: components["schemas"]["DocTotal"];
+            salesReturns: components["schemas"]["DocTotal"];
+            /** @description Sotuvlar QQS summasi (faqat reports.all / reports.view) */
+            salesVat?: string;
+            supplierReturns: components["schemas"]["DocTotal"];
+            /** Format: date */
+            to: string;
+        };
         Act: {
             /** @description CH1: chegirma (bonus) hisobi — faqat taʼminotchi aktida, harakat/balans boʻlmasa null; qarzga taʼsir qilmaydi */
             bonus?: components["schemas"]["ActBonus"];
@@ -11551,6 +15053,47 @@ export interface components {
             amount: string;
             note?: string;
         };
+        /** @description Roʻyxat (eng yangi birinchi, koʻpi bilan 500) va tur boʻyicha koʻrilmaganlar soni */
+        AlertList: {
+            items: components["schemas"]["AlertView"][];
+            newByKind: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            newTotal: number;
+        };
+        /** @description Ogohlantirish. Summa — soʻm (satr); days — necha kun (qarz muddati oʻtgani / naqd topshirilmagani); pct — eng katta chegirma foizi (BIG_DISCOUNT) yoki narx farqi foizi (PRICE_OFF); priorCount — shu mijoz boʻyicha oldingi «toʻlamaslik xavfi» holatlari; reason — PRICE_OFF sababi; productName — PRICE_OFF qatoridagi mahsulot; closedTotal/lateClosed — DEBT_OVERDUE: oxirgi 180 kunda yopilgan hujjatlar soni va ulardan muddatidan kech yopilganlari (toʻlov tarixi) */
+        AlertView: {
+            amount?: string;
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            /** Format: int32 */
+            closedTotal?: number;
+            /** Format: int32 */
+            days?: number;
+            /** Format: date-time */
+            detectedAt: string;
+            docNumber?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "DEBT_OVERDUE" | "CASH_UNHANDED" | "BIG_DISCOUNT" | "PRICE_OFF";
+            /** Format: int32 */
+            lateClosed?: number;
+            pct?: string;
+            /** Format: int32 */
+            priorCount: number;
+            productName?: string;
+            /** @enum {string} */
+            reason?: "TYPE" | "PRICE" | "TYPE_PRICE";
+            /** Format: date-time */
+            seenAt?: string;
+            /** Format: int64 */
+            subjectId: number;
+            subjectName?: string;
+            subjectType: string;
+        };
         AllBranchesRequest: {
             enabled: boolean;
         };
@@ -11559,6 +15102,61 @@ export interface components {
             /** Format: int64 */
             docId: number;
             docType: string;
+        };
+        AnnouncementCompany: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        AnnouncementCreated: {
+            /** Format: int64 */
+            id: number;
+        };
+        AnnouncementList: {
+            /** Format: int32 */
+            active: number;
+            announcements: components["schemas"]["AnnouncementRow"][];
+            /**
+             * Format: int32
+             * @description Barcha ishlayotgan kompaniyalar soni
+             */
+            recipients: number;
+            /** Format: int32 */
+            trial: number;
+        };
+        AnnouncementRow: {
+            /** @enum {string} */
+            audience: "ALL" | "SELECTED";
+            author: string;
+            bodyLatn: string;
+            bodyRu?: string;
+            /** @description Faqat «Tanlangan kompaniyalar» */
+            companies: components["schemas"]["AnnouncementCompany"][];
+            /** Format: date-time */
+            createdAt: string;
+            dismissible: boolean;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            publishedAt?: string;
+            /**
+             * Format: int32
+             * @description Hozir koʻradigan ishlayotgan kompaniyalar soni
+             */
+            recipients: number;
+            /**
+             * Format: date-time
+             * @description NULL — «Darhol» (qoralama)
+             */
+            startsAt?: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PLANNED" | "ACTIVE" | "ENDED";
+            titleLatn: string;
+            titleRu?: string;
+            /** @enum {string} */
+            tone: "INFO" | "WARNING" | "DANGER";
         };
         Approval: {
             /** @description Summa; hisobdan chiqarishda — tannarx (faqat prices.cost bilan), inventarizatsiyada — yoʻq */
@@ -11583,6 +15181,142 @@ export interface components {
             prices: components["schemas"]["PriceApproval"][];
             resolvedToday: components["schemas"]["ResolvedApproval"][];
         };
+        AskRequest: {
+            page: string;
+            question: string;
+        };
+        AssetBranch: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        AssetCard: {
+            asset: components["schemas"]["AssetRow"];
+            /** @description Harakatlar tarixi (yangisi birinchi) */
+            history: components["schemas"]["AssetMovement"][];
+        };
+        AssetHolderOption: {
+            /** @description Barcha filiallar xodimi — har filial buyumini olishi mumkin */
+            allBranches: boolean;
+            /** Format: int64 */
+            branchId?: number;
+            branchName?: string;
+            fullName: string;
+            /** Format: int64 */
+            id: number;
+            roleName: string;
+        };
+        AssetIssueRequest: {
+            /** Format: int64 */
+            employeeId: number;
+            note?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AssetListView: {
+            /** @description Xodim koʻra oladigan filiallar (shakl va filtr uchun) */
+            branches: components["schemas"]["AssetBranch"][];
+            /** @description Filial doirasidagi barcha toifalar (filtr uchun) */
+            categories: string[];
+            rows: components["schemas"]["AssetRow"][];
+            /** @description Filtrga mos barcha buyumlar qiymati jami, soʻm («1250000.00») */
+            totalCost: string;
+            /**
+             * Format: int64
+             * @description Filtrga mos barcha buyumlar soni (roʻyxat qisqartirilgan boʻlsa ham)
+             */
+            totalCount: number;
+            truncated: boolean;
+        };
+        AssetMovement: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            /**
+             * Format: int64
+             * @description Qabul qilgan xodim (ISSUE)
+             */
+            employeeId?: number;
+            employeeName?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description ISSUE — topshirildi, RETURN — qaytarildi, STATUS — holat, WRITE_OFF — hisobdan chiqarildi */
+            kind: string;
+            note?: string;
+            /**
+             * Format: int64
+             * @description Oldingi masʼul
+             */
+            prevEmployeeId?: number;
+            prevEmployeeName?: string;
+            statusFrom?: string;
+            statusTo?: string;
+        };
+        AssetRequest: {
+            /** Format: int64 */
+            branchId: number;
+            category: string;
+            /** @description Qiymati, soʻm («1250000.50», «1250000,50» yoki «1 250 000,50»); tekshiruv boʻsh joylar olib tashlangach */
+            cost: string;
+            invNumber: string;
+            name: string;
+            note?: string;
+            /** Format: date */
+            purchasedOn?: string;
+            /** @description Xona / joy */
+            room?: string;
+            /**
+             * Format: int64
+             * @description Tahrirda majburiy — kartadagi version
+             */
+            version?: number;
+        };
+        AssetReturnRequest: {
+            note?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AssetRow: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            category: string;
+            /** @description Qiymati, soʻm («1250000.00») */
+            cost: string;
+            /**
+             * Format: int64
+             * @description Joriy masʼul xodim
+             */
+            holderId?: number;
+            holderName?: string;
+            /** Format: int64 */
+            id: number;
+            invNumber: string;
+            name: string;
+            note?: string;
+            /** Format: date */
+            purchasedOn?: string;
+            room?: string;
+            /** @description IN_USE — ishlayapti, REPAIR — taʼmirda, WRITTEN_OFF — hisobdan chiqarilgan */
+            status: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            writtenOffAt?: string;
+            writtenOffReason?: string;
+        };
+        AssetStatusRequest: {
+            note?: string;
+            /** @description IN_USE yoki REPAIR */
+            status: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AssetWriteOffRequest: {
+            reason: string;
+            /** Format: int64 */
+            version: number;
+        };
         AssignMarkerRequest: {
             /** Format: int64 */
             markerId: number;
@@ -11603,6 +15337,36 @@ export interface components {
             status: "NEW" | "IN_PROGRESS" | "DONE" | "CANCELLED";
             /** Format: date-time */
             updatedAt: string;
+        };
+        AssistantAnswer: {
+            /** @description Javob matni (oddiy matn, qatorlar \n bilan) */
+            answer?: string;
+            /** @description false — qoʻllanmada javob topilmadi: «Muammo yuborish» taklif qilinadi */
+            answered: boolean;
+            /**
+             * Format: int64
+             * @description Savol yozuvi — «Yordam berdi» belgisi uchun
+             */
+            id: number;
+            /**
+             * Format: int32
+             * @description Bugun yana nechta savol berish mumkin
+             */
+            remainingToday: number;
+            /** @description ai | manual | none */
+            source: string;
+        };
+        AssistantQuestionStat: {
+            /** Format: int64 */
+            count: number;
+            /** Format: date-time */
+            lastAsked: string;
+            /** Format: int64 */
+            notHelpful: number;
+            /** @description Yashirilgan savol matni */
+            question: string;
+            /** Format: int64 */
+            unanswered: number;
         };
         Attention: {
             /** Format: int32 */
@@ -11657,6 +15421,28 @@ export interface components {
             employees: components["schemas"]["AuditFacet"][];
             entityTypes: components["schemas"]["AuditFacet"][];
         };
+        AuditField: {
+            key: string;
+            value: string;
+        };
+        AuditIntegrity: {
+            /**
+             * Format: int64
+             * @description Birinchi buzilgan yozuv id (topilmasa — null)
+             */
+            brokenId?: number;
+            /**
+             * Format: int64
+             * @description Tekshirilgan yozuvlar soni
+             */
+            checked: number;
+            /** Format: date-time */
+            checkedAt: string;
+            /** @description Zanjirda uzilish topilmadi (xesh, bogʻlanish, seq va zanjir boshi mos) */
+            intact: boolean;
+            /** @description Oxirgi yozuv(lar) yetishmaydi — zanjir boshi saqlagan oxirgi yozuvga mos emas */
+            tailMissing: boolean;
+        };
         AuditPage: {
             items: components["schemas"]["AuditRow"][];
             /** Format: int64 */
@@ -11696,6 +15482,21 @@ export interface components {
             count: number;
             /** @enum {string} */
             view: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
+        };
+        AutoInvoiceStatus: {
+            /** @description Kunlik vazifa yoqilganmi (yuzplus.billing.auto-invoice.enabled) */
+            enabled: boolean;
+            /**
+             * Format: date
+             * @description Chiqarish sanasi: davr boshi − 5 kun
+             */
+            issueOn?: string;
+            /** Format: date */
+            periodEnd?: string;
+            /** Format: date */
+            periodStart?: string;
+            /** @enum {string} */
+            state: "WAITING" | "DUE" | "STALLED" | "NOT_ELIGIBLE";
         };
         AvgCheapest: {
             /** @description 1 dona narxi (faqat prices.cost) */
@@ -11893,6 +15694,13 @@ export interface components {
             /** Format: int32 */
             sharePct: number;
         };
+        BackupCodes: {
+            /** @description Yangi 10 ta kod — faqat shu javobda; eskilari endi ishlamaydi */
+            codes: string[];
+        };
+        BackupRegenerate: {
+            code: string;
+        };
         /** @description Ko'rsatkich: son va xavfli holat (qizil) */
         Badge: {
             /** Format: int32 */
@@ -11979,8 +15787,11 @@ export interface components {
         BatchEditRequest: {
             /** Format: int64 */
             branchId: number;
-            /** Format: date */
-            expiryDate: string;
+            /**
+             * Format: date
+             * @description KS4: «Partiya va muddat» moduli oʻchiq boʻlsa ixtiyoriy — boʻsh boʻlsa avvalgi muddat qoladi
+             */
+            expiryDate?: string;
             number: string;
             /** Format: date */
             producedOn?: string;
@@ -12097,6 +15908,186 @@ export interface components {
             zoneId: number;
             /** @enum {string} */
             zoneType: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
+        };
+        BillingAllocation: {
+            /** @description Musbat — hisob-fakturaga yozilgan; manfiy — hisob-faktura bekor qilinib, avansga qaytarilgan */
+            amount: string;
+            /** Format: int64 */
+            invoiceId: number;
+            invoiceNumber: string;
+        };
+        BillingCompanyName: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        BillingDebtor: {
+            /**
+             * Format: date-time
+             * @description Oxirgi avto-toʻxtatish vaqti (ochiq hisob-faktura boʻyicha)
+             */
+            autoSuspendedAt?: string;
+            /** Format: int64 */
+            companyId: number;
+            companyName: string;
+            /** @enum {string} */
+            companyStatus: "ACTIVE" | "TRIAL" | "SUSPENDED";
+            /**
+             * Format: int64
+             * @description Muddatdan necha kun oʻtgan (Toshkent sanasi boʻyicha)
+             */
+            daysOverdue: number;
+            /** @description Ochiq hisob-fakturalar qoldigʻi, soʻm («1200000.00») */
+            debt: string;
+            /** Format: date */
+            oldestDueDate: string;
+            /** Format: int64 */
+            oldestInvoiceId: number;
+            /** @description Eng eski muddati oʻtgan hisob-faktura */
+            oldestInvoiceNumber: string;
+            /** @description Shundan muddati oʻtgani */
+            overdueDebt: string;
+            /** @enum {string} */
+            stage: "PAYMENT_AWAITED" | "WARNING" | "SUSPEND_DUE" | "SUSPENDED";
+            /**
+             * Format: date
+             * @description Avto-toʻxtatish sanasi: avto-toʻxtatish yozuvi YOʻQ eng eski ochiq hisob-faktura muddati + 14 kun va imtiyozdan kechrogʻi (vazifa bilan bir xil hisob); hammasi boʻyicha allaqachon toʻxtatilgan (qoʻlda qayta yoqilgan) — null
+             */
+            suspendOn?: string;
+        };
+        BillingDebtorList: {
+            debtors: components["schemas"]["BillingDebtor"][];
+            /**
+             * Format: date
+             * @description Hisob sanasi (Toshkent)
+             */
+            today: string;
+        };
+        BillingInvoice: {
+            /** @description Summa, soʻm («1200000.00») */
+            amount: string;
+            /** @description Bekor qilish sababi */
+            cancelReason?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            /** Format: int64 */
+            companyId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: int64 */
+            id: number;
+            lines: components["schemas"]["BillingLine"][];
+            note?: string;
+            /** @description HF-2026-0412 */
+            number: string;
+            /** @description Toʻlangan (taqsimlangan) qism */
+            paid: string;
+            /** Format: date */
+            periodEnd: string;
+            /** Format: date */
+            periodStart: string;
+            /** @description Qoldiq; bekor qilinganda — «0.00» */
+            remaining: string;
+            /** @enum {string} */
+            status: "ISSUED" | "PARTIAL" | "PAID" | "OVERDUE" | "CANCELLED";
+            tariff: string;
+        };
+        BillingLine: {
+            amount: string;
+            /** @enum {string} */
+            kind: "TARIFF" | "EXTRA_BRANCH" | "EXTRA_USER";
+            /** Format: int32 */
+            qty: number;
+            /** @description Birlik narxi, soʻm («250000.00») */
+            unitPrice: string;
+        };
+        BillingOverview: {
+            /** @description Avans: taqsimlanmagan toʻlovlar (davrdan qatʼi nazar) */
+            advance: string;
+            companies: components["schemas"]["BillingCompanyName"][];
+            /** @description Qarz: muddati oʻtgan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar) */
+            debt: string;
+            /** @description Kutilayotgan: muddati oʻtmagan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar) */
+            expected: string;
+            /** Format: date */
+            from: string;
+            /** @description Davr boshi shu oraliqdagi hisob-fakturalar */
+            invoices: components["schemas"]["BillingInvoice"][];
+            /** @description Toʻlov sanasi shu oraliqdagi toʻlovlar */
+            payments: components["schemas"]["BillingPayment"][];
+            /** @description Davrda tushgan: toʻlovlar − qaytarilgani, soʻm */
+            received: string;
+            /** Format: date */
+            to: string;
+            /**
+             * Format: date
+             * @description Hisob sanasi (Toshkent)
+             */
+            today: string;
+        };
+        BillingPayment: {
+            /** @description Hisob-fakturalarga taqsimlangan qism */
+            allocated: string;
+            allocations: components["schemas"]["BillingAllocation"][];
+            amount: string;
+            /** Format: int64 */
+            companyId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Kiritgan xodim */
+            createdBy?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            method: "BANK" | "CASH" | "CLICK" | "PAYME" | "UZUM";
+            note?: string;
+            /** Format: date */
+            paidOn: string;
+            reference?: string;
+            /** @description SA3-2: qaytarilgan qism */
+            refunded: string;
+            refunds: components["schemas"]["BillingRefund"][];
+            /** @enum {string} */
+            source: "MANUAL";
+            /** @description Taqsimlanmagan qism (qaytarilgani ayirilgan) — avans */
+            unallocated: string;
+        };
+        BillingRefund: {
+            /** @description Qaytarilgan summa, soʻm */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Kiritgan xodim */
+            createdBy?: string;
+            /** Format: int64 */
+            id: number;
+            reason: string;
+            /** Format: date */
+            refundedOn: string;
+        };
+        BillingRefundResult: {
+            payment: components["schemas"]["BillingPayment"];
+            /** @description Qaytarish natijasida qayta ochilgan (avval toʻliq toʻlangan) hisob-fakturalar; boʻsh — ogohlantirish yoʻq */
+            reopenedInvoices: components["schemas"]["ReopenedInvoice"][];
+            /**
+             * Format: date
+             * @description Qayta ochilgan boʻlsa: avto-toʻxtatish shu sanadan oldin emas (bugun + 14)
+             */
+            suspendNotBefore?: string;
+            /** @description Ogohlantirish matni (soʻrov tilida); qayta ochilmagan — null */
+            warning?: string;
+        };
+        BillingSummary: {
+            /** @description Taqsimlanmagan toʻlovlar */
+            advance: string;
+            /** @description Jurnal yigʻindisi: musbat — qarz, manfiy — avans */
+            balance: string;
+            /** @description Ochiq hisob-fakturalar qoldigʻi */
+            debt: string;
+            invoices: components["schemas"]["BillingInvoice"][];
+            payments: components["schemas"]["BillingPayment"][];
         };
         BlockRequest: {
             reason: string;
@@ -12276,6 +16267,13 @@ export interface components {
             today: string;
             trips: components["schemas"]["HomeTrip"][];
         };
+        BranchIntegrations: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            connections: components["schemas"]["ConnectionView"][];
+            tin: string;
+        };
         BranchKpi: {
             bank: string;
             cash: string;
@@ -12329,7 +16327,7 @@ export interface components {
             /** Format: date */
             paymentDate: string;
             /** @enum {string} */
-            status: "POSTED" | "CANCELLED";
+            status: "PENDING" | "POSTED" | "REJECTED" | "CANCELLED";
             toAccount: string;
             /** Format: int64 */
             toAccountId: number;
@@ -12577,7 +16575,7 @@ export interface components {
             /** @description Mijoz — oxirgi sotuv (id — buyurtma), YB — oxirgi kirim (id — kirim) */
             lastDoc?: components["schemas"]["LastDoc"];
             lastPayment?: components["schemas"]["LastDoc"];
-            /** @description Qolgan limit = limit − qarz (manfiy bo'lmaydi) */
+            /** @description Qolgan limit = limit − qarz − joʻnatilmagan ochiq buyurtmalar (manfiy boʻlmaydi) */
             limitLeft?: string;
             /** Format: int32 */
             maxOverdueDays: number;
@@ -12631,6 +16629,19 @@ export interface components {
             date: string;
             incoming: string;
             outgoing: string;
+        };
+        CallRequest: {
+            /**
+             * Format: int64
+             * @description Boʻsh — xodimning oʻz filiali
+             */
+            branchId?: number;
+            note: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER";
+        };
+        CancelBillingInvoice: {
+            reason: string;
         };
         CashAcceptRequest: {
             /** Format: int64 */
@@ -12772,6 +16783,75 @@ export interface components {
             today: string;
             total: string;
         };
+        CashShortageCashier: {
+            cashier: string;
+            /** Format: int64 */
+            cashierId: number;
+            /** Format: int32 */
+            pending: number;
+            shortage: string;
+            surplus: string;
+            /** Format: int32 */
+            times: number;
+        };
+        CashShortageDay: {
+            account: string;
+            /** Format: int64 */
+            accountId: number;
+            branch: string;
+            /** Format: int64 */
+            branchId: number;
+            cashier: string;
+            /** Format: int64 */
+            cashierId: number;
+            /** @description Sanalgan */
+            counted: string;
+            /** Format: date */
+            date: string;
+            /** @description Boʻlishi kerak */
+            expected: string;
+            /** Format: int64 */
+            id: number;
+            note?: string;
+            /** @description Kam chiqdi (≥ 0) */
+            shortage: string;
+            /** @enum {string} */
+            status: "CLOSED" | "PENDING";
+            /** @description Ortiqcha (≥ 0) */
+            surplus: string;
+        };
+        CashShortageReport: {
+            cashiers: components["schemas"]["CashShortageCashier"][];
+            days: components["schemas"]["CashShortageDay"][];
+            /** @description yyyy-MM */
+            month: string;
+            /** @description Faqat oʻz kunlari (kassir) */
+            ownOnly: boolean;
+            /**
+             * Format: int32
+             * @description Tasdiq kutilayotgan kunlar soni
+             */
+            pending: number;
+            /** @description Tasdiq kutilayotgan kamomadlar (jamiga kirmaydi) */
+            pendingShortage: string;
+            /** @description Oldingi oy tasdiqlangan kamomadlar jami */
+            previousShortage: string;
+            /**
+             * Format: int32
+             * @description Oldingi oy kamomadli kunlar soni
+             */
+            previousTimes: number;
+            /** @description Tasdiqlangan kamomadlar jami */
+            shortage: string;
+            /** @description Tasdiqlangan ortiqchalar jami (kamomaddan ayirilmaydi) */
+            surplus: string;
+            /**
+             * Format: int32
+             * @description Tasdiqlangan kamomadli kunlar soni
+             */
+            times: number;
+            truncated: boolean;
+        };
         CashierOption: {
             cashName?: string;
             fullName: string;
@@ -12805,6 +16885,11 @@ export interface components {
             controlled: number;
             /** Format: int64 */
             marked: number;
+            /**
+             * Format: int64
+             * @description TK-2: muddati yaqin (expiryWarnDays) qoldigʻi bor
+             */
+            nearExpiry: number;
             /** Format: int64 */
             prescription: number;
         };
@@ -12823,6 +16908,8 @@ export interface components {
             available: number;
             code: string;
             controlled: boolean;
+            /** @description TK-2: FEFO boʻyicha birinchi sotiladigan seriya */
+            fefo?: components["schemas"]["FefoHint"];
             manufacturer?: string;
             marked: boolean;
             /** Format: int32 */
@@ -12835,6 +16922,146 @@ export interface components {
             price?: string;
             /** Format: int64 */
             productId: number;
+        };
+        CatalogSection: {
+            /** Format: int32 */
+            created: number;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            /** Format: int32 */
+            rows: number;
+            /**
+             * Format: int32
+             * @description Xato qatorlar (mavjud karta, majburiy maydon yoʻq…) — oʻtkazib yuborildi
+             */
+            skipped: number;
+            /** Format: int32 */
+            warn: number;
+        };
+        CertificateBatchCard: {
+            /** @description Amaldagi sertifikat biriktirilgan partiyalar raqami */
+            batches: string[];
+            /** @description Almashtirilgan (oldingi) sertifikatlar, yangisi birinchi */
+            history: components["schemas"]["CertificateHistoryRow"][];
+            row: components["schemas"]["CertificateRow"];
+        };
+        CertificateBatchOption: {
+            /** Format: int64 */
+            batchId: number;
+            bonus: boolean;
+            certificateNumber?: string;
+            /** Format: date */
+            expiryDate: string;
+            number: string;
+            /** Format: int64 */
+            qty: number;
+            /** @enum {string} */
+            status: "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+        };
+        CertificateCounts: {
+            /** Format: int64 */
+            all: number;
+            /** Format: int64 */
+            expired: number;
+            /** Format: int64 */
+            expiring: number;
+            /** Format: int64 */
+            none: number;
+            /** Format: int64 */
+            ok: number;
+        };
+        CertificateCreated: {
+            /** Format: int64 */
+            id: number;
+        };
+        CertificateHistoryRow: {
+            certificate: components["schemas"]["CertificateInfo"];
+            /** Format: date-time */
+            replacedAt: string;
+            replacedBy: string;
+        };
+        CertificateInfo: {
+            contentType: string;
+            /**
+             * Format: int64
+             * @description Amal qilish muddatigacha qolgan kun (manfiy — oʻtgan)
+             */
+            daysLeft: number;
+            fileName: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            issuedOn: string;
+            issuer: string;
+            number: string;
+            /** Format: int32 */
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            uploadedBy: string;
+            /** Format: date */
+            validUntil: string;
+        };
+        CertificateOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        CertificateOptions: {
+            suppliers: components["schemas"]["CertificateOption"][];
+            warehouses: components["schemas"]["CertificateOption"][];
+        };
+        CertificatePage: {
+            /** @description Tablar soni — filtr va qidiruv bilan */
+            counts: components["schemas"]["CertificateCounts"];
+            items: components["schemas"]["CertificateRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /**
+             * Format: int64
+             * @description Tanlangan tab boʻyicha jami
+             */
+            total: number;
+        };
+        CertificateProduct: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        CertificateRow: {
+            /** Format: int64 */
+            batchId: number;
+            batchNumber: string;
+            /** @description Bonus partiya («-B») — asl seriya sertifikatini oladi */
+            bonus: boolean;
+            certificate?: components["schemas"]["CertificateInfo"];
+            /** Format: date */
+            docDate?: string;
+            /** Format: int64 */
+            docId?: number;
+            docNumber?: string;
+            /** @description Partiyani yaratgan hujjat: KR — kirim, BQ — boshlangʻich qoldiq */
+            docType: string;
+            /**
+             * Format: date
+             * @description 9999-12-31 — muddatsiz
+             */
+            expiryDate: string;
+            productCode: string;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * Format: int64
+             * @description Ombordagi soni — xodim filiali (va tanlangan ombor) doirasida
+             */
+            qty: number;
+            /** @enum {string} */
+            status: "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+            supplier?: string;
         };
         CfEvent: {
             /** @description Kutilgan summa: + kirim, − chiqim */
@@ -12896,6 +17123,12 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        ChangeOwnPassword: {
+            /** @description Telefon ilovasidagi joriy kod */
+            code: string;
+            currentPassword: string;
+            newPassword: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -12974,6 +17207,58 @@ export interface components {
             /** @description Farq ruxsat etilgan chegaradan (sozlama cashCloseTolerance) katta boʻlsa majburiy */
             note?: string;
         };
+        CodeBalancePage: {
+            items: components["schemas"]["CodeBalanceRow"][];
+            /** Format: int64 */
+            total: number;
+            totals: components["schemas"]["CodeBalanceTotals"];
+        };
+        CodeBalanceRow: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            /** Format: int64 */
+            excess: number;
+            /** Format: int64 */
+            inStock: number;
+            /** Format: int64 */
+            marked: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            reserved: number;
+            /** Format: int64 */
+            returned: number;
+            /** Format: int64 */
+            shippedCustomer: number;
+            /** Format: int64 */
+            shippedReserve: number;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            withoutCodes: number;
+        };
+        CodeBalanceTotals: {
+            /** Format: int64 */
+            excess: number;
+            /** Format: int64 */
+            inStock: number;
+            /** Format: int64 */
+            marked: number;
+            /** Format: int64 */
+            reserved: number;
+            /** Format: int64 */
+            returned: number;
+            /** Format: int64 */
+            shippedCustomer: number;
+            /** Format: int64 */
+            shippedReserve: number;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            withoutCodes: number;
+        };
         CodeChange: {
             /** Format: date-time */
             changedAt: string;
@@ -12982,10 +17267,67 @@ export interface components {
             oldCode: string;
             reason?: string;
         };
+        /** @description Oxirgi tekshiruv (boʻlmasa — null) va qatʼiy rejim holati */
+        CodeCheckLatest: {
+            last?: components["schemas"]["CodeCheckView"];
+            /** @description Filialda qatʼiy rejim yoqilgan: yakunlash uchun joriy kodlar boʻyicha tekshiruv kerak */
+            strict: boolean;
+        };
+        /** @description Buyurtma kodlarini Asl Belgisida tekshirish natijasi */
+        CodeCheckView: {
+            /** Format: date-time */
+            checkedAt: string;
+            checkedBy?: string;
+            /** @description Muammoli va tekshirib boʻlmagan kodlar (koʻpi bilan 2 000 ta) */
+            items: components["schemas"]["CodeProblem"][];
+            /** Format: int32 */
+            ok: number;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /**
+             * Format: int32
+             * @description Aniq muammoli kodlar (takror, topilmadi, egasi boshqa, holati, GTIN)
+             */
+            problems: number;
+            /** @description Xizmat xatosi — foydalanuvchi tilida */
+            serviceError?: string;
+            serviceErrorCode?: string;
+            /** @description Tekshiruvdan keyin kodlar oʻzgargan — qayta tekshiring */
+            stale: boolean;
+            /** @description Filialda qatʼiy rejim yoqilgan */
+            strict: boolean;
+            /** @description Xulosa: «3 ta kod muammoli» */
+            summary: string;
+            /** Format: int32 */
+            total: number;
+            /** @description Roʻyxat qisqartirilgan (koʻp kod) */
+            truncated: boolean;
+            /**
+             * Format: int32
+             * @description Tekshirib boʻlmagan kodlar (xizmat ishlamadi yoki javob noaniq) — buyurtmani toʻxtatmaydi
+             */
+            unverified: number;
+        };
         CodeCount: {
             code: string;
             /** Format: int64 */
             count: number;
+        };
+        /** @description Muammoli yoki tekshirib boʻlmagan bitta kod */
+        CodeProblem: {
+            /** @description Nima qilish kerak — foydalanuvchi tilida */
+            action: string;
+            code: string;
+            /** @enum {string} */
+            issue: "OK" | "DUPLICATE" | "NOT_FOUND" | "FOREIGN_OWNER" | "BAD_STATUS" | "GTIN_MISMATCH" | "UNVERIFIED";
+            /** Format: int64 */
+            markId: number;
+            productName: string;
+            /** @description Nima boʻldi — foydalanuvchi tilida */
+            reason: string;
+            /** @description Asl Belgisidagi holat (BAD_STATUS uchun) */
+            status?: string;
         };
         CodesOwnerRequest: {
             /** @enum {string} */
@@ -13005,7 +17347,59 @@ export interface components {
             /** Format: date-time */
             setupCompletedAt?: string;
         };
+        /** @description ERP banneri — foydalanuvchi tilida (ruscha matn boʻlmasa — oʻzbekcha) */
+        CompanyAnnouncement: {
+            body: string;
+            dismissible: boolean;
+            /** Format: int64 */
+            id: number;
+            title: string;
+            /** @enum {string} */
+            tone: "INFO" | "WARNING" | "DANGER";
+        };
+        CompanyCard: {
+            /** Format: int64 */
+            activeBranches?: number;
+            /**
+             * Format: int64
+             * @description Filiallar soni (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)
+             */
+            branches?: number;
+            company: components["schemas"]["CompanyRow"];
+            createdBy?: string;
+            recentAudit: components["schemas"]["PlatformAuditRow"][];
+            schema: string;
+        };
+        CompanyLimits: {
+            branches: components["schemas"]["LimitUse"];
+            /** @description Filial yoki foydalanuvchi limitdan oshgan — keyingi hisob-fakturada qoʻshimcha toʻlov */
+            exceeded: boolean;
+            /** @description Tarif kodi (START, BUSINESS, CORPORATE); null — cheklovsiz */
+            tariff?: string;
+            users: components["schemas"]["LimitUse"];
+            warehouses: components["schemas"]["LimitUse"];
+        };
+        CompanyList: {
+            companies: components["schemas"]["CompanyRow"][];
+            /** @description Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish */
+            secondLayer: boolean;
+        };
+        CompanyModuleRow: {
+            /** @description false — «tez orada»: hali qurilmagan, yoqib boʻlmaydi */
+            available: boolean;
+            enabled: boolean;
+            /** @description SA2: kompaniya tarifiga kiritilganmi (false — yoqib boʻlmaydi, tarifni oshirish kerak) */
+            inTariff: boolean;
+            /** @description Modul kaliti, masalan «mod_marking» */
+            key: string;
+        };
         CompanyNameRequest: {
+            name: string;
+        };
+        CompanyOption: {
+            current: boolean;
+            /** Format: int64 */
+            id: number;
             name: string;
         };
         CompanyOverview: {
@@ -13027,13 +17421,94 @@ export interface components {
             /** Format: int32 */
             warehouses: number;
         };
+        CompanyRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         CompanyRequest: {
             defaultLocale?: string;
             name: string;
         };
+        CompanyRow: {
+            /**
+             * Format: int64
+             * @description SA2: faol filiallar (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)
+             */
+            branches?: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            employees: number;
+            /** Format: int64 */
+            id: number;
+            industry: string;
+            /** Format: date-time */
+            lastActivity?: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description SA3-2: «Toʻlov kutilmoqda» — eng eski muddati oʻtgan ochiq hisob-fakturadan beri kun (14 da avto-toʻxtatish); qarz muddati oʻtmagan — null
+             */
+            paymentOverdueDays?: number;
+            status: string;
+            /** @description SA2: tarif kodi (START, BUSINESS, CORPORATE …) */
+            tariff: string;
+            tin?: string;
+            /**
+             * Format: date-time
+             * @description SA2: sinov tugashi (faqat «Sinov» holatida)
+             */
+            trialEndsAt?: string;
+            /**
+             * Format: int64
+             * @description SA2: faol omborlar
+             */
+            warehouses?: number;
+        };
         CompanySupportRequest: {
             supportHours?: string;
             supportPhone?: string;
+        };
+        CompanySwitch: {
+            /** Format: int64 */
+            companyId: number;
+        };
+        CompanyTerm: {
+            /**
+             * @description Amaldagi atama
+             * @enum {string}
+             */
+            effective: "dori" | "tovar" | "mahsulot";
+            /**
+             * @description Oʻrnatilgan atama; null — avtomatik (farmatsevtika moduli boʻyicha)
+             * @enum {string}
+             */
+            term?: "dori" | "tovar" | "mahsulot";
+        };
+        CompanyTicketDetail: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            messages: components["schemas"]["SupportMessage"][];
+            /** @enum {string} */
+            status: "NEW" | "IN_PROGRESS" | "WAITING" | "RESOLVED" | "CLOSED";
+            subject: string;
+        };
+        CompanyTicketMessage: {
+            body: string;
+        };
+        CompanyTicketRow: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastMessageAt: string;
+            /** @enum {string} */
+            status: "NEW" | "IN_PROGRESS" | "WAITING" | "RESOLVED" | "CLOSED";
+            subject: string;
         };
         CompareDetail: {
             lines: components["schemas"]["CompareLine"][];
@@ -13116,6 +17591,41 @@ export interface components {
         ConfirmRequest: {
             lineIds: number[];
         };
+        ConnectRequest: {
+            apiKey: string;
+            /** Format: int64 */
+            branchId: number;
+        };
+        /** @description Bitta filialning bitta xizmatga ulanishi */
+        ConnectionView: {
+            /** @description false — «Tez kunda», ulab boʻlmaydi */
+            available: boolean;
+            /** Format: date-time */
+            connectedAt?: string;
+            connectedBy?: string;
+            /**
+             * Format: int32
+             * @description INT-1: kalit muddati tugashiga necha kalendar kun qoldi (Toshkent vaqti; manfiy — tugagan)
+             */
+            keyDaysLeft?: number;
+            /** Format: date-time */
+            keyExpiresAt?: string;
+            /** @description INT-1: muddat tugashiga 14 kun yoki kamroq qoldi (hali tugamagan) — kalitni yangilash kerak */
+            keyExpiringSoon: boolean;
+            /** @description Kalitning oxirgi 4 belgisi («•••• 1234» uchun); kalitning oʻzi hech qachon qaytmaydi */
+            keyLast4?: string;
+            /** Format: date-time */
+            lastCheckedAt?: string;
+            /** @description Oxirgi xato — foydalanuvchi tilida */
+            lastError?: string;
+            lastErrorCode?: string;
+            /** @enum {string} */
+            provider: "ASL_BELGISI" | "DIDOX";
+            /** @enum {string} */
+            status: "NOT_CONNECTED" | "CONNECTED" | "ERROR";
+            /** @description INT-1: qatʼiy rejim — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi */
+            strictCodes: boolean;
+        };
         Contact: {
             name: string;
             phone?: string;
@@ -13165,6 +17675,65 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        CountCodeItem: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            productName?: string;
+            /**
+             * @description Skanerlangan kod natijasi; topilmagan kodda — boʻsh
+             * @enum {string}
+             */
+            result?: "MATCH" | "FOREIGN" | "UNKNOWN";
+            /** Format: date-time */
+            scannedAt?: string;
+        };
+        CountCodeProduct: {
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda (Sanoq, inventory.openCount yoʻq) — boʻsh
+             */
+            expected?: number;
+            /** Format: int64 */
+            foreign: number;
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda — boʻsh
+             */
+            found?: number;
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda — boʻsh
+             */
+            missing?: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            unknown: number;
+        };
+        CountCodeScanned: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            productName?: string;
+            /** @enum {string} */
+            result: "MATCH" | "FOREIGN" | "UNKNOWN";
+        };
+        CountCodes: {
+            /** @description Kutilgan, lekin skanerlanmagan kodlar (eng koʻpi 200) */
+            missing: components["schemas"]["CountCodeItem"][];
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda — boʻsh
+             */
+            missingTotal?: number;
+            products: components["schemas"]["CountCodeProduct"][];
+            /** @description Oxirgi skanerlangan kodlar (eng koʻpi 200) */
+            scanned: components["schemas"]["CountCodeItem"][];
+            /** Format: int64 */
+            scannedTotal: number;
+        };
         CounterpartyDetail: {
             active: boolean;
             address?: string;
@@ -13179,6 +17748,8 @@ export interface components {
             /** @description Faqat xodim ko'ra oladigan filiallar */
             contracts: components["schemas"]["Contract"][];
             customer: boolean;
+            /** @description HT-1: tuman / shahar */
+            district?: components["schemas"]["Ref"];
             email?: string;
             /** Format: int64 */
             id: number;
@@ -13186,9 +17757,13 @@ export interface components {
             kind?: "PHARMACY" | "CLINIC" | "HOSPITAL" | "DISTRIBUTOR" | "MAKER";
             legalName?: string;
             licenses: components["schemas"]["License"][];
+            /** @description V2-M2: masʼul menejer (NULL — masʼuli yoʻq) */
+            manager?: components["schemas"]["Ref"];
             name: string;
             note?: string;
             phone?: string;
+            /** @description HT-1/HT-3: xaritadagi nuqta */
+            point?: components["schemas"]["GeoPoint"];
             region?: components["schemas"]["Ref"];
             supplier: boolean;
             /** @description Faqat xodim ko'ra oladigan filiallar */
@@ -13315,6 +17890,8 @@ export interface components {
              * @description Eng uzoq amal qiladigan litsenziya muddati
              */
             licenseValidUntil?: string;
+            /** @description V2-M2: masʼul menejer */
+            manager?: components["schemas"]["Ref"];
             match?: components["schemas"]["SearchMatch"];
             name: string;
             phone?: string;
@@ -13377,6 +17954,13 @@ export interface components {
             /** Format: int64 */
             threadId: number;
         };
+        CreatedCompany: {
+            directorLogin: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Vaqtinchalik parol — faqat shu javobda, bir marta */
+            temporaryPassword: string;
+        };
         CreditDetail: {
             /** Format: int32 */
             avgDelayDays: number;
@@ -13398,12 +17982,96 @@ export interface components {
             headerName: string;
             token: string;
         };
+        CurrentLegal: {
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            version: string;
+        };
+        CustodyBalance: {
+            balance: string;
+            /** Format: int64 */
+            branchId: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastAt: string;
+            name: string;
+            /** @enum {string} */
+            type: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+        };
+        CustodyEntry: {
+            amount: string;
+            /** Format: int64 */
+            branchId: number;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy?: string;
+            /** @enum {string} */
+            event: "CASH_COLLECTED" | "ONLINE_PENDING" | "ONLINE_CONFIRMED" | "ONLINE_REJECTED" | "CASH_HANDOVER" | "CASH_UNPAID" | "CASH_OVERAGE" | "DRIVER_SHORTAGE" | "SHORTAGE_REPAID" | "SHORTAGE_WRITTEN_OFF" | "DEBT_CLAIMED_PAID" | "OPENING";
+            /** Format: int64 */
+            fromId: number;
+            fromName: string;
+            /** @enum {string} */
+            fromType: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+            /** Format: int64 */
+            id: number;
+            note?: string;
+            /** Format: int64 */
+            orderId?: number;
+            orderNumber?: string;
+            /** Format: int64 */
+            stopId?: number;
+            /** Format: int64 */
+            toId: number;
+            toName: string;
+            /** @enum {string} */
+            toType: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+            /** Format: int64 */
+            tripId?: number;
+            tripNumber?: string;
+        };
+        CustodyGoods: {
+            batch: string;
+            /** Format: int64 */
+            branchId: number;
+            driver: string;
+            /** Format: int64 */
+            driverId: number;
+            /** Format: int32 */
+            openQty: number;
+            /** @description Haydovchidagi qismning sotuv narxidagi qiymati */
+            openValue: string;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** Format: int64 */
+            pendingId: number;
+            product: string;
+            /** Format: int64 */
+            productId: number;
+            /** Format: int32 */
+            qty: number;
+            /**
+             * Format: int32
+             * @description Omborga kelgan (qabul qilinmagan boʻlsa — yoʻq)
+             */
+            received?: number;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: date-time */
+            since: string;
+        };
         CustomerCredit: {
             blocked: boolean;
             /** @description Nazoratdagi preparatlar litsenziyasi amal qiladi */
             controlledLicense?: boolean;
             creditLimit?: string;
             debt: string;
+            /** @description Qolgan limit = limit − qarz − boshqa joʻnatilmagan ochiq buyurtmalar; manfiy — limitdan oshgan */
             limitLeft?: string;
             /** Format: int32 */
             minShelfLifeDays?: number;
@@ -13481,7 +18149,7 @@ export interface components {
             /** Format: int32 */
             qty: number;
             /** @enum {string} */
-            reason: "EXPIRING" | "DAMAGED" | "WRONG_ITEM" | "REFUSED" | "OTHER";
+            reason: "EXPIRING" | "DAMAGED" | "WRONG_ITEM" | "REFUSED" | "OTHER" | "RECALL";
             /** Format: int64 */
             saleLineId: number;
         };
@@ -13489,7 +18157,7 @@ export interface components {
             /** Format: int32 */
             qty: number;
             /** @enum {string} */
-            reason: "EXPIRING" | "DAMAGED" | "WRONG_ITEM" | "REFUSED" | "OTHER";
+            reason: "EXPIRING" | "DAMAGED" | "WRONG_ITEM" | "REFUSED" | "OTHER" | "RECALL";
             /** Format: int64 */
             saleLineId: number;
         };
@@ -13638,6 +18306,41 @@ export interface components {
             /** Format: date */
             today: string;
         };
+        DebtConfirmDecideRequest: {
+            /** @enum {string} */
+            decision: "CONFIRMED" | "CUSTOMER_CLAIMS_PAID";
+            /** @description Izoh majburiy: kim bilan gaplashildi, nima dedi */
+            note: string;
+        };
+        DebtConfirmation: {
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: date-time */
+            decidedAt?: string;
+            decidedBy?: string;
+            driver: string;
+            /** Format: int64 */
+            driverId: number;
+            /** @enum {string} */
+            evidence: "SIGNATURE" | "PHOTO" | "MANAGER";
+            /** Format: int64 */
+            id: number;
+            note?: string;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "CONFIRMED" | "UNCONFIRMED" | "CUSTOMER_CLAIMS_PAID";
+            /** Format: int64 */
+            stopId: number;
+            /** Format: int64 */
+            tripId: number;
+            tripNumber: string;
+        };
         DebtCustomer: {
             /** @enum {string} */
             advice: "STOP_AND_RECONCILE" | "OVER_LIMIT" | "CALL" | "WATCH" | "RAISE_LIMIT";
@@ -13703,6 +18406,12 @@ export interface components {
             /** Format: int32 */
             score?: number;
         };
+        /** @description V2-M2: menejer filtri tanlovi */
+        DebtManagerOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         DebtRange: {
             high: string;
             low: string;
@@ -13715,6 +18424,15 @@ export interface components {
             groupDebt: string;
             /** @description Guruh ichidagi qarz juftliklari (faqat musbat) — «Guruh ichidagini yashirish» oʻchirilganda qator */
             groupRows: components["schemas"]["GroupDebtRow"][];
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id)
+             */
+            managerId?: number;
+            /** @description V2-M2: menejer filtri tanlovi — hisobotdagi (filtrsiz) qarzdor mijozlarning masʼullari; kalit oʻchiq yoki YB — null */
+            managers?: components["schemas"]["DebtManagerOption"][];
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             rows: components["schemas"]["DebtRow"][];
             /** Format: date */
             today: string;
@@ -13759,6 +18477,15 @@ export interface components {
             creditLimit?: string;
             /** Format: date */
             lastPayment?: string;
+            /** @description Qolgan limit = limit − qarz (avans ayirilgan) − joʻnatilmagan ochiq buyurtmalar — buyurtma kredit nazorati bilan bir xil; manfiy — limitdan oshgan. Limit yoʻq — null */
+            limitLeft?: string;
+            /** @description V2-M2: mijozning hozirgi masʼul menejeri (ism) */
+            manager?: string;
+            /**
+             * Format: int64
+             * @description V2-M2: mijozning hozirgi masʼul menejeri (xodim id); kalit oʻchiq yoki masʼuli yoʻq — null
+             */
+            managerId?: number;
             /** Format: int32 */
             maxOverdueDays: number;
             name: string;
@@ -13929,7 +18656,7 @@ export interface components {
             count: number;
             lastNumber?: string;
             /** @enum {string} */
-            prefix: "BY" | "SV" | "HF" | "NK" | "RS" | "KR" | "BNS" | "QM" | "QY" | "HC" | "NO" | "MT" | "YT" | "KO" | "BO" | "IO" | "AH" | "AS" | "ZK" | "OK" | "FS" | "IN" | "BQ" | "KK";
+            prefix: "BY" | "SV" | "HF" | "NK" | "RS" | "KR" | "BNS" | "QM" | "QY" | "HC" | "NO" | "MT" | "YT" | "KO" | "BO" | "IO" | "AH" | "AS" | "ZK" | "OK" | "FS" | "IN" | "BQ" | "KK" | "RQ";
         };
         DocRow: {
             /** @description Summa, so'm */
@@ -13954,6 +18681,12 @@ export interface components {
             open?: string;
             /** @description Hujjat holati (bazadagi kod: DRAFT, POSTED, CANCELLED, …) */
             status: string;
+        };
+        /** @description Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan; sotuv va qaytarish summasi — faqat hisobot ruxsati (reports.all / reports.view) bilan, aks holda null */
+        DocTotal: {
+            amount?: string;
+            /** Format: int32 */
+            count: number;
         };
         DriverCash: {
             amount: string;
@@ -14116,12 +18849,22 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+            /**
+             * Format: int32
+             * @description KS5: faqat birlik — kasr xonalari soni (0 — butun, 3 — kg/l). Boshqa turlarda 0
+             */
+            scale: number;
             shortName?: string;
         };
         EntryRequest: {
             /** @description Faqat birlik — soliq klassifikatori kodi (raqam) */
             code?: string;
             name: string;
+            /**
+             * Format: int32
+             * @description KS5: faqat birlik — kasr xonalari soni 0..3 (yuborilmasa: yangida 0, tahrirda oʻzgarmaydi); noldan katta — «Kasr miqdor» moduli yoqiq boʻlsa; mahsulotda ishlatilgan birlikda oʻzgarmaydi
+             */
+            scale?: number;
             /** @description Birlik — qisqa yozuvi, davlat — ISO kodi (UZ) */
             shortName?: string;
         };
@@ -14469,6 +19212,22 @@ export interface components {
         FeatureUpdate: {
             enabled: boolean;
         };
+        FefoHint: {
+            /**
+             * Format: int32
+             * @description Yaroqlilik muddatigacha qolgan kun
+             */
+            daysLeft: number;
+            /** Format: date */
+            expiryDate: string;
+            near: boolean;
+            /**
+             * Format: int32
+             * @description Shu seriyaning boʻsh qoldigʻi (zahiradan tashqari)
+             */
+            qty: number;
+            series: string;
+        };
         File: {
             fileName: string;
             sheets: components["schemas"]["Sheet"][];
@@ -14542,6 +19301,9 @@ export interface components {
             transfersIn: string;
             transfersOut: string;
         };
+        Forgot: {
+            email: string;
+        };
         FormRow: {
             /** @description Худуд — buyurtma omboridagi joy (O13) */
             area?: string;
@@ -14562,6 +19324,11 @@ export interface components {
             price?: string;
             /** Format: int32 */
             qty: number;
+            /**
+             * Format: int32
+             * @description KS5: miqdor aniqligi (birlik scale 0..3; null — 0) — qty kichik birlikda (haqiqiy × 10^scale)
+             */
+            qtyScale?: number;
             /** @description FT2: fakturadan olib tashlangan (faylga chiqmaydi) */
             removed?: boolean;
             /** @description Серия (partiya) */
@@ -14618,6 +19385,13 @@ export interface components {
             kind: "WRITE_OFF" | "RETURN";
             note: string;
         };
+        GeoPoint: {
+            /** Format: date-time */
+            at: string;
+            lat: string;
+            lng: string;
+            source: string;
+        };
         /** @description Filiallararo qarz: debitor filial kreditor filialga qarzdor */
         GroupDebtRow: {
             amount: string;
@@ -14649,6 +19423,32 @@ export interface components {
         };
         HandoverResult: {
             sale: string;
+        };
+        HealthError: {
+            /**
+             * Format: int32
+             * @description Taʼsirlangan kompaniyalar soni
+             */
+            companies: number;
+            /**
+             * Format: int64
+             * @description Taʼsirlangan kompaniya — faqat bitta boʻlsa
+             */
+            companyId?: number;
+            companyName?: string;
+            /** Format: int64 */
+            count: number;
+            /** @description Istisno turi (qisqa klass nomi) */
+            exception: string;
+            /** Format: date-time */
+            firstAt: string;
+            /** Format: date-time */
+            lastAt: string;
+            /** @description Soʻrov yoʻli (method + path) */
+            path: string;
+        };
+        HelpfulRequest: {
+            helpful: boolean;
         };
         HistoryRow: {
             action: string;
@@ -14834,6 +19634,13 @@ export interface components {
             productName: string;
             /** Format: int64 */
             qty: number;
+        };
+        IntegrationsView: {
+            branches: components["schemas"]["BranchIntegrations"][];
+            /** @description Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi */
+            masterKeyConfigured: boolean;
+            /** @description INT-1: qatʼiy rejimni yoqish mumkinmi (Asl Belgisi rasmiy hujjati tasdiqlanguncha — yoʻq) */
+            strictCodesAvailable: boolean;
         };
         InventoryBatchHit: {
             /** Format: int64 */
@@ -15076,6 +19883,38 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "COUNTING" | "CHECK" | "POSTED" | "CANCELLED";
         };
+        InviteCreated: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Taklif havolasining yoʻli (masalan «/admin/invite/…») — faqat shu javobda, bir marta */
+            path: string;
+        };
+        InviteInfo: {
+            email: string;
+            /** Format: date-time */
+            expiresAt: string;
+            fullName: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+        };
+        InviteRow: {
+            /** Format: date-time */
+            createdAt: string;
+            email: string;
+            /** @description Muddati oʻtgan — qayta yuborish kerak */
+            expired: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            fullName: string;
+            /** Format: int64 */
+            id: number;
+            invitedBy?: string;
+            phone?: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+        };
         InvoiceDoc: {
             address?: string;
             /** Format: int64 */
@@ -15203,6 +20042,11 @@ export interface components {
             productName: string;
             /** Format: int32 */
             qty: number;
+            /**
+             * Format: int32
+             * @description KS5: miqdor aniqligi (birlik scale, 0..3) — qty kichik birlikda (haqiqiy × 10^scale)
+             */
+            qtyScale: number;
             /** @description Oʻlchov birligi */
             unit?: string;
             /** @description Oʻlchov birligi kodi */
@@ -15293,6 +20137,17 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        /** @description Faktura navbati: oy ichida navbatga tushganlar (holat boʻyicha) va hozir kutilayotganlarning hammasi */
+        InvoiceTotals: {
+            /** Format: int32 */
+            overdueAll: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            pendingAll: number;
+            /** Format: int32 */
+            sent: number;
+        };
         IssueRequest: {
             /** @description «Boshqa» uchun majburiy */
             note?: string;
@@ -15373,8 +20228,11 @@ export interface components {
             batchNumber: string;
             /** Format: int64 */
             expectedLineId: number;
-            /** Format: date */
-            expiryDate: string;
+            /**
+             * Format: date
+             * @description KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)
+             */
+            expiryDate?: string;
             /** Format: date */
             producedOn?: string;
             /** Format: int32 */
@@ -15497,6 +20355,61 @@ export interface components {
             /** Format: int32 */
             total: number;
         };
+        LapsedCall: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            note?: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER";
+        };
+        LapsedRow: {
+            /** @description Oʻrtacha buyurtma summasi («1250000.00») */
+            avgOrder: string;
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            contactPerson?: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: int32 */
+            daysSince: number;
+            /** @description Bugun qoʻngʻiroq qilish kerak (belgi yoʻq, javob bermagan yoki gaplashilganiga oraliq oʻtgan) */
+            due: boolean;
+            /**
+             * Format: int32
+             * @description Odatiy oraliq, kun (buyurtma kunlari orasidagi mediana)
+             */
+            intervalDays: number;
+            lastCall?: components["schemas"]["LapsedCall"];
+            /** Format: date */
+            lastOrderDate: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Oxirgi 180 kundagi buyurtmalar soni
+             */
+            orders: number;
+            /**
+             * Format: int32
+             * @description Odatiy oraliqdan necha kun oʻtdi
+             */
+            overdueDays: number;
+            phone?: string;
+            zone?: string;
+        };
+        LapsedView: {
+            /** Format: int64 */
+            branchId?: number;
+            /** Format: int32 */
+            calledToday: number;
+            /** Format: int32 */
+            due: number;
+            rows: components["schemas"]["LapsedRow"][];
+            /** Format: date */
+            today: string;
+            truncated: boolean;
+        };
         LastChange: {
             /** Format: date-time */
             at: string;
@@ -15518,6 +20431,153 @@ export interface components {
             id: number;
             number: string;
         };
+        LaunchChecklist: {
+            /** @description Barcha majburiy qadamlar bajarilgan */
+            complete: boolean;
+            /** Format: int32 */
+            donePercent: number;
+            items: components["schemas"]["LaunchItem"][];
+        };
+        LaunchItem: {
+            /**
+             * Format: int64
+             * @description Hozirgi soni (kompaniya — 0/1; mijozlar — mijozlar soni)
+             */
+            count: number;
+            done: boolean;
+            /**
+             * Format: int64
+             * @description Faqat CUSTOMERS: oʻtkazilgan eski qarz hujjatlari (boshlangʻich qarz + koʻchish)
+             */
+            extra: number;
+            link: string;
+            /** @description Ixtiyoriy qadam — yakunlanish foiziga kirmaydi */
+            optional: boolean;
+            /** @enum {string} */
+            step: "COMPANY" | "BRANCHES" | "WAREHOUSES" | "EMPLOYEES" | "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "RESERVE_CODES";
+        };
+        LegalDocumentText: {
+            bodyLatn: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            summaryLatn: string;
+            summaryRu?: string;
+            version: string;
+        };
+        LegalDraft: {
+            author: string;
+            /** Format: date */
+            effectiveOn?: string;
+            /** Format: int64 */
+            id: number;
+            summaryLatn?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version?: string;
+        };
+        LegalDraftCreated: {
+            /** Format: int64 */
+            id: number;
+        };
+        LegalDraftInput: {
+            bodyLatn?: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn?: string;
+            /**
+             * @description Faqat yaratishda
+             * @enum {string}
+             */
+            kind?: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /**
+             * Format: int64
+             * @description Tahrirlashda — oʻqilgan rowVersion (boshqa oynada oʻzgargan boʻlsa — 409)
+             */
+            rowVersion?: number;
+            summaryLatn?: string;
+            summaryRu?: string;
+            version?: string;
+        };
+        LegalDraftPublish: {
+            /**
+             * Format: int64
+             * @description Oʻqilgan rowVersion (mos kelmasa — 409)
+             */
+            rowVersion?: number;
+        };
+        LegalDraftText: {
+            bodyLatn?: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /** Format: int64 */
+            rowVersion: number;
+            summaryLatn?: string;
+            summaryRu?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version?: string;
+        };
+        LegalKind: {
+            /**
+             * Format: int32
+             * @description Amaldagi versiyani qabul qilganlar
+             */
+            acceptedCurrent: number;
+            current?: string;
+            /** @description SA6-6b: ochiq qoralama (eʼlon qilinmagan; hech kimga koʻrinmaydi) */
+            draft?: components["schemas"]["LegalDraft"];
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            versions: components["schemas"]["LegalVersion"][];
+        };
+        LegalOverview: {
+            /**
+             * Format: int32
+             * @description Ishlayotgan kompaniyalar soni (Faol + Sinov)
+             */
+            companies: number;
+            /**
+             * Format: date
+             * @description Eng erta kuchga kirish sanasi (bugun + 30 kun)
+             */
+            earliestEffective: string;
+            kinds: components["schemas"]["LegalKind"][];
+        };
+        LegalPublished: {
+            /** Format: int64 */
+            id: number;
+        };
+        LegalVersion: {
+            /**
+             * Format: int32
+             * @description Qabul qilgan ishlayotgan kompaniyalar soni
+             */
+            accepted: number;
+            author: string;
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /** Format: date-time */
+            publishedAt: string;
+            /** @enum {string} */
+            status: "CURRENT" | "PLANNED" | "ARCHIVED";
+            summaryLatn: string;
+            summaryRu?: string;
+            version: string;
+        };
         License: {
             controlledAllowed: boolean;
             /** Format: int64 */
@@ -15537,6 +20597,13 @@ export interface components {
             number: string;
             /** Format: date */
             validUntil?: string;
+        };
+        LimitUse: {
+            /** Format: int32 */
+            max?: number;
+            over: boolean;
+            /** Format: int32 */
+            used: number;
         };
         Line: {
             /** Format: int64 */
@@ -15642,6 +20709,98 @@ export interface components {
             login: string;
             password: string;
         };
+        MaintenanceCreated: {
+            /** Format: int64 */
+            id: number;
+        };
+        MaintenanceList: {
+            active?: components["schemas"]["MaintenanceRow"];
+            /**
+             * Format: int32
+             * @description Ishlayotgan kompaniyalar soni (kira olmaydiganlar)
+             */
+            companies: number;
+            planned: components["schemas"]["MaintenanceRow"][];
+            /** @description Oxirgi tugagan / bekor qilinganlar */
+            recent: components["schemas"]["MaintenanceRow"][];
+        };
+        MaintenanceNow: {
+            /** @description Tasdiq soʻzi: «Texnik ishlar» */
+            confirm: string;
+            messageLatn: string;
+            messageRu?: string;
+            /**
+             * Format: int32
+             * @description Taxminiy davomiylik, daqiqa
+             */
+            minutes: number;
+            reason?: string;
+        };
+        MaintenanceRow: {
+            author: string;
+            /** Format: date-time */
+            createdAt: string;
+            emergency: boolean;
+            /** Format: date-time */
+            endedAt?: string;
+            endedBy?: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int64 */
+            id: number;
+            messageLatn: string;
+            messageRu?: string;
+            /** @description Ichki sabab — kompaniyalar koʻrmaydi */
+            reason?: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            status: "PLANNED" | "ACTIVE" | "ENDED" | "CANCELLED";
+        };
+        ManagerAssignRequest: {
+            /**
+             * Format: int64
+             * @description BRANCH: shu filialda sharti bor mijozlar
+             */
+            branchId?: number;
+            /** @description true — hech narsa oʻzgarmaydi, faqat nechta mijozga taʼsir qilishi qaytadi; NULL — false */
+            dryRun?: boolean;
+            /**
+             * Format: int64
+             * @description Yangi masʼul (faol xodim); NULL — masʼulni olib tashlash
+             */
+            employeeId?: number;
+            /**
+             * Format: int64
+             * @description FROM_EMPLOYEE: kimdan oʻtkaziladi
+             */
+            fromEmployeeId?: number;
+            /** @description SELECTED: tanlangan mijozlar */
+            ids?: number[];
+            /** @description true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED); NULL — false */
+            onlyUnassigned?: boolean;
+            /** @enum {string} */
+            scope: "ALL" | "BRANCH" | "ZONE" | "SELECTED" | "FROM_EMPLOYEE";
+            /**
+             * Format: int64
+             * @description ZONE: shu savdo zonasidagi mijozlar
+             */
+            zoneId?: number;
+        };
+        ManagerAssignResult: {
+            /**
+             * Format: int32
+             * @description Masʼuli oʻzgargan (dryRun — oʻzgaradigan) mijozlar soni
+             */
+            changed: number;
+        };
+        ManagerRequest: {
+            /**
+             * Format: int64
+             * @description Faol xodim; NULL — masʼulni olib tashlash
+             */
+            employeeId?: number;
+        };
         MarkBatch: {
             batch: string;
             /** Format: int64 */
@@ -15680,6 +20839,39 @@ export interface components {
              */
             units: number;
         };
+        MarkCodeAddRequest: {
+            code: string;
+        };
+        MarkCodeAdded: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+        };
+        MarkCodeImportResult: {
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            rejected: number;
+            rows: components["schemas"]["MarkCodeImportRow"][];
+            /** Format: int32 */
+            total: number;
+        };
+        MarkCodeImportRow: {
+            code: string;
+            /** @description Xato matni (soʻrov tilida) */
+            error: string;
+            errorCode: string;
+            ok: boolean;
+            productName: string;
+            /**
+             * Format: int32
+             * @description Fayldagi qator raqami (1 dan)
+             */
+            row: number;
+        };
         MarkCodePage: {
             items: components["schemas"]["MarkCode"][];
             /** Format: int32 */
@@ -15688,6 +20880,27 @@ export interface components {
             size: number;
             /** Format: int64 */
             total: number;
+        };
+        MarkCodeRemoveRequest: {
+            reason: string;
+        };
+        MarkCodeStockPage: {
+            items: components["schemas"]["MarkCodeStockRow"][];
+            /** Format: int64 */
+            total: number;
+        };
+        MarkCodeStockRow: {
+            /** Format: int64 */
+            codesInStock: number;
+            /** Format: int64 */
+            codesMarked: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            withoutCodes: number;
         };
         MarkImportResult: {
             /** Format: int32 */
@@ -15715,6 +20928,8 @@ export interface components {
              * @description Fayldagi qator raqami (1 dan)
              */
             row: number;
+            /** @description MK1 ogohlantirish (i18n kalit: marking.notInRegistry, marking.registryMismatch) — kod qabul qilindi, buyurtma toʻxtamaydi */
+            warning?: string;
         };
         MarkLine: {
             batches: components["schemas"]["MarkBatch"][];
@@ -15954,15 +21169,29 @@ export interface components {
              * @description Asosiy filial; null — biriktirilmagan
              */
             branchId?: number;
+            /**
+             * Format: int32
+             * @description SA0-3: «100+ ID» faol aʼzoliklari soni; 2 va undan koʻp — kompaniya tanlash/almashtirish
+             */
+            companies: number;
+            /** @description SA0-3: joriy kompaniya */
+            company?: components["schemas"]["CompanyRef"];
             /** @description SA0-1: kompaniyada yoqilgan kalitlar (masalan «new_features») — frontend useFeature() */
             features: string[];
             fullName: string;
             /** Format: int64 */
             id: number;
             login: string;
+            /** @description KS1: kompaniyada yoqilgan modullar (masalan «mod_marking») — frontend useModule() */
+            modules: string[];
             mustChangePassword: boolean;
             permissions: string[];
             role: components["schemas"]["RoleRef"];
+            /**
+             * @description KS3: kompaniya atamasi — matnlardagi «dori» shu soʻzga almashadi
+             * @enum {string}
+             */
+            term: "dori" | "tovar" | "mahsulot";
         };
         MemberRef: {
             /** Format: int64 */
@@ -16032,6 +21261,31 @@ export interface components {
                 [key: string]: number;
             };
         };
+        MessageButton: {
+            textCyrl: string;
+            /** @description uz-Cyrl matni lotinchadan avtomatik */
+            textCyrlAuto: boolean;
+            textLatn: string;
+            textRu: string;
+            /** @description https://… yoki boshida …_havolasi oʻzgaruvchisi ({tolov_havolasi}) */
+            url: string;
+        };
+        MessageButtonUpdate: {
+            /** @description Boʻsh yoki null — lotinchadan avtomatik */
+            textCyrl?: string;
+            textLatn: string;
+            textRu: string;
+            url: string;
+        };
+        MessageChannelState: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /**
+             * @description READY — yuborishga tayyor; NOT_CONFIGURED — xizmat sozlanmagan (Email, Telegram tokeni); NOT_CONNECTED — provayder ulanmagan (SMS, egasi qarori)
+             * @enum {string}
+             */
+            state: "READY" | "NOT_CONFIGURED" | "NOT_CONNECTED";
+        };
         MessageFile: {
             audio: boolean;
             contentType: string;
@@ -16083,6 +21337,274 @@ export interface components {
             /** Format: int64 */
             threadId: number;
         };
+        MessageLogRow: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /** Format: int64 */
+            companyId?: number;
+            companyName?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Sinovni yuborgan login */
+            createdBy?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            reason?: "NOT_CONNECTED" | "NOT_CONFIGURED" | "NOT_LINKED" | "NO_RECIPIENT" | "SEND_ERROR";
+            /**
+             * @description ACCOUNT — platforma xodimi (sinov), EMPLOYEE — kompaniya direktori, COMPANY — kompaniya (qabul qiluvchi aniqlanmagan)
+             * @enum {string}
+             */
+            recipientKind: "ACCOUNT" | "EMPLOYEE" | "COMPANY";
+            /** @description Platforma xodimi logini (faqat ACCOUNT) */
+            recipientLogin?: string;
+            /** @enum {string} */
+            status: "SENT" | "FAILED" | "SKIPPED";
+            templateCode: string;
+            /** @description Sinov xabari */
+            test: boolean;
+        };
+        MessageSendResult: {
+            /** @enum {string} */
+            reason?: "NOT_CONNECTED" | "NOT_CONFIGURED" | "NOT_LINKED" | "NO_RECIPIENT" | "SEND_ERROR";
+            /** @enum {string} */
+            status: "SENT" | "FAILED" | "SKIPPED";
+        };
+        MessageTemplateChannel: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            enabled: boolean;
+        };
+        MessageTemplateDetail: {
+            /** @description Telegram tugmasi havolasida ruxsat etilgan xostlar («*.» bilan boshlansa — subdomenlari) */
+            buttonHosts: string[];
+            /** @description Tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilar */
+            buttonVariables: string[];
+            code: string;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "SUPPORT" | "PLATFORM";
+            /** @description Toʻlov shabloni — {tolov_havolasi} boʻlmasa ogohlantirish */
+            payment: boolean;
+            /** @description Koʻrinish namunasi qiymatlari */
+            sample: {
+                [key: string]: string;
+            };
+            texts: components["schemas"]["MessageTemplateText"][];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            /** @description Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …) */
+            variables: string[];
+            /** Format: int64 */
+            version: number;
+        };
+        MessageTemplateList: {
+            /** @description Avtomatik yuborish yoqilganmi (standart — yoʻq) */
+            autoSend: boolean;
+            channelStates: components["schemas"]["MessageChannelState"][];
+            templates: components["schemas"]["MessageTemplateRow"][];
+        };
+        MessageTemplateRow: {
+            channels: components["schemas"]["MessageTemplateChannel"][];
+            code: string;
+            /** @description Kamida bitta matn standartdan farq qiladi */
+            custom: boolean;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "SUPPORT" | "PLATFORM";
+            /** Format: date-time */
+            updatedAt?: string;
+            /** @description Oxirgi oʻzgartirgan login */
+            updatedBy?: string;
+        };
+        MessageTemplateText: {
+            bodyCyrl: string;
+            /** @description Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan) */
+            bodyCyrlAuto: boolean;
+            bodyLatn: string;
+            bodyRu: string;
+            /** @description Faqat Telegram: xabar ostidagi tugma; null — tugmasiz */
+            button?: components["schemas"]["MessageButton"];
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /** @description Matn standartdan farq qiladi */
+            custom: boolean;
+            enabled: boolean;
+            /** @description Faqat Email */
+            subjectCyrl?: string;
+            /** @description Mavzuning uz-Cyrl matni lotinchadan avtomatik (alohida yozilmagan; Email boʻlmasa — doim true) */
+            subjectCyrlAuto: boolean;
+            /** @description Faqat Email */
+            subjectLatn?: string;
+            /** @description Faqat Email */
+            subjectRu?: string;
+        };
+        MessageTemplateUpdate: {
+            texts: components["schemas"]["MessageTextUpdate"][];
+            /** Format: int64 */
+            version: number;
+        };
+        MessageTestRequest: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /**
+             * @description Matn tili; boʻsh — uz-Latn
+             * @enum {string}
+             */
+            locale?: "uz-Latn" | "uz-Cyrl" | "ru";
+        };
+        MessageTextUpdate: {
+            /** @description Boʻsh yoki null — lotinchadan avtomatik */
+            bodyCyrl?: string;
+            bodyLatn: string;
+            bodyRu: string;
+            /** @description Faqat Telegram; null yoki hammasi boʻsh — tugmasiz */
+            button?: components["schemas"]["MessageButtonUpdate"];
+            channel: string;
+            enabled: boolean;
+            /** @description Faqat Email; boʻsh — avtomatik */
+            subjectCyrl?: string;
+            /** @description Faqat Email (majburiy) */
+            subjectLatn?: string;
+            /** @description Faqat Email (majburiy) */
+            subjectRu?: string;
+        };
+        MigrationApplyRequest: {
+            sheets: components["schemas"]["SheetPlan"][];
+        };
+        MigrationApplyResult: {
+            catalog: components["schemas"]["CatalogSection"][];
+            documents: components["schemas"]["OpeningFileDoc"][];
+            issues: components["schemas"]["MigrationIssue"][];
+            /** @description Izohlar chegarada kesilgan */
+            issuesTruncated: boolean;
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
+        MigrationErrorRow: {
+            /**
+             * Format: int32
+             * @description Fayl tartib raqami (0 dan)
+             */
+            file: number;
+            message: string;
+            /**
+             * Format: int32
+             * @description Excel qator raqami (1 dan); null — varaq yoki umumiy xato
+             */
+            row?: number;
+            sheet: string;
+        };
+        MigrationErrorsRequest: {
+            errors: components["schemas"]["MigrationErrorRow"][];
+        };
+        MigrationFile: {
+            name: string;
+            prior?: components["schemas"]["MigrationPrior"];
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+        };
+        MigrationIssue: {
+            /** Format: int32 */
+            file: number;
+            /** @description Frontend tarjima kaliti (mahsulot / kontragent import ustasi) */
+            key: string;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            params: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int32
+             * @description Excel qator raqami (1 dan)
+             */
+            row: number;
+            sheet: string;
+            tone: string;
+        };
+        MigrationPrior: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
+        MigrationReconcile: {
+            /** @description Hamma qatorlarda manba = dastur */
+            match: boolean;
+            rows: components["schemas"]["ReconcileRow"][];
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
+        MigrationRun: {
+            /** @description Qoldiq/qarz/kassada xato yoʻq va kamida bitta varaq tanildi */
+            canApply: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            files: components["schemas"]["MigrationFile"][];
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int32
+             * @description Qoldiq faylida boʻlib katalogda (va shu koʻchirishda) yoʻq mahsulotlar soni — «Yetishmayotgan mahsulotlar» fayli
+             */
+            missingProducts: number;
+            /** @description Qoldiq, qarz va kassa varaqlari bor har fayl uchun BQ1 tekshiruvi (hech narsa yozilmaydi) */
+            opening: components["schemas"]["OpeningFilePreview"][];
+            /** Format: date */
+            openingDate: string;
+            sheets: components["schemas"]["MigrationSheet"][];
+            /** @enum {string} */
+            source: "SMARTUP" | "ONE_C" | "TEMPLATE";
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
+        MigrationRunRow: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            files: string[];
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            openingDate: string;
+            /** @enum {string} */
+            source: "SMARTUP" | "ONE_C" | "TEMPLATE";
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+            summary: components["schemas"]["MigrationSummary"];
+        };
+        MigrationSheet: {
+            /** @description false — tur taxminiy (masalan, mijozmi yoki taʼminotchimi — aniq emas): foydalanuvchi tekshirsin */
+            confident: boolean;
+            /**
+             * Format: int32
+             * @description Fayl tartib raqami (0 dan)
+             */
+            file: number;
+            /**
+             * Format: int32
+             * @description Sarlavha qatori (1 dan); 0 — aniqlanmadi
+             */
+            headerRow: number;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            /** Format: int32 */
+            rows: number;
+            sheet: string;
+        };
+        MigrationSummary: {
+            groups?: components["schemas"]["OpeningFileGroup"][];
+            opening: components["schemas"]["OpeningFileSection"][];
+            sheets: components["schemas"]["MigrationSheet"][];
+        };
         MobileLoginRequest: {
             /** @description Qurilma nomi (masalan, «Samsung A54 · Android 15») */
             device?: string;
@@ -16100,6 +21622,9 @@ export interface components {
             device?: string;
             login: string;
             newPassword: string;
+        };
+        ModuleChange: {
+            enabled: boolean;
         };
         MonitorBoard: {
             cards: components["schemas"]["MonitorCard"][];
@@ -16273,8 +21798,139 @@ export interface components {
             orders?: components["schemas"]["Badge"];
             shipments?: components["schemas"]["Badge"];
         };
+        NewAnnouncement: {
+            /** @enum {string} */
+            audience: "ALL" | "SELECTED";
+            bodyLatn: string;
+            bodyRu?: string;
+            /** @description Faqat «Tanlangan kompaniyalar» */
+            companyIds?: number[];
+            dismissible: boolean;
+            /** @description true — qoralama (ERP’da koʻrinmaydi) */
+            draft: boolean;
+            /** Format: date-time */
+            endsAt: string;
+            /**
+             * Format: date-time
+             * @description Boʻsh — «Darhol»
+             */
+            startsAt?: string;
+            titleLatn: string;
+            titleRu?: string;
+            /** @enum {string} */
+            tone: "INFO" | "WARNING" | "DANGER";
+        };
+        NewBillingInvoice: {
+            /**
+             * Format: date
+             * @description Toʻlov muddati
+             */
+            dueDate: string;
+            note?: string;
+            /**
+             * Format: date
+             * @description Davr boshi (bir oy)
+             */
+            periodStart: string;
+        };
+        NewBillingPayment: {
+            /** @description Summa, soʻm («1200000.00»); koʻpi bilan 2 xona tiyin */
+            amount: string;
+            /**
+             * Format: int64
+             * @description Birinchi navbatda shu hisob-fakturaga; boʻlmasa — eng eski ochiq hisob-faktura
+             */
+            invoiceId?: number;
+            /** @enum {string} */
+            method: "BANK" | "CASH" | "CLICK" | "PAYME" | "UZUM";
+            note?: string;
+            /**
+             * Format: date
+             * @description Pul tushgan kun (kelajakda emas)
+             */
+            paidOn: string;
+            /** @description Bank hujjati / kvitansiya raqami */
+            reference?: string;
+        };
+        NewBillingRefund: {
+            /** @description Qaytariladigan summa, soʻm («300000.00»); koʻpi bilan 2 xona tiyin */
+            amount: string;
+            reason: string;
+        };
         NewCode: {
             code: string;
+        };
+        NewCompany: {
+            directorName: string;
+            /** @enum {string} */
+            industry: "PHARMA" | "FMCG" | "HOUSEHOLD" | "BUILDING" | "OTHER";
+            /** @description SA6-6b: ustada mijoz tanishtirilgan amaldagi hujjat versiyalari (GET /api/platform/legal/current) — kompaniya nomidan qabul qilinadi. Amaldagi versiya boʻlsa majburiy (yoʻq — 400, eskirgan — 409) */
+            legalAccepted?: number[];
+            name: string;
+            /** @description SA2: tarif kodi; null — Korporativ */
+            tariff?: string;
+            tin?: string;
+            /**
+             * Format: int32
+             * @description SA2: sinov kuni, 14–30; null — 14
+             */
+            trialDays?: number;
+        };
+        NewCompanyTicket: {
+            body: string;
+            subject: string;
+        };
+        NewInvite: {
+            /** Format: email */
+            email: string;
+            fullName: string;
+            phone?: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+        };
+        NewLegalVersion: {
+            bodyLatn: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn: string;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /** @description Oʻzgarishlar qisqacha (har qator — bitta band) */
+            summaryLatn: string;
+            summaryRu?: string;
+            version: string;
+        };
+        NewMaintenance: {
+            /** Format: date-time */
+            endsAt: string;
+            messageLatn: string;
+            messageRu?: string;
+            reason?: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        NewPassword: {
+            password: string;
+        };
+        NewSupportTicket: {
+            /**
+             * Format: int64
+             * @description Masʼul (platforma xodimi hisobi); faqat support.assign bilan
+             */
+            assigneeId?: number;
+            body: string;
+            /**
+             * @description PHONE, EMAIL, TELEGRAM, OTHER (ERP — faqat kompaniya ichidan)
+             * @enum {string}
+             */
+            channel: "ERP" | "PHONE" | "EMAIL" | "TELEGRAM" | "OTHER";
+            /** Format: int64 */
+            companyId: number;
+            /** @enum {string} */
+            priority: "HIGH" | "MEDIUM" | "LOW";
+            requesterContact?: string;
+            requesterName: string;
+            subject: string;
         };
         NewThreadRequest: {
             /** @enum {string} */
@@ -16289,6 +21945,19 @@ export interface components {
             message: components["schemas"]["SendRequest"];
             /** @description ROLE — rol kodi */
             roleCode?: string;
+        };
+        NotAccepted: {
+            /**
+             * Format: date-time
+             * @description SA6-6b: administratorning oxirgi kirishi; null — hali kirmagan yoki oʻqib boʻlmadi
+             */
+            adminLastLoginAt?: string;
+            /** @description SA6-6b: kompaniya administratori (Direktor / Bosh administrator; oxirgi kirgani) */
+            adminName?: string;
+            /** Format: int64 */
+            companyId: number;
+            name: string;
+            status: string;
         };
         NotificationItem: {
             body?: string;
@@ -16680,9 +22349,18 @@ export interface components {
         OpeningLineRequest: {
             batchNumber: string;
             bonus: boolean;
-            cost: string;
-            /** Format: date */
-            expiryDate: string;
+            /** @description Majburiy (bonusdan tashqari). prices.cost ruxsati yoʻq xodim qoralamaning mavjud qatorini tannarxsiz yuborsa — saqlangan tannarx oʻzgarmaydi */
+            cost?: string;
+            /**
+             * Format: date
+             * @description KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)
+             */
+            expiryDate?: string;
+            /**
+             * Format: int64
+             * @description Tahrirda: qoralamadagi mavjud qator (OpeningLine.id); yangi qatorda yuborilmaydi
+             */
+            id?: number;
             /** Format: date */
             producedOn?: string;
             /** Format: int64 */
@@ -16849,6 +22527,12 @@ export interface components {
             sales: string;
         };
         OrderApproval: {
+            /** @description TK-9: sotuv narxi tannarxdan past — Direktor/Bosh admin tasdigʻi (tannarx qiymati berilmaydi) */
+            belowCost: boolean;
+            /** @description TK-9: «Boshqa» sabab izohi */
+            belowCostNote?: string;
+            /** @description TK-9: operator sababi — NEAR_EXPIRY, PROMO, REGULAR, OTHER */
+            belowCostReason?: string;
             blocked: boolean;
             branchCode: string;
             /** Format: int64 */
@@ -17052,6 +22736,8 @@ export interface components {
             currentPrice?: string;
             /** @description Chegirma, % */
             discountPct: string;
+            /** @description TK-2: loyihada — FEFO boʻyicha birinchi sotiladigan seriya */
+            fefo?: components["schemas"]["FefoHint"];
             /** Format: int64 */
             id: number;
             /** Format: int32 */
@@ -17250,6 +22936,8 @@ export interface components {
             licenseValidUntil?: string;
             /** @enum {string} */
             mainPayment?: "CASH" | "TRANSFER" | "ONLINE";
+            /** @description V2-M2: masʼul menejer (NULL — masʼuli yoʻq) */
+            manager?: components["schemas"]["Ref"];
             /** Format: int32 */
             maxOverdueDays: number;
             name: string;
@@ -17565,6 +23253,20 @@ export interface components {
             /** @description Bo'sh — avtomatik (eng eski qarzdan); berilsa — qo'lda taqsimot, ortig'i avans */
             allocations?: components["schemas"]["PaymentAllocationRequest"][];
         };
+        PaymentReceipt: {
+            contentType: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            sizeBytes: number;
+        };
+        PaymentReceiptAdded: {
+            /** Format: int64 */
+            id: number;
+        };
         PaymentRequest: {
             /** Format: int64 */
             accountId: number;
@@ -17637,6 +23339,18 @@ export interface components {
             receiptId: number;
             receiptNumber: string;
         };
+        PendingLegal: {
+            blocking: boolean;
+            body: string;
+            changes: string[];
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            version: string;
+        };
         PendingReturn: {
             batch: string;
             /** Format: date-time */
@@ -17648,6 +23362,8 @@ export interface components {
             orderId: number;
             orderNumber: string;
             product: string;
+            /** Format: int64 */
+            productId: number;
             /** Format: int32 */
             qty: number;
         };
@@ -17795,6 +23511,18 @@ export interface components {
             /** @description Navbatda (vaqt berilgan) — eng uzoq kutayotgani birinchi */
             waiting: components["schemas"]["PickQueueItem"][];
         };
+        /** @description «Topshirish isboti»: kim olib ketdi, telefoni, topshirgan xodim, vaqti, sotuv raqami va rasmlar */
+        PickupProof: {
+            /** Format: date-time */
+            handedAt: string;
+            handedBy: string;
+            /** Format: int64 */
+            orderId: number;
+            photos: components["schemas"]["ProofPhoto"][];
+            receiverName: string;
+            receiverPhone?: string;
+            sale: string;
+        };
         PickupRequest: {
             /** Format: int64 */
             orderId: number;
@@ -17885,6 +23613,143 @@ export interface components {
             today: string;
             total: components["schemas"]["PlanFactTotal"];
         };
+        PlatformAuditDetail: {
+            /** @description Xodim roli (tizim yozuvida — null) */
+            actorRole?: string;
+            /** @description Qurilma — shu xodimning shu IP’dan ochiq seansi brauzeri (topilmasa — null) */
+            device?: string;
+            /** @description Tafsilot kalitlari (alifbo tartibida; natija kaliti kirmaydi) */
+            fields: components["schemas"]["AuditField"][];
+            row: components["schemas"]["PlatformAuditRow"];
+        };
+        PlatformAuditPage: {
+            items: components["schemas"]["PlatformAuditRow"][];
+            /**
+             * Format: int64
+             * @description Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)
+             */
+            nextBeforeId?: number;
+            /**
+             * Format: int64
+             * @description SA6-2: filtr boʻyicha jami yozuvlar soni
+             */
+            total: number;
+        };
+        PlatformAuditRow: {
+            action: string;
+            actor?: string;
+            /** Format: int64 */
+            companyId?: number;
+            companyName?: string;
+            /** @description Tafsilot: «kalit=qiymat, …» */
+            details?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description SA6-1: yaxlitlik belgisi — xesh qayta hisoblanganda mos va oldingi yozuvga bogʻlangan */
+            intact: boolean;
+            ip?: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * @description SA6-2: natija — done (Bajarildi), denied (Rad etildi), failed (Muvaffaqiyatsiz — tizim nosozligi)
+             * @enum {string}
+             */
+            result: "done" | "denied" | "failed";
+        };
+        PlatformHealth: {
+            /** Format: date-time */
+            checkedAt: string;
+            /**
+             * Format: int32
+             * @description Roʻyxatdagi kompaniyalar (sxemalar)
+             */
+            companies: number;
+            /**
+             * Format: int32
+             * @description Eng yangi migratsiyadan orqada qolgan kompaniya sxemalari
+             */
+            companiesBehind: number;
+            /** @description Kompaniya sxemalaridagi eng yangi migratsiya (V-versiya) */
+            companyMigration?: string;
+            /**
+             * Format: int64
+             * @description Baza javob vaqti, ms
+             */
+            databaseMs: number;
+            /** @description Baza soʻrovga javob berdimi */
+            databaseOk: boolean;
+            /**
+             * Format: int64
+             * @description Baza hajmi, MB
+             */
+            databaseSizeMb?: number;
+            /** @description Xato guruhlari (koʻpi bilan 10) */
+            errors: components["schemas"]["HealthError"][];
+            /**
+             * Format: int64
+             * @description Oxirgi 24 soatdagi server xatolari (barcha kompaniyalar)
+             */
+            errors24h: number;
+            /**
+             * Format: int32
+             * @description Muvaffaqiyatsiz migratsiya yozuvlari (barcha sxemalar)
+             */
+            failedMigrations: number;
+            /** @description Platforma sxemasining oxirgi migratsiyasi (P-versiya) */
+            platformMigration?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @description Dastur versiyasi — commit qisqa belgisi (7 belgi); nomaʼlum — null */
+            version?: string;
+        };
+        PlatformLogin: {
+            code?: string;
+            login: string;
+            password: string;
+        };
+        PlatformLoginResult: {
+            /** @description SA1-3: ilova ulanganda — 10 ta zaxira kod (faqat shu javobda, bir marta) */
+            backupCodes?: string[];
+            /**
+             * Format: int64
+             * @description SA1-3: zaxira kod bilan kirilganda — qolgan kodlar soni
+             */
+            backupCodesLeft?: number;
+            /** @description Faqat SETUP: ilovaga qoʻshish havolasi (bir marta) */
+            otpauthUri?: string;
+            /** @description Faqat SETUP: qoʻlda kiritish uchun sir */
+            secret?: string;
+            /** @enum {string} */
+            status: "OK" | "SETUP";
+        };
+        PlatformMe: {
+            /**
+             * Format: int64
+             * @description SA1-3: ishlatilmagan zaxira kodlar soni (kam qolsa — ogohlantirish)
+             */
+            backupCodesLeft: number;
+            /** @description Toʻliq ism (menyu va avatar uchun); kiritilmagan boʻlsa — null */
+            fullName?: string;
+            /**
+             * Format: int32
+             * @description SA1-3: harakatsizlikda seans tugashi, daqiqa
+             */
+            idleMinutes: number;
+            login: string;
+            /** @description SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda */
+            permissions: string[];
+            /**
+             * @description SA1-2: platforma roli
+             * @enum {string}
+             */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+        };
+        PlatformSupportAccess: {
+            companyActive: boolean;
+            featureOn: boolean;
+            grant?: components["schemas"]["SupportGrant"];
+            sessions: components["schemas"]["SupportSessionRow"][];
+        };
         PnlForecast: {
             cost: components["schemas"]["PnlRange"];
             delivery: components["schemas"]["PnlRange"];
@@ -17947,19 +23812,8 @@ export interface components {
             mid: string;
         };
         PointRequest: {
-            /** Format: int32 */
-            accuracy?: number;
-            /** @enum {string} */
-            kind: "ARRIVED" | "DELIVERED" | "PARTIAL" | "UNDELIVERED";
             lat: number;
             lng: number;
-            /**
-             * Format: date-time
-             * @description Qurilma vaqti (oflayn navbat)
-             */
-            recordedAt?: string;
-            /** Format: int64 */
-            stopId?: number;
         };
         PossibleDuplicate: {
             a: components["schemas"]["DupSide"];
@@ -18267,6 +24121,10 @@ export interface components {
             invoiceVariant?: "PRICE" | "NOPRICE";
             reprintMark?: boolean;
         };
+        ProblemReportResult: {
+            /** @description Telegram'ga yetkazildi; false — saqlandi, lekin yuborilmadi (Telegram sozlanmagan yoki javob bermadi) */
+            delivered: boolean;
+        };
         ProductDetail: {
             active: boolean;
             barcodes: string[];
@@ -18444,9 +24302,18 @@ export interface components {
             from: string;
             /** @enum {string} */
             groupBy: "PRODUCT" | "CATEGORY" | "MANUFACTURER";
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (buyurtmaga yozilgan masʼul, xodim id)
+             */
+            managerId?: number;
+            /** @description V2-M2: filtr uchun menejerlar (shu davr va doiradagi buyurtmalardan); kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
             /** Format: int64 */
             manufacturerId?: number;
             mineOnly: boolean;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             rows: components["schemas"]["ProductSalesRow"][];
             /** Format: date */
             to: string;
@@ -18577,6 +24444,17 @@ export interface components {
             /** Format: date */
             today: string;
         };
+        /** @description Topshirish isboti rasmi (id va turi: PHOTO — topshirish rasmi, SIGNATURE — imzo) */
+        ProofPhoto: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "PHOTO" | "SIGNATURE";
+        };
+        ProofResult: {
+            /** @description Isbot yoʻq (eski topshirish yoki hali topshirilmagan) — null */
+            proof?: components["schemas"]["PickupProof"];
+        };
         PurchaserHomeView: {
             bonus: components["schemas"]["BonusInfo"];
             bonusDue: components["schemas"]["BonusDue"][];
@@ -18590,6 +24468,16 @@ export interface components {
             /** Format: date */
             today: string;
             topSuppliers: components["schemas"]["Debtor"][];
+        };
+        QtyScalesResponse: {
+            /** @description Mahsulot ID → birlik aniqligi (1..3). Roʻyxatda yoʻq mahsulot — butun (0). API dagi miqdorlar butun «kichik birlik»da: haqiqiy = miqdor / 10^aniqlik */
+            scales: {
+                [key: string]: number;
+            };
+            /** @description KS5-5: shu mahsulotlar birligining qisqa nomi (yoʻq boʻlsa — nomi), hujjat jami miqdorini birlik boʻyicha guruhlash uchun («12 dona · 3,5 kg») */
+            units: {
+                [key: string]: string;
+            };
         };
         /** @description NQ: navbat va kutish holati (faqat yoʻlga chiqmagan buyurtmalar uchun) */
         QueueInfo: {
@@ -18673,8 +24561,263 @@ export interface components {
             shortQty: number;
             total: string;
         };
+        Reason: {
+            reason: string;
+        };
         ReasonRequest: {
             reason: string;
+        };
+        RecallBatch: {
+            /** Format: int64 */
+            batchId: number;
+            /** @description Bonus partiya («-B») */
+            bonus: boolean;
+            /** Format: date */
+            expiryDate: string;
+            /** Format: date */
+            producedOn?: string;
+            series: string;
+        };
+        RecallCloseRequest: {
+            note: string;
+        };
+        RecallCreateRequest: {
+            /** Format: int64 */
+            productId: number;
+            reason: string;
+            series: string;
+        };
+        RecallCustomer: {
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            invoiceNumber: string;
+            /**
+             * Format: int32
+             * @description TK-4/3: shundan qaytarish hujjatida (QM «Qabul kutilmoqda»)
+             */
+            pending: number;
+            phone?: string;
+            /**
+             * Format: int32
+             * @description Mijozda qolgan = sotilgan − qaytgan
+             */
+            remaining: number;
+            /**
+             * Format: int32
+             * @description Mijozdan qaytgan (tasdiqlangan QM)
+             */
+            returned: number;
+            /** Format: date */
+            saleDate: string;
+            /** Format: int64 */
+            saleId: number;
+            saleNumber: string;
+            series: string;
+            /** Format: int32 */
+            sold: number;
+        };
+        RecallCustomerReturn: {
+            /** Format: date-time */
+            createdAt: string;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: int64 */
+            id: number;
+            number: string;
+            phone?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            /** Format: int64 */
+            qty: number;
+            /** Format: int64 */
+            saleId: number;
+            saleNumber: string;
+            /**
+             * @description PENDING — qabul kutilmoqda, POSTED — qaytdi, REJECTED, CANCELLED
+             * @enum {string}
+             */
+            status: "PENDING" | "POSTED" | "REJECTED" | "CANCELLED";
+            total: string;
+        };
+        RecallDetail: {
+            batches: components["schemas"]["RecallBatch"][];
+            closeNote?: string;
+            closedBy?: string;
+            /**
+             * Format: int32
+             * @description Karantinga koʻchirilgan jami miqdor
+             */
+            quarantined: number;
+            recall: components["schemas"]["RecallSummary"];
+            released: components["schemas"]["RecallReleased"][];
+            report: components["schemas"]["RecallReport"];
+            transfers: components["schemas"]["RecallTransferRef"][];
+        };
+        RecallOutflow: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** Format: int32 */
+            qty: number;
+            series: string;
+            warehouse: string;
+        };
+        RecallReleased: {
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** Format: int32 */
+            qty: number;
+            series: string;
+            warehouse: string;
+        };
+        RecallReport: {
+            /**
+             * Format: int32
+             * @description Aptekalarda qolgan = sotilgan − qaytgan
+             */
+            atCustomers: number;
+            /** @description Yopish mumkin: kutilayotgan QM yoʻq va qoldiq 0 */
+            canClose: boolean;
+            /**
+             * Format: int32
+             * @description Mijozlardan qaytgan (tasdiqlangan QM)
+             */
+            customerReturned: number;
+            /** @description Rekolkatsiyadan keyin ombordan chiqishlar (QY — taʼminotchiga qaytarish, hisobdan chiqarish …) */
+            outflows: components["schemas"]["RecallOutflow"][];
+            /**
+             * Format: int32
+             * @description Qabul kutilayotgan QM (rekolkatsiya)
+             */
+            pendingReturns: number;
+            /**
+             * Format: int32
+             * @description Mijozlarga sotilgan (seriya)
+             */
+            sold: number;
+            /**
+             * Format: int32
+             * @description Omborlarda qolgan qoldiq (butun kompaniya) — yopish uchun 0 boʻlishi kerak
+             */
+            stockLeft: number;
+        };
+        RecallReservation: {
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** Format: int32 */
+            qty: number;
+            series: string;
+            warehouse: string;
+        };
+        RecallReturnsResult: {
+            /** @description Rekolkatsiyaning barcha QM hujjatlari */
+            all: components["schemas"]["RecallCustomerReturn"][];
+            /** @description Shu bosishda yaratilgan QM loyihalari */
+            created: components["schemas"]["RecallCustomerReturn"][];
+            /**
+             * Format: int32
+             * @description Yoʻldagi (hali yetkazilmagan) sotuvlar — yetkazilgach qayta bosing
+             */
+            inTransit: number;
+        };
+        RecallStock: {
+            /** Format: int64 */
+            batchId: number;
+            /** Format: int32 */
+            qty: number;
+            /**
+             * Format: int32
+             * @description Shundan faol zahirada (buyurtmalar)
+             */
+            reserved: number;
+            /** @description Sotuvga ochiq zona */
+            sellable: boolean;
+            series: string;
+            warehouse: string;
+            /** Format: int64 */
+            warehouseId: number;
+            zone: string;
+            /** Format: int64 */
+            zoneId: number;
+            /** @description RECEIVING, MAIN, QUARANTINE, SHIPPING, COLD, SAFE */
+            zoneType: string;
+        };
+        RecallSummary: {
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: int64 */
+            id: number;
+            number: string;
+            product: string;
+            /** Format: int64 */
+            productId: number;
+            reason: string;
+            series: string;
+            /** @description ACTIVE, CLOSED */
+            status: string;
+        };
+        RecallTotals: {
+            /**
+             * Format: int32
+             * @description Mijozlarda qolgan
+             */
+            atCustomers: number;
+            /** Format: int32 */
+            customers: number;
+            /**
+             * Format: int32
+             * @description Shundan Karantinda
+             */
+            quarantine: number;
+            /** Format: int32 */
+            returned: number;
+            /**
+             * Format: int32
+             * @description Shundan sotuvga ochiq zonalarda
+             */
+            sellable: number;
+            /** Format: int32 */
+            sold: number;
+            /**
+             * Format: int32
+             * @description Omborlardagi qoldiq (barcha zonalar)
+             */
+            stock: number;
+        };
+        RecallTrace: {
+            /** @description TK-4/2: shu seriya boʻyicha faol rekolkatsiya */
+            activeRecall?: components["schemas"]["RecallSummary"];
+            batches: components["schemas"]["RecallBatch"][];
+            customers: components["schemas"]["RecallCustomer"][];
+            product: string;
+            /** Format: int64 */
+            productId: number;
+            reservations: components["schemas"]["RecallReservation"][];
+            series: string;
+            stock: components["schemas"]["RecallStock"][];
+            totals: components["schemas"]["RecallTotals"];
+        };
+        RecallTransferRef: {
+            fromZone: string;
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            qty: number;
+            toZone: string;
+            warehouse: string;
         };
         ReceiptBatch: {
             /** Format: int64 */
@@ -18918,8 +25061,11 @@ export interface components {
             batchNumber: string;
             /** Format: int32 */
             bonusQty: number;
-            /** Format: date */
-            expiryDate: string;
+            /**
+             * Format: date
+             * @description KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)
+             */
+            expiryDate?: string;
             /** @description Faktura narxi (1 dona, QQS bilan). Ombor mudiri kiritmaydi. */
             price?: string;
             /** Format: date */
@@ -18930,6 +25076,39 @@ export interface components {
             qty: number;
             /** Format: int64 */
             zoneId: number;
+        };
+        ReceiptMarkCode: {
+            batch: string;
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            gtin: string;
+            /** Format: int64 */
+            id: number;
+            orderNumber: string;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            serial: string;
+            source: string;
+            /** @enum {string} */
+            status: "IN_STOCK" | "RESERVED" | "SHIPPED_CUSTOMER" | "SHIPPED_RESERVE" | "RETURNED" | "VOID";
+        };
+        ReceiptMarkCodes: {
+            codes: components["schemas"]["ReceiptMarkCode"][];
+            products: components["schemas"]["ReceiptMarkProduct"][];
+            /** Format: int64 */
+            total: number;
+        };
+        ReceiptMarkProduct: {
+            /** Format: int64 */
+            codes: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            qty: number;
         };
         ReceiptPage: {
             items: components["schemas"]["ReceiptSummary"][];
@@ -19085,6 +25264,74 @@ export interface components {
             people: components["schemas"]["Person"][];
             roles: components["schemas"]["RoleOption"][];
         };
+        ReconBatchRequest: {
+            /** Format: int64 */
+            branchId: number;
+            /**
+             * @description Oy: YYYY-MM
+             * @example 2026-11
+             */
+            month: string;
+        };
+        ReconBatchResult: {
+            /**
+             * Format: int32
+             * @description Tuzilgan aktlar soni
+             */
+            created: number;
+            numbers: string[];
+            /**
+             * Format: int32
+             * @description Shu davrga akt allaqachon bor — oʻtkazib yuborildi
+             */
+            skipped: number;
+        };
+        ReconCase: {
+            /** Format: date */
+            actFrom: string;
+            /** Format: int64 */
+            actId: number;
+            actNumber: string;
+            /** Format: date */
+            actTo: string;
+            /** Format: int64 */
+            branchId: number;
+            /** @description Mijoz daʼvosi */
+            claim: string;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /**
+             * Format: int32
+             * @description Ochiq turgan (yoki yopilgunicha turgan) kunlar
+             */
+            days: number;
+            /** @description Farq: bizdagi − mijozdagi */
+            difference: string;
+            /** @description Dalil (hujjat, xat, qoʻngʻiroq) */
+            evidence?: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            openedAt: string;
+            openedBy: string;
+            /** @description Bizdagi qoldiq (akt oxiri) */
+            ourBalance: string;
+            resolution?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            resolvedBy?: string;
+            /** @enum {string} */
+            resolvedHow?: "MANUAL" | "SIGNED";
+            /** @enum {string} */
+            status: "OPEN" | "RESOLVED";
+            /** @description Mijoz aytgan qoldiq */
+            theirBalance: string;
+        };
+        ReconCaseResolveRequest: {
+            /** @description Natija majburiy: nima aniqlandi, qanday hal qilindi */
+            resolution: string;
+        };
         ReconCreateRequest: {
             /** Format: int64 */
             branchId: number;
@@ -19156,10 +25403,37 @@ export interface components {
             to: string;
         };
         ReconStatusRequest: {
+            /** @description Farq dalili (hujjat, xat, qoʻngʻiroq) — ochiq ishga yoziladi */
+            evidence?: string;
             note?: string;
             /** @enum {string} */
             status: "MADE" | "SENT" | "SIGNED" | "DIFF";
             theirBalance?: string;
+        };
+        ReconcileRow: {
+            branch: string;
+            /** Format: int64 */
+            branchId: number;
+            /** @description BQ hujjati raqami; null — hujjat topilmadi (almashtirilgan yoki yaratilmagan) */
+            document?: string;
+            documentStatus?: string;
+            match: boolean;
+            programAmount?: string;
+            /** Format: int64 */
+            programQty: number;
+            /** Format: int32 */
+            programRows: number;
+            /** @enum {string} */
+            section: "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY";
+            /** @description Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa */
+            sourceAmount?: string;
+            /** Format: int64 */
+            sourceQty: number;
+            /** Format: int32 */
+            sourceRows: number;
+            warehouse?: string;
+            /** Format: int64 */
+            warehouseId?: number;
         };
         Reconciliation: {
             account: string;
@@ -19178,6 +25452,9 @@ export interface components {
             /** Format: date */
             statementDate: string;
             yuzplusBalance: string;
+        };
+        Redeem: {
+            token: string;
         };
         Ref: {
             /** Format: int64 */
@@ -19218,6 +25495,20 @@ export interface components {
         };
         RenameZoneRequest: {
             name: string;
+        };
+        ReopenedInvoice: {
+            /**
+             * Format: int64
+             * @description Muddatdan necha kun oʻtgan (Toshkent); oʻtmagan — 0
+             */
+            daysOverdue: number;
+            /** Format: date */
+            dueDate: string;
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** @description Qaytarishdan keyingi qoldiq, soʻm */
+            remaining: string;
         };
         ReplyPreview: {
             deleted: boolean;
@@ -19302,6 +25593,15 @@ export interface components {
              * @description Oxirgi yuborilgan kun
              */
             lastSent?: string;
+            /** @description TK-10: ertalabki xulosa yoqilganmi (sozlama telegramMorningOn) */
+            morningEnabled: boolean;
+            /**
+             * Format: date
+             * @description TK-10: oxirgi ertalabki xulosa qaysi kun haqida yuborilgan
+             */
+            morningLastSent?: string;
+            /** @description TK-10: ertalabki xulosa vaqti, HH:MM */
+            morningTime: string;
             reportTime: string;
         };
         ReportRecipientsUpdate: {
@@ -19454,6 +25754,12 @@ export interface components {
             qty: number;
             zone: string;
         };
+        ResetLink: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Parolni tiklash havolasining yoʻli («/admin/reset/…») — faqat shu javobda, bir marta */
+            path: string;
+        };
         ResetPasswordRequest: {
             temporaryPassword: string;
         };
@@ -19580,8 +25886,17 @@ export interface components {
             /** Format: date */
             from: string;
             /** @enum {string} */
-            groupBy: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+            groupBy: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null
+             */
+            managerId?: number;
+            /** @description V2-M2: filtr uchun menejerlar — shu davr va doiradagi qaytarishlar buyurtmalariga yozilganlar; kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
             mineOnly: boolean;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             /** Format: int64 */
             productId?: number;
             rows: components["schemas"]["ReturnsRow"][];
@@ -19636,6 +25951,11 @@ export interface components {
             /** @description Standart rol: o'chirilmaydi */
             system: boolean;
         };
+        RoleChange: {
+            reason: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+        };
         RoleDraft: {
             active: boolean;
             code?: string;
@@ -19681,6 +26001,8 @@ export interface components {
             marked: boolean;
             price: string;
             product: string;
+            /** Format: int64 */
+            productId: number;
             /** Format: int32 */
             qty: number;
         };
@@ -19690,6 +26012,11 @@ export interface components {
             date: string;
             /** Format: int32 */
             docs: number;
+        };
+        SalesManagerOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         SalesPlan: {
             active: boolean;
@@ -19737,10 +26064,19 @@ export interface components {
             /** Format: date */
             from: string;
             /** @enum {string} */
-            groupBy: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+            groupBy: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
             /** @enum {string} */
-            groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+            groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null
+             */
+            managerId?: number;
+            /** @description V2-M2: filtr uchun menejerlar — shu davr va doiradagi buyurtmalarga yozilganlar; kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
             mineOnly: boolean;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             /** @enum {string} */
             paymentType?: "CASH" | "TRANSFER" | "ONLINE";
             /** Format: int64 */
@@ -19832,6 +26168,8 @@ export interface components {
         };
         ScanResult: {
             accepted: components["schemas"]["MarkCode"];
+            /** @description MK1 ogohlantirish (i18n kalit): marking.notInRegistry — kod kirimda roʻyxatga olinmagan; marking.registryMismatch — kod boshqa filialniki yoki omborda emas. Buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq */
+            warning: string;
             work: components["schemas"]["MarkWork"];
         };
         ScopeProduct: {
@@ -19857,6 +26195,41 @@ export interface components {
             name: string;
             /** @enum {string} */
             type: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
+        };
+        ScreenKeyIssued: {
+            key: components["schemas"]["ScreenKeyRow"];
+            /** @description Ekran kaliti — faqat shu javobda bir marta koʻrsatiladi */
+            token: string;
+        };
+        ScreenKeyRequest: {
+            /**
+             * Format: int64
+             * @description null — butun kompaniya
+             */
+            branchId?: number;
+            /** @enum {string} */
+            kind: "WAREHOUSE" | "MANAGER";
+            name: string;
+        };
+        ScreenKeyRow: {
+            /**
+             * Format: int64
+             * @description null — butun kompaniya
+             */
+            branchId?: number;
+            branchName?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "WAREHOUSE" | "MANAGER";
+            /** Format: date-time */
+            lastUsedAt?: string;
+            name: string;
+            /** Format: date-time */
+            revokedAt?: string;
         };
         SearchHit: {
             /** Format: date-time */
@@ -19922,6 +26295,20 @@ export interface components {
             ip?: string;
             /** Format: date-time */
             lastAccessAt: string;
+            /** @description SA5-2: platforma xodimining «kompaniya nomidan kirish» (yordam) seansi — siz bergan ruxsat bilan */
+            support: boolean;
+        };
+        SessionRow: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Shu soʻrov yuborilgan seans */
+            current: boolean;
+            device?: string;
+            /** Format: int64 */
+            id: number;
+            ip?: string;
+            /** Format: date-time */
+            lastSeenAt: string;
         };
         SetExportRequest: {
             rows: components["schemas"]["SetExportRow"][];
@@ -19961,13 +26348,13 @@ export interface components {
             /** Format: int64 */
             count: number;
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "aiDebtOverdueDays" | "aiCashHoldDays" | "aiDiscountPct" | "aiPriceOffPct" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "aiDebtOverdueDays" | "aiCashHoldDays" | "aiDiscountPct" | "aiPriceOffPct" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
-            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP";
+            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP" | "NPCT";
             /** Format: int64 */
             max: number;
             /** Format: int64 */
@@ -20026,6 +26413,25 @@ export interface components {
         Sheet: {
             name: string;
             rows: string[][];
+        };
+        SheetPlan: {
+            /**
+             * Format: int32
+             * @description Fayl tartib raqami (0 dan)
+             */
+            file: number;
+            /**
+             * Format: int32
+             * @description Sarlavha qatori (1 dan)
+             */
+            headerRow: number;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            /** @description Maydon kaliti → ustun raqami (0 dan); kalitlar — import ustasi maydonlari */
+            mapping: {
+                [key: string]: number;
+            };
+            sheet: string;
         };
         ShellView: {
             badges: components["schemas"]["NavBadgesView"];
@@ -20195,8 +26601,42 @@ export interface components {
             /** Format: int64 */
             timeout: number;
         };
+        StaffList: {
+            invites: components["schemas"]["InviteRow"][];
+            staff: components["schemas"]["StaffRow"][];
+        };
+        StaffRow: {
+            /** Format: int64 */
+            accountId: number;
+            /** Format: int64 */
+            activeSessions: number;
+            /** Format: date-time */
+            blockedAt?: string;
+            blockedReason?: string;
+            email?: string;
+            fullName?: string;
+            /** Format: date-time */
+            lastLoginAt?: string;
+            login: string;
+            /** @description Shu roʻyxatni koʻrayotgan xodimning oʻzi */
+            me: boolean;
+            phone?: string;
+            /** @description 2FA/parolni bu yerdan tiklab boʻlmaydi (Egasi hisobi — hozir yoki ilgari; faqat texnik yordam) */
+            resetLocked: boolean;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+            /** @enum {string} */
+            status: "ACTIVE" | "BLOCKED";
+            /** @description Telefon ilovasi (2FA) ulanganmi */
+            totpEnabled: boolean;
+        };
         StartResult: {
             sales: string[];
+        };
+        StartSupportSession: {
+            reason: string;
+            /** Format: int64 */
+            ticketId?: number;
         };
         Statement: {
             account: string;
@@ -20225,6 +26665,12 @@ export interface components {
             todayAmount: string;
             /** Format: int32 */
             todayCount: number;
+        };
+        StatusChange: {
+            /** @description SA2-4: sabab (kartadan majburiy; auditga yoziladi) */
+            reason?: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED";
         };
         StatusCount: {
             /** Format: int64 */
@@ -20413,6 +26859,11 @@ export interface components {
         StopOrderRequest: {
             stopIds: number[];
         };
+        StrictCodesRequest: {
+            /** Format: int64 */
+            branchId: number;
+            enabled: boolean;
+        };
         StuckGroup: {
             /** @description Oʻrtacha kutish, kun (1 xona) */
             avgDays: string;
@@ -20459,6 +26910,8 @@ export interface components {
         SubmitAdvice: {
             /** @description Kim tasdiqlaydi: «Filial rahbari» / «Direktor» */
             approver?: string;
+            /** @description TK-9: sotuv narxi partiya tannarxidan past qator bor — yuborishda sabab tanlanadi (tannarx qiymati berilmaydi) */
+            belowCost: boolean;
             /** @description Yuborishni toʻxtatuvchi xatolar */
             errors: string[];
             /** @enum {string} */
@@ -20468,6 +26921,11 @@ export interface components {
             /** @description Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …) */
             reasons: string[];
             total: string;
+        };
+        SubmitRequest: {
+            belowCostNote?: string;
+            /** @enum {string} */
+            belowCostReason?: "NEAR_EXPIRY" | "PROMO" | "REGULAR" | "OTHER";
         };
         SupplierBlock: {
             active: components["schemas"]["SupplierStat"][];
@@ -20779,6 +27237,189 @@ export interface components {
             name: string;
             sold: string;
         };
+        SupportAccessState: {
+            active?: components["schemas"]["SupportGrant"];
+            grants: components["schemas"]["SupportGrantRow"][];
+            sessions: components["schemas"]["SupportSessionRow"][];
+        };
+        SupportAssign: {
+            /**
+             * Format: int64
+             * @description null — masʼulsiz
+             */
+            assigneeId?: number;
+            /** Format: int64 */
+            version: number;
+        };
+        SupportCounts: {
+            /**
+             * Format: int64
+             * @description Barcha ochiq
+             */
+            all: number;
+            /**
+             * Format: int64
+             * @description Menga biriktirilgan ochiq
+             */
+            mine: number;
+            /**
+             * Format: int64
+             * @description Masʼulsiz ochiq
+             */
+            unassigned: number;
+        };
+        SupportCreated: {
+            /** Format: int64 */
+            id: number;
+        };
+        SupportGrant: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            grantedAt: string;
+            grantedByName: string;
+            /** Format: int64 */
+            id: number;
+        };
+        SupportGrantRow: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            grantedAt: string;
+            grantedByName: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            revokedAt?: string;
+            revokedByName?: string;
+        };
+        SupportMessage: {
+            authorName?: string;
+            body?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Tizim hodisasi: CREATED, ASSIGNED, UNASSIGNED, STATUS, REOPENED, PRIORITY, SLA_BREACHED, WAITING_REMINDED, AUTO_RESOLVED */
+            event?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "CUSTOMER" | "STAFF" | "NOTE" | "SYSTEM";
+            /** @description Hodisa qiymatlari (masalan from/to, name) */
+            params: {
+                [key: string]: string;
+            };
+        };
+        SupportPriorityChange: {
+            /** @enum {string} */
+            priority: "HIGH" | "MEDIUM" | "LOW";
+            /** Format: int64 */
+            version: number;
+        };
+        SupportReply: {
+            body: string;
+            /**
+             * @description Javobdan keyingi holat: IN_PROGRESS, WAITING, RESOLVED (support.assign); berilmasa — yangi murojaat «Jarayonda»ga, boshqasi oʻzgarmaydi
+             * @enum {string}
+             */
+            next?: "NEW" | "IN_PROGRESS" | "WAITING" | "RESOLVED" | "CLOSED";
+            /** @description true — ichki eslatma (mijoz koʻrmaydi) */
+            note: boolean;
+        };
+        SupportSessionInfo: {
+            active: boolean;
+            adminName?: string;
+            companyName?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        SupportSessionRow: {
+            adminName: string;
+            /** Format: int32 */
+            deniedCount: number;
+            endReason?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            reason: string;
+            /** Format: int32 */
+            requestCount: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: int64 */
+            ticketId?: number;
+        };
+        SupportSessionTicket: {
+            /** Format: date-time */
+            accessExpiresAt: string;
+            /** @description Bir martalik token — faqat shu javobda */
+            token: string;
+            /** Format: date-time */
+            tokenExpiresAt: string;
+        };
+        SupportStaff: {
+            /** Format: int64 */
+            accountId: number;
+            name: string;
+            role: string;
+        };
+        SupportStatusChange: {
+            /** @enum {string} */
+            status: "NEW" | "IN_PROGRESS" | "WAITING" | "RESOLVED" | "CLOSED";
+            /** Format: int64 */
+            version: number;
+        };
+        SupportTicketDetail: {
+            /** @description Kompaniya holati (ACTIVE, TRIAL, SUSPENDED …) */
+            companyStatus: string;
+            messages: components["schemas"]["SupportMessage"][];
+            requesterContact?: string;
+            ticket: components["schemas"]["SupportTicketRow"];
+            /** Format: int64 */
+            version: number;
+        };
+        SupportTicketList: {
+            counts: components["schemas"]["SupportCounts"];
+            tickets: components["schemas"]["SupportTicketRow"][];
+        };
+        SupportTicketRow: {
+            /** Format: int64 */
+            assigneeId?: number;
+            assigneeName?: string;
+            /** @enum {string} */
+            channel: "ERP" | "PHONE" | "EMAIL" | "TELEGRAM" | "OTHER";
+            /** Format: int64 */
+            companyId: number;
+            companyName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            firstResponseAt?: string;
+            /** Format: date-time */
+            firstResponseDueAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastMessageAt: string;
+            /** @enum {string} */
+            priority: "HIGH" | "MEDIUM" | "LOW";
+            requesterName: string;
+            /**
+             * @description OK, SOON (30 daqiqadan kam), OVERDUE, MET (muddatida javob), LATE (kech javob), NONE (javobsiz yopilgan)
+             * @enum {string}
+             */
+            sla: "OK" | "SOON" | "OVERDUE" | "MET" | "LATE" | "NONE";
+            /**
+             * Format: int64
+             * @description Javob berilmagan ochiq murojaat: muddatgacha daqiqa (manfiy — oʻtib ketgan); boshqa holatda 0
+             */
+            slaMinutes: number;
+            /** @enum {string} */
+            status: "NEW" | "IN_PROGRESS" | "WAITING" | "RESOLVED" | "CLOSED";
+            subject: string;
+        };
         SystemErrorGroup: {
             /** Format: int64 */
             count: number;
@@ -20808,6 +27449,52 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        TariffChange: {
+            reason: string;
+            tariff: string;
+        };
+        TariffChanged: {
+            /** @description Yangi tarifga kirmagani uchun oʻchirilgan modullar (maʼlumot oʻchmaydi — faqat yashiriladi) */
+            disabledModules: string[];
+            tariff: string;
+        };
+        TariffRow: {
+            /**
+             * Format: int64
+             * @description SA-KARKAS: shu tarifdagi faol (ACTIVE) kompaniyalar
+             */
+            activeCompanies: number;
+            code: string;
+            /**
+             * Format: int64
+             * @description Shu tarifdagi kompaniyalar soni
+             */
+            companies: number;
+            /** @description Har qoʻshimcha filial, soʻm/oy; ruxsatsizlarga — null */
+            extraBranchPrice?: string;
+            /** @description Har qoʻshimcha foydalanuvchi, soʻm/oy; ruxsatsizlarga — null */
+            extraUserPrice?: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            maxBranches: number;
+            /** Format: int32 */
+            maxUsers: number;
+            /** Format: int32 */
+            maxWarehouses: number;
+            /** @description Tarifga kiritilgan modul kalitlari («mod_marking» …) */
+            modules: string[];
+            name: string;
+            /** @description Oylik narx, soʻm («750000.00»); ruxsatsizlarga — null */
+            price?: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+            /**
+             * Format: int64
+             * @description SA-KARKAS: shu tarifdagi sinovdagi (TRIAL) kompaniyalar
+             */
+            trialCompanies: number;
         };
         TaskItem: {
             assignees: components["schemas"]["Assignee"][];
@@ -20841,6 +27528,95 @@ export interface components {
             url?: string;
             username?: string;
         };
+        TempPoint: {
+            active: boolean;
+            /** @description Kunduzgi oʻlchov (12:00 dan keyin) bor */
+            afternoon: boolean;
+            /** @description Hozir oʻlchov kerak: ertalab — ertalabkisi yoʻq; kunduz — kunduzgisi yoʻq */
+            due: boolean;
+            /** Format: int64 */
+            id: number;
+            maxC: string;
+            /** @description Meʼyor, °C («2.0») */
+            minC: string;
+            /** @description Ertalabki oʻlchov (12:00 gacha) bor */
+            morning: boolean;
+            name: string;
+            /** @description Bugungi oʻlchovlar (vaqt boʻyicha) */
+            today: components["schemas"]["TempReading"][];
+            /** Format: int64 */
+            warehouseId: number;
+        };
+        TempPointRequest: {
+            /** @description Boʻsh — faol */
+            active?: boolean;
+            maxC: string;
+            minC: string;
+            name: string;
+            /** Format: int64 */
+            warehouseId: number;
+        };
+        TempPointsView: {
+            /** Format: int32 */
+            due: number;
+            /**
+             * Format: int32
+             * @description Ertalabki oʻlchovi qilinmagan faol nuqtalar (12:00 dan keyin)
+             */
+            missedMorning: number;
+            points: components["schemas"]["TempPoint"][];
+            /** @description Hozirgi navbat: MORNING yoki AFTERNOON */
+            slot: string;
+            /** Format: date */
+            today: string;
+            /**
+             * Format: int64
+             * @description Tanlangan ombor (omborlar yoʻq boʻlsa — boʻsh)
+             */
+            warehouseId?: number;
+            warehouses: components["schemas"]["TempWarehouse"][];
+        };
+        TempReading: {
+            action?: string;
+            by: string;
+            /** Format: int64 */
+            id: number;
+            maxC: string;
+            /** Format: date-time */
+            measuredAt: string;
+            /** @description Meʼyor (oʻlchov paytida), °C */
+            minC: string;
+            outOfRange: boolean;
+            point: string;
+            /** Format: int64 */
+            pointId: number;
+            reason?: string;
+            /** @description Harorat, °C («4.5») */
+            valueC: string;
+            warehouse: string;
+            /** Format: int64 */
+            warehouseId: number;
+        };
+        TempReadingRequest: {
+            /** @description Koʻrilgan chora — meʼyordan tashqarida majburiy */
+            action?: string;
+            /** @description Meʼyordan tashqarida — majburiy */
+            reason?: string;
+            /** @description Harorat, °C: −40…+60, bitta kasr xona («4.5» yoki «4,5») */
+            valueC: string;
+        };
+        TempReadingsView: {
+            /** Format: date */
+            from: string;
+            /** Format: int32 */
+            outOfRange: number;
+            rows: components["schemas"]["TempReading"][];
+            /** Format: date */
+            to: string;
+            truncated: boolean;
+            /** Format: int64 */
+            warehouseId: number;
+        };
         TempRequest: {
             /** Format: int64 */
             employeeId: number;
@@ -20849,6 +27625,21 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo: string;
+        };
+        TempWarehouse: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        TermChange: {
+            /**
+             * @description null — avtomatik
+             * @enum {string}
+             */
+            term?: "dori" | "tovar" | "mahsulot";
         };
         Terms: {
             /** Format: int64 */
@@ -20976,6 +27767,9 @@ export interface components {
         TimingReport: {
             entries: components["schemas"]["TimingEntry"][];
         };
+        TotpConfirm: {
+            code: string;
+        };
         Transfer: {
             amount: string;
             /** Format: int64 */
@@ -20995,7 +27789,7 @@ export interface components {
             note?: string;
             number: string;
             /** @enum {string} */
-            status: "POSTED" | "CANCELLED";
+            status: "PENDING" | "POSTED" | "REJECTED" | "CANCELLED";
             toAccount: string;
             /** Format: int64 */
             toAccountId: number;
@@ -21095,6 +27889,15 @@ export interface components {
             zoneId?: number;
             /** @enum {string} */
             zoneType?: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
+        };
+        TrialExtend: {
+            /** Format: int32 */
+            days: number;
+            reason: string;
+        };
+        TrialExtended: {
+            /** Format: date-time */
+            trialEndsAt: string;
         };
         TripAdvance: {
             amount: string;
@@ -21270,11 +28073,15 @@ export interface components {
             debtRequest?: string;
             /** Format: int64 */
             id: number;
+            /** @description HV-9: mijoz nuqtasi — kenglik (HT-3) */
+            lat?: string;
             /**
              * Format: int32
              * @description Buyurtma qatorlari soni
              */
             lines: number;
+            /** @description HV-9: mijoz nuqtasi — uzunlik (HT-3) */
+            lng?: string;
             /** @description HD1: farq sababi */
             loadNote?: string;
             /** Format: date-time */
@@ -21363,8 +28170,168 @@ export interface components {
             /** Format: int64 */
             vehicleId: number;
         };
+        TvAttention: {
+            /**
+             * Format: int32
+             * @description Kalit yaratuvchisi tasdigʻini kutayotgan hujjatlar (Direktor bosh sahifasi «Tasdigʻingizni kutmoqda» qoidasi)
+             */
+            approvals: number;
+            /**
+             * Format: int32
+             * @description Kechikish chegarasi (kun)
+             */
+            lateDays: number;
+            /** Format: int32 */
+            lateOrders: number;
+            /**
+             * Format: int32
+             * @description Qarzi muddatidan oʻtgan mijozlar soni
+             */
+            overdueCustomers: number;
+            overdueDebt: string;
+        };
+        TvBestBranch: {
+            name: string;
+            sales: string;
+        };
+        /** @description Bugun kelgan pul hisob turi boʻyicha: naqd (kassa), bank, karta (terminal) */
+        TvCollected: {
+            bank: string;
+            card: string;
+            cash: string;
+        };
+        /** @description Bugungi reyslar: yetkazilgan (toʻliq yoki qisman) manzillar / jami manzillar; yoʻldagi haydovchilar */
+        TvDelivery: {
+            /** Format: int32 */
+            delivered: number;
+            /** Format: int32 */
+            driversOnRoad: number;
+            /** Format: int32 */
+            total: number;
+        };
+        TvInfo: {
+            branchName?: string;
+            /** @enum {string} */
+            kind: "WAREHOUSE" | "MANAGER";
+            name: string;
+            /**
+             * Format: int32
+             * @description Yangilash oraligʻi (soniya)
+             */
+            refreshSeconds: number;
+        };
+        TvLeader: {
+            name: string;
+            /** Format: int32 */
+            orders: number;
+            /** Format: int32 */
+            place: number;
+        };
+        TvManager: {
+            attention: components["schemas"]["TvAttention"];
+            /** @description Faqat butun kompaniya ekranida */
+            bestBranch?: components["schemas"]["TvBestBranch"];
+            branchName?: string;
+            collectedBy: components["schemas"]["TvCollected"];
+            collectedToday: string;
+            delivery: components["schemas"]["TvDelivery"];
+            month: components["schemas"]["TvMonthPlan"];
+            /** Format: date-time */
+            now: string;
+            sales: components["schemas"]["TvSales"];
+            /** Format: date */
+            today: string;
+        };
+        TvMonthPlan: {
+            /** Format: int32 */
+            elapsedDays: number;
+            forecast: string;
+            /** @description YYYY-MM */
+            month: string;
+            /** Format: int32 */
+            monthDays: number;
+            /** @description Reja yoʻq — null */
+            plan?: string;
+            sales: string;
+        };
+        /** @description Bugun yigʻilgan va berilgan vaqti (pick_minutes) boʻlganlardan oʻz vaqtida tugagani — Ishchilar hisoboti bilan bir qoida */
+        TvOnTime: {
+            /** Format: int32 */
+            measured: number;
+            /** Format: int32 */
+            onTime: number;
+            /** Format: int32 */
+            pct: number;
+        };
+        TvPickRow: {
+            customer: string;
+            /** Format: int32 */
+            lines: number;
+            /**
+             * Format: int32
+             * @description Berilgan vaqt (daqiqa)
+             */
+            minutes?: number;
+            number: string;
+            /** Format: int32 */
+            picked: number;
+            picker?: string;
+            /** Format: date-time */
+            startedAt?: string;
+        };
+        TvQueueRow: {
+            customer: string;
+            late: boolean;
+            /** Format: int32 */
+            lines: number;
+            number: string;
+            /** Format: date-time */
+            since: string;
+        };
+        TvSales: {
+            today: string;
+            /** @description Kecha shu vaqtgacha */
+            yesterdaySameTime: string;
+        };
+        TvWarehouse: {
+            branchName?: string;
+            /** Format: int32 */
+            checking: number;
+            /** Format: int32 */
+            documenting: number;
+            /** Format: int32 */
+            late: number;
+            /**
+             * Format: int32
+             * @description Kechikish chegarasi (kun) — Sozlamalar → Savdo
+             */
+            lateDays: number;
+            leaders: components["schemas"]["TvLeader"][];
+            /** Format: int32 */
+            loading: number;
+            /** Format: int32 */
+            marking: number;
+            /** Format: date-time */
+            now: string;
+            /** @description Bugun vaqti belgilangan yigʻish boʻlmasa — null */
+            onTime?: components["schemas"]["TvOnTime"];
+            /** Format: int32 */
+            pickedToday: number;
+            /** Format: int32 */
+            pickers: number;
+            /** Format: int32 */
+            picking: number;
+            pickingNow: components["schemas"]["TvPickRow"][];
+            queue: components["schemas"]["TvQueueRow"][];
+            /** Format: int32 */
+            queued: number;
+            /** Format: date */
+            today: string;
+        };
         /** @description Interfeys uchun chegaralar (barcha kirgan xodimlarga) */
         UiThresholds: {
+            /** @description Kassa chiqimi/koʻchirma tasdigʻi chegarasi (cashBranchApprove), soʻm, masalan «2000000.00» */
+            cashApproveLimit: string;
             /** Format: int32 */
             expiryWarnDays: number;
             /** @description OK3: savdo rejasida KPI foizining standarti (%) */
@@ -21380,6 +28347,31 @@ export interface components {
             receiptMinShelfDays: number;
             /** @description Amaldagi QQS stavkasi (%) — yangi mahsulot standarti */
             vatRate: string;
+        };
+        UnallocatedMoney: {
+            /** @description Kim qabul qilgan (MT) */
+            acceptedBy?: string;
+            /** @description Qaysi hisobga (MT) */
+            account?: string;
+            /** @description Taqsimlanmagan summa (musbat) */
+            amount: string;
+            /** Format: int64 */
+            branchId: number;
+            customer: string;
+            /** @description Mijozning ochiq qarzi (0 — yoʻq); musbat boʻlsa avansni hisobga olish (AH) bilan yopish mumkin */
+            customerDebt: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            days: number;
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** @description MANUAL — kassada, DRIVER — haydovchidan (MT) */
+            source?: string;
         };
         /** @description Zonasiz yoki operatorsiz mijozlar soni (Direktor ogohlantirishi) */
         UnassignedInfo: {
@@ -21757,6 +28749,45 @@ export interface components {
             /** @enum {string} */
             type: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
         };
+        WaybillDebt: {
+            /** Format: int64 */
+            branchId: number;
+            cashier?: string;
+            /** Format: int64 */
+            cashierId?: number;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /** @description PHARMACY | CLINIC | HOSPITAL | DISTRIBUTOR | MAKER */
+            customerKind?: string;
+            /** Format: date */
+            date: string;
+            /** @description Ochiq qarz (musbat) */
+            debt: string;
+            /** @description Sotuv (SV) raqami */
+            docNumber: string;
+            driver?: string;
+            /** Format: int64 */
+            driverId?: number;
+            /** Format: date */
+            dueDate?: string;
+            manager?: string;
+            /** Format: int64 */
+            managerId?: number;
+            /**
+             * Format: int32
+             * @description Muddatidan oshgan kunlar (0 — muddati oʻtmagan)
+             */
+            overdueDays: number;
+            /** @description CASH | TRANSFER | ONLINE */
+            paymentType?: string;
+            /** Format: int64 */
+            saleId: number;
+            /** @description Hujjat summasi */
+            total: string;
+            /** @description Yuk xati (nakladnoy) raqami */
+            waybillNumber?: string;
+        };
         WorkerReportView: {
             /** Format: int64 */
             branchId?: number;
@@ -22129,6 +29160,30 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_34: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM; boʻlmasa joriy oy (Asia/Tashkent) */
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingSummaryView"];
+                };
+            };
+        };
+    };
     listCustomer: {
         parameters: {
             query?: {
@@ -22315,6 +29370,46 @@ export interface operations {
             };
         };
     };
+    list_53: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyAnnouncement"][];
+                };
+            };
+        };
+    };
+    dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     view: {
         parameters: {
             query?: {
@@ -22359,7 +29454,365 @@ export interface operations {
             };
         };
     };
-    list_40: {
+    assetList: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                category?: string;
+                branchId?: number;
+                holderId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetListView"];
+                };
+            };
+        };
+    };
+    assetCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetsByEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRow"][];
+                };
+            };
+        };
+    };
+    assetListExport: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                category?: string;
+                branchId?: number;
+                holderId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    assetHolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetHolderOption"][];
+                };
+            };
+        };
+    };
+    assetCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetHistoryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    assetIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetWriteOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetWriteOffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+        };
+    };
+    questions: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQuestionStat"][];
+                };
+            };
+        };
+    };
+    helpful: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpfulRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_52: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -22390,7 +29843,7 @@ export interface operations {
             };
         };
     };
-    export_8: {
+    export_11: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -22459,6 +29912,50 @@ export interface operations {
             };
         };
     };
+    companies_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOption"][];
+                };
+            };
+        };
+    };
+    switchCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanySwitch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
     csrf: {
         parameters: {
             query?: never;
@@ -22479,7 +29976,7 @@ export interface operations {
             };
         };
     };
-    login_1: {
+    login_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -22523,7 +30020,7 @@ export interface operations {
             };
         };
     };
-    me_1: {
+    me_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -22562,6 +30059,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSessionInfo"];
+                };
+            };
+        };
+    };
+    redeem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Redeem"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSessionInfo"];
+                };
             };
         };
     };
@@ -22683,7 +30224,7 @@ export interface operations {
             };
         };
     };
-    list_28: {
+    list_35: {
         parameters: {
             query: {
                 accountId: number;
@@ -22705,7 +30246,7 @@ export interface operations {
             };
         };
     };
-    create_29: {
+    create_36: {
         parameters: {
             query?: never;
             header?: never;
@@ -22774,7 +30315,7 @@ export interface operations {
             };
         };
     };
-    list_39: {
+    list_51: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -22875,7 +30416,7 @@ export interface operations {
             };
         };
     };
-    list_27: {
+    list_34: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -22897,7 +30438,7 @@ export interface operations {
             };
         };
     };
-    create_28: {
+    create_35: {
         parameters: {
             query?: never;
             header?: never;
@@ -22970,7 +30511,7 @@ export interface operations {
             };
         };
     };
-    list_26: {
+    list_33: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -22995,7 +30536,7 @@ export interface operations {
             };
         };
     };
-    create_27: {
+    create_34: {
         parameters: {
             query?: never;
             header?: never;
@@ -23019,7 +30560,7 @@ export interface operations {
             };
         };
     };
-    balances: {
+    balances_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -23245,7 +30786,7 @@ export interface operations {
             };
         };
     };
-    resolve_1: {
+    resolve_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -23271,7 +30812,7 @@ export interface operations {
             };
         };
     };
-    list_25: {
+    list_32: {
         parameters: {
             query?: never;
             header?: never;
@@ -23291,7 +30832,7 @@ export interface operations {
             };
         };
     };
-    create_26: {
+    create_33: {
         parameters: {
             query?: never;
             header?: never;
@@ -23480,7 +31021,7 @@ export interface operations {
             };
         };
     };
-    close_1: {
+    close_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -23815,7 +31356,7 @@ export interface operations {
             };
         };
     };
-    overview_7: {
+    overview_9: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -23833,6 +31374,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashOverview"];
+                };
+            };
+        };
+    };
+    certificateList: {
+        parameters: {
+            query?: {
+                tab?: "ALL" | "NONE" | "EXPIRING" | "EXPIRED" | "OK";
+                /** @description true — omborda bor; false — qoldigʻi 0 ham */
+                inStock?: boolean;
+                branchId?: number;
+                warehouseId?: number[];
+                /** @description 0 — yetkazib beruvchisiz (boshlangʻich qoldiq) */
+                supplierId?: number[];
+                /** @description Dori, partiya yoki sertifikat raqami */
+                q?: string;
+                /** @description «Muddati yaqin» chegarasi, kun (1…365) */
+                nearDays?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificatePage"];
+                };
+            };
+        };
+    };
+    certificateUpload: {
+        parameters: {
+            query?: {
+                productId?: number;
+                batchId?: number[];
+                number?: string;
+                issuer?: string;
+                issuedOn?: string;
+                validUntil?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateCreated"];
+                };
+            };
+        };
+    };
+    certificateBatchCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBatchCard"];
+                };
+            };
+        };
+    };
+    certificateOptions: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateOptions"];
+                };
+            };
+        };
+    };
+    certificateProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateProduct"][];
+                };
+            };
+        };
+    };
+    certificateProductBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBatchOption"][];
+                };
+            };
+        };
+    };
+    certificateFile: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
@@ -23881,6 +31602,26 @@ export interface operations {
             };
         };
     };
+    limits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLimits"];
+                };
+            };
+        };
+    };
     logo: {
         parameters: {
             query?: never;
@@ -23925,7 +31666,7 @@ export interface operations {
             };
         };
     };
-    list_24: {
+    list_31: {
         parameters: {
             query?: {
                 q?: string;
@@ -23938,6 +31679,10 @@ export interface operations {
                 desc?: boolean;
                 page?: number;
                 size?: number;
+                /** @description V2-M2: masʼul xodim boʻyicha */
+                managerId?: number;
+                /** @description V2-M2: «Masʼuli yoʻq» */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -23956,7 +31701,7 @@ export interface operations {
             };
         };
     };
-    create_25: {
+    create_32: {
         parameters: {
             query?: never;
             header?: never;
@@ -23980,7 +31725,7 @@ export interface operations {
             };
         };
     };
-    export_7: {
+    export_10: {
         parameters: {
             query?: {
                 q?: string;
@@ -24108,7 +31853,31 @@ export interface operations {
             };
         };
     };
-    overview_6: {
+    assign_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerAssignResult"];
+                };
+            };
+        };
+    };
+    overview_8: {
         parameters: {
             query?: {
                 role?: "CUSTOMER" | "SUPPLIER" | "ALL";
@@ -24250,7 +32019,7 @@ export interface operations {
             };
         };
     };
-    block_1: {
+    block_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -24457,6 +32226,58 @@ export interface operations {
             };
         };
     };
+    setManager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartyDetail"];
+                };
+            };
+        };
+    };
+    setPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartyDetail"];
+                };
+            };
+        };
+    };
     products_1: {
         parameters: {
             query?: {
@@ -24481,7 +32302,7 @@ export interface operations {
             };
         };
     };
-    summary_1: {
+    summary_2: {
         parameters: {
             query?: {
                 role?: "CUSTOMER" | "SUPPLIER" | "ALL";
@@ -24532,7 +32353,7 @@ export interface operations {
             };
         };
     };
-    unblock_1: {
+    unblock_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -24554,7 +32375,124 @@ export interface operations {
             };
         };
     };
-    list_23: {
+    balances: {
+        parameters: {
+            query?: {
+                type?: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustodyBalance"][];
+                };
+            };
+        };
+    };
+    entries: {
+        parameters: {
+            query?: {
+                type?: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+                holderId?: number;
+                branchId?: number;
+                tripId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustodyEntry"][];
+                };
+            };
+        };
+    };
+    goods: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                driverId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustodyGoods"][];
+                };
+            };
+        };
+    };
+    unallocated: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                minDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnallocatedMoney"][];
+                };
+            };
+        };
+    };
+    waybills: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                overdueOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaybillDebt"][];
+                };
+            };
+        };
+    };
+    list_30: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -24582,7 +32520,7 @@ export interface operations {
             };
         };
     };
-    create_24: {
+    create_31: {
         parameters: {
             query?: never;
             header?: never;
@@ -24769,10 +32707,61 @@ export interface operations {
             };
         };
     };
+    list_50: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                status?: "CONFIRMED" | "UNCONFIRMED" | "CUSTOMER_CLAIMS_PAID";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtConfirmation"][];
+                };
+            };
+        };
+    };
+    decide_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtConfirmDecideRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     customers_2: {
         parameters: {
             query?: {
                 branchId?: number;
+                /** @description V2-M2: mijozning hozirgi masʼul menejeri (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq mijozlar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -25091,7 +33080,7 @@ export interface operations {
             };
         };
     };
-    overview_5: {
+    overview_7: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -25113,7 +33102,7 @@ export interface operations {
             };
         };
     };
-    list_22: {
+    list_29: {
         parameters: {
             query?: never;
             header?: never;
@@ -25135,7 +33124,7 @@ export interface operations {
             };
         };
     };
-    create_23: {
+    create_30: {
         parameters: {
             query?: never;
             header?: never;
@@ -25310,7 +33299,7 @@ export interface operations {
             };
         };
     };
-    list_38: {
+    list_49: {
         parameters: {
             query?: never;
             header?: never;
@@ -25330,7 +33319,7 @@ export interface operations {
             };
         };
     };
-    list_21: {
+    list_28: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -25352,7 +33341,7 @@ export interface operations {
             };
         };
     };
-    create_22: {
+    create_29: {
         parameters: {
             query?: never;
             header?: never;
@@ -25476,7 +33465,7 @@ export interface operations {
             };
         };
     };
-    block: {
+    block_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -25594,7 +33583,7 @@ export interface operations {
             };
         };
     };
-    unblock: {
+    unblock_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -25616,7 +33605,7 @@ export interface operations {
             };
         };
     };
-    list_20: {
+    list_27: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -25646,7 +33635,7 @@ export interface operations {
             };
         };
     };
-    create_21: {
+    create_28: {
         parameters: {
             query?: never;
             header?: never;
@@ -25885,7 +33874,7 @@ export interface operations {
             };
         };
     };
-    close: {
+    close_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -25966,7 +33955,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    list_26: {
         parameters: {
             query?: never;
             header?: never;
@@ -25986,7 +33975,7 @@ export interface operations {
             };
         };
     };
-    create_20: {
+    create_27: {
         parameters: {
             query?: never;
             header?: never;
@@ -26076,6 +34065,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpenseItem"];
+                };
+            };
+        };
+    };
+    submit_4: {
+        parameters: {
+            query?: {
+                page?: string;
+                comment?: string;
+                screen?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemReportResult"];
                 };
             };
         };
@@ -26241,7 +34261,173 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    list_48: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationsView"];
+                };
+            };
+        };
+    };
+    latest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeCheckLatest"];
+                };
+            };
+        };
+    };
+    check_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeCheckView"];
+                };
+            };
+        };
+    };
+    connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+        };
+    };
+    disconnect: {
+        parameters: {
+            query: {
+                branchId: number;
+            };
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+        };
+    };
+    check_1: {
+        parameters: {
+            query: {
+                branchId: number;
+            };
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+        };
+    };
+    strictCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrictCodesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+        };
+    };
+    list_25: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -26267,7 +34453,7 @@ export interface operations {
             };
         };
     };
-    create_19: {
+    create_26: {
         parameters: {
             query?: never;
             header?: never;
@@ -26291,7 +34477,7 @@ export interface operations {
             };
         };
     };
-    overview_4: {
+    overview_6: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -26556,7 +34742,7 @@ export interface operations {
             };
         };
     };
-    start_3: {
+    start_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -26600,7 +34786,7 @@ export interface operations {
             };
         };
     };
-    list_37: {
+    list_47: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -26835,7 +35021,7 @@ export interface operations {
             };
         };
     };
-    me: {
+    me_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -26878,7 +35064,7 @@ export interface operations {
             };
         };
     };
-    export_6: {
+    export_9: {
         parameters: {
             query?: {
                 from?: string;
@@ -26920,6 +35106,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorKpiView"];
+                };
+            };
+        };
+    };
+    lapsedCustomers: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LapsedView"];
+                };
+            };
+        };
+    };
+    lapsedCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LapsedCall"];
+                };
+            };
+        };
+    };
+    pending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingLegal"][];
+                };
+            };
+        };
+    };
+    accept_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    legalPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    markingCodeBalance: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeBalancePage"];
+                };
+            };
+        };
+    };
+    markingCodeBalanceExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markingCodeStock: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkCodeStockPage"];
                 };
             };
         };
@@ -27014,6 +35381,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    inventoryCountCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountCodes"];
+                };
+            };
+        };
+    };
+    inventoryCountCodeScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkCodeAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountCodeScanned"];
+                };
             };
         };
     };
@@ -27143,7 +35558,7 @@ export interface operations {
             };
         };
     };
-    assign: {
+    assign_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -27214,7 +35629,7 @@ export interface operations {
             };
         };
     };
-    confirm: {
+    confirm_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -27350,7 +35765,7 @@ export interface operations {
             };
         };
     };
-    start_2: {
+    start_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -27429,6 +35844,113 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MarkQueueItem"][];
                 };
+            };
+        };
+    };
+    receiptMarkingCodes: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                q?: string;
+                status?: "IN_STOCK" | "RESERVED" | "SHIPPED_CUSTOMER" | "SHIPPED_RESERVE" | "RETURNED" | "VOID";
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptMarkCodes"];
+                };
+            };
+        };
+    };
+    receiptMarkingCodeAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkCodeAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkCodeAdded"];
+                };
+            };
+        };
+    };
+    receiptMarkingCodeImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkCodeImportResult"];
+                };
+            };
+        };
+    };
+    receiptMarkingCodeRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                codeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkCodeRemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -27750,7 +36272,7 @@ export interface operations {
             };
         };
     };
-    start_1: {
+    start_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -27934,7 +36456,7 @@ export interface operations {
             };
         };
     };
-    status_1: {
+    status_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -27958,7 +36480,182 @@ export interface operations {
             };
         };
     };
-    login: {
+    runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationRunRow"][];
+                };
+            };
+        };
+    };
+    start_2: {
+        parameters: {
+            query: {
+                source: "SMARTUP" | "ONE_C" | "TEMPLATE";
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files?: string[];
+                    plan?: components["schemas"]["MigrationApplyRequest"];
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationRun"];
+                };
+            };
+        };
+    };
+    apply_1: {
+        parameters: {
+            query?: {
+                mode?: "DRAFT" | "POST";
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files?: string[];
+                    plan?: components["schemas"]["MigrationApplyRequest"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationApplyResult"];
+                };
+            };
+        };
+    };
+    errors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    errors?: components["schemas"]["MigrationErrorsRequest"];
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    missingProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files?: string[];
+                    plan?: components["schemas"]["MigrationApplyRequest"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationReconcile"];
+                };
+            };
+        };
+    };
+    template_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    login_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -27982,7 +36679,7 @@ export interface operations {
             };
         };
     };
-    logout: {
+    logout_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -28024,7 +36721,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    list_24: {
         parameters: {
             query: {
                 branchId: number;
@@ -28046,7 +36743,7 @@ export interface operations {
             };
         };
     };
-    create_18: {
+    create_25: {
         parameters: {
             query?: never;
             header?: never;
@@ -28163,6 +36860,52 @@ export interface operations {
             };
         };
     };
+    list_46: {
+        parameters: {
+            query?: {
+                kind?: "DEBT_OVERDUE" | "CASH_UNHANDED" | "BIG_DISCOUNT" | "PRICE_OFF";
+                status?: "NEW" | "ALL";
+                branchId?: number;
+                /** @description true — faqat sonlar (items boʻsh; bosh sahifa nishoni uchun yengil soʻrov) */
+                countOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertList"];
+                };
+            };
+        };
+    };
+    seen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listTransfers: {
         parameters: {
             query?: {
@@ -28209,7 +36952,55 @@ export interface operations {
             };
         };
     };
+    approveTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+        };
+    };
     cancelTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+        };
+    };
+    rejectTransfer: {
         parameters: {
             query?: never;
             header?: never;
@@ -28257,7 +37048,7 @@ export interface operations {
             };
         };
     };
-    list_36: {
+    list_45: {
         parameters: {
             query?: never;
             header?: never;
@@ -28335,7 +37126,7 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    list_23: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -28360,7 +37151,7 @@ export interface operations {
             };
         };
     };
-    create_17: {
+    create_24: {
         parameters: {
             query?: never;
             header?: never;
@@ -28551,7 +37342,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    list_22: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -28573,7 +37364,7 @@ export interface operations {
             };
         };
     };
-    create_16: {
+    create_23: {
         parameters: {
             query?: never;
             header?: never;
@@ -28816,7 +37607,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    list_21: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -28857,7 +37648,7 @@ export interface operations {
             };
         };
     };
-    create_15: {
+    create_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -28891,7 +37682,7 @@ export interface operations {
                 manufacturerIds?: number[];
                 categoryIds?: number[];
                 countryIds?: number[];
-                flags?: ("MARKED" | "CONTROLLED" | "PRESCRIPTION")[];
+                flags?: ("MARKED" | "CONTROLLED" | "PRESCRIPTION" | "NEAR_EXPIRY")[];
                 productIds?: number[];
                 page?: number;
                 size?: number;
@@ -29636,7 +38427,7 @@ export interface operations {
             };
         };
     };
-    info: {
+    info_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -30284,7 +39075,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -30391,7 +39186,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    list_20: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30415,7 +39210,7 @@ export interface operations {
             };
         };
     };
-    create_14: {
+    create_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -30607,7 +39402,102 @@ export interface operations {
             };
         };
     };
-    overview_3: {
+    receiptList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReceipt"][];
+                };
+            };
+        };
+    };
+    receiptAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReceiptAdded"];
+                };
+            };
+        };
+    };
+    receiptFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                receiptId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    receiptDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                receiptId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    overview_5: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30898,7 +39788,1979 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_19: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementList"];
+                };
+            };
+        };
+    };
+    create_20: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAnnouncement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementCreated"];
+                };
+            };
+        };
+    };
+    remove_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    end_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    publish_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    audit: {
+        parameters: {
+            query?: {
+                beforeId?: number;
+                companyId?: number;
+                accountId?: number;
+                limit?: number;
+                q?: string;
+                actions?: string;
+                results?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAuditPage"];
+                };
+            };
+        };
+    };
+    export_8: {
+        parameters: {
+            query?: {
+                companyId?: number;
+                accountId?: number;
+                q?: string;
+                actions?: string;
+                results?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auditIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrity"];
+                };
+            };
+        };
+    };
+    auditDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAuditDetail"];
+                };
+            };
+        };
+    };
+    backupCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRegenerate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupCodes"];
+                };
+            };
+        };
+    };
+    debtors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingDebtorList"];
+                };
+            };
+        };
+    };
+    export_7: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    overview_4: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOverview"];
+                };
+            };
+        };
+    };
+    companies: {
+        parameters: {
+            query?: {
+                sort?: "name" | "tin" | "tariff" | "status" | "branches" | "users" | "lastActivity" | "createdAt";
+                dir?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyList"];
+                };
+            };
+        };
+    };
+    create_19: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCompany"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCompany"];
+                };
+            };
+        };
+    };
+    export_6: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                tariff?: string;
+                industry?: string;
+                payment?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    company_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyCard"];
+                };
+            };
+        };
+    };
+    summary_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSummary"];
+                };
+            };
+        };
+    };
+    autoInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoInvoiceStatus"];
+                };
+            };
+        };
+    };
+    createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillingInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoice"];
+                };
+            };
+        };
+    };
+    modules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyModuleRow"][];
+                };
+            };
+        };
+    };
+    moduleSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyModuleRow"][];
+                };
+            };
+        };
+    };
+    pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillingPayment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPayment"];
+                };
+            };
+        };
+    };
+    status_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyList"];
+                };
+            };
+        };
+    };
+    state_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSupportAccess"];
+                };
+            };
+        };
+    };
+    start_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSupportSession"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSessionTicket"];
+                };
+            };
+        };
+    };
+    changeTariff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TariffChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffChanged"];
+                };
+            };
+        };
+    };
+    term: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTerm"];
+                };
+            };
+        };
+    };
+    termSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTerm"];
+                };
+            };
+        };
+    };
+    extendTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialExtend"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialExtended"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHealth"];
+                };
+            };
+        };
+    };
+    invite_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteInfo"];
+                };
+            };
+        };
+    };
+    accept_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accepted"];
+                };
+            };
+        };
+    };
+    cancelInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelBillingInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoice"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalOverview"];
+                };
+            };
+        };
+    };
+    publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLegalVersion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPublished"];
+                };
+            };
+        };
+    };
+    legalCurrent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentLegal"][];
+                };
+            };
+        };
+    };
+    legalDraftCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalDraftInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDraftCreated"];
+                };
+            };
+        };
+    };
+    legalDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDraftText"];
+                };
+            };
+        };
+    };
+    legalDraftUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalDraftInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    legalDraftDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    legalDraftPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LegalDraftPublish"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPublished"];
+                };
+            };
+        };
+    };
+    text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocumentText"];
+                };
+            };
+        };
+    };
+    notAccepted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotAccepted"][];
+                };
+            };
+        };
+    };
+    platformLegalPdf: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformLogin"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLoginResult"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_18: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceList"];
+                };
+            };
+        };
+    };
+    plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMaintenance"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceCreated"];
+                };
+            };
+        };
+    };
+    now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceNow"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceCreated"];
+                };
+            };
+        };
+    };
+    end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMe"];
+                };
+            };
+        };
+    };
+    messageTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateList"];
+                };
+            };
+        };
+    };
+    messageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    updateMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    messageTemplateLog: {
+        parameters: {
+            query?: {
+                /** @description SENT, FAILED yoki SKIPPED */
+                status?: string;
+                /** @description EMAIL, SMS yoki TELEGRAM */
+                channel?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageLogRow"][];
+                };
+            };
+        };
+    };
+    resetMessageTemplate: {
+        parameters: {
+            query: {
+                /** @description Ekrandagi versiya; eski boʻlsa — 409 */
+                version: number;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    testMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSendResult"];
+                };
+            };
+        };
+    };
+    changeOwn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeOwnPassword"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forgot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Forgot"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPassword"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillingRefund"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRefundResult"];
+                };
+            };
+        };
+    };
+    list_44: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreated"];
+                };
+            };
+        };
+    };
+    resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreated"];
+                };
+            };
+        };
+    };
+    revoke_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAuditRow"][];
+                };
+            };
+        };
+    };
+    block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    passwordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetLink"];
+                };
+            };
+        };
+    };
+    role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    sessions_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRow"][];
+                };
+            };
+        };
+    };
+    endAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+        };
+    };
+    endOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    totpReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportStaff"][];
+                };
+            };
+        };
+    };
+    list_17: {
+        parameters: {
+            query?: {
+                segment?: "MINE" | "UNASSIGNED" | "ALL";
+                status?: "NEW" | "IN_PROGRESS" | "WAITING" | "RESOLVED" | "CLOSED";
+                priority?: "HIGH" | "MEDIUM" | "LOW";
+                channel?: "ERP" | "PHONE" | "EMAIL" | "TELEGRAM" | "OTHER";
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketList"];
+                };
+            };
+        };
+    };
+    create_18: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSupportTicket"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCreated"];
+                };
+            };
+        };
+    };
+    detail_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketDetail"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportAssign"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportReply"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCreated"];
+                };
+            };
+        };
+    };
+    priority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportPriorityChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportStatusChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tariffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffRow"][];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpConfirm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLoginResult"];
+                };
+            };
+        };
+    };
+    list_16: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30928,7 +41790,7 @@ export interface operations {
             };
         };
     };
-    create_13: {
+    create_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -31168,7 +42030,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -31188,7 +42050,7 @@ export interface operations {
             };
         };
     };
-    create_12: {
+    create_16: {
         parameters: {
             query: {
                 branchId: number;
@@ -31214,7 +42076,7 @@ export interface operations {
             };
         };
     };
-    overview_2: {
+    overview_3: {
         parameters: {
             query: {
                 branchId: number;
@@ -31436,7 +42298,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_14: {
         parameters: {
             query?: {
                 q?: string;
@@ -31478,7 +42340,7 @@ export interface operations {
             };
         };
     };
-    create_11: {
+    create_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -31810,6 +42672,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PossibleDuplicate"][];
+                };
+            };
+        };
+    };
+    scales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QtyScalesResponse"];
                 };
             };
         };
@@ -32200,7 +43082,166 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_12: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallSummary"][];
+                };
+            };
+        };
+    };
+    create_13: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallDetail"];
+                };
+            };
+        };
+    };
+    trace: {
+        parameters: {
+            query: {
+                productId: number;
+                series: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallTrace"];
+                };
+            };
+        };
+    };
+    detail_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallDetail"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallCloseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallDetail"];
+                };
+            };
+        };
+    };
+    list_13: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallCustomerReturn"][];
+                };
+            };
+        };
+    };
+    create_14: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallReturnsResult"];
+                };
+            };
+        };
+    };
+    list_11: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -32232,7 +43273,7 @@ export interface operations {
             };
         };
     };
-    create_10: {
+    create_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -32528,7 +43569,56 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_43: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                status?: "OPEN" | "RESOLVED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconCase"][];
+                };
+            };
+        };
+    };
+    resolve_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconCaseResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconCase"];
+                };
+            };
+        };
+    };
+    list_10: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -32550,7 +43640,7 @@ export interface operations {
             };
         };
     };
-    create_9: {
+    create_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -32570,6 +43660,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReconDetail"];
+                };
+            };
+        };
+    };
+    batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconBatchResult"];
                 };
             };
         };
@@ -32621,7 +43735,7 @@ export interface operations {
             };
         };
     };
-    status: {
+    status_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -32811,7 +43925,7 @@ export interface operations {
             };
         };
     };
-    detail_1: {
+    detail_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -33266,7 +44380,7 @@ export interface operations {
             };
         };
     };
-    list_35: {
+    list_42: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -33488,6 +44602,10 @@ export interface operations {
                 customerId?: number;
                 categoryId?: number;
                 manufacturerId?: number;
+                /** @description V2-M2: buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq buyurtmalar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -33516,6 +44634,8 @@ export interface operations {
                 customerId?: number;
                 categoryId?: number;
                 manufacturerId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -33538,9 +44658,13 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
                 customerId?: number;
                 productId?: number;
+                /** @description V2-M2: qaytarilgan buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq buyurtmalar qaytarishlari; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -33565,9 +44689,11 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
                 customerId?: number;
                 productId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -33590,10 +44716,14 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
-                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
+                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
                 paymentType?: "CASH" | "TRANSFER" | "ONLINE";
                 regionId?: number;
+                /** @description V2-M2: buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq buyurtmalar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -33618,10 +44748,12 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
-                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
+                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
                 paymentType?: "CASH" | "TRANSFER" | "ONLINE";
                 regionId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -33709,7 +44841,7 @@ export interface operations {
             };
         };
     };
-    list_34: {
+    list_41: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -33938,7 +45070,7 @@ export interface operations {
             };
         };
     };
-    list_33: {
+    list_40: {
         parameters: {
             query?: never;
             header?: never;
@@ -34098,7 +45230,7 @@ export interface operations {
             };
         };
     };
-    create_8: {
+    create_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -34174,7 +45306,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_9: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -34198,7 +45330,7 @@ export interface operations {
             };
         };
     };
-    create_7: {
+    create_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -34451,6 +45583,132 @@ export interface operations {
             };
         };
     };
+    list_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenKeyRow"][];
+                };
+            };
+        };
+    };
+    create_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreenKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenKeyIssued"];
+                };
+            };
+        };
+    };
+    revoke_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenKeyRow"];
+                };
+            };
+        };
+    };
+    info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvInfo"];
+                };
+            };
+        };
+    };
+    manager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvManager"];
+                };
+            };
+        };
+    };
+    warehouse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvWarehouse"];
+                };
+            };
+        };
+    };
     search: {
         parameters: {
             query?: {
@@ -34537,7 +45795,7 @@ export interface operations {
             };
         };
     };
-    list_32: {
+    list_39: {
         parameters: {
             query?: never;
             header?: never;
@@ -34633,7 +45891,7 @@ export interface operations {
             };
         };
     };
-    status_3: {
+    status_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -34741,7 +45999,7 @@ export interface operations {
             };
         };
     };
-    status_2: {
+    status_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -34777,6 +46035,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupChecklist"];
+                };
+            };
+        };
+    };
+    launch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchChecklist"];
                 };
             };
         };
@@ -35038,7 +46316,7 @@ export interface operations {
             };
         };
     };
-    list_31: {
+    list_38: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -35059,6 +46337,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShortageOverview"];
                 };
+            };
+        };
+    };
+    cashReport: {
+        parameters: {
+            query?: {
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShortageReport"];
+                };
+            };
+        };
+    };
+    cashReportExport: {
+        parameters: {
+            query?: {
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -35108,7 +46430,7 @@ export interface operations {
             };
         };
     };
-    list_30: {
+    list_37: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -35142,7 +46464,7 @@ export interface operations {
             };
         };
     };
-    batch: {
+    batch_1: {
         parameters: {
             query: {
                 batchId: number;
@@ -35462,7 +46784,7 @@ export interface operations {
             };
         };
     };
-    list_29: {
+    list_36: {
         parameters: {
             query: {
                 branchId: number;
@@ -35507,7 +46829,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    detail_1: {
         parameters: {
             query: {
                 branchId: number;
@@ -35531,7 +46853,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -35558,7 +46880,7 @@ export interface operations {
             };
         };
     };
-    create_6: {
+    create_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -35696,6 +47018,154 @@ export interface operations {
             };
         };
     };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessState"];
+                };
+            };
+        };
+    };
+    grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrant"];
+                };
+            };
+        };
+    };
+    revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTicketRow"][];
+                };
+            };
+        };
+    };
+    create_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCompanyTicket"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCreated"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTicketDetail"];
+                };
+            };
+        };
+    };
+    message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyTicketMessage"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     timings: {
         parameters: {
             query?: never;
@@ -35718,7 +47188,151 @@ export interface operations {
             };
         };
     };
-    overview_1: {
+    temperaturePoints: {
+        parameters: {
+            query?: {
+                warehouseId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempPointsView"];
+                };
+            };
+        };
+    };
+    temperaturePointCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TempPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempPoint"];
+                };
+            };
+        };
+    };
+    temperaturePointUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TempPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempPoint"];
+                };
+            };
+        };
+    };
+    temperatureReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TempReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempReading"];
+                };
+            };
+        };
+    };
+    temperatureReadings: {
+        parameters: {
+            query: {
+                warehouseId: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempReadingsView"];
+                };
+            };
+        };
+    };
+    temperatureReadingsExport: {
+        parameters: {
+            query: {
+                warehouseId: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    overview_2: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -36307,6 +47921,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+        };
+    };
+    handoverProof: {
+        parameters: {
+            query?: {
+                receiverName?: string;
+                receiverPhone?: string;
+            };
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    photos?: string[];
+                    /** Format: binary */
+                    signature?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+        };
+    };
+    proof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofResult"];
+                };
+            };
+        };
+    };
+    proofPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+                photoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
@@ -37343,7 +49035,7 @@ export interface operations {
             };
         };
     };
-    overview: {
+    overview_1: {
         parameters: {
             query?: {
                 branchId?: number;

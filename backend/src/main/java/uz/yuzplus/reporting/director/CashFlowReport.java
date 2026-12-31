@@ -206,18 +206,18 @@ class CashFlowReport {
                     null, false, str(balance.get(d))));
         }
         BigDecimal big = BigDecimal.valueOf(BIG_FROM);
-        List<CfEvent> bigEvents = events.stream().filter(e -> Money.of(e.amount()).amount().abs().compareTo(big) >= 0).toList();
+        List<CfEvent> bigEvents = events.stream().filter(e -> Money.ofStored(e.amount()).amount().abs().compareTo(big) >= 0).toList();
         if (bigEvents.isEmpty()) {
-            bigEvents = events.stream().sorted(Comparator.comparing((CfEvent e) -> Money.of(e.amount()).amount().abs()).reversed()).limit(10).toList();
+            bigEvents = events.stream().sorted(Comparator.comparing((CfEvent e) -> Money.ofStored(e.amount()).amount().abs()).reversed()).limit(10).toList();
         }
-        bigEvents = bigEvents.stream().sorted(Comparator.comparing(CfEvent::date).thenComparing(e -> Money.of(e.amount()))).limit(50).toList();
+        bigEvents = bigEvents.stream().sorted(Comparator.comparing(CfEvent::date).thenComparing(e -> Money.ofStored(e.amount()))).limit(50).toList();
 
         CashFlowMath.Point low = CashFlowMath.lowest(series);
         CashFlowMath.Point neg = CashFlowMath.firstNegative(series);
         CfShortfall shortfall = null;
         if (neg != null) {
-            CfEvent cause = events.stream().filter(e -> e.date().equals(neg.date()) && Money.of(e.amount()).isNegative())
-                    .min(Comparator.comparing(e -> Money.of(e.amount()))).orElse(null);
+            CfEvent cause = events.stream().filter(e -> e.date().equals(neg.date()) && Money.ofStored(e.amount()).isNegative())
+                    .min(Comparator.comparing(e -> Money.ofStored(e.amount()))).orElse(null);
             BigDecimal until = BigDecimal.ZERO;
             for (Object[] row : receiveRows) {
                 LocalDate date = ((Key) row[0]).date().isAfter(today) ? ((Key) row[0]).date() : today.plusDays(1);
@@ -229,7 +229,7 @@ class CashFlowReport {
             LocalDate recover = series.stream().filter(p -> p.date().isAfter(neg.date()) && p.mid().signum() >= 0).map(CashFlowMath.Point::date)
                     .findFirst().orElse(null);
             shortfall = new CfShortfall(neg.date(), new Money(neg.mid().negate()).toString(), cause == null ? null : cause.name(),
-                    cause == null ? null : new Money(Money.of(cause.amount()).amount().negate()).toString(), new Money(until).toString(),
+                    cause == null ? null : new Money(Money.ofStored(cause.amount()).amount().negate()).toString(), new Money(until).toString(),
                     collect == null ? null : names.get(collect.getKey()), collect == null ? null : new Money(collect.getValue()).toString(), recover);
         }
         CashFlowMath.Point last = series.getLast();

@@ -32,7 +32,7 @@ import { can } from "@/features/auth/can";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime, formatMoney, formatQuantity, parseQuantity } from "@/lib/format";
 import { useFefoPref, withFefo } from "./fefo-invoice-pref";
 import { FefoQuestionBody, FefoQuestionModal, useFefoChoice } from "./fefo-question";
 import {
@@ -52,6 +52,7 @@ import {
   type FormRow,
   type InvoiceDoc,
 } from "./invoice-layout";
+import { downloadFile, openFile } from "@/lib/files";
 export type FormType = "WAREHOUSE" | "WAREHOUSE2" | "CLIENT_SEND" | "CLIENT1" | "CLIENT2";
 
 /** O18: 5 faktura turi — nomlari va ustunlari shablondagidek (fakturaning oʻzi kirill). */
@@ -113,12 +114,17 @@ export function moveRow<T>(rows: T[], from: number, to: number): T[] {
   return next;
 }
 
-/** Qator summasi: soni × narx (tiyin aniqligida, float xatosisiz). */
-export function rowTotal(qty: number, price: string | null | undefined): string {
+/**
+ * Qator summasi: soni × narx (tiyin aniqligida, float xatosisiz). KS5: `qty` kichik birlikda (haqiqiy × 10^scale) —
+ * summa / 10^scale, HALF_UP (server bilan bir xil).
+ */
+export function rowTotal(qty: number, price: string | null | undefined, scale = 0): string {
   if (!price || !/^\d+(\.\d{1,2})?$/.test(price)) return "0.00";
   const [i, f = ""] = price.split(".");
   const cents = BigInt(i) * 100n + BigInt((f + "00").slice(0, 2));
-  const total = cents * BigInt(Math.max(0, Math.trunc(qty)));
+  const raw = cents * BigInt(Math.max(0, Math.trunc(qty)));
+  const div = 10n ** BigInt(scale);
+  const total = scale === 0 ? raw : (raw * 2n + div) / (2n * div);
   const s = total.toString().padStart(3, "0");
   return `${s.slice(0, -2)}.${s.slice(-2)}`;
 }
@@ -144,11 +150,17 @@ function cellValue(r: FormRow, c: EditCol): string {
   const v = r[c];
   if (v === null || v === undefined) return "";
   if (c === "price") return Number(v).toFixed(2);
+  if (c === "qty") return formatQuantity(r.qty, r.qtyScale ?? 0);
   return String(v);
 }
 
 function withTotal(r: FormRow): FormRow {
-  return { ...r, total: r.price == null ? undefined : rowTotal(r.qty, r.price) };
+  return { ...r, total: r.price == null ? undefined : rowTotal(r.qty, r.price, r.qtyScale ?? 0) };
+}
+
+/** KS5: tahrir katagidagi miqdor — minglar ajratilmagan («1250» yoki «1,500»). */
+export function qtyInput(r: FormRow): string {
+  return formatQuantity(r.qty, r.qtyScale ?? 0).replace(/\u00a0/g, "");
 }
 
 /** O25: ombor fakturalari (yigʻilmagan buyurtmada FEFO soʻrovi faqat shularda). */
@@ -157,8 +169,8 @@ export function isWarehouseForm(type: FormType): boolean {
 }
 
 /** O25: «Серия» katagidagi koʻrinish — zahira/taklif belgisi yoki «Yetishmaydi: N». */
-export function seriesLabel(r: FormRow, labels: { reserved: string; proposed: string; shortage: (n: number) => string }): string {
-  if (r.shortage != null) return labels.shortage(r.shortage);
+export function seriesLabel(r: FormRow, labels: { reserved: string; proposed: string; shortage: (n: string) => string }): string {
+  if (r.shortage != null) return labels.shortage(formatQuantity(r.shortage, r.qtyScale ?? 0));
   if (!r.series || !r.batchHint) return r.series ?? "";
   return `${r.series} (${r.batchHint === "RESERVED" ? labels.reserved : labels.proposed})`;
 }
@@ -188,6 +200,8 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [undoCount, setUndoCount] = useState(0);
+  /** KS5: kasr miqdor katagi tahrirdagi matn («1,» kabi oraliq holat yoʻqolmasin). */
+  const [qtyDraft, setQtyDraft] = useState<{ i: number; text: string; qty: number } | null>(null);
 
   function reset() {
     history.current = [];
@@ -267,7 +281,7 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   const labels = {
     reserved: t("hintReserved"),
     proposed: t("hintProposed"),
-    shortage: (n: number) => t("shortage", { n }),
+    shortage: (n: string) => t("shortage", { n }),
   };
   const types = FORM_TYPES.filter((x) => !x.priced || f?.canSeePrices);
   const form = FORM_TYPES.find((x) => x.type === type) ?? FORM_TYPES[1];
@@ -277,7 +291,7 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   );
   const rows = current.rows;
   const hidden = new Set(current.hidden[type] ?? []);
-  const total = (r: FormRow) => (r.price == null ? "0.00" : rowTotal(r.qty, r.price));
+  const total = (r: FormRow) => (r.price == null ? "0.00" : rowTotal(r.qty, r.price, r.qtyScale ?? 0));
   const lines = viewLines(rows, total);
   const grand = grandTotal(rows, total);
   const removed = rows.map((r, i) => ({ r, i })).filter((x) => isRemoved(x.r));
@@ -307,6 +321,11 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
     updateRows(
       rows.map((r, j) => {
         if (j !== i) return r;
+        if (c === "qty" && (r.qtyScale ?? 0) > 0) {
+          // KS5: kasr birlik — «1,5» → kichik birlik; notoʻgʻri matnda oldingi qiymat qoladi (qoralama katakda koʻrinadi)
+          const q = parseQuantity(v, r.qtyScale ?? 0);
+          return q === null || q > 2_147_483_647 ? r : withTotal({ ...r, qty: q });
+        }
         if (c === "qty") return withTotal({ ...r, qty: Math.max(0, Number(v.replace(/\D/g, "").slice(0, 7)) || 0) });
         if (c === "price") return withTotal({ ...r, price: v.replace(",", ".").replace(/[^\d.]/g, "") || "0" });
         return { ...r, [c]: v };
@@ -344,8 +363,14 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
 
   async function download(format: "xlsx" | "pdf" = "xlsx") {
     if (timer.current) clearTimeout(timer.current);
-    if (dirty.current && canEdit) await save.mutateAsync(current);
-    window.open(withFefo(`/api/orders/${props.orderId}/invoice-forms/${type}/${format}`, fefoOn), "_blank", "noopener");
+    const url = withFefo(`/api/orders/${props.orderId}/invoice-forms/${type}/${format}`, fefoOn);
+    const saved = async () => {
+      if (dirty.current && canEdit) await save.mutateAsync(current);
+    };
+    // PDF: oyna bosish paytida ochiladi (saqlashdan keyin brauzer uni bloklashi mumkin)
+    if (format === "pdf") return openFile(url, saved);
+    await saved();
+    await downloadFile(url);
   }
 
   /** Excel kabi: Enter — pastdagi katak, ↑/↓ — qatorlar boʻylab; Ctrl+Z — bekor qilish. */
@@ -371,7 +396,7 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   const totalAt = allCols.findIndex((c) => c.key === "total");
 
   /** «Boʻlim jami» / «Жами» qatori: soni va summa oʻz ustunida. */
-  function totalsRow(label: string, qty: number, sum: string, strong: boolean) {
+  function totalsRow(label: string, qty: string, sum: string, strong: boolean) {
     return (
       <>
         {canEdit ? <td /> : null}
@@ -825,8 +850,24 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
                                 <input
                                   data-cell={`${i}:${c}`}
                                   aria-label={`${COL_TITLES[ec]} — ${l.no}`}
-                                  value={c === "price" ? (r.price ?? "") : c === "qty" ? String(r.qty) : (r[ec] ?? "")}
-                                  onChange={(e) => setCell(i, ec, e.target.value)}
+                                  value={
+                                    c === "price"
+                                      ? (r.price ?? "")
+                                      : c === "qty"
+                                        ? qtyDraft?.i === i && qtyDraft.qty === r.qty
+                                          ? qtyDraft.text
+                                          : qtyInput(r)
+                                        : (r[ec] ?? "")
+                                  }
+                                  onChange={(e) => {
+                                    if (c === "qty" && (r.qtyScale ?? 0) > 0) {
+                                      // qoralama faqat shu qiymat turganda koʻrinadi (undo/surish boshqa qatorga oʻtkazmaydi)
+                                      const q = parseQuantity(e.target.value, r.qtyScale ?? 0);
+                                      setQtyDraft({ i, text: e.target.value, qty: q === null || q > 2_147_483_647 ? r.qty : q });
+                                    }
+                                    setCell(i, ec, e.target.value);
+                                  }}
+                                  onBlur={c === "qty" ? () => setQtyDraft(null) : undefined}
                                   onKeyDown={(e) => onKey(e, i, c)}
                                   inputMode={c === "qty" || c === "price" ? "decimal" : undefined}
                                   placeholder={short ? seriesLabel(r, labels) : undefined}
@@ -893,7 +934,7 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
                   {removed.map(({ r, i }) => (
                     <li key={i} className="flex items-center gap-3 border-t border-border px-3 py-1 text-caption first:border-t-0">
                       <span className="flex-1 text-text-secondary line-through">{r.name}</span>
-                      <span className="tabular-nums text-text-secondary">{r.qty}</span>
+                      <span className="tabular-nums text-text-secondary">{formatQuantity(r.qty, r.qtyScale ?? 0)}</span>
                       {canEdit ? (
                         <>
                           <Button size="sm" variant="tertiary" icon={Undo2} onClick={() => updateRows(setRemoved(rows, [i], false))}>
@@ -921,14 +962,22 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   );
 }
 
+interface FormFile {
+  url: string;
+  format: "xlsx" | "pdf";
+}
+
 /** Ommaviy fakturalar (reys, joʻnatishga tanlanganlar): 5 tur × Excel/PDF — bitta fayl, har buyurtma alohida varaq/sahifa. */
 export function InvoiceFormsMenu({ orderIds }: { orderIds: number[] }) {
   const t = useTranslations("orders.tripPage");
   const me = useMe();
   const pref = useFefoPref(me.data?.id);
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<FormFile | null>(null);
   if (orderIds.length === 0) return null;
-  const open = (url: string, fefo: boolean) => window.open(withFefo(url, fefo), "_blank", "noopener");
+  const open = (file: FormFile, fefo: boolean) => {
+    const url = withFefo(file.url, fefo);
+    void (file.format === "pdf" ? openFile(url) : downloadFile(url));
+  };
   return (
     <>
       {pending ? (
@@ -954,11 +1003,11 @@ export function InvoiceFormsMenu({ orderIds }: { orderIds: number[] }) {
                 <FileText size={16} strokeWidth={1.5} aria-hidden />
               ),
             onSelect: () => {
-              const url = `/api/orders/invoice-forms/${f.type}/${fmt}?ids=${orderIds.join(",")}`;
+              const file: FormFile = { url: `/api/orders/invoice-forms/${f.type}/${fmt}?ids=${orderIds.join(",")}`, format: fmt };
               // O25: ombor fakturasida soʻrov bir marta (yigʻilgan buyurtmalarda server FEFO ni eʼtiborsiz qoldiradi)
-              if (!isWarehouseForm(f.type)) open(url, false);
-              else if (pref === "ask") setPending(url);
-              else open(url, pref === "yes");
+              if (!isWarehouseForm(f.type)) open(file, false);
+              else if (pref === "ask") setPending(file);
+              else open(file, pref === "yes");
             },
           })),
         )}

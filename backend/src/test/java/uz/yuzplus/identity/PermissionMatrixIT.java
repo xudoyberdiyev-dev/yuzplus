@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import uz.yuzplus.TestcontainersConfig;
 
-/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156; ET labels.print = 157; XB6 branches.edit = 158; DP1 products.noBarcode = 159; OK salesZones.assign, clients.zoneOnly, kpi.view, kpi.plan = 163; V1Y-3 panels.monitor; XV-7 warehouses.edit = 173; egasi 16.12 opening.finance = 174) va 11 rolning standart matritsasi (T12-topshirish §7). */
+/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156; ET labels.print = 157; XB6 branches.edit = 158; DP1 products.noBarcode = 159; OK salesZones.assign, clients.zoneOnly, kpi.view, kpi.plan = 163; V1Y-3 panels.monitor; XV-7 warehouses.edit = 173; egasi 16.12 opening.finance = 174; KOʻCH-2 migration.run = 175; TK-4 recall.manage = 176; TK-1 clients.lapsed = 177; TK-5 temp.log, temp.manage = 179; INT-0 integrations.manage = 180; V2-M1 assets.view, assets.manage = 182; TK-9 approvals.belowCost = 183; AI2-1 alerts.money = 184; SERT certificates.manage = 185) va 11 rolning standart matritsasi (T12-topshirish §7). */
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 class PermissionMatrixIT {
@@ -29,10 +29,11 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(174);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(185);
         // Q12-4 (egasi 12.12.2026): pul tasdiqlari («top») — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, nazoratchi
         assertThat(jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top' ORDER BY key").query(String.class).list())
-                .containsExactly("cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
+                .containsExactly("alerts.money", "approvals.belowCost", "cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove",
+                        "shortage.writeOff");
         assertThat(of("DIRECTOR")).contains("cash.approve", "payments.ytApprove", "cash.supervise");
         assertThat(of("ADMIN")).contains("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
         assertThat(of("BRANCH_MANAGER")).contains("cash.view", "payments.view", "cash.supervise")
@@ -57,6 +58,29 @@ class PermissionMatrixIT {
         assertThat(of("MARKER")).doesNotContain("panels.monitor");
         assertThat(of("PICKER")).doesNotContain("panels.monitor");
         assertThat(of("OPERATOR")).doesNotContain("panels.monitor");
+        // TK-1 (21.12): «bu hafta olmagan» qoʻngʻiroq roʻyxati — Operator, Filial rahbari, Direktor, Bosh admin
+        assertThat(of("OPERATOR")).contains("clients.lapsed");
+        assertThat(of("BRANCH_MANAGER")).contains("clients.lapsed");
+        assertThat(of("DIRECTOR")).contains("clients.lapsed");
+        assertThat(of("ADMIN")).contains("clients.lapsed");
+        assertThat(of("WAREHOUSE_MANAGER")).doesNotContain("clients.lapsed");
+        // TK-5 (21.12): harorat jurnali — Ombor mudiri, Filial rahbari, Direktor, Bosh admin
+        for (String r : new String[] {"WAREHOUSE_MANAGER", "BRANCH_MANAGER", "DIRECTOR", "ADMIN"}) {
+            assertThat(of(r)).contains("temp.log", "temp.manage");
+        }
+        assertThat(of("OPERATOR")).doesNotContain("temp.log");
+        // SERT (27.12): sertifikat yuklash/almashtirish — faqat Ombor mudiri, Bosh admin, Direktor
+        assertThat(jdbc.sql("""
+                SELECT r.code FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                WHERE rp.permission_key = 'certificates.manage' AND r.system ORDER BY r.code""").query(String.class).list())
+                .containsExactly("ADMIN", "DIRECTOR", "WAREHOUSE_MANAGER");
+        assertThat(of("PICKER")).doesNotContain("temp.log");
+        // V2-M1 (23.12): Inventar — standart faqat Direktor va Bosh admin
+        assertThat(of("DIRECTOR")).contains("assets.view", "assets.manage");
+        assertThat(of("ADMIN")).contains("assets.view", "assets.manage");
+        for (String r : new String[] {"BRANCH_MANAGER", "ACCOUNTANT", "OPERATOR", "WAREHOUSE_MANAGER"}) {
+            assertThat(of(r)).doesNotContain("assets.view", "assets.manage");
+        }
         // T8-4: Oʻrtacha sotuv — Xarid, Direktor, Admin, Filial rahbari
         assertThat(of("PURCHASER")).contains("avgsales.view");
         assertThat(of("BRANCH_MANAGER")).contains("avgsales.view");
@@ -68,6 +92,24 @@ class PermissionMatrixIT {
         assertThat(of("WAREHOUSE_MANAGER")).contains("opening.view", "opening.list", "opening.create", "opening.goods")
                 .doesNotContain("opening.approve", "opening.lock", "opening.finance");
         assertThat(of("DIRECTOR")).contains("opening.finance");
+        // TK-9 (23.12): tannarxdan past sotuv tasdigʻi — faqat Direktor va Bosh administrator
+        assertThat(of("DIRECTOR")).contains("approvals.belowCost");
+        assertThat(of("ADMIN")).contains("approvals.belowCost");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                WHERE rp.permission_key = 'approvals.belowCost' AND r.code NOT IN ('DIRECTOR', 'ADMIN')""").query(Long.class).single()).isZero();
+        // INT-0 (22.12): integratsiyalar (Asl Belgisi / Didox kalitlari) — faqat Direktor va Bosh administrator
+        assertThat(of("DIRECTOR")).contains("integrations.manage");
+        assertThat(of("ADMIN")).contains("integrations.manage");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                WHERE rp.permission_key = 'integrations.manage' AND r.code NOT IN ('DIRECTOR', 'ADMIN')""").query(Long.class).single()).isZero();
+        // KOʻCH-2 (19.12): koʻchish ustasi — standart faqat Direktor va Bosh administrator
+        assertThat(of("DIRECTOR")).contains("migration.run");
+        assertThat(of("ADMIN")).contains("migration.run");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                WHERE rp.permission_key = 'migration.run' AND r.code NOT IN ('DIRECTOR', 'ADMIN')""").query(Long.class).single()).isZero();
         // V5-1 (DP2): dublikat kartalarni birlashtirish — Direktor, Bosh admin
         assertThat(of("DIRECTOR")).contains("products.merge");
         assertThat(of("ADMIN")).contains("products.merge");

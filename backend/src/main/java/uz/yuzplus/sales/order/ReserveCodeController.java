@@ -36,9 +36,11 @@ import uz.yuzplus.sales.order.ReserveCodeModels.ReserveGroupPage;
 import uz.yuzplus.sales.order.ReserveCodeModels.ReserveSelection;
 import uz.yuzplus.sales.order.ReserveCodeModels.ReserveStatus;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O10c «Zaxira kodlar» (Ombor guruhi): ro'yxat, Excel, «Ishlatildi» / «Hisobdan chiqarish». */
 @RestController
@@ -134,6 +136,7 @@ class ReserveCodeController {
         return new ReserveBulkResult(codes.closeMany(actor(), r.ids(), r.groups(), ReserveStatus.WRITTEN_OFF, r.note()));
     }
 
+    @HeavyRequest
     @PostMapping("/export-selected")
     @PreAuthorize("hasAuthority('zcodes.view')")
     @Operation(summary = "T8-3: tanlangan kodlar .xlsx")
@@ -141,6 +144,7 @@ class ReserveCodeController {
         write(codes.selected(actor(), r.ids(), r.groups()), response);
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('zcodes.view')")
     @Operation(summary = "Zaxira kodlar .xlsx")
@@ -196,6 +200,7 @@ class ReserveCodeController {
                 });
                 row.createCell(i++).setCellValue(z.changedBy() == null ? "" : z.changedBy());
                 row.createCell(i).setCellValue(z.note() == null ? "" : z.note());
+                ExcelCells.protect(row);
             }
             int[] widths = {70, 16, 20, 40, 14, 12, 5, 16, 30, 16, 18, 18, 24, 30};
             for (int i = 0; i < titles.size(); i++) {

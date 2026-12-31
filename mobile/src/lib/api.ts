@@ -1,4 +1,5 @@
 import { apiUrl, isSessionExpired } from "./api-errors";
+import { clearPushToken } from "./push-store";
 import { clearSession, getToken } from "./session";
 
 // Server manzili yigʻish paytida beriladi: EXPO_PUBLIC_API_URL (CI: GitHub Variables → MOBILE_API_URL).
@@ -54,6 +55,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     const problem = { status: res.status, code: p.code, detail: p.detail };
     if (init.auth !== false && isSessionExpired(res.status, p.code)) {
       await clearSession();
+      // Token yaroqsiz — serverga soʻrovsiz, faqat telefondagi push tokeni tozalanadi
+      await clearPushToken();
       onExpired();
     }
     throw new ApiError(problem);

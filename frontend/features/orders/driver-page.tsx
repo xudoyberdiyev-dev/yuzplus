@@ -39,7 +39,8 @@ import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, parseQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { shrinkPhoto } from "@/lib/photo-shrink";
 import { partialTotals } from "./partial";
 import { debtApproval, defaultPay, paymentTotals, planPayment, toTiyin, type PayInput } from "./driver-pay";
@@ -842,11 +843,12 @@ function PartialDialog(props: {
     queryFn: () => unwrap(api.GET("/api/trips/{id}/stops/{stopId}/lines", { params: { path: { id: props.tripId, stopId: stop.id } } })),
   });
   const [back, setBack] = useState<Record<number, string>>({});
+  const scales = useQtyScale();
   const [reason, setReason] = useState("");
   const [pay, setPay] = useState<PayInput | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const sum = partialTotals(lines.data ?? [], back, stop.total);
+  const sum = partialTotals(lines.data ?? [], back, stop.total, scales.of);
   const netDue = toTiyin(sum.net) > 0n ? toTiyin(sum.net) : 0n;
   const payValue = pay ?? defaultPay(stop.paymentType);
   const plan = planPayment(netDue, payValue);
@@ -863,7 +865,10 @@ function PartialDialog(props: {
           params: { path: { id: props.tripId, stopId: stop.id } },
           body: {
             reason: reason.trim(),
-            lines: (lines.data ?? []).map((l) => ({ saleLineId: l.id, qty: Number(back[l.id] || "0") })),
+            lines: (lines.data ?? []).map((l) => ({
+              saleLineId: l.id,
+              qty: parseQuantity(back[l.id] || "0", scales.of(l.productId)) ?? 0,
+            })),
             ...apiPay(plan.body),
           },
         }),
@@ -898,27 +903,31 @@ function PartialDialog(props: {
         <Skeleton className="h-24 w-full" />
       ) : (
         <ul className="mb-3 flex flex-col">
-          {lines.data.map((l) => (
-            <li key={l.id} className="flex flex-wrap items-end justify-between gap-2 border-t border-border py-2">
-              <div className="min-w-0">
-                <div>{l.product}</div>
-                <div className="text-caption text-text-secondary">
-                  {tr("driver.batch")} <span className="font-mono">{l.batch}</span> ·{" "}
-                  {tr("driver.qtyPrice", { qty: formatQuantity(l.qty), price: formatMoney(l.price) })}
-                  {l.marked ? tr("driver.marked") : ""}
+          {lines.data.map((l) => {
+            const sc = scales.of(l.productId);
+            const q = parseQuantity(back[l.id] || "0", sc);
+            return (
+              <li key={l.id} className="flex flex-wrap items-end justify-between gap-2 border-t border-border py-2">
+                <div className="min-w-0">
+                  <div>{l.product}</div>
+                  <div className="text-caption text-text-secondary">
+                    {tr("driver.batch")} <span className="font-mono">{l.batch}</span> ·{" "}
+                    {tr("driver.qtyPrice", { qty: formatQuantity(l.qty, sc), price: formatMoney(l.price), frac: sc > 0 ? "yes" : "no" })}
+                    {l.marked ? tr("driver.marked") : ""}
+                  </div>
                 </div>
-              </div>
-              <div className="w-28">
-                <TextField
-                  label={tr("driver.returnedField")}
-                  value={back[l.id] ?? ""}
-                  onChange={(v) => setBack((m) => ({ ...m, [l.id]: v.replace(/\D/g, "") }))}
-                  inputMode="numeric"
-                  error={Number(back[l.id] || "0") > l.qty ? tr("driver.maxQty", { qty: formatQuantity(l.qty) }) : undefined}
-                />
-              </div>
-            </li>
-          ))}
+                <div className="w-28">
+                  <TextField
+                    label={tr("driver.returnedField")}
+                    value={back[l.id] ?? ""}
+                    onChange={(v) => setBack((m) => ({ ...m, [l.id]: sc > 0 ? v.replace(/[^\d,.]/g, "") : v.replace(/\D/g, "") }))}
+                    inputMode={sc > 0 ? "decimal" : "numeric"}
+                    error={q === null || q > l.qty ? tr("driver.maxQty", { qty: formatQuantity(l.qty, sc) }) : undefined}
+                  />
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
       <div className="mb-3 text-caption">

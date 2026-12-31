@@ -18,6 +18,8 @@ public class ClientZoneScope {
     /** SQL parametri nomi: {@link #predicate(String)} bilan birga {@code :zoneOp} ga {@link #restrictedOperator()} qiymati beriladi. */
     public static final String PARAM = "zoneOp";
 
+    private static final String SUPPLIERS_VIEW = "suppliers.view";
+
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
 
@@ -58,6 +60,10 @@ public class ClientZoneScope {
         return op.isEmpty() || op.get() == createdBy || visible(customerId);
     }
 
+    /**
+     * Mijoz kontekstida (qarz, toʻlov, buyurtma, akt sverka …) — qatʼiy: zonasi operatorniki boʻlmasa koʻrinmaydi (sof taʼminotchi ham).
+     * Umumiy kontragent kartasi uchun — {@link #counterpartyVisible(long)}.
+     */
     public boolean visible(long counterpartyId) {
         Optional<Long> op = restrictedOperator();
         if (op.isEmpty()) {
@@ -68,6 +74,33 @@ public class ClientZoneScope {
                 .param(PARAM, op.get())
                 .query(Boolean.class)
                 .single();
+    }
+
+    /**
+     * Kontragent kartasi (mijoz yoki taʼminotchi) koʻrinadimi — roʻyxat, sharh va global qidiruvdagi qoida
+     * {@code NOT c.is_customer OR zona}: sof taʼminotchi (mijoz emas) zonaga bogʻliq emas, lekin faqat {@code suppliers.view} egasiga;
+     * mijoz (taʼminotchi ham boʻlsa) — operator zonasida boʻlsa. Cheklanmagan xodimga — har doim.
+     */
+    public boolean counterpartyVisible(long counterpartyId) {
+        Optional<Long> op = restrictedOperator();
+        if (op.isEmpty()) {
+            return true;
+        }
+        boolean suppliers = Authorities.has(SUPPLIERS_VIEW);
+        return jdbc.sql("SELECT CASE WHEN NOT c.is_customer THEN :sup ELSE " + predicate("c.id") + " END FROM counterparty c WHERE c.id = :cp")
+                .param("cp", counterpartyId)
+                .param("sup", suppliers)
+                .param(PARAM, op.get())
+                .query(Boolean.class)
+                .optional()
+                .orElse(false);
+    }
+
+    /** {@link #counterpartyVisible(long)} boʻlmasa — 404. */
+    public void requireCounterpartyVisible(long counterpartyId) {
+        if (!counterpartyVisible(counterpartyId)) {
+            throw YuzplusException.notFound("error.notFound");
+        }
     }
 
     /** Koʻrinmasa — 404 (mavjudligi oshkor qilinmaydi). */

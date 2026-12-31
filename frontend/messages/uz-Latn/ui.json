@@ -4,6 +4,8 @@
   "clearFilters": "Filtrlarni tozalash",
   "forbidden": "Ruxsat yoʻq",
   "forbiddenHint": "Bu boʻlimni koʻrish uchun ruxsatingiz yoʻq. Administratorga murojaat qiling.",
+  "moduleOff": "Modul yoqilmagan",
+  "moduleOffHint": "Bu boʻlim kompaniyangizda yoqilmagan. Kerak boʻlsa, 100+ qoʻllab-quvvatlash xizmatiga murojaat qiling.",
   "loadError": "Maʼlumot yuklanmadi",
   "loadErrorHint": "Internet aloqasini tekshirib, qayta urinib koʻring.",
   "retry": "Qayta urinish",
@@ -80,5 +82,18 @@
   "notFound": "Hujjat topilmadi",
   "notFoundHint": "U oʻchirilgan yoki havola notoʻgʻri. Roʻyxatga qaytib, qaytadan oching.",
   "selectLoading": "Yuklanmoqda…",
-  "amountInvalid": "Summa notoʻgʻri. Masalan: 1 250 000,50."
+  "amountInvalid": "Summa notoʻgʻri. Butun qismi koʻpi bilan 16 xona, masalan: 1 250 000,50.",
+  "back": "Ortga",
+  "file": {
+    "preparing": "Fayl tayyorlanmoqda…",
+    "downloadFailed": "Fayl yuklab olinmadi",
+    "tooMany": "Fayl soʻrovlari juda koʻp",
+    "retryIn": "{n} soniyadan keyin qayta urining.",
+    "unavailable": "Xizmat vaqtincha ishlamayapti",
+    "unavailableText": "Tizimda texnik ishlar yoki yangilanish ketmoqda. Bir necha daqiqadan keyin qayta urining.",
+    "unavailableRetry": "Tizimda texnik ishlar yoki yangilanish ketmoqda. {n} soniyadan keyin qayta urining.",
+    "unavailableRetryMinutes": "Tizimda texnik ishlar yoki yangilanish ketmoqda. Taxminan {n} daqiqadan keyin qayta urining.",
+    "unauthorized": "Sessiya tugagan. Sahifani yangilab, dasturga qayta kiring.",
+    "forbidden": "Bu faylni olishga ruxsatingiz yoʻq. Administratorga murojaat qiling."
+  }
 }

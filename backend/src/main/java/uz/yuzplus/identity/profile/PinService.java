@@ -39,10 +39,10 @@ class PinService implements PinVerifier {
         this.audit = audit;
     }
 
-    private record PinRow(String pinHash, int pinFailedCount, Timestamp pinLockedUntil, String passwordHash) {}
+    private record PinRow(String pinHash, int pinFailedCount, Timestamp pinLockedUntil, String passwordHash, String login) {}
 
     private PinRow row(long employeeId) {
-        return jdbc.sql("SELECT pin_hash, pin_failed_count, pin_locked_until, password_hash FROM employee WHERE id = :id FOR UPDATE")
+        return jdbc.sql("SELECT pin_hash, pin_failed_count, pin_locked_until, password_hash, login FROM employee WHERE id = :id FOR UPDATE")
                 .param("id", employeeId)
                 .query(PinRow.class)
                 .optional()

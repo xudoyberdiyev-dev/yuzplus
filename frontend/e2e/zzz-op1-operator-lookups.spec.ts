@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * OP1 (egasi 01.12.2026): Operator menyusida «Boshqa maʼlumotnomalar» (/dictionaries) yoʻq, lekin buyurtma/mijoz
@@ -7,19 +8,6 @@ import { expect, test, type Page } from "@playwright/test";
 const CEO = { login: process.env.E2E_CEO_LOGIN ?? "ceo", password: "Yangi-CEO-parol-2026" };
 const OPERATOR = { login: "operator.1", password: "Operator-parol-2026" };
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, user: { login: string; password: string }) {
-  await page.goto("/login");
-  await field(page, "Login").fill(user.login);
-  await field(page, "Parol").fill(user.password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 async function navHrefs(page: Page) {
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" });
   await expect(nav.getByRole("link").first()).toBeVisible();
@@ -27,7 +15,7 @@ async function navHrefs(page: Page) {
 }
 
 test("OP1: Operator — «Boshqa maʼlumotnomalar» yoʻq, tanlash roʻyxatlari ishlaydi", async ({ page }) => {
-  await login(page, OPERATOR);
+  await loginAs(page, OPERATOR.login, OPERATOR.password);
   expect(await navHrefs(page)).not.toContain("/dictionaries");
   expect((await page.request.get("/api/dictionaries-overview")).status()).toBe(403);
   for (const kind of ["REGION", "MANUFACTURER"]) {
@@ -37,6 +25,6 @@ test("OP1: Operator — «Boshqa maʼlumotnomalar» yoʻq, tanlash roʻyxatlari 
 });
 
 test("OP1: Direktor — «Boshqa maʼlumotnomalar» joyida", async ({ page }) => {
-  await login(page, CEO);
+  await loginAs(page, CEO.login, CEO.password);
   expect(await navHrefs(page)).toContain("/dictionaries");
 });

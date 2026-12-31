@@ -215,7 +215,7 @@ class SetupIT {
         // Skriptli SVG, boshqa tur va 2 MB dan katta — rad etiladi
         mvc.perform(logo(ceo, "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>".getBytes()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("setup.logoType"));
+                .andExpect(jsonPath("$.code").value("setup.logoSvgUnsafe"));
         mvc.perform(logo(ceo, "GIF89a".getBytes())).andExpect(jsonPath("$.code").value("setup.logoType"));
         byte[] big = new byte[2 * 1024 * 1024 + 1];
         System.arraycopy(png, 0, big, 0, png.length);

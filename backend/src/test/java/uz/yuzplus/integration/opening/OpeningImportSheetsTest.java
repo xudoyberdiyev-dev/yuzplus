@@ -87,12 +87,31 @@ class OpeningImportSheetsTest {
     }
 
     @Test
+    void amountsBeyondNumericColumnAreRowErrors() {
+        // NUMERIC(18,2): |summa| < 10^16 — kattasi qator xatosi (openingImport.badAmount), bazada overflow emas
+        assertThat(OpeningImportSheets.amount("9 999 999 999 999 999,99")).isEqualByComparingTo("9999999999999999.99");
+        assertThatThrownBy(() -> OpeningImportSheets.amount("99 999 999 999 999 999 999,99")).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount("-10000000000000000")).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount("9999999999999999.995")).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount(new BigDecimal("1E20"))).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount(new BigDecimal("1E999999999"))).isInstanceOf(ValueError.class);
+    }
+
+    @Test
     void quantities() {
         assertThat(OpeningImportSheets.qty("1 200")).isEqualTo(1200);
         assertThat(OpeningImportSheets.qty(new BigDecimal("120.0"))).isEqualTo(120);
         assertThatThrownBy(() -> OpeningImportSheets.qty("1,5")).isInstanceOf(ValueError.class);
         assertThatThrownBy(() -> OpeningImportSheets.qty("0")).isInstanceOf(ValueError.class);
         assertThatThrownBy(() -> OpeningImportSheets.qty("-3")).isInstanceOf(ValueError.class);
+        // KS5: kasr birlik (kg, aniqlik 3) — natija grammda
+        assertThat(OpeningImportSheets.qty("1,5", 3)).isEqualTo(1500);
+        assertThat(OpeningImportSheets.qty("1,500", 3)).isEqualTo(1500);
+        assertThat(OpeningImportSheets.qty("1 200,25", 3)).isEqualTo(1_200_250);
+        assertThat(OpeningImportSheets.qty(new BigDecimal("2.125"), 3)).isEqualTo(2125);
+        assertThat(OpeningImportSheets.qty("12", 3)).isEqualTo(12_000);
+        assertThatThrownBy(() -> OpeningImportSheets.qty("1,2505", 3)).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.qty("2500000", 3)).isInstanceOf(ValueError.class);
     }
 
     @Test
@@ -241,6 +260,24 @@ class OpeningImportSheetsTest {
         assertThat(parsed.sheets().getFirst().rows().getFirst().raw(Field.AMOUNT)).isEqualTo(new BigDecimal("2500.50"));
     }
 
+    @Test
+    void ourCsvQuotePrefixIsStrippedOnReimport() throws Exception {
+        // Xato roʻyxati CSV’ini Excel’da ochib xlsx qilib saqlaganda «'» matnda qoladi: «'=Paracetamol», «'-5»
+        byte[] file;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet goods = wb.createSheet("Qoldiq");
+            row(goods, 0, "Ombor", "Kod", "Nomi", "Seriya", "Yaroqlilik", "Tannarx", "Miqdor");
+            row(goods, 1, "Asosiy ombor", "12345678", "'=Paracetamol", "'abc", "30.09.2028", "'+12 500,00", "120");
+            wb.write(out);
+            file = out.toByteArray();
+        }
+        Parsed parsed = OpeningImportSheets.read(new ByteArrayInputStream(file));
+        var r = parsed.sheets().getFirst().rows().getFirst();
+        assertThat(r.text(Field.PRODUCT_NAME)).isEqualTo("=Paracetamol");
+        assertThat(r.text(Field.BATCH)).isEqualTo("'abc");
+        assertThat(r.text(Field.COST)).isEqualTo("+12 500,00");
+    }
+
     private static void saldoHeader(Sheet sheet, String party) {
         row(sheet, 0, party, "ИНН", "Сальдо на начало периода", "", "Обороты за период", "", "Сальдо на конец периода", "");
         row(sheet, 1, "", "", "Дебет", "Кредит", "Дебет", "Кредит", "Дебет", "Кредит");
@@ -266,5 +303,20 @@ class OpeningImportSheetsTest {
             r.createCell(i).setCellValue(values[i]);
         }
         return r;
+    }
+
+    @Test
+    void nonBreakingSpacesInNumbersDatesAndTin() {
+        assertThat(OpeningImportSheets.amount("12\u00a0500,50")).isEqualByComparingTo("12500.50");
+        assertThat(OpeningImportSheets.amount("\u00a01\u202f250\u202f000,005 сум")).isEqualByComparingTo("1250000.01");
+        assertThat(OpeningImportSheets.amount("\u00a0")).isNull();
+        assertThat(OpeningImportSheets.qty("1\u00a0200")).isEqualTo(1200);
+        assertThat(OpeningImportSheets.qty("1\u202f200")).isEqualTo(1200);
+        assertThat(OpeningImportSheets.date("30.09.2028\u00a0")).isEqualTo(LocalDate.of(2028, 9, 30));
+        assertThat(OpeningImportSheets.tin(new OpeningImportSheets.SheetRow(2, java.util.Map.of(Field.PARTY_TIN, "310\u00a0103\u202f001"))))
+                .isEqualTo("310103001");
+        // Chiziqcha bilan yozilgan STIR — rejadagi (mijozlar varagʻi) bilan bir xil oʻqiladi
+        assertThat(OpeningImportSheets.tin(new OpeningImportSheets.SheetRow(2, java.util.Map.of(Field.PARTY_TIN, "310-103-001"))))
+                .isEqualTo("310103001");
     }
 }

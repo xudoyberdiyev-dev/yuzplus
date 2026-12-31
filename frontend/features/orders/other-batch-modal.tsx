@@ -9,7 +9,7 @@ import { Radio } from "@/components/ui/selection-controls";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { formatQuantity } from "@/lib/format";
+import { formatQuantity, hasExpiry } from "@/lib/format";
 import { day } from "./orders-page";
 
 export type PickBatch = components["schemas"]["PickBatch"];
@@ -26,7 +26,7 @@ export function otherBatchOptions(batches: PickBatch[], qty: number): { batch: P
 }
 
 export function batchLabel(b: PickBatch): string {
-  return `${b.number} · ${day(b.expiryDate)}`;
+  return hasExpiry(b.expiryDate) ? `${b.number} · ${day(b.expiryDate)}` : b.number;
 }
 
 /** «Boshqa partiyadan oldim» (SPEC 5.2): yigʻuvchi qoʻlidagi partiyani tanlaydi; FEFO dan chetlashish belgilanadi, bloklanmaydi. */

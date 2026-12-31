@@ -23,7 +23,7 @@ import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.KkImportRow;
 @Service
 class ExpectedReceiptImport {
 
-    private static final Pattern THOUSANDS = Pattern.compile("\\d{1,3}([.,]\\d{3})+");
+    private static final Pattern THOUSANDS = Pattern.compile("\\d{1,3}([.,]\\d{3}){1,3}");
     private static final Pattern WHOLE = Pattern.compile("(\\d+)([.,]0+)?");
     private static final Pattern MONTH_YEAR = Pattern.compile("(\\d{1,2})[./-](\\d{4})");
     private static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);

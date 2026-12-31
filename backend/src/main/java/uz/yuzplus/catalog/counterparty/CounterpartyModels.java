@@ -42,7 +42,8 @@ final class CounterpartyModels {
             @Schema(nullable = true, description = "Eng uzoq amal qiladigan litsenziya muddati") LocalDate licenseValidUntil,
             boolean blocked,
             boolean active,
-            @Schema(nullable = true) uz.yuzplus.shared.text.SearchMatch match) {}
+            @Schema(nullable = true) uz.yuzplus.shared.text.SearchMatch match,
+            @Schema(nullable = true, description = "V2-M2: masʼul menejer") Ref manager) {}
 
     record CounterpartyPage(List<CounterpartyRow> items, long total, int page, int size) {}
 
@@ -92,7 +93,18 @@ final class CounterpartyModels {
             @Schema(description = "Faqat xodim ko'ra oladigan filiallar") List<Contract> contracts,
             @Schema(description = "Faqat xodim ko'ra oladigan filiallar") List<Terms> terms,
             @Schema(nullable = true, description = "G'azna hisob raqami (byudjet tashkilotlari, FT6)") String treasuryAccount,
-            @Schema(nullable = true, description = "G'azna STIR (FT6)") String treasuryTin) {}
+            @Schema(nullable = true, description = "G'azna STIR (FT6)") String treasuryTin,
+            @Schema(nullable = true, description = "HT-1: tuman / shahar") Ref district,
+            @Schema(nullable = true, description = "HT-1/HT-3: xaritadagi nuqta") GeoPoint point,
+            @Schema(nullable = true, description = "V2-M2: masʼul menejer (NULL — masʼuli yoʻq)") Ref manager) {}
+
+    /** HT-1: nuqtani qoʻlda belgilash (mijoz kartasida). */
+    record PointRequest(
+            @jakarta.validation.constraints.NotNull(message = "{validation.required}") @jakarta.validation.constraints.DecimalMin("-90") @jakarta.validation.constraints.DecimalMax("90") java.math.BigDecimal lat,
+            @jakarta.validation.constraints.NotNull(message = "{validation.required}") @jakarta.validation.constraints.DecimalMin("-180") @jakarta.validation.constraints.DecimalMax("180") java.math.BigDecimal lng) {}
+
+    /** HT: mijoz nuqtasi — kenglik/uzunlik (satr, 6 xona), manba (DRIVER / AGENT / MANUAL) va vaqti. */
+    record GeoPoint(String lat, String lng, String source, java.time.Instant at) {}
 
     record CounterpartyRequest(
             @NotBlank(message = "{validation.required}") @Pattern(regexp = "^([0-9]{9}|[0-9]{14})$", message = "{validation.counterpartyTin}") String tin,
@@ -179,4 +191,24 @@ final class CounterpartyModels {
             @NotNull @Size(max = 5000) List<Long> detach) {}
 
     record PriceTypeAttachResult(@Schema(description = "Narx turi o'zgargan mijozlar soni") int changed) {}
+
+    /** V2-M2: ommaviy biriktirish doirasi. FROM_EMPLOYEE — bir xodimning barcha mijozlarini boshqasiga oʻtkazish. */
+    enum ManagerScope { ALL, BRANCH, ZONE, SELECTED, FROM_EMPLOYEE }
+
+    /** V2-M2: bitta mijozga masʼul (NULL — olib tashlash). */
+    record ManagerRequest(@Schema(nullable = true, description = "Faol xodim; NULL — masʼulni olib tashlash") Long employeeId) {}
+
+    record ManagerAssignRequest(
+            @NotNull(message = "{validation.required}") ManagerScope scope,
+            @Schema(nullable = true, description = "Yangi masʼul (faol xodim); NULL — masʼulni olib tashlash") Long employeeId,
+            @Schema(nullable = true, description = "BRANCH: shu filialda sharti bor mijozlar") Long branchId,
+            @Schema(nullable = true, description = "ZONE: shu savdo zonasidagi mijozlar") Long zoneId,
+            @Schema(nullable = true, description = "SELECTED: tanlangan mijozlar") @Size(max = 5000) List<Long> ids,
+            @Schema(nullable = true, description = "FROM_EMPLOYEE: kimdan oʻtkaziladi") Long fromEmployeeId,
+            @Schema(nullable = true, description = "true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED); NULL — false")
+                    Boolean onlyUnassigned,
+            @Schema(nullable = true, description = "true — hech narsa oʻzgarmaydi, faqat nechta mijozga taʼsir qilishi qaytadi; NULL — false")
+                    Boolean dryRun) {}
+
+    record ManagerAssignResult(@Schema(description = "Masʼuli oʻzgargan (dryRun — oʻzgaradigan) mijozlar soni") int changed) {}
 }

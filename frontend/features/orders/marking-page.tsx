@@ -49,13 +49,15 @@ import { can } from "@/features/auth/can";
 import { MONITOR_PERMISSION, PanelMonitorFallback } from "@/features/panel-monitor/panel-monitor";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useBranches } from "@/features/employees/api";
+import { AslCodeCheck, codeCheckKey } from "@/features/integrations/asl-code-check";
+import { markingWarningKey } from "@/features/receipts/marking-codes-model";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { makeBundle } from "@/lib/api/bundle";
 import { ApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatQuantity, hasExpiry } from "@/lib/format";
 import { GS, parseGs1 } from "@/lib/gs1";
 import { useLivePoll } from "@/lib/live";
 import { scanFeedback } from "@/lib/scan-feedback";
@@ -69,6 +71,7 @@ import { deliveryText, StatCards, timerText } from "./picking-page";
 import { repickLines } from "./pick-sheet";
 import type { OrdersT } from "./i18n";
 import { QueueBadges } from "./queue";
+import { FileLink } from "@/components/ui/file-link";
 
 export type MarkWork = components["schemas"]["MarkWork"];
 export type MarkCode = components["schemas"]["MarkCode"];
@@ -553,7 +556,12 @@ function ActiveMarking({ work }: { work: MarkWork }) {
       );
       setBoxPending(null);
       qc.setQueryData(["marking", "mine"], r.work);
+      // INT-1: kodlar oʻzgardi — Asl Belgisi natijasi «eskirgan» boʻlishi mumkin (server hisoblaydi)
+      void qc.invalidateQueries({ queryKey: codeCheckKey(work.id) });
       show({ ok: true, title: tr("marking.accepted"), detail: `${r.accepted.productName} · ${counterText(r.work, tr)}` });
+      // MK1: kod kirimda roʻyxatga olinmagan yoki boshqa filialniki / chiqib ketgan — faqat ogohlantirish (buyurtma toʻxtamaydi)
+      const warn = markingWarningKey(r.warning);
+      if (warn) toast({ tone: "warning", title: tr(`marking.${warn}`) });
     } catch (e) {
       if (!(e instanceof ApiError) && isNetworkError(e)) {
         offline.current.push({ raw, lineId });
@@ -650,6 +658,7 @@ function ActiveMarking({ work }: { work: MarkWork }) {
         }),
       );
       qc.setQueryData(["marking", "mine"], w);
+      void qc.invalidateQueries({ queryKey: codeCheckKey(work.id) });
       setRemoving(null);
       setReason("");
     } catch (e) {
@@ -789,7 +798,10 @@ function ActiveMarking({ work }: { work: MarkWork }) {
                 </div>
                 <div className="text-caption text-text-secondary">
                   {l.batches
-                    .map((b) => `${b.batch} · ${day(b.expiryDate)} — ${formatQuantity(b.scanned)} / ${formatQuantity(b.qty)}`)
+                    .map(
+                      (b) =>
+                        `${b.batch}${hasExpiry(b.expiryDate) ? ` · ${day(b.expiryDate)}` : ""} — ${formatQuantity(b.scanned)} / ${formatQuantity(b.qty)}`,
+                    )
                     .join("; ")}
                 </div>
               </li>
@@ -883,6 +895,7 @@ function ActiveMarking({ work }: { work: MarkWork }) {
               />
             </section>
           ) : null}
+          {hasCodes ? <AslCodeCheck orderId={work.id} /> : null}
           {finishErr.message ? <Alert tone="danger" title={finishErr.message} className="mt-3" /> : null}
           {finishSummary ? <div className="mt-3 flex justify-end">{finishSummary}</div> : null}
           <div className="mt-4 flex flex-wrap justify-end gap-2">
@@ -978,14 +991,14 @@ function CodesJournal({ today, mine }: { today: boolean; mine: boolean }) {
           />
         </div>
         {can(me.data, "marking.export") ? (
-          <a
+          <FileLink
             href={codesExportUrl({ today, mine, q })}
             download
             className="inline-flex h-control-md shrink-0 items-center gap-2 rounded-control border border-border bg-surface px-4 font-medium hover:bg-background"
           >
             <FileDown size={16} strokeWidth={1.5} aria-hidden />
             {t("marking.excel")}
-          </a>
+          </FileLink>
         ) : null}
       </div>
       {codes.error ? (

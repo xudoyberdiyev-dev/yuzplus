@@ -17,8 +17,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** DH2 · Qarz va undirish: reports.all / reports.view (filial doirasida) + cdebt.view (mijozlar qarzini ko'rish). «Eslatma ro'yxati» — .xlsx. */
 @RestController
@@ -58,6 +60,7 @@ class DebtCollectionReportController {
         return build(branchId, limit);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/director/debt-collection/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Eslatma ro'yxati .xlsx: xavfli mijozlar (telefon, qarz, muddati o'tgani, xavf, nima qilish kerak)")
@@ -96,6 +99,7 @@ class DebtCollectionReportController {
                 x.createCell(7).setCellValue(ADVICE.get(c.advice()));
                 money(x.createCell(8), c.sources().operatorTotal(), right);
                 money(x.createCell(9), c.sources().driverTotal(), right);
+                ExcelCells.protect(x);
             }
             int[] widths = {34, 18, 18, 18, 12, 10, 10, 44, 20, 20};
             for (int i = 0; i < widths.length; i++) {
@@ -108,7 +112,7 @@ class DebtCollectionReportController {
 
     /** Pul matn sifatida (1.250.000,00): float/double ishlatilmaydi (CLAUDE.md). */
     private static void money(Cell c, String v, CellStyle style) {
-        c.setCellValue(Money.of(v).format());
+        c.setCellValue(Money.ofStored(v).format());
         c.setCellStyle(style);
     }
 }

@@ -232,7 +232,7 @@ class StockOverviewController {
                            sum(CASE WHEN zone_type IN ('RECEIVING', 'QUARANTINE') OR expired THEN qty ELSE 0 END) AS closed,
                            sum(CASE WHEN zone_type = 'SHIPPING' AND NOT expired THEN qty ELSE 0 END) AS shipping,
                            count(DISTINCT batch_id) AS batches, min(expiry_date) AS nearest,
-                           sum(qty * cost) AS cost_sum, coalesce(sum(qty * sale_price), 0) AS sale_sum,
+                           sum(yuzplus_scaled_amount(cost, qty, qscale)) AS cost_sum, coalesce(sum(yuzplus_scaled_amount(sale_price, qty, qscale)), 0) AS sale_sum,
                            max(receipt_date) AS last_in, bool_or(bonus) AS bonus
                     FROM bal GROUP BY product_id)
                 """;
@@ -257,7 +257,7 @@ class StockOverviewController {
                        a.last_in, se.full_name AS supply_by, p.marked, p.controlled, p.prescription, coalesce(a.bonus, false) AS bonus,
                        (SELECT string_agg(DISTINCT l.location, ', ') FROM product_location l WHERE l.product_id = p.id
                           AND l.warehouse_id IN (SELECT b2.warehouse_id FROM bal b2 WHERE b2.product_id = p.id)) AS location
-                """ + from + " ORDER BY " + orderBy(sort, desc) + ", p.id LIMIT :l OFFSET :o")
+                """ + from + " ORDER BY " + orderBy(visibleSort(sort, showCost), visibleSort(sort, showCost) == sort && desc) + ", p.id LIMIT :l OFFSET :o")
                 .params(params)
                 .param("l", safeSize)
                 .param("o", (long) safePage * safeSize)
@@ -372,8 +372,8 @@ class StockOverviewController {
         String cte = cte(fl.w());
         record Totals(long total, long totalQty, long reservedQty, long availableQty, BigDecimal costSum, BigDecimal saleSum) {}
         Totals t = jdbc.sql(cte + "SELECT count(*) AS total, coalesce(sum(bal.qty), 0) AS total_qty, coalesce(sum(bal.res), 0) AS reserved_qty,"
-                        + " coalesce(sum(" + avail + "), 0) AS available_qty, coalesce(sum(bal.qty * bal.cost), 0) AS cost_sum,"
-                        + " coalesce(sum(bal.qty * bal.sale_price), 0) AS sale_sum" + from)
+                        + " coalesce(sum(" + avail + "), 0) AS available_qty, coalesce(sum(yuzplus_scaled_amount(bal.cost, bal.qty, bal.qscale)), 0) AS cost_sum,"
+                        + " coalesce(sum(yuzplus_scaled_amount(bal.sale_price, bal.qty, bal.qscale)), 0) AS sale_sum" + from)
                 .params(fl.params())
                 .query(Totals.class)
                 .single();
@@ -382,10 +382,11 @@ class StockOverviewController {
         List<BatchStockRow> items = jdbc.sql(cte + "SELECT p.id AS product_id, p.code, p.name, m.name AS manufacturer, br.id AS branch_id,"
                         + " br.code AS branch_code, w.id AS warehouse_id, w.name AS warehouse, z.id AS zone_id, z.name AS zone, z.type AS zone_type,"
                         + " z.sellable, bal.batch_id, bal.batch_number, bal.produced_on, bal.expiry_date, bal.qty, bal.res, " + avail + " AS available,"
-                        + " bal.cost, coalesce(bal.qty * bal.sale_price, 0) AS sale_sum, bal.receipt_id, bal.receipt_number, bal.receipt_date,"
+                        + " bal.cost, bal.qscale, coalesce(yuzplus_scaled_amount(bal.sale_price, bal.qty, bal.qscale), 0) AS sale_sum, bal.receipt_id, bal.receipt_number, bal.receipt_date,"
                         + " cp.name AS supplier, p.marked, p.controlled, p.prescription, bal.bonus,"
                         + " (SELECT l.location FROM product_location l WHERE l.product_id = p.id AND l.warehouse_id = w.id) AS location"
-                        + from + " ORDER BY " + batchOrderBy(sort, desc) + ", bal.zone_id, bal.batch_id LIMIT :l OFFSET :o")
+                        + from + " ORDER BY " + batchOrderBy(visibleSort(sort, showCost), visibleSort(sort, showCost) == sort && desc)
+                        + ", bal.zone_id, bal.batch_id LIMIT :l OFFSET :o")
                 .params(fl.params())
                 .param("l", safeSize)
                 .param("o", (long) safePage * safeSize)
@@ -401,7 +402,7 @@ class StockOverviewController {
                             rs.getLong("batch_id"), rs.getString("batch_number"), made == null ? null : made.toLocalDate(), exp,
                             ChronoUnit.DAYS.between(today, exp), qty, rs.getInt("res"), rs.getInt("available"),
                             showCost ? new Money(cost).toString() : null,
-                            showCost ? new Money(cost.multiply(BigDecimal.valueOf(qty))).toString() : null,
+                            showCost ? new Money(cost).times(qty, rs.getInt("qscale")).toString() : null,
                             new Money(rs.getBigDecimal("sale_sum")).toString(), rs.getObject("receipt_id", Long.class), rs.getString("receipt_number"),
                             rd == null ? null : rd.toLocalDate(), rs.getString("supplier"), rs.getBoolean("marked"), rs.getBoolean("controlled"),
                             rs.getBoolean("prescription"), rs.getBoolean("bonus"), rs.getString("location"));
@@ -409,6 +410,15 @@ class StockOverviewController {
                 .list();
         return new BatchStockPage(items, t.total(), safePage, safeSize, t.totalQty(), t.reservedQty(), t.availableQty(),
                 showCost ? new Money(t.costSum()).toString() : null, new Money(t.saleSum()).toString());
+    }
+
+    /** Tannarx boʻyicha tartib faqat {@code prices.cost} ruxsati bilan; aks holda — standart tartib (yoʻnalishsiz). */
+    static BatchSort visibleSort(BatchSort sort, boolean showCost) {
+        return sort == BatchSort.COST_SUM && !showCost ? null : sort;
+    }
+
+    static ProductSort visibleSort(ProductSort sort, boolean showCost) {
+        return sort == ProductSort.COST_SUM && !showCost ? null : sort;
     }
 
     static String batchOrderBy(BatchSort sort, boolean desc) {
@@ -420,8 +430,8 @@ class StockOverviewController {
             case WAREHOUSE -> "lower(w.name)" + (desc ? " DESC" : "") + ", lower(z.name), lower(p.name)";
             case QTY -> "bal.qty" + d + ", lower(p.name)";
             case AVAILABLE -> "available" + d + ", lower(p.name)";
-            case COST_SUM -> "bal.qty * bal.cost" + d + ", lower(p.name)";
-            case SALE_SUM -> "bal.qty * bal.sale_price" + d + ", lower(p.name)";
+            case COST_SUM -> "yuzplus_scaled_amount(bal.cost, bal.qty, bal.qscale)" + d + ", lower(p.name)";
+            case SALE_SUM -> "yuzplus_scaled_amount(bal.sale_price, bal.qty, bal.qscale)" + d + ", lower(p.name)";
             case RECEIPT_DATE -> "bal.receipt_date" + d + ", lower(p.name)";
         };
     }
@@ -439,7 +449,7 @@ class StockOverviewController {
         String cte = cte(w);
         record Kpi(long products, BigDecimal value, long near, long expired, long quarantine) {}
         Kpi k = jdbc.sql(cte + """
-                SELECT count(DISTINCT product_id) AS products, coalesce(sum(qty * cost), 0) AS value,
+                SELECT count(DISTINCT product_id) AS products, coalesce(sum(yuzplus_scaled_amount(cost, qty, qscale)), 0) AS value,
                        count(DISTINCT batch_id) FILTER (WHERE NOT expired AND expiry_date - :today <= :warn) AS near,
                        count(DISTINCT batch_id) FILTER (WHERE expired) AS expired,
                        count(DISTINCT batch_id) FILTER (WHERE zone_type = 'QUARANTINE') AS quarantine
@@ -495,7 +505,7 @@ class StockOverviewController {
                 SELECT CASE WHEN GROUPING(bal.zone_id) = 0 THEN 'ZONE' WHEN GROUPING(bal.warehouse_id) = 0 THEN 'WAREHOUSE' ELSE 'BRANCH' END AS level,
                        bal.branch_id, min(br.code || ' · ' || br.name) AS branch, bal.warehouse_id, min(w.name) AS warehouse,
                        bal.zone_id, min(z.name) AS zone, min(z.type) AS zone_type,
-                       count(DISTINCT bal.product_id) AS products, sum(bal.qty) AS qty, sum(bal.qty * bal.cost) AS value
+                       count(DISTINCT bal.product_id) AS products, sum(bal.qty) AS qty, sum(yuzplus_scaled_amount(bal.cost, bal.qty, bal.qscale)) AS value
                 FROM bal JOIN branch br ON br.id = bal.branch_id JOIN warehouse w ON w.id = bal.warehouse_id JOIN zone z ON z.id = bal.zone_id
                 GROUP BY GROUPING SETS ((bal.branch_id), (bal.branch_id, bal.warehouse_id), (bal.branch_id, bal.warehouse_id, bal.zone_id))
                 ORDER BY min(br.code), bal.branch_id, GROUPING(bal.warehouse_id) DESC, min(w.name), bal.warehouse_id,
@@ -600,6 +610,7 @@ class StockOverviewController {
         String cols = """
                 t.id AS doc_id, t.number, fb.code AS from_branch, fw.name AS from_wh, tb.code AS to_branch, tw.name AS to_wh,
                 l.product_id, p.name AS product_name, b.number AS batch_number, b.cost, t.sent_at, t.status, l.line_no,
+                coalesce((SELECT u.scale FROM unit u WHERE u.id = p.unit_id), 0) AS qscale,
                 CASE WHEN t.status = 'IN_TRANSIT' THEN l.qty ELSE l.qty - coalesce(l.received_qty, 0) END AS qty""";
         String joins = """
                 JOIN batch b ON b.id = l.batch_id JOIN product p ON p.id = l.product_id
@@ -633,7 +644,7 @@ class StockOverviewController {
             out.add(new TransitRow(rs.getString("kind"), rs.getLong("doc_id"), rs.getString("number"), rs.getString("from_branch"),
                     rs.getString("from_wh"), rs.getString("to_branch"), rs.getString("to_wh"), rs.getLong("product_id"),
                     rs.getString("product_name"), rs.getString("batch_number"), qty,
-                    showCost && cost != null ? new Money(cost.multiply(BigDecimal.valueOf(qty))).toString() : null, shortage,
+                    showCost && cost != null ? new Money(cost).times(qty, rs.getInt("qscale")).toString() : null, shortage,
                     sent == null ? null : sent.toInstant().atOffset(ZoneOffset.UTC)));
         });
         return out;
@@ -740,8 +751,10 @@ class StockOverviewController {
                                     (SELECT pr.amount FROM price pr
                                      WHERE pr.product_id = s.product_id AND pr.branch_id = s.branch_id AND pr.effective_from <= :today
                                        AND pr.price_type_id = (SELECT id FROM price_type WHERE base)
-                                     ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1)) AS sale_price
+                                     ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1)) AS sale_price,
+                           coalesce(uq.scale, 0)::smallint AS qscale
                     FROM stock_balance s JOIN batch b ON b.id = s.batch_id JOIN zone z ON z.id = s.zone_id JOIN product p ON p.id = s.product_id
+                    LEFT JOIN unit uq ON uq.id = p.unit_id
                     LEFT JOIN LATERAL (SELECT r.id, r.supplier_id, r.number, r.receipt_date FROM receipt_line l JOIN receipt r ON r.id = l.receipt_id
                                        WHERE b.source_type = 'KR' AND l.id = b.source_id) rc ON true
                 """ + where + ")\n";

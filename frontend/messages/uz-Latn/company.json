@@ -25,5 +25,29 @@
   "supportEdit": "Yordamni tahrirlash",
   "supportTitle": "Kirish sahifasidagi yordam",
   "notSet": "Kiritilmagan",
-  "phoneInvalid": "Faqat raqam, «+», boʻsh joy, qavs va chiziqcha. Masalan: +998 71 200-00-00."
+  "phoneInvalid": "Faqat raqam, «+», boʻsh joy, qavs va chiziqcha. Masalan: +998 71 200-00-00.",
+  "limits": {
+    "card": "Tarif va limitlar",
+    "tariff": "Tarif",
+    "unlimited": "Cheklovsiz",
+    "branches": "Filiallar",
+    "users": "Foydalanuvchilar",
+    "warehouses": "Omborlar",
+    "usage": "{used} / {max}",
+    "overBranches": "Filiallar soni tarif limitidan oshdi: {used} / {max}",
+    "overUsers": "Faol foydalanuvchilar soni tarif limitidan oshdi: {used} / {max}",
+    "fullBranches": "Filiallar tarif limiti toʻldi: {used} / {max}",
+    "fullUsers": "Foydalanuvchilar tarif limiti toʻldi: {used} / {max}",
+    "overHint": "Ishlash cheklanmaydi — har qoʻshimcha {kind} keyingi hisob-fakturada alohida toʻlanadi. Tarifni oshirish uchun 100+ qoʻllab-quvvatlash xizmatiga murojaat qiling.",
+    "fullHint": "Keyingi {kind} qoʻshimcha toʻlov bilan boʻladi. Tarifni oshirish uchun 100+ qoʻllab-quvvatlash xizmatiga murojaat qiling.",
+    "kindBranches": "filial",
+    "kindUsers": "foydalanuvchi",
+    "warehouseHint": "Omborlar limiti qatʼiy: limitga yetganda yangi ombor ochilmaydi.",
+    "over": "Limitdan oshgan",
+    "tariffNames": {
+      "START": "Start",
+      "BUSINESS": "Biznes",
+      "CORPORATE": "Korporativ"
+    }
+  }
 }

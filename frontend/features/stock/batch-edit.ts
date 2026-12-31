@@ -13,6 +13,8 @@ export function validateBatchEdit(
   f: BatchEditForm,
   current: { number: string; producedOn?: string | null; expiryDate: string },
   parse: (s: string) => string | undefined | null,
+  /** KS4: «Partiya va muddat» moduli oʻchiq boʻlsa muddat maydoni yoʻq — avvalgisi qoladi */
+  expiryOn = true,
 ): Partial<Record<keyof BatchEditForm, BatchEditError>> {
   const e: Partial<Record<keyof BatchEditForm, BatchEditError>> = {};
   const number = f.number.trim();
@@ -20,8 +22,8 @@ export function validateBatchEdit(
   else if (number.length > 64) e.number = "long";
   const produced = f.produced.trim() ? parse(f.produced) : undefined;
   if (f.produced.trim() && !produced) e.produced = "date";
-  const expiry = parse(f.expiry);
-  if (!f.expiry.trim()) e.expiry = "required";
+  const expiry = expiryOn ? parse(f.expiry) : current.expiryDate;
+  if (expiryOn && !f.expiry.trim()) e.expiry = "required";
   else if (!expiry) e.expiry = "date";
   if (produced && expiry && produced > expiry) e.produced = "producedAfter";
   if (!f.reason.trim()) e.reason = "required";

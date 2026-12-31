@@ -20,6 +20,7 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 import { CASH_APPROVE, CASH_CANCEL } from "./api";
 import { OpStatusBadge } from "./cash-sections";
 import { ReasonDialog, refreshMoney } from "./op-dialogs";
+import { openFile } from "@/lib/files";
 
 /** Mavjud KO / BO — koʻrish sahifasi (prototip `MoneyOpDoc`, `readView`): maʼlumotlar, chop etish, tasdiqlash / rad etish, bekor qilish. */
 export function MoneyOpView({ id }: { id: number }) {
@@ -106,7 +107,7 @@ export function MoneyOpView({ id }: { id: number }) {
         status={<OpStatusBadge status={o.status} />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" icon={Printer} onClick={() => window.open(`/api/cash-ops/${o.id}/pdf`, "_blank", "noopener")}>
+            <Button variant="secondary" icon={Printer} onClick={() => void openFile(`/api/cash-ops/${o.id}/pdf`)}>
               {tc("print")}
             </Button>
             {mayCancel ? (

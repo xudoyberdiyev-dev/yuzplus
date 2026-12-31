@@ -26,13 +26,16 @@ import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-s
 import { Table, type TableColumn } from "@/components/ui/table";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { useBranchStore } from "@/lib/stores/branch";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { BatchPanel } from "./batch-panel";
 import { EXPIRY_ACTION_PERMS, expiryActions, type ExpiryActionKey } from "./expiry-actions";
+import { FileLink } from "@/components/ui/file-link";
 
 const ACTION_ICON: Record<ExpiryActionKey, LucideIcon> = {
   qy: RotateCcw,
@@ -125,6 +128,8 @@ const available = (r: StockRow) => (r.sellable && r.daysLeft >= 0 ? r.qty - r.re
 export function ExpiryControl() {
   const t = useTranslations("stock");
   const me = useMe();
+  const { of: scaleOf } = useQtyScale();
+  const v2 = useFeature("new_features");
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -231,14 +236,18 @@ export function ExpiryControl() {
       align: "right",
       sortable: true,
       width: 90,
-      render: (r) => <span className={cn("tabular-nums", !available(r) && "text-text-secondary")}>{formatQuantity(available(r))}</span>,
+      render: (r) => (
+        <span className={cn("tabular-nums", !available(r) && "text-text-secondary")}>
+          {formatQuantity(available(r), scaleOf(r.productId))}
+        </span>
+      ),
     },
     {
       key: "reserved",
       title: t("ov.bp.reserved"),
       align: "right",
       width: 80,
-      render: (r) => <span className="tabular-nums text-text-secondary">{formatQuantity(r.reserved)}</span>,
+      render: (r) => <span className="tabular-nums text-text-secondary">{formatQuantity(r.reserved, scaleOf(r.productId))}</span>,
     },
     ...(showCost
       ? [
@@ -259,7 +268,7 @@ export function ExpiryControl() {
         const tip = expiryTip(r);
         return (
           <span className={tip === "expired" ? "text-danger" : "text-text-secondary"}>
-            {tip === "reserved" ? t("ex.tip.reserved", { n: formatQuantity(r.reserved) }) : t(`ex.tip.${tip}`)}
+            {tip === "reserved" ? t("ex.tip.reserved", { n: formatQuantity(r.reserved, scaleOf(r.productId)) }) : t(`ex.tip.${tip}`)}
           </span>
         );
       },
@@ -281,6 +290,15 @@ export function ExpiryControl() {
               {" · "}
               <Link href="/settings" className="text-primary hover:underline">
                 {t("ex.settings")}
+              </Link>
+            </>
+          ) : null}
+          {/* TK-4: seriyani qaytarib olish — «Yangi imkoniyatlar» kaliti va recall.manage bilan */}
+          {v2 && can(me.data, "recall.manage") ? (
+            <>
+              {" · "}
+              <Link href="/recall" className="text-primary hover:underline">
+                {t("ex.recall")}
               </Link>
             </>
           ) : null}
@@ -357,7 +375,7 @@ export function ExpiryControl() {
           rowActions={
             canFix || Object.values(perms).some(Boolean)
               ? (r) => {
-                  const acts = expiryActions(r, perms);
+                  const acts = expiryActions(r, perms, { batchDiscount: v2 });
                   if (!canFix && acts.length === 0) return null;
                   return (
                     // qator bosilishi (partiya kartasi) amallarga tegmasin
@@ -398,11 +416,11 @@ export function ExpiryControl() {
           onSortChange={(s) => apply({ sort: SORT_COLUMNS[s.key] ?? null, desc: s.dir === "desc" })}
           toolbar={
             <div className="flex flex-wrap items-center justify-end gap-3">
-              <a href={`/api/stock/export?${exportQs.toString()}`} download>
+              <FileLink href={`/api/stock/export?${exportQs.toString()}`} download>
                 <Button variant="secondary" icon={Download}>
                   {t("export")}
                 </Button>
-              </a>
+              </FileLink>
             </div>
           }
           emptyState={<EmptyState icon={CircleCheck} title={t("ex.noneInGroup")} description={t("ex.safeD")} />}

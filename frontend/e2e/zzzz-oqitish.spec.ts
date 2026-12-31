@@ -1,5 +1,6 @@
 import { request, test, type Browser, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { submitLogin } from "./login";
 
 /**
  * OQ-1 (egasi 16.12.2026): xodimlarni oʻqitish prezentatsiyalari uchun skrinshotlar.
@@ -74,10 +75,8 @@ async function login(browser: Browser, baseURL: string | undefined, login: strin
   await ctx.addCookies([{ name: "YUZPLUS_LOCALE", value: "uz-Latn", domain: host, path: "/" }]);
   const page = await ctx.newPage();
   for (const password of PASSWORDS) {
-    await page.goto("/login");
-    await page.getByLabel("Login", { exact: true }).fill(login);
-    await page.getByLabel("Parol", { exact: true }).fill(password);
-    await page.getByRole("button", { name: /kirish/i }).click();
+    // Til cookie'si saqlanadi (kontekstga yuqorida qoʻyilgan)
+    await submitLogin(page, login, password, { keepCookies: true });
     const ok = await page
       .waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 10_000 })
       .then(() => true)

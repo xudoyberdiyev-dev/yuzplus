@@ -21,6 +21,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   OK_VIEW_KEYS,
   TRANSFER_CANCEL,
@@ -38,6 +39,8 @@ import { TRANSFER_FS } from "@/features/branch-sales/api";
 import { AutosaveNote, OkDraftForm, type SaveState } from "./ok-draft-form";
 import { ShortagePanel } from "./shortage-panel";
 import { WarehouseTransferStatusBadge } from "./warehouse-transfers-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -66,7 +69,9 @@ export function NewWarehouseTransferPage({ kind = "OK" }: { kind?: "OK" | "FS" }
       <Alert tone="info" title={t("bDraftT")}>
         {kind === "FS" ? te("bNewFs") : te("bNew")}
       </Alert>
-      <OkDraftForm doc={null} onState={setDraft} kind={kind} />
+      <QtyScaleGate>
+        <OkDraftForm doc={null} onState={setDraft} kind={kind} />
+      </QtyScaleGate>
     </div>
   );
 }
@@ -89,9 +94,11 @@ export function WarehouseTransferDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: WarehouseTransferDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tr = useTranslations("warehouseTransfers.rcv");
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const branches = useBranchList();
   const send = useSendWarehouseTransfer();
@@ -131,13 +138,13 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
       ),
     },
     { key: "batchNumber", title: t("cBatch"), mono: true },
-    { key: "expiryDate", title: t("cExpiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("cExpiry"), render: (l) => day(l.expiryDate) },
     { key: "fromZone", title: t("cFromZone"), render: () => <ZoneCell name={doc.fromZone.name} /> },
     {
       key: "qty",
       title: received ? t("cSent") : t("cQty"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     ...(received
       ? [
@@ -145,7 +152,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
             key: "receivedQty",
             title: t("cReceived"),
             align: "right" as const,
-            render: (l: TransferLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0)}</span>,
+            render: (l: TransferLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0, scaleOf(l.productId))}</span>,
           },
           {
             key: "reason",
@@ -156,7 +163,9 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
                 <span className="flex flex-col">
                   <span>{tr(`r_${l.reason as "SHORT"}`)}</span>
                   {l.damagedQty > 0 ? (
-                    <span className="text-caption text-warning">{t("dmgQuar", { q: formatQuantity(l.damagedQty) })}</span>
+                    <span className="text-caption text-warning">
+                      {t("dmgQuar", { q: formatQuantity(l.damagedQty, scaleOf(l.productId)) })}
+                    </span>
                   ) : null}
                 </span>
               ) : (
@@ -169,7 +178,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
             align: "right" as const,
             render: (l: TransferLine) => {
               const d = (l.receivedQty ?? 0) - l.qty;
-              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d)}</span> : "—";
+              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d, scaleOf(l.productId))}</span> : "—";
             },
           },
         ]
@@ -255,7 +264,9 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
         onChange={setTab}
       />
       {tab === "doc" && editable ? (
-        <OkDraftForm doc={doc} onState={setDraft} />
+        <QtyScaleGate>
+          <OkDraftForm doc={doc} onState={setDraft} />
+        </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="flex min-w-0 flex-col gap-4">
@@ -281,7 +292,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={t("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={t("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={t("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             <SideCard
               label={t("sSender")}
               value={doc.sentBy ?? "—"}
@@ -319,7 +330,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
         <ul className="flex flex-col gap-2 text-body">
           <li className="flex items-start gap-2">
             <Truck size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />
-            {t("cfSend", { w: fromPlace, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+            {t("cfSend", { w: fromPlace, q: qtyTotals(doc.lines, scaleOf, unitOf), n: doc.lines.length, frac: fracOf(doc.lines, scaleOf) })}
           </li>
           <li className="flex items-start gap-2">
             <Layers size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />

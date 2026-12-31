@@ -18,8 +18,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** DH1 · Foyda va zarar: reports.all / reports.view (filial doirasida) + prices.cost (tannarxsiz bu hisobot ma'nosiz). .xlsx eksport. */
 @RestController
@@ -61,6 +63,7 @@ class ProfitLossReportController {
             new Line("Boshqa xarajatlar", ProfitLossReport.PnlMonth::other, f -> f.other().mid()),
             new Line("Qoʻlimizda qoldi (sof foyda)", ProfitLossReport.PnlMonth::net, f -> f.net().mid()));
 
+    @HeavyRequest
     @GetMapping("/api/reports/director/profit-loss/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Foyda va zarar .xlsx")
@@ -108,6 +111,7 @@ class ProfitLossReportController {
                     money(x.createCell(c++), line.month().apply(m), total ? boldRight : right);
                 }
                 money(x.createCell(c), line.forecast().apply(r.forecast()), total ? boldRight : right);
+                ExcelCells.protect(x);
             }
             // CH2: maʼlumot qatorlari — sof foydaga qoʻshilmaydi
             List<Line> info = List.of(new Line("Maʼlumot: olingan chegirmalar (bonus balansga)", ProfitLossReport.PnlMonth::bonusReceived, f -> null),
@@ -119,9 +123,10 @@ class ProfitLossReportController {
                 for (ProfitLossReport.PnlMonth m : r.months()) {
                     money(x.createCell(c++), line.month().apply(m), right);
                 }
+                ExcelCells.protect(x);
             }
-            sheet.createRow(n + 1).createCell(0).setCellValue("Sof foyda oy oxirida: " + Money.of(r.forecast().net().low()).format() + " – "
-                    + Money.of(r.forecast().net().high()).format() + " oraligʻida (±" + r.forecast().spreadPct() + " %)");
+            sheet.createRow(n + 1).createCell(0).setCellValue("Sof foyda oy oxirida: " + Money.ofStored(r.forecast().net().low()).format() + " – "
+                    + Money.ofStored(r.forecast().net().high()).format() + " oraligʻida (±" + r.forecast().spreadPct() + " %)");
             sheet.setColumnWidth(0, 34 * 256);
             for (int i = 1; i <= r.months().size() + 1; i++) {
                 sheet.setColumnWidth(i, 20 * 256);
@@ -133,7 +138,7 @@ class ProfitLossReportController {
 
     /** Pul matn sifatida (1.250.000,00): float/double ishlatilmaydi (CLAUDE.md). */
     private static void money(Cell c, String v, CellStyle style) {
-        c.setCellValue(Money.of(v).format());
+        c.setCellValue(Money.ofStored(v).format());
         c.setCellStyle(style);
     }
 }

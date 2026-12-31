@@ -37,6 +37,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O10d «Fakturalar»: buxgalter faktura navbati (HF PDF, kodlar .xlsx, e-faktura/TTN fayllari, «Yuborildi»). */
 @RestController
@@ -117,9 +118,12 @@ class InvoiceTaskController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(f.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encoded)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox; default-src 'none'")
                 .body(f.data());
     }
 
+    @HeavyRequest
     @GetMapping(value = "/{id}/invoice/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Hisob-faktura — PDF", description = "Sotuv hali o'tkazilmagan bo'lsa — 404.")
@@ -128,6 +132,7 @@ class InvoiceTaskController {
         return invoicePdf.render(actor(), t.orderId()).response();
     }
 
+    @HeavyRequest
     @GetMapping("/{id}/invoice/xlsx")
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Hisob-faktura — Excel (.xlsx)", description = "PDF bilan bir xil ustunlar (O11). Sotuv bo'lmasa — 404.")
@@ -141,6 +146,7 @@ class InvoiceTaskController {
     }
 
     /** Kodlar .xlsx — 1C ga yuklash formati: to'liq kod (GS = &lt;GS&gt;), GTIN, mahsulot, Q/D, soni. */
+    @HeavyRequest
     @GetMapping("/{id}/codes")
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Kodlar .xlsx (1C uchun)")

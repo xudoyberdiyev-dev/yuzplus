@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * V1Y-2 K4: «Muddat nazorati» — partiya qatoridagi amallar menyusi (Taʼminotchiga qaytarish / Chegirmaga qoʻyish / Karantinga /
@@ -10,26 +11,13 @@ test.describe.configure({ mode: "serial" });
 
 const CEO = { login: process.env.E2E_CEO_LOGIN ?? "ceo", password: "Yangi-CEO-parol-2026" };
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page) {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO.login);
-  await field(page, "Parol").fill(CEO.password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 type Zone = { id: number; name: string; type: string };
 type Warehouse = { id: number; name: string; active: boolean; zones: Zone[] };
 
 test("K4: muddat nazorati — partiya amallari oldindan toʻldirilgan hujjat sahifalariga olib boradi", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await login(page);
+  await loginAs(page, CEO.login, CEO.password);
 
   const whs = (await (await page.request.get("/api/warehouses")).json()) as Warehouse[];
   const wh = whs.find((w) => w.active && w.zones.some((z) => z.type === "MAIN"));

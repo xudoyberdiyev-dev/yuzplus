@@ -115,9 +115,9 @@
     "done": "Аванс ҳисобга олинди",
     "doneDescription": "{number} · {amount} сўм",
     "button": "Авансни ҳисобга олиш",
-    "title": "Авансни ҳисобга олиш (AH)",
+    "title": "Авансни ҳисобга олиш",
     "submit": "Ҳисобга олиш",
-    "summary": "Аванс <нум>{advance}</нум> сўм, очиқ қарз <нум>{debt}</нум> сўм. Энг эски қарзлардан бошлаб <нум>{available}</нум> сўм ёпилади.",
+    "summary": "Аванс <num>{advance}</num> сўм, очиқ қарз <num>{debt}</num> сўм. Энг эски қарзлардан бошлаб <num>{available}</num> сўм ёпилади.",
     "amount": "Сумма (ихтиёрий)",
     "currency": "сўм",
     "amountHint": "Бўш қолдирилса — бутун аванс ҳисобга олинади"
@@ -155,11 +155,15 @@
     "col": {
       "overdue": "Муддати ўтган",
       "oldest": "Энг эски",
+      "manager": "Менежер",
       "used": "Ишлатилган",
       "status": "Ҳолат"
     },
     "regionFilter": "Ҳудуд",
     "operatorFilter": "Оператор",
+    "managerFilter": "Менежер",
+    "allManagers": "Барча менежерлар",
+    "noManager": "Масъули йўқ",
     "noValue": "Кўрсатилмаган",
     "ageFilter": "Муддат бўлаги",
     "statusFilter": "Ҳолат",

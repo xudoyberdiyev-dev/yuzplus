@@ -20,6 +20,7 @@ import {
 } from "@/lib/report-prefs";
 import { parseReports, customRangeFromParams, presetFromParam, SAVED_REPORTS_KEY, type SavedReport } from "@/lib/saved-reports";
 import { useDeleteFilter, useReportPrefs, useSaveFilter } from "./prefs-api";
+import { downloadFile } from "@/lib/files";
 
 /** Eski (brauzer xotirasidagi) «Mening hisobotlarim» — bir marta serverga koʻchiriladi va oʻchiriladi. */
 function takeLegacy(): SavedReport[] {
@@ -255,10 +256,7 @@ export function ReportActions({ href, defaultName, exportHref }: { href: string;
         disabled={!exportHref}
         onClick={() => {
           if (!exportHref) return;
-          const a = document.createElement("a");
-          a.href = exportHref;
-          a.download = "";
-          a.click();
+          void downloadFile(exportHref);
         }}
       >
         {t("export")}

@@ -78,7 +78,7 @@ class OrderInvoicePdf {
         vars.put("payment", PAYMENT.get(d.paymentType()));
         vars.put("dueDate", d.dueDate() == null ? PdfFormat.DASH : PdfFormat.date(d.dueDate()));
         vars.put("lines", d.lines().stream().map(OrderInvoicePdf::row).toList());
-        vars.put("totalQty", PdfFormat.qty(d.lines().stream().mapToLong(InvoiceLine::qty).sum()));
+        vars.put("totalQty", PdfFormat.qtyTotal(d.lines().stream().map(l -> new PdfFormat.Qty(l.qty(), l.qtyScale(), l.unit())).toList()));
         vars.put("net", PdfFormat.money(d.netTotal()));
         vars.put("vat", PdfFormat.money(d.vatTotal()));
         vars.put("total", PdfFormat.money(d.total()));
@@ -119,7 +119,7 @@ class OrderInvoicePdf {
         m.put("unit", PdfFormat.orDash(l.unit()));
         m.put("unitCode", l.unitCode());
         m.put("batch", l.batch() + " · " + PdfFormat.date(l.expiryDate()));
-        m.put("qty", PdfFormat.qty(l.qty()));
+        m.put("qty", PdfFormat.qty(l.qty(), l.qtyScale()));
         m.put("price", PdfFormat.money(l.price()));
         m.put("net", PdfFormat.money(l.netAmount()));
         m.put("vatRate", l.vatRate() + "%");

@@ -44,13 +44,43 @@ export function formatMoneyOrDash(amount: string | bigint): string {
   return /[1-9]/.test(v) ? v : "—";
 }
 
-/** 1240 → "1 240" (U+00A0) */
-export function formatQuantity(qty: number): string {
+/**
+ * 1240 → "1 240" (U+00A0). KS5: `scale` — birlik aniqligi; serverdagi miqdor butun «kichik birlik»da
+ * (haqiqiy × 10^scale): `formatQuantity(1250, 3)` → "1,250", `formatQuantity(1234500, 3)` → "1 234,500".
+ */
+export function formatQuantity(qty: number, scale = 0): string {
   if (!Number.isInteger(qty)) {
     throw new Error(`Miqdor butun son boʻlishi kerak: ${qty}`);
   }
+  if (!Number.isInteger(scale) || scale < 0 || scale > 3) {
+    throw new Error(`Aniqlik 0..3 boʻlishi kerak: ${scale}`);
+  }
   const sign = qty < 0 ? "-" : "";
-  return sign + groupThousands(Math.abs(qty).toString());
+  const digits = Math.abs(qty).toString();
+  if (scale === 0) return sign + groupThousands(digits);
+  const padded = digits.padStart(scale + 1, "0");
+  const int = padded.slice(0, padded.length - scale);
+  return `${sign}${groupThousands(int)},${padded.slice(padded.length - scale)}`;
+}
+
+/**
+ * KS5: foydalanuvchi kiritgan miqdor → serverga yuboriladigan butun «kichik birlik» (haqiqiy × 10^scale).
+ * Vergul yoki nuqta qabul qilinadi, minglar boʻsh joyi eʼtiborsiz. Xato, manfiy yoki kasr xonasi `scale` dan
+ * koʻp boʻlsa — `null` (yaxlitlanmaydi: «1,2505 kg» notoʻgʻri kiritish).
+ */
+export function parseQuantity(text: string, scale = 0): number | null {
+  const raw = text.replace(/[\s\u00a0]/g, "").replace(",", ".");
+  const m = /^(\d+)(?:\.(\d*))?$/.exec(raw);
+  if (!m) return null;
+  const frac = m[2] ?? "";
+  if (frac.length > scale) return null;
+  const value = Number(m[1] + frac.padEnd(scale, "0"));
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/** KS5: tahrir maydoni uchun miqdor matni — minglar boʻsh joyisiz («1250», kasrda «1,250»). */
+export function qtyText(qty: number, scale = 0): string {
+  return scale === 0 ? String(qty) : formatQuantity(qty, scale).replace(/\u00a0/g, "");
 }
 
 const TZ = "Asia/Tashkent";
@@ -63,14 +93,24 @@ function parts(date: Date): Record<string, string> {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
     hourCycle: "h23",
   });
   return Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
 }
 
 /** → "04.10.2026" (Asia/Tashkent) */
+/** KS4: muddatsiz partiya («Partiya va muddat» moduli oʻchiq kompaniya) — bazada 9999-12-31, ekranda «—». */
+export const NO_EXPIRY = "9999-12-31";
+
+/** KS4: partiyada haqiqiy muddat bormi (muddatsiz partiyada qatorlarda «· —» oʻrniga muddat qismi tushib qoladi). */
+export function hasExpiry(iso: string | null | undefined): iso is string {
+  return Boolean(iso) && iso !== NO_EXPIRY;
+}
+
 export function formatDate(date: Date): string {
   const p = parts(date);
+  if (p.year === "9999") return "—";
   return `${p.day}.${p.month}.${p.year}`;
 }
 
@@ -78,6 +118,12 @@ export function formatDate(date: Date): string {
 export function formatDateTime(date: Date): string {
   const p = parts(date);
   return `${p.day}.${p.month}.${p.year}, ${p.hour}:${p.minute}`;
+}
+
+/** → "04.10.2026, 16:40:05" (Asia/Tashkent) — audit jurnali (dizayn: sekund bilan) */
+export function formatDateTimeSeconds(date: Date): string {
+  const p = parts(date);
+  return `${p.day}.${p.month}.${p.year}, ${p.hour}:${p.minute}:${p.second}`;
 }
 
 /** → "16:40" (Asia/Tashkent) */

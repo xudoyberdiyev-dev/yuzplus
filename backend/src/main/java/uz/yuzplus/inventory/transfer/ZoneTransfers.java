@@ -41,7 +41,7 @@ import uz.yuzplus.shared.security.Actor;
  * qoldiq (StockLedger) + hujjat holati + audit.
  */
 @Service
-class ZoneTransfers {
+public class ZoneTransfers {
 
     static final String DOC_TYPE = "ZK";
 
@@ -62,9 +62,12 @@ class ZoneTransfers {
     record ZoneInfo(long id, String name, ZoneType type, boolean active, boolean sellable, long warehouseId, boolean warehouseActive,
             long branchId, String branchCode) {}
 
-    /** Karantindan sotuvga ochiq zonaga — tasdiq kerak. */
+    /**
+     * Karantindan istalgan boshqa zonaga — tasdiq kerak (transfer.quar). Faqat «sotuvga ochiq» zonaga tekshirilganda karantin → Qabul
+     * → Asosiy ikki qadami tasdiqni chetlab oʻtardi (XH, 27.12).
+     */
     static boolean needsApproval(ZoneType from, ZoneType to) {
-        return from == ZoneType.QUARANTINE && to.sellable();
+        return from == ZoneType.QUARANTINE && to != ZoneType.QUARANTINE;
     }
 
     // ===== O'qish =====
@@ -201,6 +204,23 @@ class ZoneTransfers {
                 .change(null, Map.of("number", number, "lines", r.lines().size(), "approval", route.approval())), actor);
         postOrAsk(actor, id, number, route, canApprove);
         return id;
+    }
+
+    /**
+     * TK-4/2 (rekolkatsiya): sotuv zonasidan Karantinga darhol oʻtkaziladigan ZK — tasdiq talab qilinmaydi (Karantinga kirish).
+     * Chaqiruvchi tranzaksiyasiga qoʻshiladi; partiyalarning faol zahirasi oldindan boʻshatilgan boʻlishi kerak. Qaytaradi — hujjat id.
+     */
+    @Transactional
+    public long postToQuarantine(Actor actor, long fromZoneId, long quarantineZoneId, Map<Long, Integer> qtyByBatch, String note) {
+        ZoneInfo to = zone(actor, quarantineZoneId);
+        if (to.type() != ZoneType.QUARANTINE) {
+            throw YuzplusException.badRequest("stock.zoneUnknown");
+        }
+        List<ZoneTransferLineRequest> lines = qtyByBatch.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(e -> new ZoneTransferLineRequest(e.getKey(), e.getValue()))
+                .toList();
+        return create(actor, new ZoneTransferRequest(fromZoneId, quarantineZoneId, note, lines), true);
     }
 
     /** Qoralama (prototip TransferDoc — avtomatik saqlanadi): tovar joyida qoladi, qoldiq yetishi qulfsiz tekshiriladi. */

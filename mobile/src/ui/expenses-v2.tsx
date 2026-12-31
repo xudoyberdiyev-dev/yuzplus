@@ -44,6 +44,7 @@ import {
   type ExpenseKind,
 } from "../lib/expense-core";
 import { enqueue, flush, isNetworkError } from "../lib/queue";
+import { SessionGoneError } from "../lib/owned-list";
 import { cashDigits, digitsToTiyin, groupDigits, tiyinToApi } from "../lib/stop-view";
 import { tripMoney, type TripExpense, type TripMoney } from "../lib/trips";
 import { useAsync } from "../lib/use-async";
@@ -170,7 +171,7 @@ export function ExpensesV2({ tripId: tripIdProp, asTab = false, top }: { tripId?
       setForm(null);
       await money.reload();
     } catch (e) {
-      if (!isNetworkError(e)) setError(e instanceof ApiError ? (e.problem.detail ?? t("common.loadError")) : t("common.loadError"));
+      if (!isNetworkError(e)) setError(e instanceof SessionGoneError ? t("common.sessionGone") : e instanceof ApiError ? (e.problem.detail ?? t("common.loadError")) : t("common.loadError"));
     } finally {
       setBusy(false);
     }

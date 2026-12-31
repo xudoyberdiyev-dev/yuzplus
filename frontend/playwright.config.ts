@@ -1,11 +1,39 @@
 import { defineConfig, devices } from "@playwright/test";
+import { tashkentDay } from "./e2e/run-day";
+
+// Butun e2e uchun bitta «ishga tushgan kun» (e2e/run-day.ts) — worker’lar env’ni meros oladi
+process.env.E2E_RUN_DAY ??= tashkentDay();
 
 /**
  * E2E (1.8): haqiqiy backend (PostgreSQL bilan) + `next start`. CI'da `e2e` ishi ishga tushiradi;
  * mahalliy: backend :8080 da, `BACKEND_URL=http://localhost:8080 pnpm build && pnpm start`, keyin `pnpm e2e`.
  */
+/**
+ * CI e2e ikki parallel guruhga boʻlingan (26.12: bitta job 25 daqiqa chegarasiga yaqinlashdi). Har guruh oʻz toza bazasida
+ * `first-run` va `roles-chain` dan boshlaydi (kompaniya, CEO paroli, rol xodimlari), keyin:
+ *  - `zanjir` — sinovchi ssenariylari (`ssenariy-*`, bir-biriga bogʻliq, alifbo tartibida) va `zv-role-sweep` (vaqt muvozanati uchun);
+ *  - `boshqa` — qolgan hamma fayllar (ssenariylar maʼlumotiga bogʻliq emas), 15-ssenariy («3-yanvar kuni») va 16-ssenariy (BQ qayta tahrir; ikkalasiga faqat `first-run`
+ *    kerak, filiali alohida; vaqt zaxirasi eng katta guruh — «zanjir» va «pul» uzaymaydi);
+ *  - `pul` — 8-ssenariy («Pul nazorati»): fon tekshiruvini (har 15 daqiqada) kutadi — «zanjir» 25 daqiqadan oshmasligi uchun alohida
+ *    (oʻz xodimlari va maʼlumotini yaratadi, faqat `first-run` kerak).
+ * `E2E_GROUP` berilmasa (mahalliy) — hamma fayl, avvalgidek.
+ */
+const BASE_FILES = /\/(first-run|roles-chain)\.spec\.ts$/;
+const CHAIN_FILES = /\/(ssenariy-(?!15-|16-)[^/]*|zv-role-sweep)\.spec\.ts$/;
+const MONEY_FILES = /\/ssenariy-8-pul-nazorati\.spec\.ts$/;
+const FIRST_RUN = /\/first-run\.spec\.ts$/;
+const group = process.env.E2E_GROUP;
+if (group !== undefined && group !== "" && group !== "zanjir" && group !== "boshqa" && group !== "pul") {
+  throw new Error(`E2E_GROUP notoʻgʻri: «${group}». Ruxsat etilgan: zanjir, boshqa, pul (yoki boʻsh — hamma fayl).`);
+}
+const groupMatch: RegExp[] | undefined =
+  group === "zanjir" ? [BASE_FILES, CHAIN_FILES] : group === "pul" ? [FIRST_RUN, MONEY_FILES] : undefined;
+const groupIgnore: RegExp[] | undefined = group === "boshqa" ? [CHAIN_FILES] : group === "zanjir" ? [MONEY_FILES] : undefined;
+
 export default defineConfig({
   testDir: "./e2e",
+  ...(groupMatch ? { testMatch: groupMatch } : {}),
+  ...(groupIgnore ? { testIgnore: groupIgnore } : {}),
   fullyParallel: false,
   workers: 1,
   retries: 0,

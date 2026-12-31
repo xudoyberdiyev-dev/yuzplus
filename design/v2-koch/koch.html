@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="uz-Latn"><head><meta charset="utf-8"><title>KOʻCH — koʻchish ustasi</title>
+<style>
+/* ERP dizayn tokenlari (frontend/app/globals.css) */
+:root{
+  --brand-900:#123c3a;--primary:#0d9488;--primary-button:#0f766e;--primary-soft:#ddf5ee;--link:#0f766e;
+  --surface:#ffffff;--background:#f5f7f8;--table-header:#f8fafa;--text-primary:#172b2a;--text-secondary:#5b6b6a;
+  --text-disabled:#94a3a1;--border:#e2e8f0;--sidebar-text:#a9c7c3;--sidebar-active:#2dd4bf;--sidebar-item-active-bg:rgb(255 255 255 / .08);
+  --success:#15803d;--success-bg:#f0fdf4;--warning:#b45309;--warning-bg:#fffbeb;--danger:#b91c1c;--danger-bg:#fef2f2;--info:#1d4ed8;--info-bg:#eff6ff;
+  --font-sans:"Inter",system-ui,Arial,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9eeee;font-family:var(--font-sans);color:var(--text-primary);font-size:14px;line-height:20px}
+.frame{width:1440px;padding:24px 28px 28px;background:#e9eeee}
+.cap{font-size:24px;line-height:32px;font-weight:600;margin:0 0 4px}
+.sub{font-size:15px;line-height:22px;color:var(--text-secondary);margin:0 0 16px}
+.row{display:flex;gap:18px;align-items:stretch}
+.before{width:260px;flex:none;background:var(--surface);border:1px dashed #b9c6c5;border-radius:12px;padding:16px}
+.lbl{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:12px;padding:3px 10px;margin-bottom:10px}
+.lbl.o{background:#eef2f2;color:var(--text-secondary)}
+.lbl.k{background:var(--primary-soft);color:var(--primary-button)}
+.before p{margin:0 0 10px;color:var(--text-secondary)}
+.before ul{margin:0;padding-left:18px;color:var(--text-secondary)}
+.before li{margin-bottom:6px}
+.after{flex:1;min-width:0}
+.app{display:flex;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08);background:var(--background);min-height:640px}
+.sb{width:220px;background:var(--brand-900);color:var(--sidebar-text);padding:16px 12px;flex:none}
+.sb .logo{color:#fff;font-weight:700;font-size:16px;margin:0 8px 2px;display:flex;align-items:center;gap:8px}
+.sb .pl{font-size:12px;margin:0 8px 18px}
+.sb .it{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;margin-bottom:2px}
+.sb .it.on{background:var(--sidebar-item-active-bg);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--sidebar-active)}
+.sb .it.dis{opacity:.45}
+.sb .g{font-size:11.5px;margin:16px 10px 6px;text-transform:uppercase;letter-spacing:.05em}
+.sb small{margin-left:auto;font-size:11px;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:0 6px}
+.main{flex:1;min-width:0}
+.top{height:56px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 22px;gap:12px;color:var(--text-secondary)}
+.top .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text-primary);background:var(--surface)}
+.pg{padding:20px 22px}
+h1{font-size:24px;line-height:32px;font-weight:600;margin:0}
+h2{font-size:18px;line-height:26px;font-weight:600;margin:0 0 4px}
+.mut{color:var(--text-secondary)}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:9px 16px;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text-primary)}
+.btn.p{background:var(--primary-button);border-color:var(--primary-button);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:28px;line-height:36px;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px}
+table{width:100%;border-collapse:collapse}
+th{white-space:nowrap;background:var(--table-header);text-align:left;font-weight:600;color:var(--text-secondary);font-size:13px;padding:10px 14px;border-bottom:1px solid var(--border)}
+td{padding:12px 12px;white-space:nowrap;border-bottom:1px solid var(--border);vertical-align:middle}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+.st{display:inline-flex;align-items:center;gap:5px;border-radius:12px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.st.ok{background:var(--success-bg);color:var(--success)}
+.st.tr{background:var(--info-bg);color:var(--info)}
+.st.ps{background:var(--warning-bg);color:var(--warning)}
+.mono{font-family:var(--font-mono);font-size:13px}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--info-bg);color:var(--info);border-radius:10px;padding:10px 14px;margin-top:14px}
+.note.g{background:var(--success-bg);color:var(--success)}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;width:320px;color:var(--text-disabled);background:var(--surface)}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:15px;height:15px}
+/* usta */
+.steps{display:flex;gap:8px;margin-bottom:16px}
+.step{flex:1;padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);color:var(--text-secondary);font-size:13px}
+.step b{display:block;color:var(--text-primary);font-size:14px}
+.step.done{border-color:#99f6e4}
+.step.cur{border:2px solid var(--primary-button);background:#f0fdfa}
+.fld{margin-bottom:12px}
+.fld label{display:block;font-weight:600;margin-bottom:5px}
+.inp{border:1px solid var(--border);border-radius:8px;padding:9px 12px;background:var(--surface)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.soha{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sh{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface);color:var(--text-secondary);font-size:13px;position:relative}
+.sh b{display:flex;align-items:center;gap:8px;color:var(--text-primary);font-size:15px;margin-bottom:4px}
+.sh.sel{border:2px solid var(--primary-button);background:#f0fdfa}
+.sh{display:flex;flex-direction:column}.sh .tag{order:-1;align-self:flex-start;margin-bottom:8px}
+.side{width:300px;flex:none}
+.li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--border)}
+.li:first-of-type{border-top:none}
+.num{width:22px;height:22px;border-radius:11px;background:var(--primary-soft);color:var(--primary-button);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none}
+/* kirish */
+.stage{display:flex;gap:22px;align-items:center;justify-content:center;background:var(--background);border-radius:12px;padding:36px 20px;min-height:640px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.login{width:380px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-bottom:4px}
+.logo-b{width:44px;height:36px;font-size:13px;border-radius:10px;background:var(--brand-900);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.arrow{color:var(--text-disabled)}
+.pick{width:460px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px}
+.co{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px}
+.co.sel{border:2px solid var(--primary-button);background:#f0fdfa}
+.av{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex:none}
+.co .t{flex:1}
+.co .t small{display:block;color:var(--text-secondary);font-size:13px}
+.dd{width:300px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(18,60,58,.14);padding:8px}
+.dd .o{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px}
+.dd .o.on{background:var(--primary-soft)}
+/* erp */
+.mini .sb{width:190px}
+.mini .app{min-height:560px}
+.mk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.mk .kpi b{font-size:17px;line-height:28px;white-space:nowrap}.mk{grid-template-columns:1.3fr .8fr 1.3fr}
+.hl{outline:3px solid var(--warning);outline-offset:3px;border-radius:8px}
+.legend{display:flex;gap:18px;margin-top:14px;color:var(--text-secondary)}
+</style></head>
+<body>
+
+<!-- SVG belgilar (Lucide, stroke 1.5) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="building" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 15V9"/><path d="M14 15V9"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path d="M12 6.53a4.6 4.6 0 0 0-1.9-3.53"/><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/></symbol>
+  <symbol id="spray" viewBox="0 0 24 24"><path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/></symbol>
+  <symbol id="brick" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 9v6"/><path d="M16 15v6"/><path d="M16 3v6"/><path d="M3 15h18"/><path d="M3 9h18"/><path d="M8 15v6"/><path d="M8 3v6"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+  <symbol id="truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="move" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+</svg>
+<style>
+.st.er{background:var(--danger-bg);color:var(--danger)}
+.drop{border:2px dashed #b9c6c5;border-radius:12px;padding:22px;text-align:center;color:var(--text-secondary);background:var(--surface)}
+.fl{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--border)}
+.fl:first-child{border-top:none}
+.fl .t{flex:1}.fl .t small{display:block;color:var(--text-secondary);font-size:13px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tg{font-size:12.5px;border-radius:8px;padding:2px 8px;background:#eef2f2;color:var(--text-secondary)}
+.src{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.sec{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.sc{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.sc b{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sc .ln{display:flex;justify-content:space-between;font-size:13px;color:var(--text-secondary);padding:2px 0}
+.sc .ln span:last-child{color:var(--text-primary);font-variant-numeric:tabular-nums;white-space:nowrap}.sc .ln{gap:8px}.sc .mono{font-size:12px}
+td.w{white-space:normal}
+.sc.bad{border-color:#fecaca}
+.ord{display:flex;flex-direction:column;gap:0}
+.modal{position:absolute;right:40px;top:430px;width:440px;background:var(--surface);border-radius:14px;box-shadow:0 16px 40px rgba(18,60,58,.25);padding:22px;border:1px solid var(--border)}
+.shade{position:relative}
+.diff{color:var(--danger);font-weight:600}
+.okv{color:var(--success);font-weight:600}
+.rad{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--surface)}
+.rad.sel{border:2px solid var(--primary-button);background:#f0fdfa}
+.dot{width:18px;height:18px;border-radius:9px;border:2px solid #94a3a1;flex:none;margin-top:1px}
+.rad.sel .dot{border:5px solid var(--primary-button)}
+</style>
+<section class="frame" id="f1"><p class="cap">1. Koʻchish ustasi: manba va fayllar</p><p class="sub">Yangi kompaniya eski tizimdan bitta sahifada koʻchadi. Fayllar tashlanadi — dastur har varaqni oʻzi taniydi.</p><div class="row">
+<div class="before"><span class="lbl o">Oldin</span><p><b>4 ta alohida sahifa:</b></p><ul><li>Mahsulotlar → Import</li><li>Mijozlar → Import</li><li>Taʼminotchilar → Import</li><li>Boshlangʻich qoldiq → SmartUp dan koʻchirish</li></ul><p style="margin-top:10px">Tartibni bilmasa — «mahsulot topilmadi» xatolari.</p></div><div class="after"><span class="lbl k">Keyin</span>
+<div class="app"><div class="sb"><div class="logo"><svg class="i"><use href="#pill"/></svg>100+</div><div class="pl">Yangi Farm MChJ</div>
+<div class="it"><svg class="i"><use href="#home"/></svg>Bosh sahifa</div><div class="it"><svg class="i"><use href="#cart"/></svg>Savdo</div>
+<div class="it"><svg class="i"><use href="#box"/></svg>Ombor</div><div class="it"><svg class="i"><use href="#wallet"/></svg>Moliya</div>
+<div class="g">Sozlamalar</div><div class="it"><svg class="i"><use href="#building"/></svg>Kompaniya</div>
+<div class="it on"><svg class="i"><use href="#move"/></svg>Koʻchish ustasi</div><div class="it"><svg class="i"><use href="#settings"/></svg>Boshqa sozlamalar</div></div><div class="main shade"><div class="top"><span>Sozlamalar / Koʻchish ustasi</span><span class="sp"></span><span class="chip">Barcha filiallar</span><span class="chip">Direktor</span></div><div class="pg"><div class="steps"><div class="step done"><b>1. Manba</b>SmartUp / 1C / Excel</div><div class="step cur"><b>2. Fayllar</b>varaqlar va ustunlar</div><div class="step "><b>3. Tekshirish</b>xatolar hisoboti</div><div class="step "><b>4. Qoʻllash</b>qoralama yoki oʻtkazish</div><div class="step "><b>5. Solishtirish</b>manba ↔ dastur</div></div><div class="head"><h1>Koʻchish ustasi</h1><span class="sp" style="flex:1"></span><span class="btn"><svg class="i"><use href="#dl"/></svg>Shablonni yuklab olish</span></div>
+<div class="src"><div class="rad sel"><span class="dot"></span><div><b>SmartUp</b><div class="mut">hisobotlar qanday boʻlsa shunday</div></div></div>
+<div class="rad"><span class="dot"></span><div><b>1C</b><div class="mut">oborot-saldo vedomosti, qoldiqlar</div></div></div>
+<div class="rad"><span class="dot"></span><div><b>100+ shabloni</b><div class="mut">Excel, 7 varaq</div></div></div></div>
+<div class="grid2" style="grid-template-columns:260px 1fr;margin-bottom:14px"><div class="fld"><label>Koʻchirish sanasi</label><div class="inp mono">31.12.2026</div></div>
+<div class="drop"><svg class="i"><use href="#upload"/></svg> Fayllarni shu yerga tashlang yoki <b style="color:var(--link)">tanlang</b> · .xlsx, .csv, 10 MB gacha</div></div>
+<div class="card"><div class="fl"><svg class="i"><use href="#file"/></svg><div class="t"><b>tovarlar-katalog.xlsx</b><small>1 varaq · 3 412 qator</small></div><div class="tags"><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mahsulotlar</span></div></div>
+<div class="fl"><svg class="i"><use href="#file"/></svg><div class="t"><b>kontragentlar.xlsx</b><small>2 varaq · 1 180 qator</small></div><div class="tags"><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mijozlar</span><span class="st ok"><svg class="i s"><use href="#check"/></svg>Taʼminotchilar</span></div></div>
+<div class="fl"><svg class="i"><use href="#file"/></svg><div class="t"><b>ostatki-31-12.xlsx</b><small>1 varaq · 5 906 qator · ikki qatorli sarlavha</small></div><div class="tags"><span class="st ok"><svg class="i s"><use href="#check"/></svg>Tovar qoldigʻi</span></div></div>
+<div class="fl"><svg class="i"><use href="#file"/></svg><div class="t"><b>osv-62-60-50.xlsx</b><small>3 varaq</small></div><div class="tags"><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mijozlar qarzi</span><span class="st ok"><svg class="i s"><use href="#check"/></svg>YB qarzi</span><span class="st ps"><svg class="i s"><use href="#warn"/></svg>Kassa: 1 ustun tanlanmagan</span></div></div></div>
+<div class="note"><svg class="i"><use href="#alert"/></svg><div>«Kassa» varagʻida <b>«Сумма в валюте»</b> ustuni nimaligini tanlang. Tanlov eslab qolinadi — keyingi safar soʻralmaydi.</div></div>
+<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px"><span class="btn">Orqaga</span><span class="btn p">Tekshirish<svg class="i"><use href="#arrow"/></svg></span></div></div></div></div></div></div></section>
+<section class="frame" id="f2"><p class="cap">2. Tekshirish: nima yaratiladi va qayerda xato</p><p class="sub">Hech narsa yozilmagan. Har boʻlim — yangi / allaqachon bor / xato. Xatoli qatorlar Excel’da qaytariladi.</p><div class="row">
+<div class="before"><span class="lbl o">Oldin</span><p><b>Xatolar faqat bittalab:</b></p><ul><li>Har sahifada oʻzining xato roʻyxati.</li><li>Qoldiqda katalogda yoʻq mahsulot — faqat «topilmadi», nima qilishni aytmaydi.</li></ul></div><div class="after"><span class="lbl k">Keyin</span>
+<div class="app"><div class="sb"><div class="logo"><svg class="i"><use href="#pill"/></svg>100+</div><div class="pl">Yangi Farm MChJ</div>
+<div class="it"><svg class="i"><use href="#home"/></svg>Bosh sahifa</div><div class="it"><svg class="i"><use href="#cart"/></svg>Savdo</div>
+<div class="it"><svg class="i"><use href="#box"/></svg>Ombor</div><div class="it"><svg class="i"><use href="#wallet"/></svg>Moliya</div>
+<div class="g">Sozlamalar</div><div class="it"><svg class="i"><use href="#building"/></svg>Kompaniya</div>
+<div class="it on"><svg class="i"><use href="#move"/></svg>Koʻchish ustasi</div><div class="it"><svg class="i"><use href="#settings"/></svg>Boshqa sozlamalar</div></div><div class="main shade"><div class="top"><span>Sozlamalar / Koʻchish ustasi</span><span class="sp"></span><span class="chip">Barcha filiallar</span><span class="chip">Direktor</span></div><div class="pg"><div class="steps"><div class="step done"><b>1. Manba</b>SmartUp / 1C / Excel</div><div class="step done"><b>2. Fayllar</b>varaqlar va ustunlar</div><div class="step cur"><b>3. Tekshirish</b>xatolar hisoboti</div><div class="step "><b>4. Qoʻllash</b>qoralama yoki oʻtkazish</div><div class="step "><b>5. Solishtirish</b>manba ↔ dastur</div></div><div class="sec">
+<div class="sc"><b><svg class="i"><use href="#pill"/></svg>Mahsulotlar</b><div class="ln"><span>Yangi</span><span>3 290</span></div><div class="ln"><span>Allaqachon bor</span><span>98</span></div><div class="ln"><span>Xato</span><span class="diff">24</span></div></div>
+<div class="sc"><b><svg class="i"><use href="#users"/></svg>Mijozlar / YB</b><div class="ln"><span>Yangi</span><span>1 102 / 61</span></div><div class="ln"><span>Allaqachon bor</span><span>12 / 3</span></div><div class="ln"><span>Xato</span><span class="diff">2</span></div></div>
+<div class="sc bad"><b><svg class="i"><use href="#box"/></svg>Tovar qoldigʻi</b><div class="ln"><span>Qatorlar</span><span>5 906</span></div><div class="ln"><span>Jami, dona</span><span>412 380</span></div><div class="ln"><span>Tannarx</span><span class="mono">2 184 560 300,00</span></div><div class="ln"><span>Katalogda yoʻq</span><span class="diff">37</span></div></div>
+<div class="sc"><b><svg class="i"><use href="#wallet"/></svg>Qarz va kassa</b><div class="ln"><span>Mijozlar qarzi</span><span class="mono">684 120 000,00</span></div><div class="ln"><span>YB qarzi</span><span class="mono">912 004 500,00</span></div><div class="ln"><span>Kassa va bank</span><span class="mono">48 300 000,00</span></div></div></div>
+<div class="card"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)"><h2 style="margin:0">Xatolar · 63</h2><span style="flex:1"></span>
+<span class="btn"><svg class="i"><use href="#dl"/></svg>Yetishmayotgan mahsulotlar (37)</span><span class="btn"><svg class="i"><use href="#dl"/></svg>Xatolarni Excel qilib yuklab olish</span></div>
+<table><tr><th>Varaq</th><th>Qator</th><th>Qiymat</th><th>Nima boʻldi</th><th>Nima qilish kerak</th></tr>
+<tr><td>Tovar qoldigʻi</td><td class="n mono">214</td><td>Paratsetamol 500 mg №20</td><td><span class="st er"><svg class="i s"><use href="#x"/></svg>Katalogda yoʻq</span></td><td class="mut w">«Yetishmayotgan mahsulotlar» faylini toʻldirib, 2-qadamda yuklang</td></tr>
+<tr><td>Mahsulotlar</td><td class="n mono">88</td><td>Ibuprofen 200 mg</td><td><span class="st er"><svg class="i s"><use href="#x"/></svg>MXIK yoʻq</span></td><td class="mut w">MXIK kodini kiriting (17 raqam)</td></tr>
+<tr><td>Mahsulotlar</td><td class="n mono">301</td><td>Vitamin C 100 mg</td><td><span class="st er"><svg class="i s"><use href="#x"/></svg>Dublikat (12-qator)</span></td><td class="mut w">Bittasini oʻchiring</td></tr>
+<tr><td>Tovar qoldigʻi</td><td class="n mono">1 077</td><td>Seriya A1203</td><td><span class="st er"><svg class="i s"><use href="#x"/></svg>Manfiy qoldiq: −4</span></td><td class="mut w">Eski tizimda tuzating yoki 0 qiling</td></tr>
+<tr><td>Tovar qoldigʻi</td><td class="n mono">2 510</td><td>Seriya K0412</td><td><span class="st ps"><svg class="i s"><use href="#warn"/></svg>Muddati oʻtgan</span></td><td class="mut w">Koʻchadi, karantin zonasiga tushadi</td></tr>
+<tr><td>Mahsulotlar</td><td class="n mono">640</td><td>Shpris 5 ml</td><td><span class="st er"><svg class="i s"><use href="#x"/></svg>Nomaʼlum birlik «шт.уп»</span></td><td class="mut w">Birlikni tanlang yoki maʼlumotnomaga qoʻshing</td></tr></table></div></div></div></div></div></div></section>
+<section class="frame" id="f3"><p class="cap">3. Qoʻllash: toʻgʻri tartib, bitta tranzaksiya</p><p class="sub">Mahsulotlar → mijozlar → taʼminotchilar → boshlangʻich qoldiq. Yozish paytida xato chiqsa — hech narsa yozilmaydi. Qayta bosilsa — takror yaratmaydi.</p><div class="row">
+<div class="before"><span class="lbl o">Oldin</span><p><b>Har sahifada alohida «Yaratish».</b></p><ul><li>Yarmi yaratilib, yarmi xato boʻlib qolishi mumkin.</li><li>Ikki marta bosilsa — nima boʻlishi noaniq.</li></ul></div><div class="after"><span class="lbl k">Keyin</span>
+<div class="app"><div class="sb"><div class="logo"><svg class="i"><use href="#pill"/></svg>100+</div><div class="pl">Yangi Farm MChJ</div>
+<div class="it"><svg class="i"><use href="#home"/></svg>Bosh sahifa</div><div class="it"><svg class="i"><use href="#cart"/></svg>Savdo</div>
+<div class="it"><svg class="i"><use href="#box"/></svg>Ombor</div><div class="it"><svg class="i"><use href="#wallet"/></svg>Moliya</div>
+<div class="g">Sozlamalar</div><div class="it"><svg class="i"><use href="#building"/></svg>Kompaniya</div>
+<div class="it on"><svg class="i"><use href="#move"/></svg>Koʻchish ustasi</div><div class="it"><svg class="i"><use href="#settings"/></svg>Boshqa sozlamalar</div></div><div class="main shade"><div class="top"><span>Sozlamalar / Koʻchish ustasi</span><span class="sp"></span><span class="chip">Barcha filiallar</span><span class="chip">Direktor</span></div><div class="pg"><div class="steps"><div class="step done"><b>1. Manba</b>SmartUp / 1C / Excel</div><div class="step done"><b>2. Fayllar</b>varaqlar va ustunlar</div><div class="step done"><b>3. Tekshirish</b>xatolar hisoboti</div><div class="step cur"><b>4. Qoʻllash</b>qoralama yoki oʻtkazish</div><div class="step "><b>5. Solishtirish</b>manba ↔ dastur</div></div><div class="grid2" style="grid-template-columns:1fr 1fr"><div class="card" style="padding:16px"><h2>Nima qilinadi</h2>
+<div class="li"><span class="num">1</span><div><b>3 290 ta mahsulot</b> yaratiladi<div class="mut">98 tasi allaqachon bor — tegilmaydi</div></div></div>
+<div class="li"><span class="num">2</span><div><b>1 102 ta mijoz, 61 ta taʼminotchi</b><div class="mut">STIR yoki nom boʻyicha mavjudlari tegilmaydi</div></div></div>
+<div class="li"><span class="num">3</span><div><b>Tovar BQ:</b> 3 ta ombor · 412 380 dona<div class="mut">mavjud qoralama boʻlsa — oʻrniga yoziladi</div></div></div>
+<div class="li"><span class="num">4</span><div><b>Qarz va kassa BQ:</b> 2 ta filial</div></div>
+<div class="note g"><svg class="i"><use href="#shield"/></svg><div>Mahsulot va kontragentlarning xatoli 26 qatori oʻtkazib yuboriladi — tuzatib, ustani qayta ishga tushirsangiz faqat yetishmagani qoʻshiladi. Qoldiq va qarzda xato yoʻq (xato boʻlsa qoʻllash yopiq turadi).</div></div></div>
+<div class="card" style="padding:16px"><h2>Qanday qoʻllash</h2><p class="mut" style="margin:0 0 12px">Standart — qoralama: tekshirib, keyin Boshlangʻich qoldiq sahifasida oʻtkazasiz.</p>
+<div class="rad sel"><span class="dot"></span><div><b>Qoralama sifatida</b><div class="mut">qoldiq va qarz hali hisobga tushmaydi</div></div></div>
+<div class="rad"><span class="dot"></span><div><b>Hammasini oʻtkazish</b><div class="mut">qoldiq, qarz, kassa darhol hisobga tushadi</div></div></div></div></div>
+<div class="modal"><h2>Koʻchirishni boshlaysizmi?</h2><p class="mut">3 290 mahsulot, 1 163 kontragent va 5 ta boshlangʻich qoldiq qoralamasi yaratiladi. Bu bir necha daqiqa olishi mumkin.</p>
+<div class="note" style="margin:0 0 16px"><svg class="i"><use href="#alert"/></svg><div>Jarayon tugaguncha sahifani yopmang.</div></div>
+<div style="display:flex;justify-content:flex-end;gap:10px"><span class="btn">Bekor qilish</span><span class="btn p">Qoralamalarni yaratish</span></div></div></div></div></div></div></div></section>
+<section class="frame" id="f4"><p class="cap">4. Yakuniy solishtirish: manba ↔ dastur</p><p class="sub">«Hammasi toʻgʻri koʻchdimi?» — bitta jadvalda javob. Farq boʻlsa, qaysi qatorlardan kelgani koʻrsatiladi. Natija tarixda saqlanadi va Excel’ga yuklanadi.</p><div class="row">
+<div class="before"><span class="lbl o">Oldin</span><p><b>Bunday joy yoʻq.</b></p><ul><li>Eski tizim hisoboti bilan qoʻlda, kalkulyatorda solishtiriladi.</li><li>Farq qayerdan kelgani nomaʼlum.</li></ul></div><div class="after"><span class="lbl k">Keyin</span>
+<div class="app"><div class="sb"><div class="logo"><svg class="i"><use href="#pill"/></svg>100+</div><div class="pl">Yangi Farm MChJ</div>
+<div class="it"><svg class="i"><use href="#home"/></svg>Bosh sahifa</div><div class="it"><svg class="i"><use href="#cart"/></svg>Savdo</div>
+<div class="it"><svg class="i"><use href="#box"/></svg>Ombor</div><div class="it"><svg class="i"><use href="#wallet"/></svg>Moliya</div>
+<div class="g">Sozlamalar</div><div class="it"><svg class="i"><use href="#building"/></svg>Kompaniya</div>
+<div class="it on"><svg class="i"><use href="#move"/></svg>Koʻchish ustasi</div><div class="it"><svg class="i"><use href="#settings"/></svg>Boshqa sozlamalar</div></div><div class="main shade"><div class="top"><span>Sozlamalar / Koʻchish ustasi</span><span class="sp"></span><span class="chip">Barcha filiallar</span><span class="chip">Direktor</span></div><div class="pg"><div class="steps"><div class="step done"><b>1. Manba</b>SmartUp / 1C / Excel</div><div class="step done"><b>2. Fayllar</b>varaqlar va ustunlar</div><div class="step done"><b>3. Tekshirish</b>xatolar hisoboti</div><div class="step done"><b>4. Qoʻllash</b>qoralama yoki oʻtkazish</div><div class="step cur"><b>5. Solishtirish</b>manba ↔ dastur</div></div><div class="kpis"><div class="kpi"><span class="mut">Mahsulotlar</span><b>3 290</b></div><div class="kpi"><span class="mut">Kontragentlar</span><b>1 163</b></div><div class="kpi"><span class="mut">BQ hujjatlari</span><b>5</b></div><div class="kpi"><span class="mut">Farqli qatorlar</span><b style="color:var(--danger)">1</b></div></div>
+<div class="card"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)"><h2 style="margin:0">Solishtirish</h2><span style="flex:1"></span><span class="btn"><svg class="i"><use href="#dl"/></svg>Excel qilib yuklab olish</span><span class="btn p">Boshlangʻich qoldiqqa oʻtish</span></div>
+<table><tr><th>Boʻlim</th><th>Ombor / filial</th><th style="text-align:right">Manba (fayl)</th><th style="text-align:right">Dastur</th><th style="text-align:right">Farq</th><th>Holat</th></tr>
+<tr><td>Tovar, dona</td><td>Asosiy ombor</td><td class="n mono">301 220</td><td class="n mono">301 220</td><td class="n mono">0</td><td><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mos</span></td></tr>
+<tr><td>Tovar, tannarx</td><td>Asosiy ombor</td><td class="n mono">1 602 114 300,00</td><td class="n mono">1 602 114 300,00</td><td class="n mono">0,00</td><td><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mos</span></td></tr>
+<tr><td>Tovar, dona</td><td>Samarqand ombori</td><td class="n mono">111 160</td><td class="n mono">111 160</td><td class="n mono">0</td><td><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mos</span></td></tr>
+<tr><td>Tovar, tannarx</td><td>Samarqand ombori</td><td class="n mono">582 446 000,00</td><td class="n mono">582 446 000,40</td><td class="n mono diff">0,40</td><td><span class="st ps"><svg class="i s"><use href="#warn"/></svg>Yaxlitlash · 3 qator</span></td></tr>
+<tr><td>Mijozlar qarzi</td><td>Toshkent</td><td class="n mono">512 400 000,00</td><td class="n mono">512 400 000,00</td><td class="n mono">0,00</td><td><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mos</span></td></tr>
+<tr><td>Mijozlar qarzi</td><td>Samarqand</td><td class="n mono">171 720 000,00</td><td class="n mono">171 720 000,00</td><td class="n mono">0,00</td><td><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mos</span></td></tr>
+<tr><td>YB qarzi</td><td>Barcha filiallar</td><td class="n mono">912 004 500,00</td><td class="n mono">912 004 500,00</td><td class="n mono">0,00</td><td><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mos</span></td></tr>
+<tr><td>Kassa va bank</td><td>Barcha filiallar</td><td class="n mono">48 300 000,00</td><td class="n mono">48 300 000,00</td><td class="n mono">0,00</td><td><span class="st ok"><svg class="i s"><use href="#check"/></svg>Mos</span></td></tr></table></div>
+<div class="note"><svg class="i"><use href="#alert"/></svg><div>Samarqand omboridagi 0,40 soʻm farq — faylda faqat jami summa bor 3 qatorda tannarx «jami ÷ soni» bilan yaxlitlangan. Qatorlarni ochib koʻring; kerak boʻlsa qoralamada tannarxni tuzating.</div></div></div></div></div></div></div></section>
+</body></html>

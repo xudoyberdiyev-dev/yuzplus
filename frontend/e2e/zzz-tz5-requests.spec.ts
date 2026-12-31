@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * TZ5-0 / TZ5-4: asosiy sahifalarda brauzerdan ketadigan /api soʻrovlari soni va sahifa toʻliq yuklanguncha vaqt (CI e2e logida
@@ -7,20 +8,6 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "Rol-parol-2026";
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
 
 type Measure = { count: number; ms: number; paths: string[] };
 
@@ -67,7 +54,7 @@ const CASES: Array<[string, string[]]> = [
 
 for (const [user, paths] of CASES) {
   test(`TZ5 soʻrovlar soni — ${user}`, async ({ page }) => {
-    await login(page, user);
+    await loginAs(page, user, PASSWORD);
     for (const path of paths) {
       // Birinchisi isitish (kompilyatsiya/kesh), ikkinchisi oʻlchanadi
       await measure(page, path);

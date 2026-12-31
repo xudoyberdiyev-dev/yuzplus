@@ -42,6 +42,9 @@ describe("O18 fakturalar", () => {
     expect(rowTotal(12, "105840")).toBe("1270080.00");
     expect(rowTotal(0, "99.99")).toBe("0.00");
     expect(rowTotal(2, undefined)).toBe("0.00");
+    // KS5: kasr birlik — 1,505 kg × 10,01 = 15,06505 → 15,07 (HALF_UP)
+    expect(rowTotal(1505, "10.01", 3)).toBe("15.07");
+    expect(rowTotal(15, "100", 1)).toBe("150.00");
   });
 
   it("tuzatilgan kataklar soni", () => {
@@ -65,11 +68,12 @@ describe("moveRow (sudrab tartiblash)", () => {
 });
 
 describe("O25 FEFO faktura", () => {
-  const labels = { reserved: "zahira", proposed: "taklif", shortage: (n: number) => `Yetishmaydi: ${n}` };
+  const labels = { reserved: "zahira", proposed: "taklif", shortage: (n: string) => `Yetishmaydi: ${n}` };
   it("seriya belgisi: zahira, taklif, yetishmaydi, oddiy", () => {
     expect(seriesLabel(row({ batchHint: "RESERVED" }), labels)).toBe("LOT (zahira)");
     expect(seriesLabel(row({ batchHint: "PROPOSED" }), labels)).toBe("LOT (taklif)");
     expect(seriesLabel(row({ series: undefined, shortage: 5 }), labels)).toBe("Yetishmaydi: 5");
+    expect(seriesLabel(row({ series: undefined, shortage: 1500, qtyScale: 3 }), labels)).toBe("Yetishmaydi: 1,500");
     expect(seriesLabel(row(), labels)).toBe("LOT");
     expect(seriesLabel(row({ series: undefined }), labels)).toBe("");
   });

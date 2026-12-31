@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="uz">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="${title}">Ommaviy oferta</title>
+    <style th:replace="~{_base :: css}"></style>
+    <style>
+        body { font-size: 10pt; line-height: 1.45; }
+        .changes { margin: 6px 0 12px 0; padding: 6px 10px; border: 1px solid #d9dee5; }
+        .changes li { margin: 2px 0; }
+        p.text { margin: 0 0 5px 0; }
+        p.gap { margin: 0 0 8px 0; }
+    </style>
+</head>
+<body>
+<div class="head">
+    <h1 th:text="${title}">Ommaviy oferta</h1>
+    <div class="muted" th:text="${version} + ' · ' + ${effective} + ' · ' + ${published}">2.2-versiya · Kuchga kirish sanasi: 01.02.2027</div>
+</div>
+<div class="changes" th:if="${!changes.isEmpty()}">
+    <div class="b" th:text="${changesTitle}">Oʻzgarishlar qisqacha</div>
+    <ul>
+        <li th:each="c : ${changes}" th:text="${c}">Narxlar boʻlimi aniqlashtirildi</li>
+    </ul>
+</div>
+<th:block th:each="p : ${paragraphs}">
+    <p class="text" th:if="${!p.isBlank()}" th:text="${p}">Matn</p>
+    <p class="gap" th:if="${p.isBlank()}">&#160;</p>
+</th:block>
+</body>
+</html>

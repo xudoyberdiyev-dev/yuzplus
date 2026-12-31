@@ -79,3 +79,16 @@ Haydovchi ishi ilovada (APK, `/app` sahifasidan) yoki brauzerdagi «Haydovchi pa
   - «Qaytardi» — pul kassaga kirim qilinadi;
   - «Hisobdan chiqarish» — faqat Direktor qila oladi.
 - **Sozlamalar → Pul → «Yoʻl xarajati limiti»:** standart 0, yaʼni oʻchiq.
+
+## 7. Haydovchi ilovasining yangi koʻrinishi (HV)
+
+Yangi koʻrinish faqat **«Yangi imkoniyatlar»** kaliti yoqilgan kompaniyada chiqadi. Kalit oʻchiq boʻlsa, ilova yuqoridagidek ishlayveradi. Hamma amallar (yuklash, bekat, toʻlov, xarajat, chat, reys yakuni) oʻsha-oʻsha, faqat ekranlar yangilangan.
+
+- **Pastki menyu:** Reys · Xarita · Xarajat · Chat · Yana. «Tarix» va «Profil» — «Yana» ichida.
+- **Kunduzgi va tungi rejim:** «Yana» → mavzu (tizim / kunduzgi / tungi).
+- **Xarita:** manzillar tartibi koʻrinadi. Yoʻlni koʻrish uchun «Navigatorda ochish» tugmasini bosing.
+- **Manzil:** 4 qadam — tovar, rasm, toʻlov, imzo (ixtiyoriy). Keyin «Yetkazildi», «Qisman» yoki «Yetkazilmadi».
+- **Kirish:** PIN, yangi APK’da barmoq izi bilan ham.
+- **«… yonidasiz — yetkazdingizmi?» eslatmasi:** reys yoʻlda boʻlsa va siz mijoz nuqtasidan 100 m ichida 5 daqiqadan koʻp tursangiz, manzil esa hali belgilanmagan boʻlsa, telefonga eslatma keladi. Uni bossangiz, oʻsha manzil ochiladi. Eslatma hech narsani bloklamaydi.
+  - Eslatma faqat **ilova ochiq** paytda ishlaydi va joylashuvga ruxsat berilgan boʻlishi kerak («Yetib keldim» bosilganda soʻraladi).
+  - Mijozning xaritadagi nuqtasi maʼlum boʻlishi kerak. Nuqta mijoz kartasida qoʻlda qoʻyiladi yoki haydovchi birinchi marta yetkazganda oʻzi yoziladi.

@@ -35,6 +35,7 @@ import uz.yuzplus.inventory.opening.OpeningModels.OpeningImportError;
 import uz.yuzplus.inventory.opening.OpeningModels.OpeningLineRequest;
 import uz.yuzplus.inventory.opening.OpeningModels.Status;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.security.Actor;
 
@@ -136,11 +137,12 @@ class OpeningExcel {
                     throw new RowError("Partiya raqami 60 belgidan uzun.");
                 }
                 LocalDate produced = date(r.get("Ishlab chiqarilgan"), "Ishlab chiqarilgan", false);
-                LocalDate expiry = date(r.get("Yaroqlilik"), "Yaroqlilik", true);
+                // KS4: boʻsh boʻlsa — tekshiruv (validate) hal qiladi: modul yoqiq — xato, oʻchiq — muddatsiz partiya
+                LocalDate expiry = date(r.get("Yaroqlilik"), "Yaroqlilik", false);
                 boolean bonus = yes(text(r, "Bonus"));
                 String cost = money(text(r, "Tannarx"), bonus);
                 Integer qty = qty(text(r, "Soni"));
-                lines.add(new OpeningLineRequest(product, zone, batch, produced, expiry, cost, bonus, qty));
+                lines.add(new OpeningLineRequest(product, zone, batch, produced, expiry, cost, bonus, qty, null));
                 rowNumbers.add(rowNo);
             } catch (RowError e) {
                 errors.add(new OpeningImportError(rowNo, e.getMessage()));
@@ -223,7 +225,7 @@ class OpeningExcel {
             throw new RowError("Tannarx kiritilmagan.");
         }
         // «12 500,50», «12.500,50», «12500.5» — barchasi 12500.50
-        String t = s.replace(" ", "").replace(" ", "").replace("soʻm", "").replace("so'm", "");
+        String t = noSpaces(s).replace("soʻm", "").replace("so'm", "");
         if (t.matches("^\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?$")) {
             t = t.replace(".", "").replace(",", ".");
         } else {
@@ -235,8 +237,13 @@ class OpeningExcel {
         return t;
     }
 
-    private static Integer qty(String s) {
-        String t = s.replace(" ", "");
+    /** Minglar ajratgichi: oddiy, uzilmaydigan (U+00A0 — 100+ oʻzi shunday yozadi, T8-2), tor (U+202F) va raqam (U+2007) boʻsh joylari. */
+    static String noSpaces(String s) {
+        return s.replaceAll("[\\s\\u00A0\\u2007\\u202F]", "");
+    }
+
+    static Integer qty(String s) {
+        String t = noSpaces(s);
         if (!t.matches("^\\d{1,8}$") || Integer.parseInt(t) < 1 || Integer.parseInt(t) > OpeningModels.MAX_QTY) {
             throw new RowError("Soni — butun musbat son boʻlishi kerak: «" + s + "».");
         }
@@ -254,7 +261,7 @@ class OpeningExcel {
 
     /** Sarlavha bo'yicha ustunlar; sana kataklari {@link LocalDate}, qolganlari matn. Oxiridagi bo'sh qatorlar tashlanadi. */
     private static List<Map<String, Object>> read(InputStream in) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             Sheet sheet = wb.getSheetAt(0);
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
             Row header = sheet.getRow(sheet.getFirstRowNum());
@@ -307,6 +314,6 @@ class OpeningExcel {
             }
             return BigDecimal.valueOf(c.getNumericCellValue()).stripTrailingZeros().toPlainString();
         }
-        return fmt.formatCellValue(c).strip();
+        return ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
     }
 }

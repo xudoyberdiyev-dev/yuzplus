@@ -39,6 +39,7 @@ import uz.yuzplus.inventory.count.InventoryCountModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -210,7 +211,7 @@ class InventoryCounts {
         List<InventoryCountLine> lines = jdbc.sql("""
                 SELECT l.id, z.id AS zone_id, z.name AS zone_name, z.type AS zone_type, l.batch_id, b.number AS batch_number, b.expiry_date,
                        l.product_id, p.code, p.name, p.controlled, l.book_qty, l.counted_qty, l.added, l.cost, e.full_name AS counted_by,
-                       l.counted_at, l.note, l.recount, pl.location
+                       l.counted_at, l.note, l.recount, pl.location, (SELECT u.scale FROM unit u WHERE u.id = p.unit_id) AS qty_scale
                 FROM inventory_count_line l
                 JOIN zone z ON z.id = l.zone_id JOIN batch b ON b.id = l.batch_id JOIN product p ON p.id = l.product_id
                 LEFT JOIN employee e ON e.id = l.counted_by
@@ -219,14 +220,14 @@ class InventoryCounts {
                 .param("id", id)
                 .query((rs, n) -> {
                     int book = rs.getInt("book_qty");
-                    Integer counted = rs.getObject("counted_qty", Integer.class);
+                    Integer counted = Rows.intOrNull(rs, "counted_qty");
                     Integer diff = counted == null ? null : counted - book;
                     Money cost = new Money(rs.getBigDecimal("cost"));
                     return new InventoryCountLine(rs.getLong("id"), new ZoneRef(rs.getLong("zone_id"), rs.getString("zone_name"),
                             ZoneType.valueOf(rs.getString("zone_type"))), rs.getLong("batch_id"), rs.getString("batch_number"),
                             rs.getDate("expiry_date").toLocalDate(), rs.getLong("product_id"), rs.getString("code"), rs.getString("name"),
                             rs.getBoolean("controlled"), book, counted, diff, rs.getBoolean("added"), cost.toString(),
-                            diff == null ? null : cost.times(diff).toString(), rs.getString("counted_by"), instant(rs.getTimestamp("counted_at")),
+                            diff == null ? null : cost.times(diff, rs.getInt("qty_scale")).toString(), rs.getString("counted_by"), instant(rs.getTimestamp("counted_at")),
                             rs.getString("note"), rs.getBoolean("recount"), rs.getString("location"));
                 })
                 .list();
@@ -802,9 +803,9 @@ class InventoryCounts {
         return jdbc.sql("""
                 SELECT count(*) FILTER (WHERE l.counted_qty IS NULL) AS uncounted,
                        coalesce(sum(l.book_qty - l.counted_qty) FILTER (WHERE l.counted_qty < l.book_qty), 0) AS sq,
-                       coalesce(sum((l.book_qty - l.counted_qty) * l.cost) FILTER (WHERE l.counted_qty < l.book_qty), 0) AS sc,
+                       coalesce(sum(yuzplus_qty_amount(l.cost, l.book_qty - l.counted_qty, l.product_id)) FILTER (WHERE l.counted_qty < l.book_qty), 0) AS sc,
                        coalesce(sum(l.counted_qty - l.book_qty) FILTER (WHERE l.counted_qty > l.book_qty), 0) AS pq,
-                       coalesce(sum((l.counted_qty - l.book_qty) * l.cost) FILTER (WHERE l.counted_qty > l.book_qty), 0) AS pc,
+                       coalesce(sum(yuzplus_qty_amount(l.cost, l.counted_qty - l.book_qty, l.product_id)) FILTER (WHERE l.counted_qty > l.book_qty), 0) AS pc,
                        coalesce(bool_or(p.controlled AND l.counted_qty <> l.book_qty), false) AS controlled
                 FROM inventory_count_line l JOIN product p ON p.id = l.product_id WHERE l.count_id = :id""")
                 .param("id", id)

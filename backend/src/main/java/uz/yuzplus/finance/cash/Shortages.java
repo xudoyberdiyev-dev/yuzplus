@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.CashierGuard;
+import uz.yuzplus.finance.CustodyJournal;
 import uz.yuzplus.finance.DriverShortages;
 import uz.yuzplus.finance.account.Accounts;
 import uz.yuzplus.finance.cash.CashModels.Direction;
@@ -49,8 +50,11 @@ class Shortages implements DriverShortages {
     private final CashierGuard cashiers;
     private final AuditLog audit;
     private final Notifications notifications;
+    private final CustodyJournal custody;
 
-    Shortages(JdbcClient jdbc, CashOps ops, Accounts accounts, CashierGuard cashiers, AuditLog audit, Notifications notifications) {
+    Shortages(JdbcClient jdbc, CashOps ops, Accounts accounts, CashierGuard cashiers, AuditLog audit, Notifications notifications,
+            CustodyJournal custody) {
+        this.custody = custody;
         this.jdbc = jdbc;
         this.ops = ops;
         this.accounts = accounts;
@@ -71,6 +75,9 @@ class Shortages implements DriverShortages {
         CashOps.Posted ko = ops.system(actor, acc, Direction.OUT, ITEM_OUT, amount, employee, tripNumber + " · " + note, OpSource.SHORTAGE);
         long id = insert(branchId, employeeId, Kind.SHORTAGE, amount, tripId, acceptId, ko.id(), note, actor.employeeId());
         Money next = move(branchId, employeeId, amount);
+        // V2-M4-2: kassaga tushmagan farq — haydovchi javobgarligida qoladi
+        custody.move(actor, branchId, CustodyJournal.Event.DRIVER_SHORTAGE, CustodyJournal.Party.cashbox(acc.id()), CustodyJournal.Party.driver(employeeId),
+                amount, new CustodyJournal.Ref(tripId, null, null), ko.number());
         audit.record(AuditEntry.of("shortage.recorded", "employee_shortage", id)
                 .change(null, Map.of("employee", employeeId, "trip", tripNumber, "amount", amount.toString(), "balance", next.toString(), "ko", ko.number())));
         // Q12-4: maʼlumot uchun (tasdiq emas) — kassa nazoratchilariga: Direktor, Bosh admin, Filial rahbari
@@ -97,6 +104,8 @@ class Shortages implements DriverShortages {
         CashOps.Posted ko = ops.system(actor, acc, Direction.IN, ITEM_IN, amount, employee, n, OpSource.SHORTAGE);
         long id = insert(branchId, employeeId, Kind.REPAID, amount, null, null, ko.id(), n, actor.employeeId());
         Money next = move(branchId, employeeId, Money.ZERO.minus(amount));
+        custody.move(actor, branchId, CustodyJournal.Event.SHORTAGE_REPAID, CustodyJournal.Party.driver(employeeId), CustodyJournal.Party.cashbox(acc.id()),
+                amount, CustodyJournal.Ref.NONE, ko.number());
         audit.record(AuditEntry.of("shortage.repaid", "employee_shortage", id)
                 .change(Map.of("balance", balance.toString()), Map.of("balance", next.toString(), "ko", ko.number())));
         return ko.number();
@@ -120,6 +129,8 @@ class Shortages implements DriverShortages {
         }
         long id = insert(branchId, employeeId, Kind.WRITTEN_OFF, amount, null, null, null, why, actor.employeeId());
         Money next = move(branchId, employeeId, Money.ZERO.minus(amount));
+        custody.move(actor, branchId, CustodyJournal.Event.SHORTAGE_WRITTEN_OFF, CustodyJournal.Party.driver(employeeId), CustodyJournal.Party.loss(branchId),
+                amount, CustodyJournal.Ref.NONE, why);
         audit.record(AuditEntry.of("shortage.writtenOff", "employee_shortage", id)
                 .change(Map.of("balance", balance.toString()), Map.of("balance", next.toString()))
                 .withReason(why));

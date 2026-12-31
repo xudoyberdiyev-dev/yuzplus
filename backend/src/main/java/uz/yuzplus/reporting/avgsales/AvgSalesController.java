@@ -28,8 +28,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** T8-4 «Oʻrtacha sotuv» va buyurtma tavsiyasi: avgsales.view (Xarid, Direktor, Bosh admin, Filial rahbari — oʻz filiali). */
 @RestController
@@ -38,10 +41,12 @@ class AvgSalesController {
 
     private final AvgSales service;
     private final CurrentActor currentActor;
+    private final QtyScales qtyScales;
 
-    AvgSalesController(AvgSales service, CurrentActor currentActor) {
+    AvgSalesController(AvgSales service, CurrentActor currentActor, QtyScales qtyScales) {
         this.service = service;
         this.currentActor = currentActor;
+        this.qtyScales = qtyScales;
     }
 
     private Actor actor() {
@@ -93,6 +98,7 @@ class AvgSalesController {
     public record AvgOrderListRequest(@Schema(nullable = true) Long branchId,
             @NotNull @Size(min = 1, max = 500) List<@Valid AvgOrderLine> lines) {}
 
+    @HeavyRequest
     @PostMapping("/api/avg-sales/order-list.xlsx")
     @PreAuthorize("hasAuthority('avgsales.view')")
     @Operation(summary = "Buyurtma roʻyxati .xlsx (taʼminotchiga): dori, ishlab chiqaruvchi, soni, quti")
@@ -107,6 +113,9 @@ class AvgSalesController {
         }
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"buyurtma-royxati-" + today + ".xlsx\"");
+        // KS5: kasr birlikda (kg, l) miqdor kichik birlikda keladi → Excel’da haqiqiy qiymat («1,5»), quti hisobi yoʻq
+        QtyScales.Scales scales = qtyScales.of(ids);
+        Map<Long, String> units = scales.byProduct().isEmpty() ? Map.of() : qtyScales.unitNames(scales.byProduct().keySet());
         record Line(AvgSales.AvgSalesRow row, int qty) {
         }
         List<Line> lines = new java.util.ArrayList<>();
@@ -121,7 +130,9 @@ class AvgSalesController {
             Font font = wb.createFont();
             font.setBold(true);
             bold.setFont(font);
-            String[] head = {"№", "Dori", "Ishlab chiqaruvchi", "Taʼminotchi", "Soni", "Quti", "Qutida"};
+            String[] head = scales.byProduct().isEmpty()
+                    ? new String[] {"№", "Dori", "Ishlab chiqaruvchi", "Taʼminotchi", "Soni", "Quti", "Qutida"}
+                    : new String[] {"№", "Dori", "Ishlab chiqaruvchi", "Taʼminotchi", "Soni", "Quti", "Qutida", "Birlik"};
             // V1Y-8: taʼminotchi boʻyicha alohida varaqlar (boʻsh roʻyxat — bitta boʻsh «Buyurtma» varagʻi)
             Map<String, List<Line>> sheets = OrderListSheets.group(lines, x -> x.row().supplier());
             if (sheets.isEmpty()) {
@@ -147,11 +158,18 @@ class AvgSalesController {
                     row.createCell(1).setCellValue(r.name());
                     row.createCell(2).setCellValue(r.manufacturer() == null ? "" : r.manufacturer());
                     row.createCell(3).setCellValue(r.supplier() == null ? "" : r.supplier());
-                    row.createCell(4).setCellValue(l.qty());
-                    if (r.boxQty() != null && r.boxQty() > 1) {
+                    int scale = scales.scale(r.productId());
+                    if (scale > 0) {
+                        row.createCell(4).setCellValue(java.math.BigDecimal.valueOf(l.qty(), scale).doubleValue());
+                        row.createCell(7).setCellValue(units.getOrDefault(r.productId(), ""));
+                    } else {
+                        row.createCell(4).setCellValue(l.qty());
+                    }
+                    if (scale == 0 && r.boxQty() != null && r.boxQty() > 1) {
                         row.createCell(5).setCellValue((l.qty() + r.boxQty() - 1) / r.boxQty());
                         row.createCell(6).setCellValue(r.boxQty());
                     }
+                    ExcelCells.protect(row);
                 }
                 sheet.setColumnWidth(1, 45 * 256);
                 sheet.setColumnWidth(2, 25 * 256);

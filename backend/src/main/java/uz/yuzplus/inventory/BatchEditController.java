@@ -26,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.SearchText;
@@ -41,6 +43,7 @@ import uz.yuzplus.shared.text.SearchText;
 class BatchEditController {
 
     private static final int LIMIT = 500;
+    private static final int NUMBER_MAX = 64;
 
     record EditableBatch(long batchId, long productId, String productCode, String productName, String number,
             @Schema(nullable = true) LocalDate producedOn, LocalDate expiryDate, long qty, int edits) {}
@@ -48,9 +51,10 @@ class BatchEditController {
     record EditableBatches(List<EditableBatch> items, @Schema(description = "Roʻyxat cheklangan (qidiruvni aniqlashtiring)") boolean truncated) {}
 
     record BatchEditRequest(@NotNull Long branchId,
-            @NotBlank(message = "{validation.required}") @Size(max = 64) String number,
+            @NotBlank(message = "{validation.required}") @Size(max = NUMBER_MAX) String number,
             @Schema(nullable = true) LocalDate producedOn,
-            @NotNull(message = "{validation.required}") LocalDate expiryDate,
+            @Schema(nullable = true, description = "KS4: «Partiya va muddat» moduli oʻchiq boʻlsa ixtiyoriy — boʻsh boʻlsa avvalgi muddat qoladi")
+            LocalDate expiryDate,
             @NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 
     record BatchEditRow(Instant at, @Schema(nullable = true) String employee, String oldNumber, String newNumber,
@@ -60,11 +64,13 @@ class BatchEditController {
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
     private final AuditLog audit;
+    private final Features features;
 
-    BatchEditController(JdbcClient jdbc, CurrentActor currentActor, AuditLog audit) {
+    BatchEditController(JdbcClient jdbc, CurrentActor currentActor, AuditLog audit, Features features) {
         this.jdbc = jdbc;
         this.currentActor = currentActor;
         this.audit = audit;
+        this.features = features;
     }
 
     private Actor actor(long branchId) {
@@ -80,10 +86,11 @@ class BatchEditController {
     @Transactional(readOnly = true)
     @Operation(summary = "Qoldiqdagi partiyalar (tahrirlash uchun)", description = "Filial omborlarida qoldigʻi bor partiyalar; muddati yaqinlari birinchi.")
     EditableBatches batchEditList(@RequestParam long branchId, @RequestParam(required = false) String q) {
-        actor(branchId);
+        Actor a = actor(branchId);
         StringBuilder where = new StringBuilder();
         Map<String, Object> params = new HashMap<>();
         params.put("b", branchId);
+        params.put("all", a.allBranches());
         String nq = SearchText.normalize(q);
         if (!nq.isEmpty()) {
             String[] parts = nq.split(" ");
@@ -98,7 +105,7 @@ class BatchEditController {
         }
         List<EditableBatch> rows = jdbc.sql("""
                 SELECT b.id, p.id AS product_id, p.code, p.name, b.number, b.produced_on, b.expiry_date, s.qty,
-                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id)::int AS edits
+                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id AND (CAST(:all AS BOOLEAN) OR e.branch_id = :b))::int AS edits
                 FROM (SELECT batch_id, sum(qty) AS qty FROM stock_balance WHERE branch_id = :b AND qty > 0 GROUP BY batch_id) s
                 JOIN batch b ON b.id = s.batch_id JOIN product p ON p.id = b.product_id
                 WHERE true""" + where + " ORDER BY b.expiry_date, p.name, b.number LIMIT " + (LIMIT + 1))
@@ -129,22 +136,42 @@ class BatchEditController {
         if (!inBranch) {
             throw YuzplusException.notFound("error.notFound");
         }
-        String number = r.number().strip();
-        if (r.producedOn() != null && r.producedOn().isAfter(r.expiryDate())) {
+        // Partiya umumiy (filialsiz): boshqa filialda ham qoldigʻi boʻlsa — faqat barcha filiallar xodimi tahrirlaydi
+        if (!a.allBranches()) {
+            // Qatorlar FOR SHARE bilan qulflanadi: tahrir tugaguncha boshqa filial qoldigʻi oʻzgarmaydi (yangi qator esa
+            // partiya qatoridagi FOR UPDATE tufayli kutadi) — tekshiruv va tahrir orasida holat oʻzgarmaydi
+            List<Long> elsewhere = jdbc.sql("SELECT qty FROM stock_balance WHERE batch_id = :id AND branch_id <> :b FOR SHARE")
+                    .param("id", batchId).param("b", r.branchId()).query(Long.class).list();
+            if (elsewhere.stream().anyMatch(q -> q > 0)) {
+                throw YuzplusException.conflict("batchEdit.otherBranches");
+            }
+        }
+        // Saqlanadigan shakl kirim / BQ dagidek: koʻrinmas belgilar olib tashlanadi, boʻsh joy va tirelar bir xil; boʻsh qolsa — xato
+        String number = BatchKeys.written(r.number()).filter(n -> n.length() <= NUMBER_MAX)
+                .orElseThrow(() -> YuzplusException.badRequest("batchEdit.numberInvalid", String.valueOf(NUMBER_MAX)));
+        // KS4: modul oʻchiq kompaniyada muddat koʻrsatilmaydi — boʻsh kelsa avvalgi muddat (yoki muddatsiz belgisi) saqlanadi
+        LocalDate expiry = r.expiryDate();
+        if (expiry == null) {
+            if (features.isOn(CompanyModule.BATCH_EXPIRY)) {
+                throw YuzplusException.badRequest("batchEdit.expiryRequired");
+            }
+            expiry = old.expiry();
+        }
+        if (r.producedOn() != null && r.producedOn().isAfter(expiry)) {
             throw YuzplusException.badRequest("batchEdit.producedAfterExpiry");
         }
-        if (number.equals(old.number()) && java.util.Objects.equals(r.producedOn(), old.produced()) && r.expiryDate().equals(old.expiry())) {
+        if (number.equals(old.number()) && java.util.Objects.equals(r.producedOn(), old.produced()) && expiry.equals(old.expiry())) {
             throw YuzplusException.badRequest("batchEdit.nothingChanged");
         }
         jdbc.sql("SELECT set_config('yuzplus.batch_edit', 'on', true)").query(String.class).single();
         jdbc.sql("UPDATE batch SET number = :n, produced_on = :p, expiry_date = :e WHERE id = :id")
-                .param("n", number).param("p", r.producedOn()).param("e", r.expiryDate()).param("id", batchId).update();
+                .param("n", number).param("p", r.producedOn()).param("e", expiry).param("id", batchId).update();
         jdbc.sql("SELECT set_config('yuzplus.batch_edit', 'off', true)").query(String.class).single();
         jdbc.sql("""
                 INSERT INTO batch_edit (batch_id, branch_id, old_number, new_number, old_produced, new_produced, old_expiry, new_expiry, reason, employee_id)
                 VALUES (:id, :b, :on, :nn, :op, :np, :oe, :ne, :r, :emp)""")
                 .param("id", batchId).param("b", r.branchId()).param("on", old.number()).param("nn", number)
-                .param("op", old.produced()).param("np", r.producedOn()).param("oe", old.expiry()).param("ne", r.expiryDate())
+                .param("op", old.produced()).param("np", r.producedOn()).param("oe", old.expiry()).param("ne", expiry)
                 .param("r", r.reason().strip()).param("emp", a.employeeId())
                 .update();
         Map<String, Object> before = new LinkedHashMap<>();
@@ -154,14 +181,14 @@ class BatchEditController {
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("number", number);
         after.put("producedOn", r.producedOn());
-        after.put("expiryDate", r.expiryDate());
+        after.put("expiryDate", expiry);
         audit.record(AuditEntry.of("batch.edit", "batch", batchId).change(before, after).withReason(r.reason().strip()));
         return jdbc.sql("""
                 SELECT b.id, p.id AS product_id, p.code, p.name, b.number, b.produced_on, b.expiry_date,
                        coalesce((SELECT sum(qty) FROM stock_balance WHERE batch_id = b.id AND branch_id = :b), 0) AS qty,
-                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id)::int AS edits
+                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id AND (CAST(:all AS BOOLEAN) OR e.branch_id = :b))::int AS edits
                 FROM batch b JOIN product p ON p.id = b.product_id WHERE b.id = :id""")
-                .param("id", batchId).param("b", r.branchId())
+                .param("id", batchId).param("b", r.branchId()).param("all", a.allBranches())
                 .query((rs, n) -> new EditableBatch(rs.getLong("id"), rs.getLong("product_id"), rs.getString("code"), rs.getString("name"),
                         rs.getString("number"), rs.getObject("produced_on", LocalDate.class), rs.getObject("expiry_date", LocalDate.class),
                         rs.getLong("qty"), rs.getInt("edits")))
@@ -173,13 +200,14 @@ class BatchEditController {
     @Transactional(readOnly = true)
     @Operation(summary = "Partiya tahrirlash tarixi")
     List<BatchEditRow> batchEditHistory(@PathVariable long batchId, @RequestParam long branchId) {
-        actor(branchId);
+        Actor a = actor(branchId);
         return jdbc.sql("""
                 SELECT e.created_at, em.full_name, e.old_number, e.new_number, e.old_produced, e.new_produced, e.old_expiry, e.new_expiry, e.reason
                 FROM batch_edit e LEFT JOIN employee em ON em.id = e.employee_id
                 WHERE e.batch_id = :id AND EXISTS (SELECT 1 FROM stock_balance s WHERE s.batch_id = e.batch_id AND s.branch_id = :b)
+                  AND (CAST(:all AS BOOLEAN) OR e.branch_id = :b)
                 ORDER BY e.created_at DESC, e.id DESC""")
-                .param("id", batchId).param("b", branchId)
+                .param("id", batchId).param("b", branchId).param("all", a.allBranches())
                 .query((rs, n) -> new BatchEditRow(rs.getTimestamp(1).toInstant(), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getObject(5, LocalDate.class), rs.getObject(6, LocalDate.class), rs.getObject(7, LocalDate.class),
                         rs.getObject(8, LocalDate.class), rs.getString(9)))

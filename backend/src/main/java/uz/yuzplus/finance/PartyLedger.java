@@ -28,12 +28,77 @@ public class PartyLedger {
         }
     }
 
+    private static final java.time.ZoneId TASHKENT = java.time.ZoneId.of("Asia/Tashkent");
+
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
+    private final java.time.Clock clock;
 
-    PartyLedger(JdbcClient jdbc, CurrentActor currentActor) {
+    PartyLedger(JdbcClient jdbc, CurrentActor currentActor, java.time.Clock clock) {
         this.jdbc = jdbc;
         this.currentActor = currentActor;
+        this.clock = clock;
+    }
+
+    /**
+     * Jurnal maydoni (filial, tomon) qulfi. Har yozuvchi hujjat — umumiy (bir-birini kuttirmaydi), qarz BQ — eksklyuziv
+     * ({@link #lockForOpening}): BQ ning davr tekshiruvi bilan yozuvi orasiga boshqa hujjat tushmaydi. Bitta qulf — BQ dagi
+     * kontragentlar soniga bogʻliq emas (tartib masalasi va qulflar jadvalining toʻlishi yoʻq).
+     */
+    private static final String SPACE_KEY = "hashtextextended('party-space:' || :s || ':' || :b, 0) # yuzplus_lock_salt()";
+
+    /** BQ qulfni kutish chegarasi: undan keyin 409 {@code opening.fin.busy}. */
+    static final long OPENING_WAIT_MS = 5_000;
+
+    private void joinSpace(long branchId, Side side) {
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock_shared(" + SPACE_KEY + ")) x")
+                .param("s", side.name())
+                .param("b", branchId)
+                .query(Integer.class)
+                .single();
+    }
+
+    /**
+     * Kontragent hisob-kitobi ketma-ket (MT, YT, AH): ochiq hujjatlarni oʻqishdan OLDIN olinadi. Tartib: maydon (umumiy) →
+     * kontragent → pul hisobi qatori.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockParty(long branchId, long counterpartyId, Side side) {
+        joinSpace(branchId, side);
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:' || :s || ':' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
+                .param("s", side.name())
+                .param("b", branchId)
+                .param("c", counterpartyId)
+                .query(Integer.class)
+                .single();
+    }
+
+    /**
+     * Qarz BQ uchun eksklyuziv qulf — davr tekshiruvidan OLDIN. Olingach: oldin boshlangan hujjatlar tugagan (tekshiruvda koʻrinadi),
+     * keyingilari BQ tugashini kutadi. Navbatda turmaydi ({@code pg_try_…} qayta urinish, tranzaksiya sozlamalari oʻzgarmaydi) —
+     * qoldiq yoki hisob qatorini ushlab turgan hujjatlar bilan deadlock bermaydi; {@link #OPENING_WAIT_MS} dan keyin 409.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockForOpening(long branchId, Side side) {
+        long deadline = System.nanoTime() + OPENING_WAIT_MS * 1_000_000L;
+        long pause = 10;
+        while (!jdbc.sql("SELECT pg_try_advisory_xact_lock(" + SPACE_KEY + ")")
+                .param("s", side.name())
+                .param("b", branchId)
+                .query(Boolean.class)
+                .single()) {
+            long left = (deadline - System.nanoTime()) / 1_000_000L;
+            if (left <= 0) {
+                throw uz.yuzplus.shared.error.YuzplusException.conflict("opening.fin.busy");
+            }
+            try {
+                Thread.sleep(Math.min(pause, left));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw uz.yuzplus.shared.error.YuzplusException.conflict("opening.fin.busy");
+            }
+            pause = Math.min(pause * 2, 100);
+        }
     }
 
     /** Yozuv: musbat — qarz oshdi, manfiy — kamaydi. Nol summa yozilmaydi. */
@@ -48,14 +113,35 @@ public class PartyLedger {
      */
     @Transactional(propagation = Propagation.REQUIRED)
     public void record(DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note, DocRef appliesTo) {
+        insert(doc, branchId, counterpartyId, side, amount, dueDate, note, appliesTo, null);
+    }
+
+    /**
+     * Sanasi berilgan yozuv (boshlang'ich qoldiq — BQ): jurnalga o'tkazilgan kun emas, kesish sanasi bilan yoziladi (kassa BQ kabi —
+     * {@code money_move.move_date}). Vaqt — shu kunning boshi (Asia/Tashkent): akt sverka va sana bo'yicha hisobotlarda kesish kuniga
+     * tushadi va o'sha kunning boshqa yozuvlaridan oldin turadi.
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void recordOn(LocalDate date, DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note) {
+        Objects.requireNonNull(date);
+        if (date.isAfter(LocalDate.now(clock.withZone(TASHKENT)))) {
+            throw uz.yuzplus.shared.error.YuzplusException.badRequest("opening.futureDate");
+        }
+        insert(doc, branchId, counterpartyId, side, amount, dueDate, note, null, date.atStartOfDay(TASHKENT).toOffsetDateTime());
+    }
+
+    private void insert(DocRef doc, long branchId, long counterpartyId, Side side, Money amount, LocalDate dueDate, String note, DocRef appliesTo,
+            java.time.OffsetDateTime occurredAt) {
         if (amount.isZero()) {
             return;
         }
+        joinSpace(branchId, side);
         Long employee = currentActor.current().map(a -> a.employeeId()).orElse(null);
         jdbc.sql("""
-                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number, employee_id, note,
-                                          applies_doc_type, applies_doc_id)
-                VALUES (:b, :c, :s, :a, :due, :dt, :di, :dn, :e, :note, :at, :ai)""")
+                INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number, employee_id,
+                                          note, applies_doc_type, applies_doc_id)
+                VALUES (coalesce(CAST(:occ AS TIMESTAMPTZ), now()), :b, :c, :s, :a, :due, :dt, :di, :dn, :e, :note, :at, :ai)""")
+                .param("occ", occurredAt)
                 .param("at", appliesTo == null ? null : appliesTo.type())
                 .param("ai", appliesTo == null ? null : appliesTo.id())
                 .param("b", branchId)

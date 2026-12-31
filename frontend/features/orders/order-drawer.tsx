@@ -37,6 +37,7 @@ import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { useFeature } from "@/features/auth/use-feature";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
@@ -44,7 +45,9 @@ import { useWarehouses, useWarehouseOptions } from "@/features/organization/api"
 import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
-import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { ApiError } from "@/lib/api/errors";
+import { formatDateTime, formatMoney, formatQuantity, hasExpiry, parseQuantity, qtyText } from "@/lib/format";
+import { qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   APPROVE_BRANCH,
   APPROVE_DIRECTOR,
@@ -66,6 +69,7 @@ import {
   useReturnOrder,
   useSaveOrder,
   useSubmitOrder,
+  belowCostAsked,
   useOrderAdvice,
   submitsDirectly,
   type OrderDetail,
@@ -74,15 +78,18 @@ import {
   type OrderRequest,
   codesExportUrl,
 } from "./api";
+import { BelowCostDialog, type BelowCostChoice } from "./below-cost-dialog";
 import { CatalogView } from "./catalog-dialog";
 import { CLIENT_DOCS_PERMISSIONS, ClientDocsModal } from "./client-docs";
 import { FORM_TYPES, InvoiceFormsModal, type FormType } from "./invoice-forms";
 import { formatPct, parsePct, pctText } from "./discount";
 import { OrderCardAside, OrderCardBody, OrderStepper } from "./order-card";
-import { CustomerStateRow, RecentOrders, useCustomerCredit, type PreviousOrder } from "./customer-state";
+import { CustomerStateRow, RecentOrders, limitFact, useCustomerCredit, type LimitFact, type PreviousOrder } from "./customer-state";
 import { clearOpenDraft, draftFormFor, readDraftBackup, readOpenDraft, writeDraftBackup, writeOpenDraft } from "./open-draft";
 import { OrderStatusBadge, day } from "./orders-page";
 import { QueuePanel } from "./queue";
+import { FileLink } from "@/components/ui/file-link";
+import { openFile } from "@/lib/files";
 
 const PAYMENT_VALUES = ["TRANSFER", "CASH", "ONLINE"] as const;
 
@@ -116,24 +123,28 @@ export function OrderDrawer(props: {
   const t = useTranslations("orders");
   const tc = useTranslations("common");
   const doc = useOrder(props.id);
-  if (props.frame === "page" && props.id !== null && (doc.error || !doc.data))
+  // KS5-4: kasr birlik aniqliklari yuklanguncha tahrir ochilmaydi (aks holda «1,25» kg notoʻgʻri oʻqiladi)
+  const scales = useQtyScale();
+  const failed = Boolean(doc.error) || scales.error;
+  const retry = () => (doc.error ? void doc.refetch() : scales.retry());
+  if (props.frame === "page" && ((props.id !== null && (doc.error || !doc.data)) || !scales.ready))
     return (
       <div className="flex flex-col gap-4">
         <DocumentHeader
           parent={{ label: t("page.parent"), href: "/orders" }}
-          crumb={doc.error ? t("page.title") : tc("loading")}
+          crumb={failed ? t("page.title") : tc("loading")}
           title={t("page.title")}
         />
-        {doc.error ? <ErrorState onRetry={() => doc.refetch()} /> : <Skeleton className="h-40 w-full" />}
+        {failed ? <ErrorState onRetry={retry} /> : <Skeleton className="h-40 w-full" />}
       </div>
     );
-  if (props.id !== null && doc.error)
+  if ((props.id !== null && doc.error) || scales.error)
     return (
       <Drawer open onClose={props.onClose} size="lg" kind={t("drawer.kind")} title="BY">
-        <ErrorState onRetry={() => doc.refetch()} />
+        <ErrorState onRetry={retry} />
       </Drawer>
     );
-  if (props.id !== null && !doc.data)
+  if ((props.id !== null && !doc.data) || !scales.ready)
     return (
       <Drawer open onClose={props.onClose} size="lg" kind={t("drawer.kind")} title={tc("loading")}>
         <Skeleton className="h-40 w-full" />
@@ -151,8 +162,6 @@ interface DraftLine {
   /** Chegirma % (E7); boʻsh — mijozning standart chegirmasi */
   discount?: string;
 }
-
-const isInt = (s: string) => /^\d+$/.test(s.trim());
 
 /** Toshkent boʻyicha bugun (+ kun), ISO `YYYY-MM-DD`. */
 function tashkentDay(plusDays: number): string {
@@ -178,7 +187,17 @@ function Editor({
   frame?: Frame;
 }) {
   const t = useTranslations("orders");
+  const limitText = (f: LimitFact): string =>
+    f.kind === "none"
+      ? t("credit.notSet")
+      : f.kind === "plain"
+        ? formatMoney(f.limit)
+        : f.kind === "over"
+          ? t("catalog.fLimitOver", { limit: formatMoney(f.limit), over: formatMoney(f.over) })
+          : t("catalog.fLimitFree", { limit: formatMoney(f.limit), left: formatMoney(f.left) });
   const me = useMe();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
+  const v2 = useFeature("new_features");
   const warehouses = useWarehouses();
   const save = useSaveOrder();
   const submit = useSubmitOrder();
@@ -222,7 +241,7 @@ function Editor({
             productId: l.productId,
             productCode: l.productCode,
             productName: l.productName,
-            qty: String(l.qty),
+            qty: qtyText(l.qty, scaleOf(l.productId)),
             discount: pctText(l.discountPct),
           }))
         : [],
@@ -230,6 +249,8 @@ function Editor({
   const [adding, setAdding] = useState<{ product: string | null; qty: string }>({ product: null, qty: "" });
   const [local, setLocal] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"catalog" | "reject" | "cancel" | "discard" | null>(null);
+  // TK-9: tannarxdan past sotuv sababi oynasi — qaysi qoralama yuboriladi
+  const [belowCostFor, setBelowCostFor] = useState<number | null>(null);
   // O18: 5 xil faktura — oldindan koʻrish va qoʻlda tuzatish oynasi
   const [invoiceForm, setInvoiceForm] = useState<FormType | null>(null);
   const [clientDocs, setClientDocs] = useState(false);
@@ -263,13 +284,14 @@ function Editor({
   const live = useProductsStock(warehouseId ? Number(warehouseId) : null, customer ? Number(customer) : null, liveIds);
   const liveOf = (productId: number) => live.data?.get(productId);
   const pickedLive = adding.product ? liveOf(Number(adding.product)) : undefined;
+  const addingScale = adding.product ? scaleOf(Number(adding.product)) : 0;
   const dirty =
     doc !== null &&
     (lines.length !== doc.lines.length ||
       lines.some(
         (l, i) =>
           l.productId !== doc.lines[i]?.productId ||
-          Number(l.qty) !== doc.lines[i]?.qty ||
+          parseQuantity(l.qty, scaleOf(l.productId)) !== doc.lines[i]?.qty ||
           (l.discount ?? "") !== pctText(doc.lines[i]?.discountPct),
       ));
   const discountRight = can(me.data, ORDER_DISCOUNT);
@@ -319,7 +341,7 @@ function Editor({
                   productId: l.productId,
                   productCode: l.productCode,
                   productName: l.productName,
-                  qty: String(l.qty),
+                  qty: qtyText(l.qty, scaleOf(l.productId)),
                   discount: pctText(l.discountPct),
                 }))
               : [],
@@ -327,7 +349,7 @@ function Editor({
         },
       },
     });
-  }, [backupAt, userId, doc, preset, t]);
+  }, [backupAt, userId, doc, preset, t, scaleOf]);
   // Sahifada Esc — roʻyxatga qaytish (ochiq oyna yoki roʻyxat tanlovi boʻlmasa; saqlanmagan boʻlsa soʻraydi)
   const requestCloseRef = useRef(requestClose);
   useEffect(() => {
@@ -375,7 +397,8 @@ function Editor({
     const dd = parseUzDate(deliveryDate);
     if (dd === null) return (setLocal(t("drawer.errDate")), null);
     for (const [i, l] of lines.entries()) {
-      if (!isInt(l.qty) || Number(l.qty) < 1) return (setLocal(t("drawer.errLineQty", { n: i + 1, name: l.productName })), null);
+      const q = parseQuantity(l.qty, scaleOf(l.productId));
+      if (q === null || q < 1) return (setLocal(t("drawer.errLineQty", { n: i + 1, name: l.productName })), null);
       if (parsePct(l.discount) === undefined) return (setLocal(t("entry.eDisc", { n: i + 1, name: l.productName })), null);
     }
     setLocal(null);
@@ -387,7 +410,11 @@ function Editor({
       address: address.trim() || undefined,
       paymentType: (paymentType ?? "TRANSFER") as OrderRequest["paymentType"],
       note: note.trim() || undefined,
-      lines: lines.map((l) => ({ productId: l.productId, qty: Number(l.qty), discountPct: parsePct(l.discount) ?? undefined })),
+      lines: lines.map((l) => ({
+        productId: l.productId,
+        qty: parseQuantity(l.qty, scaleOf(l.productId)) ?? 0,
+        discountPct: parsePct(l.discount) ?? undefined,
+      })),
     };
   }
 
@@ -416,7 +443,12 @@ function Editor({
       const dup = prev.lines.filter((l) => have.has(l.productId)).map((l) => l.productName);
       setLines((ls) => [
         ...ls,
-        ...add.map((l) => ({ productId: l.productId, productCode: l.productCode, productName: l.productName, qty: String(l.qty) })),
+        ...add.map((l) => ({
+          productId: l.productId,
+          productCode: l.productCode,
+          productName: l.productName,
+          qty: qtyText(l.qty, scaleOf(l.productId)),
+        })),
       ]);
       const parts = [t("customer.repeated", { number: o.number, count: add.length })];
       if (dup.length) parts.push(t("customer.repeatSkipped", { count: dup.length, names: dup.join(", ") }));
@@ -434,7 +466,12 @@ function Editor({
     errors: doc?.issues.filter((i) => i.level === "ERROR").length ?? 0,
     warnings: doc?.issues.filter((i) => i.level !== "ERROR").length ?? 0,
   };
-  const totalQty = lines.reduce((n, l) => n + (isInt(l.qty) ? Number(l.qty) : 0), 0);
+  // KS5-5: jami birlik boʻyicha — «12 · 3,500 kg» (turli birliklar qoʻshilmaydi; notoʻgʻri kiritilgan qator — 0)
+  const totalQty = qtyTotals(
+    lines.map((l) => ({ productId: l.productId, qty: parseQuantity(l.qty, scaleOf(l.productId)) ?? 0 })),
+    scaleOf,
+    unitOf,
+  );
   // «Mahsulot qoʻshish» (Alt+K) — katalog: narx va qoldiq mijoz shartiga bogʻliq, shuning uchun avval mijoz va ombor
   function openCatalog() {
     if (!customer) return toast({ tone: "warning", title: t("customer.needCustomer") });
@@ -451,25 +488,36 @@ function Editor({
       if (!doc) onCreated(d.id);
     });
   }
+  function submitDraft(id: number, body?: BelowCostChoice) {
+    void submit.mutateAsync({ id, body }).then(
+      (s) => {
+        setBelowCostFor(null);
+        toast({
+          tone: "success",
+          title: s.status === "QUEUED" ? t("drawer.sentQueue") : t("drawer.sentApproval"),
+          description: t("drawer.numberTotal", { number: s.number, amount: formatMoney(s.total) }),
+        });
+        if (!doc) onCreated(s.id);
+      },
+      (e: unknown) => {
+        // TK-9: server sababni soʻradi (maslahatsiz oqim) — sabab oynasi ochiladi, xato matni koʻrsatilmaydi
+        if (e instanceof ApiError && belowCostAsked(e.code)) {
+          submit.reset();
+          setBelowCostFor(id);
+        }
+        if (!doc) onCreated(id);
+      },
+    );
+  }
   function sendOrder() {
     if (save.isPending || submit.isPending) return;
     // Qoralama oqimida: yangi/oʻzgargan — avval saqlanadi; xatoli (BLOCKED) qoralama yuborilmaydi
     if (draftFlow && (!doc || dirty || (advice.data?.outcome !== "READY" && advice.data?.outcome !== "APPROVAL"))) return saveOnly();
     void saveDraft().then((d) => {
       if (!d) return;
-      void submit.mutateAsync(d.id).then(
-        (s) => {
-          toast({
-            tone: "success",
-            title: s.status === "QUEUED" ? t("drawer.sentQueue") : t("drawer.sentApproval"),
-            description: t("drawer.numberTotal", { number: s.number, amount: formatMoney(s.total) }),
-          });
-          if (!doc) onCreated(s.id);
-        },
-        () => {
-          if (!doc) onCreated(d.id);
-        },
-      );
+      // TK-9: tannarxdan past qator — avval sabab tanlanadi
+      if (draftFlow && advice.data?.belowCost) return setBelowCostFor(d.id);
+      submitDraft(d.id);
     });
   }
   const openCatalogRef = useRef(openCatalog);
@@ -500,8 +548,9 @@ function Editor({
   function addLine() {
     const label = adding.product ? seen.current.get(adding.product) : undefined;
     if (!adding.product || !label) return setLocal(t("drawer.errProduct"));
-    if (!isInt(adding.qty) || Number(adding.qty) < 1) return setLocal(t("drawer.errQty"));
     const productId = Number(adding.product);
+    const addQty = parseQuantity(adding.qty, scaleOf(productId));
+    if (addQty === null || addQty < 1) return setLocal(t("drawer.errQty"));
     if (lines.some((l) => l.productId === productId)) return setLocal(t("drawer.errDuplicate"));
     setLines((ls) => [...ls, { productId, productCode: label.code, productName: label.name, qty: adding.qty.trim() }]);
     setAdding({ product: null, qty: "" });
@@ -521,14 +570,14 @@ function Editor({
       key: "waybill",
       label: t("docs.printWaybill"),
       icon: <Printer size={16} strokeWidth={1.5} aria-hidden />,
-      onSelect: () => window.open(`/api/orders/${doc.id}/waybill/pdf`, "_blank", "noopener"),
+      onSelect: () => void openFile(`/api/orders/${doc.id}/waybill/pdf`),
     });
   if (doc?.documents.invoiceNumber && can(me.data, "orders.view"))
     printItems.push({
       key: "invoice",
       label: t("docs.printInvoice"),
       icon: <Printer size={16} strokeWidth={1.5} aria-hidden />,
-      onSelect: () => window.open(`/api/orders/${doc.id}/invoice/pdf`, "_blank", "noopener"),
+      onSelect: () => void openFile(`/api/orders/${doc.id}/invoice/pdf`),
     });
   if (doc && !editable && doc.status !== "PENDING_APPROVAL" && doc.status !== "REJECTED" && doc.status !== "CANCELLED")
     for (const f of FORM_TYPES.filter((x) => !x.priced || can(me.data, "prices.view")))
@@ -680,6 +729,14 @@ function Editor({
               () => undefined,
             )
           }
+        />
+      ) : null}
+      {belowCostFor != null ? (
+        <BelowCostDialog
+          open
+          pending={submit.isPending}
+          onClose={() => setBelowCostFor(null)}
+          onConfirm={(choice) => submitDraft(belowCostFor, choice)}
         />
       ) : null}
     </>
@@ -890,8 +947,9 @@ function Editor({
                     const ls = s ? undefined : liveOf(l.productId);
                     const avail = s?.available ?? ls?.available;
                     const nearest = s ? s.nearestExpiry : ls?.nearestExpiry;
-                    const qty = Number(l.qty);
-                    const over = avail !== undefined && isInt(l.qty) && qty > avail;
+                    const sc = scaleOf(l.productId);
+                    const qty = parseQuantity(l.qty, sc);
+                    const over = avail !== undefined && qty !== null && qty > avail;
                     const price = s ? (doc?.status === "DRAFT" ? s.currentPrice : s.price) : null;
                     const list = s?.listPrice && s.listPrice !== price ? s.listPrice : null;
                     return (
@@ -905,15 +963,31 @@ function Editor({
                               {t("drawer.controlled")}
                             </Badge>
                           ) : null}
+                          {v2 && s?.fefo?.near && doc?.status === "DRAFT" ? (
+                            <span className="mt-1 flex items-start gap-1.5 rounded-control bg-warning-bg px-2 py-1 text-caption text-warning">
+                              <TriangleAlert size={14} strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />
+                              {t("entry.fefoNear", {
+                                days: s.fefo.daysLeft,
+                                series: s.fefo.series,
+                                date: day(s.fefo.expiryDate),
+                                qty: formatQuantity(s.fefo.qty, sc),
+                              })}
+                            </span>
+                          ) : null}
                           {s && s.reserved.length > 0 ? (
                             <span className="mt-1 block text-caption text-text-secondary">
                               {t("drawer.reserve")}{" "}
-                              {s.reserved.map((r) => `${r.batch} × ${formatQuantity(r.qty)} · ${day(r.expiryDate)} · ${r.zone}`).join("; ")}
+                              {s.reserved
+                                .map(
+                                  (r) =>
+                                    `${r.batch} × ${formatQuantity(r.qty, sc)}${hasExpiry(r.expiryDate) ? ` · ${day(r.expiryDate)}` : ""} · ${r.zone}`,
+                                )
+                                .join("; ")}
                             </span>
                           ) : null}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">
-                          {avail !== undefined ? formatQuantity(avail) : "—"}
+                          {avail !== undefined ? formatQuantity(avail, sc) : "—"}
                           {nearest ? (
                             <span className="block text-caption text-text-secondary">{t("entry.expiry", { d: day(nearest) })}</span>
                           ) : null}
@@ -925,12 +999,12 @@ function Editor({
                               size="sm"
                               value={l.qty}
                               onChange={(v) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: v } : x)))}
-                              inputMode="numeric"
-                              error={over ? t("entry.eQty", { n: formatQuantity(avail ?? 0) }) : undefined}
+                              inputMode={sc > 0 ? "decimal" : "numeric"}
+                              error={over ? t("entry.eQty", { n: formatQuantity(avail ?? 0, sc) }) : undefined}
                               className="ml-auto w-28 [&>:first-child]:sr-only [&_input]:text-right"
                             />
                           ) : (
-                            <span className="tabular-nums">{formatQuantity(qty)}</span>
+                            <span className="tabular-nums">{qty === null ? l.qty : formatQuantity(qty, sc)}</span>
                           )}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">
@@ -1006,8 +1080,8 @@ function Editor({
                 size="sm"
                 value={adding.qty}
                 onChange={(v) => setAdding((a) => ({ ...a, qty: v }))}
-                inputMode="numeric"
-                suffix={t("unit.pcs")}
+                inputMode={addingScale > 0 ? "decimal" : "numeric"}
+                suffix={addingScale > 0 ? undefined : t("unit.pcs")}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addLine())}
                 className="w-32 [&>:first-child]:sr-only [&_input]:text-right"
               />
@@ -1017,7 +1091,7 @@ function Editor({
               {pickedLive ? (
                 <span role="status" className="text-caption tabular-nums text-text-secondary">
                   {t("entry.pickedStock", {
-                    qty: formatQuantity(pickedLive.available),
+                    qty: formatQuantity(pickedLive.available, addingScale),
                     expiry: pickedLive.nearestExpiry ? day(pickedLive.nearestExpiry) : "—",
                     price: pickedLive.price ? formatMoney(pickedLive.price) : "—",
                   })}
@@ -1037,7 +1111,7 @@ function Editor({
             </div>
             <div className="flex gap-1.5">
               <dt className="text-text-secondary">{t("entry.tQty")}</dt>
-              <dd className="tabular-nums">{formatQuantity(totalQty)}</dd>
+              <dd className="tabular-nums">{totalQty}</dd>
             </div>
             <div className="flex gap-1.5">
               <dt className="text-text-secondary">{t("entry.tGross")}</dt>
@@ -1076,9 +1150,7 @@ function Editor({
           { label: t("catalog.fDebt"), value: credit.data ? formatMoney(credit.data.debt) : "—" },
           {
             label: t("catalog.fLimit"),
-            value: credit.data?.creditLimit
-              ? `${formatMoney(credit.data.creditLimit)}${credit.data.limitLeft ? ` (${formatMoney(credit.data.limitLeft)})` : ""}`
-              : t("credit.notSet"),
+            value: limitText(limitFact(credit.data)),
           },
           { label: t("catalog.fWarehouse"), value: activeWarehouses.find((w) => String(w.id) === warehouseId)?.name ?? "—" },
           { label: t("catalog.fPay"), value: paymentType ? t(`paymentType.${paymentType as (typeof PAYMENT_VALUES)[number]}`) : "—" },
@@ -1090,8 +1162,10 @@ function Editor({
             const next = [...ls];
             for (const p of picked) {
               const i = next.findIndex((x) => x.productId === p.productId);
-              if (i >= 0) next[i] = { ...next[i], qty: String(Number(next[i].qty) + Number(p.qty)) };
-              else next.push(p);
+              if (i >= 0) {
+                const sc = scaleOf(p.productId);
+                next[i] = { ...next[i], qty: qtyText((parseQuantity(next[i].qty, sc) ?? 0) + (parseQuantity(p.qty, sc) ?? 0), sc) };
+              } else next.push(p);
             }
             return next;
           });
@@ -1251,14 +1325,14 @@ function DocumentsRow({ doc }: { doc: OrderDetail }) {
         </dl>
       ) : null}
       {doc.lines.some((l) => l.marked) && canExportCodes ? (
-        <a
+        <FileLink
           href={codesExportUrl({ orderId: doc.id })}
           download
           className="mt-2 mr-2 inline-flex h-control-sm items-center gap-2 rounded-control px-3 text-primary hover:bg-primary-soft"
         >
           <FileDown size={16} strokeWidth={1.5} aria-hidden />
           {t("docs.exportCodes")}
-        </a>
+        </FileLink>
       ) : null}
       {d.waybillNumber ? (
         <Button
@@ -1266,7 +1340,7 @@ function DocumentsRow({ doc }: { doc: OrderDetail }) {
           size="sm"
           icon={Printer}
           className="mt-2"
-          onClick={() => window.open(`/api/orders/${doc.id}/waybill/pdf`, "_blank", "noopener")}
+          onClick={() => void openFile(`/api/orders/${doc.id}/waybill/pdf`)}
         >
           {t("docs.printWaybill")}
         </Button>
@@ -1277,19 +1351,20 @@ function DocumentsRow({ doc }: { doc: OrderDetail }) {
           size="sm"
           icon={Printer}
           className="mt-2"
-          onClick={() => window.open(`/api/orders/${doc.id}/invoice/pdf`, "_blank", "noopener")}
+          onClick={() => void openFile(`/api/orders/${doc.id}/invoice/pdf`)}
         >
           {t("docs.printInvoice")}
         </Button>
       ) : null}
       {d.invoiceNumber && canPrintInvoice ? (
-        <a
+        <FileLink
           href={`/api/orders/${doc.id}/invoice/xlsx`}
+          download
           className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-link hover:underline"
         >
           <FileDown size={16} strokeWidth={1.5} aria-hidden />
           {t("docs.invoiceXlsx")}
-        </a>
+        </FileLink>
       ) : null}
       {d.invoiceNumber && canPrintInvoice ? <InvoiceIkpuWarning orderId={doc.id} /> : null}
     </div>
@@ -1481,6 +1556,7 @@ export function returnLineIds(lines: { id: number }[], marked: Record<number, bo
 /** Hisobdan oʻtkazish (SPEC 5.2 №6): har qator «Tekshirildi», joylar soni; xato boʻlsa — «Yigʻishga qaytarish» (sabab bilan). */
 function CheckForm({ doc }: { doc: OrderDetail }) {
   const t = useTranslations("orders");
+  const { of: scaleOf } = useQtyScale();
   const qc = useQueryClient();
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [places, setPlaces] = useState(doc.places ? String(doc.places) : "");
@@ -1522,7 +1598,8 @@ function CheckForm({ doc }: { doc: OrderDetail }) {
               onChange={(v) => setChecked((m) => ({ ...m, [l.id]: v }))}
             />
             <span className="flex-1">
-              {l.productName} · <span className="tabular-nums">{formatQuantity(l.qty)}</span> {t("unit.pcs")}
+              {l.productName} · <span className="tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>
+              {scaleOf(l.productId) > 0 ? null : ` ${t("unit.pcs")}`}
             </span>
             {doc.lines.length > 1 ? (
               <Checkbox

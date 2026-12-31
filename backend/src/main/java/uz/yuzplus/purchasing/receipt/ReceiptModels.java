@@ -39,7 +39,8 @@ final class ReceiptModels {
             @NotNull(message = "{validation.required}") Long productId,
             @NotBlank(message = "{validation.required}") @Size(max = 60) String batchNumber,
             @Schema(nullable = true) LocalDate producedOn,
-            @NotNull(message = "{validation.required}") LocalDate expiryDate,
+            @Schema(nullable = true, description = "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)")
+                    LocalDate expiryDate,
             @NotNull(message = "{validation.required}") Long zoneId,
             @NotNull(message = "{validation.required}") @Min(1) @Max(MAX_QTY) Integer qty,
             @Min(0) @Max(MAX_QTY) int bonusQty,

@@ -43,6 +43,9 @@ class ProductVatController {
 
     record VatBulkResult(String rate, long changed) {}
 
+    /** QQS stavkasi foizda: 0–999, koʻpi bilan 2 kasr xona. */
+    static final java.util.regex.Pattern RATE = java.util.regex.Pattern.compile("^\\d{1,3}([.,]\\d{1,2})?$");
+
     private final JdbcClient jdbc;
     private final SystemSettings settings;
     private final AuditLog audit;
@@ -86,6 +89,10 @@ class ProductVatController {
             description = "QQSdan ozod mahsulotlar va narxlar oʻzgarmaydi. `rate` amaldagi stavkadan farq qilsa — 409 (sozlama oʻzgargan).")
     VatBulkResult vatBulkApply(@Valid @RequestBody VatBulkApply r) {
         BigDecimal rate = current();
+        // Oldindan shakl tekshiruvi: «1E999999999» kabi ulkan darajali satr setScale da hisoblanmasin
+        if (!RATE.matcher(r.rate().strip()).matches()) {
+            throw YuzplusException.badRequest("validation.vatRate");
+        }
         BigDecimal asked;
         try {
             asked = new BigDecimal(r.rate().strip().replace(",", ".")).setScale(2, RoundingMode.HALF_UP);

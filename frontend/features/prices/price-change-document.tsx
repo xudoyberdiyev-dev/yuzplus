@@ -22,6 +22,7 @@ import { PRICE_BELOW, PRICE_CREATE, isFuture, useCancel, usePriceChange, useReje
 import { ApproveDialog, PriceChangeDrawer } from "./price-change-drawer";
 import { StatusBadge } from "./prices-page";
 import { toCents } from "./price-set";
+import { openFile } from "@/lib/files";
 
 type Line = PriceChangeDetail["lines"][number];
 
@@ -208,7 +209,7 @@ function DocumentView({ d, branchName, back }: { d: PriceChangeDetail; branchNam
         status={<StatusBadge status={d.status} />}
         actions={
           <>
-            <Button variant="secondary" icon={Printer} onClick={() => window.open(`/api/price-changes/${d.id}/pdf`, "_blank", "noopener")}>
+            <Button variant="secondary" icon={Printer} onClick={() => void openFile(`/api/price-changes/${d.id}/pdf`)}>
               {t("print")}
             </Button>
             {d.status === "APPROVED" && canSet && isFuture(d.effectiveFrom, todayTashkent()) ? (

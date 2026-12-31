@@ -16,12 +16,15 @@ import { useMe } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity, formatTime } from "@/lib/format";
+import { qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { CodesOwnerValue } from "./codes-owner";
 import { useOrderHistory, type OrderDetail } from "./api";
 import { formatPct } from "./discount";
 import { pickPhase, pickRows } from "./order-pick";
 import { day } from "./orders-page";
 import { OrderInvoiceDocs } from "@/features/invoices/order-docs";
+import { useExpiryShown } from "@/features/auth/use-feature";
+import { PickupProofCard } from "./pickup-handover";
 
 type Status = OrderDetail["status"];
 
@@ -253,7 +256,9 @@ function OrderHistory({ id }: { id: number }) {
 /** «Toʻlov» yorligʻi (prototip `OrderCard`): sotuv summasi, toʻlandi, qoldi, toʻlov muddati (kechikish), taqsimlangan MT lar. */
 /** «Terish» yorligʻi (prototip `OrderCard`): kim va qachon yigʻdi, partiyalar (FEFO zahira yoki yigʻilgan), markirovka holati. */
 function OrderPicking({ doc }: { doc: OrderDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("orders.card.pick");
+  const { of: scaleOf } = useQtyScale();
   const rows = pickRows(doc);
   const phase = pickPhase(doc);
   if (rows.length === 0)
@@ -286,7 +291,7 @@ function OrderPicking({ doc }: { doc: OrderDetail }) {
             <tr>
               <th className="px-3 py-2.5 font-medium">{t("cProduct")}</th>
               <th className="px-3 py-2.5 font-medium">{t("cBatch")}</th>
-              <th className="px-3 py-2.5 font-medium">{t("cExp")}</th>
+              {expiryOn ? <th className="px-3 py-2.5 font-medium">{t("cExp")}</th> : null}
               <th className="px-3 py-2.5 font-medium">{t("cZone")}</th>
               <th className="px-3 py-2.5 text-right font-medium">{t("cQty")}</th>
               <th className="px-3 py-2.5 font-medium">{t("cMark")}</th>
@@ -297,9 +302,9 @@ function OrderPicking({ doc }: { doc: OrderDetail }) {
               <tr key={r.key} className="border-t border-border">
                 <td className="px-3 py-3 font-medium">{r.product}</td>
                 <td className="px-3 py-3 font-mono text-[12.5px]">{r.batch}</td>
-                <td className="px-3 py-3 tabular-nums">{day(r.expiryDate)}</td>
+                {expiryOn ? <td className="px-3 py-3 tabular-nums">{day(r.expiryDate)}</td> : null}
                 <td className="px-3 py-3 text-text-secondary">{r.zone}</td>
-                <td className="px-3 py-3 text-right font-medium tabular-nums">{formatQuantity(r.qty)}</td>
+                <td className="px-3 py-3 text-right font-medium tabular-nums">{formatQuantity(r.qty, scaleOf(r.productId))}</td>
                 <td className={cn("px-3 py-3", r.mark === "done" ? "text-success" : "text-text-secondary")}>
                   <span className="flex items-center gap-1">
                     {r.mark === "done" ? <Check size={14} strokeWidth={1.5} aria-hidden /> : null}
@@ -402,12 +407,15 @@ function OrderPayment({ doc }: { doc: OrderDetail }) {
 const DOCS_STATUSES = new Set<OrderDetail["status"]>(["LOADING", "IN_TRANSIT", "DELIVERED", "UNDELIVERED"]);
 
 export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: ReactNode }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("orders");
   const params = useSearchParams();
   const [tab, setTab] = useState(() => (params.get("tab") === "comments" ? "comments" : "order"));
   const commentsLabel = useCommentsTabLabel("ORDER", doc.id);
   const [open, setOpen] = useState<Record<number, boolean>>({});
-  const totalQty = doc.lines.reduce((n, l) => n + l.qty, 0);
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
+  // KS5-5: jami birlik boʻyicha — «12 · 3,500 kg» (turli birliklar qoʻshilmaydi)
+  const totalQty = qtyTotals(doc.lines, scaleOf, unitOf);
   const pay = t(`paymentType.${doc.paymentType}`);
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -469,6 +477,7 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
               ]}
             />
           </div>
+          {doc.deliveryType === "PICKUP" && doc.status === "DELIVERED" ? <PickupProofCard orderId={doc.id} total={doc.total} /> : null}
           <section aria-label={t("entry.lines")} className="overflow-hidden rounded-card border border-border bg-surface shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-[13px] leading-[18px]">
@@ -487,6 +496,7 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
                   {doc.lines.map((l) => {
                     const expanded = open[l.id] ?? false;
                     const short = l.picked != null && l.picked < l.qty;
+                    const sc = scaleOf(l.productId);
                     return (
                       <Fragment key={l.id}>
                         <tr
@@ -504,14 +514,14 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
                               <span className="font-medium">{l.productName}</span>
                             </span>
                           </td>
-                          <td className="px-3 py-3 text-right tabular-nums">{formatQuantity(l.qty)}</td>
+                          <td className="px-3 py-3 text-right tabular-nums">{formatQuantity(l.qty, sc)}</td>
                           <td
                             className={`px-3 py-3 text-right tabular-nums ${short ? "font-medium text-warning" : ""}`}
-                            title={short ? t("card.short", { n: formatQuantity(l.qty - (l.picked ?? 0)) }) : undefined}
+                            title={short ? t("card.short", { n: formatQuantity(l.qty - (l.picked ?? 0), sc) }) : undefined}
                           >
-                            {l.picked != null ? formatQuantity(l.picked) : "—"}
+                            {l.picked != null ? formatQuantity(l.picked, sc) : "—"}
                           </td>
-                          <td className="px-3 py-3 text-right tabular-nums">{l.shipped != null ? formatQuantity(l.shipped) : "—"}</td>
+                          <td className="px-3 py-3 text-right tabular-nums">{l.shipped != null ? formatQuantity(l.shipped, sc) : "—"}</td>
                           <td className="px-3 py-3 text-right tabular-nums">{l.price ? formatMoney(l.price) : "—"}</td>
                           <td className={`px-3 py-3 text-right tabular-nums ${Number(l.discountPct) > 0 ? "" : "text-text-secondary"}`}>
                             {formatPct(l.discountPct)}%
@@ -528,9 +538,9 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
                                   {l.reserved.map((r) => (
                                     <li key={`${r.batch}-${r.zone}`} className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
                                       <span className="min-w-28 font-mono text-caption">{r.batch}</span>
-                                      <span className="text-text-secondary tabular-nums">{day(r.expiryDate)}</span>
+                                      {expiryOn ? <span className="text-text-secondary tabular-nums">{day(r.expiryDate)}</span> : null}
                                       <span className="text-text-secondary">{r.zone}</span>
-                                      <span className="tabular-nums">{formatQuantity(r.qty)}</span>
+                                      <span className="tabular-nums">{formatQuantity(r.qty, sc)}</span>
                                     </li>
                                   ))}
                                 </ul>
@@ -554,7 +564,7 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
               </div>
               <div className="flex gap-1.5">
                 <dt className="text-text-secondary">{t("entry.tQty")}</dt>
-                <dd className="tabular-nums">{formatQuantity(totalQty)}</dd>
+                <dd className="tabular-nums">{totalQty}</dd>
               </div>
               <div className="flex gap-1.5">
                 <dt className="text-text-secondary">{t("entry.tGross")}</dt>

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * BG1 B2/B3 (egasi 26.11.2026): kirimdagi «Mahsulot qoʻshish» katalogi — toʻliq sahifa (modal emas); bir mahsulotga ikkinchi
@@ -13,11 +14,7 @@ function field(page: Page | Locator, label: string) {
 }
 
 test("BG1 B2/B3: kirim katalogi sahifa, ikki partiya", async ({ page }) => {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   await page.goto("/receipts");
   await page.getByRole("button", { name: "Yangi kirim" }).first().click();

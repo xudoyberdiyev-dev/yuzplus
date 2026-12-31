@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * Rollar boʻyicha yakuniy oʻtish (egasi ustuvorligi 06.11 — №2): har rol oʻz menyusidagi barcha sahifalarni ochadi.
@@ -22,11 +23,6 @@ const USERS = [
   { login: "driver.1", password: PASSWORD },
 ] as const;
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
 for (const user of USERS) {
   test(`${user.login}: menyudagi barcha sahifalar xatosiz ochiladi`, async ({ page }) => {
     test.setTimeout(180_000);
@@ -41,11 +37,7 @@ for (const user of USERS) {
     });
     page.on("pageerror", (e) => problems.push(`${current}: JS xato — ${e.message.slice(0, 200)}`));
 
-    await page.goto("/login");
-    await field(page, "Login").fill(user.login);
-    await field(page, "Parol").fill(user.password);
-    await page.getByRole("button", { name: "Kirish", exact: true }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await loginAs(page, user.login, user.password);
 
     const nav = page.getByRole("navigation", { name: "Asosiy menyu" });
     await expect(nav.getByRole("link").first()).toBeVisible();

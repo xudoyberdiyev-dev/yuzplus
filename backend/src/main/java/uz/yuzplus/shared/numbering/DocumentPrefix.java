@@ -25,7 +25,8 @@ public enum DocumentPrefix {
     FS("Filiallararo savdo"),
     IN("Inventarizatsiya"),
     BQ("Boshlang'ich qoldiq"),
-    KK("Kutilayotgan kirim (yuk xati)");
+    KK("Kutilayotgan kirim (yuk xati)"),
+    RQ("Seriyani qaytarib olish");
 
     private final String title;
 

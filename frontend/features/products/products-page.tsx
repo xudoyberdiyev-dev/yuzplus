@@ -31,6 +31,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown, type ModuleKey } from "@/features/auth/use-feature";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
@@ -47,6 +48,19 @@ import {
   type ProductSort,
   type ProductStatusFilter,
 } from "./url-state";
+import { downloadFile } from "@/lib/files";
+
+/** KS1: modulga tegishli ustunlar va koʻrinishlar — modul oʻchiq kompaniyada koʻrsatilmaydi (maʼlumot oʻchmaydi). */
+const COLUMN_MODULE: Partial<Record<string, ModuleKey>> = {
+  controlled: "mod_pharma",
+  prescription: "mod_pharma",
+  marked: "mod_marking",
+};
+const VIEW_MODULE: Partial<Record<string, ModuleKey>> = {
+  CONTROLLED: "mod_pharma",
+  PRESCRIPTION: "mod_pharma",
+  MARKED: "mod_marking",
+};
 
 /** Prototip `Products` ustunlari (COLS0) tartibida. */
 const COLUMN_KEYS = [
@@ -208,7 +222,7 @@ export function ProductsPage() {
             </span>
             <span className="truncate text-caption text-text-secondary">
               {/* V1Y-1: xalqaro nomi (MNN) nom ostida — qidiruv soʻzi ajratiladi */}
-              {!mk && p.mnn ? (
+              {!mk && p.mnn && moduleShown(me.data, "mod_pharma") ? (
                 <>
                   <span data-testid="product-mnn">
                     <Highlight text={p.mnn} q={q} />
@@ -268,7 +282,9 @@ export function ProductsPage() {
       }
     }
   };
-  const columns: TableColumn<ProductRow>[] = cols
+  const moduleOk = (m: ModuleKey | undefined) => m === undefined || moduleShown(me.data, m);
+  const moduleCols = cols.filter((c) => moduleOk(COLUMN_MODULE[c.key]));
+  const columns: TableColumn<ProductRow>[] = moduleCols
     .filter((c) => c.visible)
     .map((c) => {
       const k = c.key as ColumnKey;
@@ -373,7 +389,7 @@ export function ProductsPage() {
                 key: "export",
                 label: t("export"),
                 icon: <Download size={16} strokeWidth={1.5} aria-hidden />,
-                onSelect: () => window.location.assign(exportHref()),
+                onSelect: () => void downloadFile(exportHref()),
               },
               ...(me.data && DUP_ROLES.includes(me.data.role.code)
                 ? [
@@ -397,7 +413,11 @@ export function ProductsPage() {
       <div className="flex flex-col gap-3">
         <Tabs
           aria-label={t("viewsLabel")}
-          items={PRODUCT_VIEWS.map((v) => ({ key: v, label: t(`views.${v}`), count: viewCount[v] }))}
+          items={PRODUCT_VIEWS.filter((v) => moduleOk(VIEW_MODULE[v])).map((v) => ({
+            key: v,
+            label: t(`views.${v}`),
+            count: viewCount[v],
+          }))}
           value={filters.view}
           onChange={(k) => (setSelected([]), apply({ view: k as ProductFilters["view"] }))}
         />
@@ -471,9 +491,9 @@ export function ProductsPage() {
               label={t("columns")}
               hint={t("colsHint")}
               resetLabel={t("colsReset")}
-              columns={cols}
+              columns={moduleCols}
               labels={labels}
-              onChange={setCols}
+              onChange={(next) => setCols([...next, ...cols.filter((c) => !next.some((x) => x.key === c.key))])}
               onReset={resetCols}
             />
           </div>
@@ -496,7 +516,7 @@ export function ProductsPage() {
           bulkActions={
             <div className="flex items-center gap-2">
               <span className="font-medium">{t("selected", { count: formatQuantity(selected.length) })}</span>
-              <Button variant="secondary" size="sm" icon={Download} onClick={() => window.location.assign(exportHref(selIds))}>
+              <Button variant="secondary" size="sm" icon={Download} onClick={() => void downloadFile(exportHref(selIds))}>
                 {t("export")}
               </Button>
               {canEdit ? (

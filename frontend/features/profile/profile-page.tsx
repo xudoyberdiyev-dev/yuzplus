@@ -1,8 +1,22 @@
 "use client";
 
-import { ArrowUpRight, CircleAlert, CircleCheck, Grid3x3, Info, KeyRound, Monitor, Moon, Pencil, Smartphone, Sun } from "lucide-react";
+import { HelpdeskLinkCard } from "@/features/helpdesk/helpdesk-page";
+import {
+  ArrowUpRight,
+  CircleAlert,
+  CircleCheck,
+  Grid3x3,
+  Info,
+  KeyRound,
+  LifeBuoy,
+  Monitor,
+  Moon,
+  Pencil,
+  Smartphone,
+  Sun,
+} from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { LanguageRadios } from "@/components/shell/language-switcher";
 import { Alert } from "@/components/ui/alert";
@@ -78,6 +92,7 @@ export function ProfilePage() {
         </div>
         <div className="flex flex-col gap-4">
           <SessionsCard />
+          <HelpdeskLinkCard />
           <ActionsCard />
         </div>
       </div>
@@ -317,9 +332,19 @@ function PasswordCard({ profile }: { profile: Profile }) {
   );
 }
 
-function PasswordDrawer({ onClose }: { onClose: () => void }) {
+export function PasswordDrawer({ onClose }: { onClose: () => void }) {
   const t = useTranslations("profile.password");
-  const change = useChangePassword();
+  // Takror yuborilmaydi (`isPending` keyingi chizishgacha yangilanmaydi); natija mutatsiya darajasida — panel yopilsa ham xabar chiqadi.
+  const sending = useRef(false);
+  const change = useChangePassword({
+    onSuccess: () => {
+      toast({ tone: "success", title: t("changed") });
+      onClose();
+    },
+    onSettled: () => {
+      sending.current = false;
+    },
+  });
   const [form, setForm] = useState({ currentPassword: "", newPassword: "", repeat: "" });
   const [repeatError, setRepeatError] = useState<string>();
   const err = describeError(change.error);
@@ -329,10 +354,9 @@ function PasswordDrawer({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (form.newPassword !== form.repeat) return setRepeatError(t("mismatch"));
     setRepeatError(undefined);
-    change.mutate(
-      { currentPassword: form.currentPassword, newPassword: form.newPassword },
-      { onSuccess: () => (toast({ tone: "success", title: t("changed") }), onClose()) },
-    );
+    if (sending.current) return;
+    sending.current = true;
+    change.mutate({ currentPassword: form.currentPassword, newPassword: form.newPassword });
   }
 
   return (
@@ -513,6 +537,12 @@ function SessionsCard() {
                     {d.os ?? t("unknownDevice")}
                     {s.current ? (
                       <span className="rounded-md bg-primary-soft px-1.5 text-caption font-medium text-primary">{t("thisDevice")}</span>
+                    ) : null}
+                    {s.support ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-warning-bg px-1.5 text-caption font-medium text-warning">
+                        <LifeBuoy size={12} strokeWidth={1.5} aria-hidden />
+                        {t("support")}
+                      </span>
                     ) : null}
                   </span>
                   <span className="truncate text-caption text-text-secondary">

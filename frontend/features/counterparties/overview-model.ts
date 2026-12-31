@@ -38,7 +38,14 @@ export interface OverviewLike {
   lastReceiptNumber?: string | null;
   /** Mijoz: savdo zonalari (O6) */
   salesZones?: string[];
+  /** V2-M2: masʼul menejer */
+  manager?: { id: number; name: string } | null;
 }
+
+/** V2-M2: «Masʼuli yoʻq» filtri qiymati (xodim id lari bilan bir roʻyxatda). */
+export const NO_MANAGER = "none";
+
+export const managerMatches = (r: OverviewLike, key: string) => (key === NO_MANAGER ? !r.manager : String(r.manager?.id) === key);
 
 export const VIEWS_C = ["all", "debt", "licSoon", "ctrl", "blocked", "inactive"] as const;
 export const VIEWS_S = ["all", "ourDebt", "licSoon", "ctrl", "blocked", "inactive"] as const;
@@ -54,6 +61,8 @@ export interface OverviewFilters {
   buyers: string[];
   regions: string[];
   zones: string[];
+  /** V2-M2: xodim id lari va/yoki NO_MANAGER */
+  managers: string[];
   kinds: OverviewKind[];
   lic: LicenseState[];
   priceTypes: string[];
@@ -74,6 +83,7 @@ export const EMPTY_FILTERS: OverviewFilters = {
   buyers: [],
   regions: [],
   zones: [],
+  managers: [],
   kinds: [],
   lic: [],
   priceTypes: [],
@@ -212,6 +222,7 @@ export function applyFilters(rows: OverviewLike[], f: OverviewFilters, today: st
       any(f.buyers, (o) => r.buyers.includes(o)) &&
       any(f.regions, (g) => r.region === g) &&
       any(f.zones, (z) => (r.salesZones ?? []).includes(z)) &&
+      any(f.managers ?? [], (m) => managerMatches(r, m)) &&
       any(f.kinds, (k) => r.kind === k) &&
       any(f.lic, (s) => licenseOf(r.licenseValidUntil, today).state === s) &&
       any(f.priceTypes, (p) => r.priceTypes.includes(p)) &&
@@ -223,8 +234,9 @@ export function applyFilters(rows: OverviewLike[], f: OverviewFilters, today: st
 
 export function activeFilterCount(f: OverviewFilters): number {
   return (
-    [f.status, f.debt, f.branches, f.operators, f.buyers, f.regions, f.zones, f.kinds, f.lic, f.priceTypes].filter((a) => a.length > 0)
-      .length +
+    [f.status, f.debt, f.branches, f.operators, f.buyers, f.regions, f.zones, f.managers ?? [], f.kinds, f.lic, f.priceTypes].filter(
+      (a) => a.length > 0,
+    ).length +
     (f.overLimit ? 1 : 0) +
     (f.ctrl ? 1 : 0) +
     (f.from ? 1 : 0)

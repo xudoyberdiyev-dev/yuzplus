@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * V1Y-6 DB1: direktor bosh sahifasi — oy boshidan KPI (savdo + reja chizigʻi + oy oxiri prognozi, yalpi foyda + marja, tushgan pul +
@@ -8,20 +9,6 @@ import { expect, test, type Page } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "Rol-parol-2026";
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
 
 type Kpi = Record<string, string | number | null>;
 
@@ -49,7 +36,7 @@ test("DB1: savdo rejasi, prognoz, yalpi foyda, inkassatsiya va pul yetmasligi og
     cashDays: 5,
     cashWarnDays: 7,
   });
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   const month = page.getByTestId("db1-month");
   await expect(month.getByRole("heading", { name: /Oy boshidan/ })).toBeVisible();
   const sales = page.getByTestId("db1-sales");
@@ -82,7 +69,7 @@ test("DB1: reja yoʻq — faqat prognoz; tannarx ruxsati yoʻq — yalpi foyda k
     avgDailyOut: null,
     cashDays: null,
   });
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   await expect(page.getByTestId("db1-sales")).toContainText("Reja kiritilmagan — faqat prognoz");
   await expect(page.getByTestId("db1-sales")).toContainText("Oy oxiri prognozi");
   await expect(page.getByTestId("db1-gross")).toHaveCount(0);

@@ -74,7 +74,7 @@ export function TelegramCard() {
               {t("open")}
             </a>
           ) : (
-            <span>{t("manual", { code: link.code ?? "" })}</span>
+            <span data-sensitive="">{t("manual", { code: link.code ?? "" })}</span>
           )}
           <p className="mt-1 text-text-secondary">{t("expires")}</p>
         </div>

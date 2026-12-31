@@ -1,6 +1,7 @@
 package uz.yuzplus.finance.debt;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,8 +15,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.finance.PartyLedger.Side;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Mijozlar qarzi (cdebt.view) va YB qarzi (sdebt.view): muddat guruhlari, kontragent bo'yicha ochiq hujjatlar. */
 @RestController
@@ -29,9 +33,11 @@ class DebtController {
     private final ReconActDoc actDocs;
 
     private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
+    private final Features features;
 
     DebtController(Debts debts, DebtActPdf actPdf, ReconActDoc actDocs, CurrentActor currentActor,
-            uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+            uz.yuzplus.shared.security.ClientZoneScope zoneScope, Features features) {
+        this.features = features;
         this.zoneScope = zoneScope;
         this.actDocs = actDocs;
         this.actPdf = actPdf;
@@ -46,8 +52,13 @@ class DebtController {
     @GetMapping("/api/debts/customers")
     @PreAuthorize("hasAuthority('cdebt.view')")
     @Operation(summary = "Mijozlar qarzi", description = "Muddati kelmagan / 1–30 / 31–60 / 61–90 / 90+ kun; avans qarzdan eng eskisidan ayriladi.")
-    Debts.DebtReport customers(@RequestParam(required = false) Long branchId) {
-        return debts.report(actor(), Side.CUSTOMER, branchId);
+    Debts.DebtReport customers(@RequestParam(required = false) Long branchId,
+            @Parameter(description = "V2-M2: mijozning hozirgi masʼul menejeri (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz")
+            @RequestParam(required = false) Long managerId,
+            @Parameter(description = "V2-M2: faqat masʼuli yoʻq mijozlar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz")
+            @RequestParam(required = false) Boolean noManager) {
+        return debts.report(actor(), Side.CUSTOMER, branchId, features.isOn(Feature.NEW_FEATURES), managerId, Boolean.TRUE.equals(noManager),
+                zoneScope.restrictedOperator().orElse(null)); // OK2
     }
 
     @GetMapping("/api/debts/customers/{id}/docs")
@@ -85,6 +96,7 @@ class DebtController {
     Debts.Act customerAct(@PathVariable long id, @RequestParam long branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        zoneScope.requireVisible(id); // OK2
         return debts.act(actor(), Side.CUSTOMER, branchId, id, from, to);
     }
 
@@ -97,6 +109,7 @@ class DebtController {
         return debts.act(actor(), Side.SUPPLIER, branchId, id, from, to);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/debts/customers/{id}/act/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('cdebt.view')")
     @Operation(summary = "Akt sverka (mijoz) — PDF", description = "O17: egasi shabloni, ikki tomonlama. lang: ru (standart), uz-Latn, uz-Cyrl; "
@@ -105,9 +118,11 @@ class DebtController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String lang, @RequestParam(defaultValue = "true") boolean letter) {
+        zoneScope.requireVisible(id); // OK2
         return actPdf.render(actor(), Side.CUSTOMER, branchId, id, from, to, lang, letter).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/debts/suppliers/{id}/act/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('sdebt.view')")
     @Operation(summary = "Akt sverka (yetkazib beruvchi) — PDF")
@@ -118,6 +133,7 @@ class DebtController {
         return actPdf.render(actor(), Side.SUPPLIER, branchId, id, from, to, lang, letter).response();
     }
 
+    @HeavyRequest
     @GetMapping("/api/debts/customers/{id}/act/xlsx")
     @PreAuthorize("hasAuthority('cdebt.view')")
     @Operation(summary = "Akt sverka (mijoz) — Excel (O17)")
@@ -125,9 +141,11 @@ class DebtController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String lang, @RequestParam(defaultValue = "true") boolean letter) {
+        zoneScope.requireVisible(id); // OK2
         return actPdf.xlsxResponse(actDocs.build(actor(), Side.CUSTOMER, branchId, id, from, to, lang, null, null, null, letter));
     }
 
+    @HeavyRequest
     @GetMapping("/api/debts/suppliers/{id}/act/xlsx")
     @PreAuthorize("hasAuthority('sdebt.view')")
     @Operation(summary = "Akt sverka (yetkazib beruvchi) — Excel (O17)")

@@ -11,6 +11,8 @@ public enum SettingKey {
     invRemindDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     /** Q12-1 (egasi 12.12.2026): markirovkachida qatʼiy navbat — 1 yoqilgan (standart), 0 — avvalgi roʻyxat koʻrinishi. */
     markerStrictQueue(Section.WH, Kind.BOOL, Scope.DIRECTOR),
+    /** MK2 (egasi 23.12.2026): «Kirimda yoʻq kod markirovkadan oʻtmaydi» — 1 yoqilgan, 0 oʻchiq (standart; MK1 ogohlantirish rejimi). */
+    markingStrictCodes(Section.WH, Kind.BOOL, Scope.DIRECTOR),
     /** Kirimda yaroqlilik muddati shuncha kundan kam qolsa — ogohlantirish (HQ3, egasi 01.12.2026; standart 90). */
     receiptMinShelfDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     /** KR1.2 (egasi 01.12.2026): shu taʼminotchidan shu mahsulot+partiya shuncha kun ichida kiritilgan boʻlsa — ogohlantirish (standart 30). */
@@ -40,6 +42,16 @@ public enum SettingKey {
     tripExpenseLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
     /** Q12-3/Q12-5 (egasi 12.12.2026): kunni yopishda izohsiz ruxsat etilgan kassa farqi, soʻm (0 — har qanday farqqa izoh; standart 0). */
     cashCloseTolerance(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
+    /** V2-M4-7: haydovchi javobgarligidagi pul + tasdiqlanmagan qarzlar shu summadan oshsa — yangi reys berilmaydi; 0 — oʻchiq (standart). */
+    driverLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
+    /** AI2-1 (egasi 23.12.2026): mijoz qarzining muddati shuncha kundan oshsa — «Toʻlamaslik xavfi» ogohlantirishi (standart 30). */
+    aiDebtOverdueDays(Section.MONEY, Kind.DAY, Scope.DIRECTOR),
+    /** AI2-1: haydovchi qoʻlidagi naqd shuncha kundan beri kassaga topshirilmagan boʻlsa — ogohlantirish (standart 1). */
+    aiCashHoldDays(Section.MONEY, Kind.DAY, Scope.DIRECTOR),
+    /** AI2-1: buyurtma qatorida chegirma shu foizdan kam boʻlmasa — «Katta chegirma» ogohlantirishi (standart 10). */
+    aiDiscountPct(Section.MONEY, Kind.NPCT, Scope.DIRECTOR),
+    /** AI2-2: buyurtma qatori narxi amaldagi narxdan shu foizdan koʻp farq qilsa — «Notoʻgʻri narx» ogohlantirishi (standart 5). */
+    aiPriceOffPct(Section.MONEY, Kind.NPCT, Scope.DIRECTOR),
     /** Q12-5: ishga kelish vaqti, kun boshidan daqiqa (08:00 = 480) — xodimlar hisoboti uchun. */
     workStart(Section.STAFF, Kind.TIME, Scope.DIRECTOR),
     /** Q12-5: kechikish ruxsati, daqiqa (standart 10). */
@@ -48,6 +60,10 @@ public enum SettingKey {
     errorFine(Section.STAFF, Kind.RSUM, Scope.DIRECTOR),
     /** Q12-5: Telegram kunlik hisobot vaqti, kun boshidan daqiqa (18:30 = 1110). */
     telegramReportTime(Section.TG, Kind.TIME, Scope.DIRECTOR),
+    /** TK-10 (egasi 23.12.2026): ertalabki Telegram xulosa — 1 yoqilgan, 0 oʻchiq (standart). Qabul qiluvchilar — kunlik hisobotniki. */
+    telegramMorningOn(Section.TG, Kind.BOOL, Scope.DIRECTOR),
+    /** TK-10: ertalabki xulosa vaqti, kun boshidan daqiqa (08:00 = 480, Toshkent). */
+    telegramMorningTime(Section.TG, Kind.TIME, Scope.DIRECTOR),
     pwMin(Section.SEC, Kind.LEN, Scope.SECURITY),
     sessionMin(Section.SEC, Kind.MIN, Scope.SECURITY),
     /** XV-4 (egasi 08.12.2026): sessiyaning mutlaq muddati, soat (faollikdan qatʼi nazar; standart 12). */
@@ -77,7 +93,9 @@ public enum SettingKey {
         /** Daqiqa, 0 ruxsat (kechikish ruxsati). */
         GRACE(0, 120),
         /** Oʻrtacha sotuv davri, oy: faqat 1 (4 hafta), 3 yoki 6. */
-        AVGP(1, 6);
+        AVGP(1, 6),
+        /** Foiz, butun son, 1–100: 0 qoidani jim oʻchirib qoʻymasin (AI2-1 katta chegirma chegarasi). */
+        NPCT(1, 100);
 
         private final long min;
         private final long max;

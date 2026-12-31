@@ -131,5 +131,11 @@
   "unitCode": {
     "label": "Soliq kodi",
     "hint": "Hisob-faktura uchun oʻlchov birligi kodi, faqat raqam (masalan 796)"
+  },
+  "unitScale": {
+    "label": "Aniqlik (kasr xonalari)",
+    "hint": "0 — butun (dona, qadoq); 3 — kg yoki litr (1,250). Mahsulotda ishlatilgach oʻzgarmaydi",
+    "whole": "Butun",
+    "places": "{n} xona"
   }
 }

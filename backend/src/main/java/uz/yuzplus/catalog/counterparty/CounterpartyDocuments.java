@@ -95,7 +95,7 @@ class CounterpartyDocuments {
                     FROM supplier_return x WHERE x.supplier_id = :c""";
             case RECEIPTS -> """
                     SELECT x.id, x.number, x.invoice_number AS extra, x.receipt_date AS d, x.branch_id, x.status,
-                           coalesce((SELECT sum(l.qty * l.price) FROM receipt_line l WHERE l.receipt_id = x.id), 0) AS amount,
+                           coalesce((SELECT sum(yuzplus_qty_amount(l.price, l.qty, l.product_id)) FROM receipt_line l WHERE l.receipt_id = x.id), 0) AS amount,
                            CASE WHEN x.status <> 'POSTED' THEN NULL ELSE greatest(0, coalesce((SELECT sum(p.amount) FROM party_ledger p
                                WHERE p.side = 'SUPPLIER' AND p.counterparty_id = :c AND ((p.doc_type = 'KR' AND p.doc_id = x.id
                                AND p.applies_doc_type IS NULL) OR (p.applies_doc_type = 'KR' AND p.applies_doc_id = x.id))), 0)) END AS open,
@@ -111,7 +111,7 @@ class CounterpartyDocuments {
                     UNION ALL
                     SELECT -x.id, x.number, x.invoice_number, x.receipt_date, x.branch_id, 'BONUS_EXPECTED',
                            CASE x.discount_kind WHEN 'SUM' THEN x.discount_value WHEN 'PERCENT' THEN round(coalesce(x.debt_amount,
-                               (SELECT sum(rl.qty * rl.price) FROM receipt_line rl WHERE rl.receipt_id = x.id), 0) * x.discount_value / 100, 2)
+                               (SELECT sum(yuzplus_qty_amount(rl.price, rl.qty, rl.product_id)) FROM receipt_line rl WHERE rl.receipt_id = x.id), 0) * x.discount_value / 100, 2)
                            END, NULL::numeric, NULL::date, x.id
                     FROM receipt x WHERE x.supplier_id = :c AND x.status = 'POSTED' AND x.discount_kind IS NOT NULL
                       AND NOT EXISTS (SELECT 1 FROM supplier_bonus sb WHERE sb.receipt_id = x.id)

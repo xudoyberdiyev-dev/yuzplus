@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf, useScopeBranchId } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import type { MutationHandlers } from "@/lib/api/mutation-handlers";
 
 export type Employee = components["schemas"]["Employee"];
 export type CreateEmployeeRequest = components["schemas"]["CreateEmployeeRequest"];
@@ -91,10 +92,29 @@ export const useBlockEmployee = () =>
 export const useUnblockEmployee = () =>
   useEmployeeMutation((id: number) => unwrap(api.POST("/api/employees/{id}/unblock", { params: { path: { id } } })));
 
-export const useResetPassword = () =>
-  useEmployeeMutation(({ id, temporaryPassword }: { id: number; temporaryPassword: string }) =>
-    unwrap(api.POST("/api/employees/{id}/reset-password", { params: { path: { id } }, body: { temporaryPassword } })),
-  );
+export type ResetPasswordBody = { id: number; temporaryPassword: string };
+
+/**
+ * Xodimga yangi vaqtinchalik parol. Natija mutatsiya darajasida (`handlers`): `mutate(…, { onSuccess })` dagi chaqiruv
+ * callback’lari keyingi `mutate`/`reset()` da yoʻqoladi — ikki marta bosishda parol almashib, oyna chiqmasdi (29.12).
+ * `gcTime: 0` — vaqtinchalik parol (oʻzgaruvchilar) mutatsiya keshida qolmaydi.
+ */
+export function useResetPassword(handlers: MutationHandlers<ResetPasswordBody, Employee> = {}) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, temporaryPassword }: ResetPasswordBody) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/employees/{id}/reset-password", { params: { path: { id } }, body: { temporaryPassword } }));
+    },
+    gcTime: 0,
+    ...handlers,
+    onSuccess: async (saved, v) => {
+      // Avval natija (parol oynasi), keyin roʻyxatlar yangilanadi
+      handlers.onSuccess?.(saved, v);
+      await Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["setup"] })]);
+    },
+  });
+}
 
 /** E3: Buxgalterga barcha filiallar doirasi — faqat Direktor. */
 export const useSetAllBranches = () =>

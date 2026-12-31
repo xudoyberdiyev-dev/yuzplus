@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { submitLogin } from "./login";
 
 /**
  * Egasiga ko'rsatish uchun skrinshotlar (faqat «Demo skrinshotlar» workflow'ida, DEMO_SHOTS=1).
@@ -146,9 +147,7 @@ test.describe("demo skrinshotlar", () => {
     mkdirSync(OUT, { recursive: true });
     await page.goto("/login");
     await shot(page, "00-login");
-    await page.getByLabel("Login", { exact: true }).fill(CEO_LOGIN);
-    await page.getByLabel("Parol", { exact: true }).fill(CEO_PASSWORD);
-    await page.getByRole("button", { name: /kirish/i }).click();
+    await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
     await expect(page).not.toHaveURL(/\/login/);
     for (const [path, name] of pages) {
       await page.goto(path).catch(() => undefined);
@@ -175,10 +174,7 @@ test.describe("demo skrinshotlar", () => {
     for (const [login, password] of roles) {
       const ctx = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
       const page = await ctx.newPage();
-      await page.goto("/login");
-      await page.getByLabel("Login", { exact: true }).fill(login);
-      await page.getByLabel("Parol", { exact: true }).fill(password);
-      await page.getByRole("button", { name: /kirish/i }).click();
+      await submitLogin(page, login, password);
       await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15_000 }).catch(() => undefined);
       await shot(page, `rol-${login.replace(".1", "")}`);
       await ctx.close();

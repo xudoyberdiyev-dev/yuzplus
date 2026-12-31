@@ -32,6 +32,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
@@ -152,7 +153,7 @@ class WarehouseTransfers {
                 .param("id", id)
                 .query((rs, n) -> new WarehouseTransferLine(rs.getLong("id"), rs.getInt("line_no"), rs.getLong("batch_id"),
                         rs.getString("batch_number"), rs.getDate("expiry_date").toLocalDate(), rs.getLong("product_id"), rs.getString("code"),
-                        rs.getString("name"), rs.getInt("qty"), (Integer) rs.getObject("received_qty"),
+                        rs.getString("name"), rs.getInt("qty"), Rows.intOrNull(rs, "received_qty"),
                         rs.getObject("lz_id") == null ? null
                                 : new ZoneRef(rs.getLong("lz_id"), rs.getString("lz_name"), ZoneType.valueOf(rs.getString("lz_type"))),
                         rs.getInt("damaged_qty"), rs.getString("diff_reason")))
@@ -225,6 +226,10 @@ class WarehouseTransfers {
         if (from.warehouseId() == to.id()) {
             throw YuzplusException.badRequest("transfer.ok.sameWarehouse");
         }
+        // Karantindagi tovar boshqa omborga faqat tasdiq bilan chiqariladi (ZK → transfer.quar) — OK bilan chetlab oʻtilmasin (XH, 27.12)
+        if (from.type() == ZoneType.QUARANTINE) {
+            throw YuzplusException.badRequest("transfer.ok.fromQuarantine");
+        }
         if (from.branchId() != to.branchId()) {
             throw YuzplusException.badRequest("transfer.ok.otherBranch");
         }
@@ -260,6 +265,10 @@ class WarehouseTransfers {
     void send(Actor actor, long id) {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
+        // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
+        if (zone(actor, h.fromZoneId()).type() == ZoneType.QUARANTINE) {
+            throw YuzplusException.badRequest("transfer.ok.fromQuarantine");
+        }
         List<LineRow> lines = lines(id);
         checkFree(h.fromZoneId(), lines, true);
         List<Move> moves = new ArrayList<>();

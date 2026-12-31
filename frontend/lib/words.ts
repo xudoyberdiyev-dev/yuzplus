@@ -1,6 +1,10 @@
+import { formatMoney } from "./format";
+
 const ONES = ["", "bir", "ikki", "uch", "toʻrt", "besh", "olti", "yetti", "sakkiz", "toʻqqiz"];
 const TENS = ["", "oʻn", "yigirma", "oʻttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "toʻqson"];
-const SCALES = ["", "ming", "million", "milliard", "trillion"];
+const SCALES = ["", "ming", "million", "milliard", "trillion", "kvadrillion"];
+/** Soʻz bilan yoziladigan chegara (backend MoneyWords bilan bir xil): ≥ 10^18 — raqam bilan. */
+const WORDS_LIMIT = 10n ** 18n;
 
 function triple(n: number): string[] {
   const out: string[] = [];
@@ -23,13 +27,13 @@ export function moneyInWords(amount: string): string {
   const negative = t.startsWith("-");
   const [intRaw, frac = ""] = (negative ? t.slice(1) : t).split(".");
   let int = BigInt(intRaw!);
+  if (int >= WORDS_LIMIT) return `${formatMoney(t)} soʻm`;
   const tiyin = (frac + "00").slice(0, 2);
   const words: string[] = [];
   for (let i = 0; int > 0n; i++) {
     const g = Number(int % 1000n);
     int /= 1000n;
     if (g === 0) continue;
-    if (i >= SCALES.length) throw new Error(`Summa juda katta: ${amount}`);
     words.unshift(...triple(g), ...(SCALES[i] ? [SCALES[i]!] : []));
   }
   const body = words.length > 0 ? words.join(" ") : "nol";

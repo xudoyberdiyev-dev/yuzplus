@@ -7,6 +7,7 @@ import {
   livePollMs,
   retryDelayMs,
   resetLive,
+  setLiveDisabled,
   STREAM_URL,
   subscribeLive,
   useLive,
@@ -46,6 +47,23 @@ describe("live (SSE)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("SA5-2: oʻchirilganda (nomidan kirish seansi) ulanish yopiladi, qayta urinish va yangi ulanish yoʻq", () => {
+    vi.useFakeTimers();
+    const off = subscribeLive("orders", () => {});
+    const first = last();
+    if (first) first.readyState = 2;
+    act(() => first?.onerror?.(new Event("error")));
+    setLiveDisabled(true);
+    act(() => void vi.advanceTimersByTime(120_000));
+    expect(FakeEventSource.instances).toHaveLength(1);
+    const off2 = subscribeLive("trips", () => {});
+    expect(FakeEventSource.instances).toHaveLength(1);
+    setLiveDisabled(false);
+    expect(FakeEventSource.instances).toHaveLength(2);
+    off();
+    off2();
   });
 
   it("oʻchiq boʻlsa ulanmaydi", () => {

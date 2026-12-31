@@ -1,6 +1,6 @@
 # Zaxiradan tiklash — falokatda yoʻriqnoma (MON-1)
 
-> Yozildi: 15.12.2026 tungi oyna; PITR boʻlimi — 15.12 22:30 oyna. **Tiklash sinovi hali oʻtkazilmagan** — PITR oʻzgarishi Railway’da «staged», egasi «Deploy» ni tasdiqlashi kerak (pastda «PITR»).
+> Yozildi: 15.12.2026 tungi oyna; PITR boʻlimi — 15.12 22:30 oyna; qoʻlda PITR sinovi ✅ 16.12 (pastda); **oylik avtomatik sinov — TK-18** (oxirgi boʻlim).
 
 ## Zaxiralar qayerda
 
@@ -108,3 +108,30 @@ PITR 16.12 12:30 da yoqilgan (egasi Deploy bosdi); birinchi toʻliq base backup 
 **Vaqtinchalik resurslar:** `pitr-sinov-20261216` (+ volume `postgres-restored`, 50 GB) va `pitr-sinov-sorov` — oʻchirish soʻraldi, lekin Railway oʻchirishga **foydalanuvchi tasdigʻini soʻradi**, rejali sessiyada javob boʻlmadi → **oʻchirilmadi** (list-services 17:47 UTC da ikkalasi bor). **Egasi:** Railway → upbeat-hope → production → har bir xizmat → Settings → Delete service; soʻng Volumes → `postgres-restored` → Delete. (`pitr-sinov-sorov` 1 soatdan keyin oʻzi toʻxtaydi, restart NEVER.)
 
 **Kuzatuv (falokat yoʻriqnomasiga):** tiklangan xizmatga Railway yangi superuser paroli qoʻyadi; kirish — `${{<yangi-xizmat>.DATABASE_URL}}`. Tiklash yangi timeline (2) bilan ochiladi, PITR unda yoqilmagan — doimiy almashtirsa, PITR qayta yoqiladi.
+
+## Oylik avtomatik sinov (TK-18, egasi tasdiqladi 23.12.2026)
+
+16.12 dagi qoʻlda sinov endi **har oy oʻzi** takrorlanadi. Workflow: `.github/workflows/restore-check.yml` («Zaxiradan tiklash sinovi (oylik)»), mantiq va himoya: `scripts/backup/monthly_restore_check.py`, testlar: `scripts/backup/test_monthly_restore_check.py`.
+
+**Qachon:** har oyning **1-yakshanbasi 02:37 (Toshkent)**; qoʻlda — Actions → «Zaxiradan tiklash sinovi (oylik)» → Run workflow. ⚠️ GitHub jadvalni faqat asosiy branch’dan (`main`) ishga tushiradi — workflow relizdan keyin ishlay boshlaydi.
+
+**Nima qiladi (bitta ish, ~10–20 daqiqa):**
+1. Railway public GraphQL API (`backboard.railway.com/graphql/v2`, Railway CLI `railway postgres pitr restore` bilan bir xil `volumeInstancePITRRestore` amali) bilan production `Postgres` volume’idan **3 daqiqa oldingi holatga YANGI** `pitr-sinov-YYYYMMDD-HHMM` xizmatini yaratadi. Railway hujjati: tiklash har doim yangi alohida xizmat yaratadi, asl xizmatga tegmaydi.
+2. Jarayon tugashini, deploy `SUCCESS` boʻlishini kutadi; **faqat vaqtinchalik xizmatga** TCP proxy qoʻshadi (ochiq ulanish uchun) va baza `pg_is_in_recovery() = false` boʻlguncha kutadi → **RTO (daqiqa)**.
+3. Asl va tiklangan bazada bir xil koʻrsatkichlar (16.12 jadvali): public jadvallar, Flyway, product / counterparty / sales_order / stock_move / party_ledger / money_move / audit_log / employee qatorlari, kassa jami, mijozlar qarzi, ombor qoldigʻi jami, money_move md5, oxirgi audit yozuvi. Ulanish `default_transaction_read_only=on` + `BEGIN TRANSACTION READ ONLY` — asl bazaga yozish urinishini server rad etadi. Asl bazaning ochiq manzili (`DATABASE_PUBLIC_URL`) boʻlmasa — production’ga proxy **qoʻshilmaydi**, faqat tiklangan baza raqamlari yuboriladi.
+4. Natija: **✅ OK** (hammasi teng), **⚠️ DRIFT** (farq bor, lekin asl bazada nishon vaqtidan keyin yozuv bor — kutilgan), **🔴 FAIL** (farq bor yoki tiklangan bazada migratsiya yoʻq → workflow qizil).
+5. **Har holda** (xato, vaqt tugashi, bekor qilish — `if: always()`) vaqtinchalik xizmat va **uning volume’i** oʻchiriladi; xizmat kech paydo boʻlsa 10 daqiqa kutib oʻchiradi.
+6. Egasiga Telegram (`TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`): raqamlar «asl / tiklangan», RTO, oʻchirildimi. Token yoʻq boʻlsa — «⏸ token kutilmoqda» (workflow yiqilmaydi).
+
+**Himoya (kodda, testlar bilan):** oʻchiriladigan yoki ulanadigan nishon id’si production Postgres/backend id’siga yoki sinovdan **oldin mavjud boʻlgan** biror xizmat id’siga teng boʻlsa, nomi `pitr-sinov-`/`zaxira-sinov-` bilan boshlanmasa yoki sinov nomiga mos kelmasa — **darhol toʻxtaydi** (hech narsa oʻchirilmaydi, egasiga xabar). Volume faqat shu vaqtinchalik xizmatga ulangan va sinovdan oldin boʻlmagan boʻlsa oʻchiriladi. Production xizmatlar qayta ishga tushirilmaydi, ularning oʻzgaruvchilari oʻzgartirilmaydi. Repo ommaviy: logga raqamlar chiqmaydi (faqat «mos/FARQ», daqiqa), sirlar va baza manzillari `::add-mask::`, raqamlar faqat Telegram’da.
+
+**Mahalliy sinov:** `python3 -m unittest discover -s scripts/backup -p 'test_*.py'` (Railway’siz: himoya, solishtiruv, toʻliq oqim soxta API bilan, token yoʻq holati). PostgreSQL bilan: `RESTORE_CHECK_TEST_PG=postgresql://user@localhost:PORT/db` — solishtiruv SQL va «faqat oʻqish» tekshiriladi.
+
+### Egasi qiladi (bir marta, ~5 daqiqa)
+1. **Railway token:** Railway → `upbeat-hope` → Project **Settings → Tokens** → «Create token», muhit — **production**, nomi `github-zaxira-sinov`. (Loyiha tokeni — eng tor doira: faqat shu loyiha/muhit; header `Project-Access-Token`, skript oʻzi aniqlaydi.)
+   - Agar birinchi sinovda Telegram’ga «Not Authorized» kelsa (loyiha tokeni PITR tiklashga ruxsat bermasa): Account → **Tokens** → workspace tokeni (faqat shu workspace) va GitHub → Settings → Variables → Actions: `RAILWAY_PROJECT_ID` = loyiha id (Railway → Project Settings → General), `RAILWAY_TOKEN_KIND` = `bearer`.
+2. **GitHub:** Settings → **Environments** → New → `zaxira-sinov` → «Deployment branches and tags» = **Selected: main** → Environment secret **`RAILWAY_RESTORE_TOKEN`** = 1-banddagi token. (Muhit ichida saqlansa, boshqa branch’dagi oʻzgartirilgan workflow tokenni ololmaydi.)
+3. Ixtiyoriy (xizmat nomlari oʻzgarsa): Variables → `RAILWAY_PG_SERVICE_ID`, `RAILWAY_BACKEND_SERVICE_ID`, `RAILWAY_ENVIRONMENT_ID`. Standart: nomlar boʻyicha — `Postgres`, `medix-backend`, `production`.
+4. Relizdan keyin bir marta qoʻlda: Actions → «Zaxiradan tiklash sinovi (oylik)» → **Run workflow** → Telegram’da natija.
+
+**Xarajat:** vaqtinchalik Postgres oyiga bir marta ~15–20 daqiqa ishlaydi va oʻchiriladi — bir necha sent (egasi rozi, 23.12.2026). **Tokenni bekor qilish:** Railway → Tokens → Delete — workflow «token kutilmoqda» deb yozadi.

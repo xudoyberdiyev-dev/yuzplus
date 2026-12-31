@@ -81,7 +81,8 @@ final class ExpectedReceiptModels {
             @NotNull(message = "{validation.required}") @Min(1) @Max(MAX_QTY) Integer qty,
             @NotBlank(message = "{validation.required}") @Size(max = 60) String batchNumber,
             @Schema(nullable = true) LocalDate producedOn,
-            @NotNull(message = "{validation.required}") LocalDate expiryDate,
+            @Schema(nullable = true, description = "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)")
+                    LocalDate expiryDate,
             @NotNull(message = "{validation.required}") Long zoneId) {}
 
     /** «Qabul qilish»: KK dan kirim qoralamasi (narxlar KK dan; ombor sanaydi va kirim odatdagidek qabul qilinadi / o'tkaziladi). */

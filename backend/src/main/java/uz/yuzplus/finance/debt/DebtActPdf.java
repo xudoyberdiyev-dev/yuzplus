@@ -23,6 +23,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.pdf.PdfDocument;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.security.Actor;
@@ -207,6 +208,7 @@ class DebtActPdf {
             s.getPrintSetup().setFitHeight((short) 0);
             s.setMargin(PageMargin.LEFT, 0.4);
             s.setMargin(PageMargin.RIGHT, 0.4);
+            ExcelCells.protect(wb);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {

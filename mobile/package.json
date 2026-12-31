@@ -47,6 +47,7 @@
   "private": true,
   "overrides": {
     "plist": "^5.0.1",
-    "css-select": "^7.0.0"
+    "css-select": "^7.0.0",
+    "js-yaml": "^4.3.3"
   }
 }

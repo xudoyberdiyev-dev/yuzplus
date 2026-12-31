@@ -14,9 +14,17 @@ import org.junit.jupiter.api.Test;
 /** SA0-1: kompaniya sxemasi nomi, kontekst qoidalari va ilova kodida {@code search_path} oʻzgartirilmasligi. */
 class TenantTest {
 
-    @AfterEach
-    void lenient() {
+    private boolean strictBefore;
+
+    @org.junit.jupiter.api.BeforeEach
+    void remember() {
+        strictBefore = TenantContext.strict();
         TenantContext.setStrict(false);
+    }
+
+    @AfterEach
+    void restore() {
+        TenantContext.setStrict(strictBefore);
     }
 
     @Test
@@ -51,13 +59,14 @@ class TenantTest {
     @Test
     void effectiveWithoutContext() {
         assertThat(TenantContext.effective()).isEqualTo(Tenant.DEFAULT);
+        TenantContext.markReady();
         TenantContext.setStrict(true);
         assertThat(TenantContext.effective()).isEqualTo(Tenant.NONE);
     }
 
     @Test
     void forEachActiveRunsEveryCompanyAndRethrows() {
-        Tenants tenants = new Tenants();
+        Tenants tenants = new Tenants(null);
         int[] runs = new int[1];
         tenants.forEachActive("t", () -> {
             runs[0]++;

@@ -14,7 +14,19 @@ import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { fetchReceiptBatches, searchPostedReceipts, useSaveDraft, useSubmit, type ReceiptBatches } from "./api";
-import { applyMarkup, formatPct, fromCents, markupNetRounded, netMarkupPct, parsePercent, pctDiff, toCents, toInput } from "./price-set";
+import type { DiscountPreset } from "@/features/stock/expiry-actions";
+import {
+  applyMarkup,
+  discountCents,
+  formatPct,
+  fromCents,
+  markupNetRounded,
+  netMarkupPct,
+  parsePercent,
+  pctDiff,
+  toCents,
+  toInput,
+} from "./price-set";
 
 type Batch = ReceiptBatches["items"][number];
 
@@ -29,17 +41,24 @@ export function ReceiptPriceSet({
   typeName,
   vatByProduct,
   onDirtyChange,
+  preset = null,
+  onPresetUsed,
 }: {
   branchId: number | null;
   priceTypeId: number | null;
   typeName: string;
   vatByProduct: ReadonlyMap<number, string>;
   onDirtyChange: (dirty: boolean) => void;
+  /** TK-2: «Muddat nazorati» → «Chegirmaga qoʻyish»: shu kirim ochiladi va partiya narxi chegirma bilan toʻldiriladi. */
+  preset?: DiscountPreset | null;
+  /** Preset ishlatildi — sahifa uni unutadi (narx turi/filial oʻzgarsa qayta qoʻllanmaydi). */
+  onPresetUsed?: () => void;
 }) {
   const t = useTranslations("prices.set");
   const tr = useTranslations("prices.set.rc");
-  const [receipt, setReceipt] = useState<string | null>(null);
-  const [receiptLabel, setReceiptLabel] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<string | null>(preset ? String(preset.receiptId) : null);
+  const [receiptLabel, setReceiptLabel] = useState<string | null>(preset ? (preset.receiptNo ?? `#${preset.receiptId}`) : null);
+  const presetDone = useRef(false);
   const labels = useRef(new Map<string, string>());
   const [batches, setBatches] = useState<Batch[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -85,7 +104,7 @@ export function ReceiptPriceSet({
     try {
       const rb = await fetchReceiptBatches(Number(id));
       setBatches(rb.items);
-      setRaw({});
+      setRaw(presetRaw(rb.items));
     } catch (e) {
       setBatches(null);
       setLoadErr(describeError(e).message ?? tr("loadFailed"));
@@ -93,6 +112,30 @@ export function ReceiptPriceSet({
       setLoading(false);
     }
   }
+
+  /** Oldindan toʻldirish (bir marta): partiya topilsa va joriy narxi boʻlsa — chegirmali narx va ogohlantirish. */
+  function presetRaw(items: Batch[]): Record<number, string> {
+    if (!preset || priceTypeId == null || presetDone.current) return {};
+    presetDone.current = true;
+    onPresetUsed?.();
+    const b = items.find((x) => x.batchId === preset.batchId);
+    const cur = b ? toCents(current(b)) : null;
+    if (!b || cur == null || cur <= 0n) {
+      setBanner({ tone: "warning", text: tr("discountNoPrice") });
+      return {};
+    }
+    setBanner({ tone: "warning", text: tr("discountPreset", { batch: b.batchNumber, pct: preset.pct }) });
+    return { [b.batchId]: toInput(fromCents(discountCents(cur, preset.pct))) };
+  }
+
+  // TK-2: kirim oldindan tanlangan — partiyalar darhol yuklanadi (narx turi maʼlum boʻlgach; kalit oʻzgarsa komponent qayta yaratiladi)
+  useEffect(() => {
+    if (!preset || priceTypeId == null || presetDone.current) return;
+    setReceipt(String(preset.receiptId));
+    setReceiptLabel(preset.receiptNo ?? `#${preset.receiptId}`);
+    void load(String(preset.receiptId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priceTypeId, preset]);
 
   function apply() {
     const n = parsePercent(pct);

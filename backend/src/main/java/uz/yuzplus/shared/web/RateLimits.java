@@ -31,12 +31,30 @@ public class RateLimits {
 
     /** {@code true} — shu daqiqada {@code bucket} boʻyicha {@code perMinute} chegarasidan oshmadi (hisoblagich oshiriladi). */
     public boolean tryAcquire(String bucket, String user, int perMinute) {
+        // SA0-1: kalitda kompaniya — xodim id/login lari kompaniyalar orasida takrorlanishi mumkin
+        return acquire(TenantContext.effective().companyId() + "|" + bucket + '|' + user, perMinute);
+    }
+
+    /**
+     * Kompaniyaga bogʻliq boʻlmagan kalit (super admin — platforma hisobi): sessiyadagi kompaniya almashsa ham hisob bitta,
+     * kompaniya kalitlari bilan toʻqnashmaydi ({@code platform|} oldi qoʻshimchasi).
+     */
+    public boolean tryAcquirePlatform(String bucket, String account, int perMinute) {
+        return acquire("platform|" + bucket + '|' + account, perMinute);
+    }
+
+    /** Joriy bir daqiqalik oyna tugashigacha qolgan soniyalar (1–60) — 429 javobidagi {@code Retry-After} uchun. */
+    public long secondsToNextWindow() {
+        long left = 60_000 - Math.floorMod(millis.getAsLong(), 60_000L);
+        return (left + 999) / 1000;
+    }
+
+    private boolean acquire(String key, int perMinute) {
         long minute = millis.getAsLong() / 60_000;
         if (windows.size() > MAX_KEYS) {
             windows.values().removeIf(w -> w.minute() < minute);
         }
-        // SA0-1: kalitda kompaniya — xodim id/login lari kompaniyalar orasida takrorlanishi mumkin
-        Window w = windows.compute(TenantContext.effective().companyId() + "|" + bucket + '|' + user,
+        Window w = windows.compute(key,
                 (k, old) -> old == null || old.minute() != minute ? new Window(minute, new AtomicInteger()) : old);
         return w.count().incrementAndGet() <= perMinute;
     }

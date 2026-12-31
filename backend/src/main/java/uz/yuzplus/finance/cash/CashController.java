@@ -31,6 +31,7 @@ import uz.yuzplus.finance.cash.CashModels.TransferRequest;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Kassa va bank (SPEC 5.5). Ruxsatlar (T12): ko'rish — cash.view yoki bank.view; KO/BO va IO — cash.io; 2 000 000 dan katta kassa
@@ -73,6 +74,7 @@ class CashController {
         return ops.list(actor(), branchId, accountId, status, from, to, expenseItemId);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/cash-ops/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "Kassa kirim / chiqim orderi — PDF (chop etish)")
@@ -97,7 +99,7 @@ class CashController {
     @PostMapping("/api/cash-ops")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('cash.io')")
-    @Operation(summary = "Kirim yoki chiqim (KO/BO)", description = "Kassadan 2 000 000 so'mdan katta chiqim «Tasdiqlashda» turadi, qolgani darhol o'tkaziladi.")
+    @Operation(summary = "Kirim yoki chiqim (KO/BO)", description = "Kassadan Sozlamalardagi chegaradan katta chiqim «Tasdiqlashda» turadi («Yangi imkoniyatlar» yoqilganda — istalgan hisobdan), qolgani darhol o'tkaziladi.")
     CashOp createOp(@Valid @RequestBody CashOpRequest r) {
         Actor a = actor();
         return ops.find(a, ops.create(a, r));
@@ -142,10 +144,29 @@ class CashController {
     @PostMapping("/api/money-transfers")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('cash.io')")
-    @Operation(summary = "O'tkazma (IO)", description = "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim.")
+    @Operation(summary = "O'tkazma (IO)", description = "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. «Yangi imkoniyatlar» yoqilganda "
+            + "chegaradan katta o'tkazma (istalgan hisoblar orasida) — «Tasdiqlashda».")
     Transfer createTransfer(@Valid @RequestBody TransferRequest r) {
         Actor a = actor();
         return transfers.find(a, transfers.create(a, r));
+    }
+
+    @PostMapping("/api/money-transfers/{id}/approve")
+    @PreAuthorize("hasAuthority('cash.approve')")
+    @Operation(summary = "Katta o'tkazmani tasdiqlash (o'tkaziladi)")
+    Transfer approveTransfer(@PathVariable long id) {
+        Actor a = actor();
+        transfers.approve(a, id);
+        return transfers.find(a, id);
+    }
+
+    @PostMapping("/api/money-transfers/{id}/reject")
+    @PreAuthorize("hasAuthority('cash.approve')")
+    @Operation(summary = "Katta o'tkazmani rad etish")
+    Transfer rejectTransfer(@PathVariable long id, @Valid @RequestBody ReasonRequest r) {
+        Actor a = actor();
+        transfers.reject(a, id, r.reason());
+        return transfers.find(a, id);
     }
 
     @PostMapping("/api/money-transfers/{id}/cancel")

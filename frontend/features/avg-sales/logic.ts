@@ -13,7 +13,13 @@ export function coverOverYear(days: number | null | undefined): boolean {
 }
 
 /** Kunlik oʻrtacha: 10 dan katta — butun («42»), kichigi — bir xona («0,4», «4,5»). */
-export function formatDaily(daily: string): string {
+export function formatDaily(daily: string, scale = 0): string {
+  if (scale > 0) {
+    // KS5: kunlik sotuv kichik birlikda (g) → haqiqiy birlik (kg), ortiqcha nollarsiz
+    const v = Number(daily) / 10 ** scale;
+    if (!Number.isFinite(v) || v <= 0) return "0";
+    return String(Number(v.toFixed(scale))).replace(".", ",");
+  }
   const n = Number(daily);
   if (!Number.isFinite(n) || n <= 0) return "0";
   if (n >= 10) return formatQuantity(Math.round(n));
@@ -169,8 +175,16 @@ export function groupCounts(rows: AvgSalesRow[]): GroupCounts {
 
 export type OrderSummary = { products: number; boxes: number; pieces: number; suppliers: number };
 
-/** «Buyurtma roʻyxati» kartasi: N ta dori · N quti (qutisizlar — dona) · N ta taʼminotchiga. */
-export function orderSummary(rows: AvgSalesRow[], unchecked: ReadonlySet<number>, overrides: ReadonlyMap<number, number>): OrderSummary {
+/**
+ * «Buyurtma roʻyxati» kartasi: N ta dori · N quti (qutisizlar — dona) · N ta taʼminotchiga.
+ * KS5: kasr birlikdagi (kg, l) dorilar faqat «N ta dori» ga kiradi — quti/dona yigʻindisiga qoʻshilmaydi.
+ */
+export function orderSummary(
+  rows: AvgSalesRow[],
+  unchecked: ReadonlySet<number>,
+  overrides: ReadonlyMap<number, number>,
+  scaleOf: (productId: number) => number = () => 0,
+): OrderSummary {
   let products = 0;
   let boxes = 0;
   let pieces = 0;
@@ -179,10 +193,11 @@ export function orderSummary(rows: AvgSalesRow[], unchecked: ReadonlySet<number>
     if (!isChecked(r, unchecked, overrides)) continue;
     const qty = lineQty(r, overrides);
     products++;
+    suppliers.add(r.supplier?.trim() || "—");
+    if (scaleOf(r.productId) > 0) continue;
     const b = boxesOf(qty, r.boxQty);
     if (b != null) boxes += b;
     else pieces += qty;
-    suppliers.add(r.supplier?.trim() || "—");
   }
   return { products, boxes, pieces, suppliers: suppliers.size };
 }

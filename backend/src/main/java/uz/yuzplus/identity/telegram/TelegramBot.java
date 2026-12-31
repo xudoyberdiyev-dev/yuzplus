@@ -22,11 +22,27 @@ class TelegramBot {
 
     private static final Logger log = LoggerFactory.getLogger(TelegramBot.class);
 
+    /**
+     * Bot soʻrovi chegaralari (qisqa): yuboruvchi — masalan platforma xabarlari fon oqimi — maʼlumotlar bazasi ulanishi va qulfini bitta
+     * qabul qiluvchi uchun koʻpi bilan {@code CONNECT_TIMEOUT + REQUEST_TIMEOUT} ushlab turadi.
+     */
+    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
+    static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+
     private final String token;
     private final JsonMapper json;
 
+    /** Bot API token koʻrinishi: {@code <raqamli id>:<maxfiy qism>}. */
+    private static final java.util.regex.Pattern TOKEN_FORMAT = java.util.regex.Pattern.compile("^\\d{5,}:[A-Za-z0-9_-]{30,}$");
+
     TelegramBot(@Value("${yuzplus.telegram.bot-token:}") String token, JsonMapper json) {
-        this.token = token == null ? "" : token.strip();
+        String t = token == null ? "" : token.strip();
+        if (!t.isEmpty() && !TOKEN_FORMAT.matcher(t).matches()) {
+            log.warn("Telegram bot tokeni notoʻgʻri koʻrinishda — bot oʻchiq. YUZPLUS_TELEGRAM_BOT_TOKEN qiymatini tekshiring.");
+            t = "";
+        }
+        this.token = t;
         this.json = json;
     }
 
@@ -68,11 +84,11 @@ class TelegramBot {
         }
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot" + token + "/" + method))
-                    .timeout(Duration.ofSeconds(10))
+                    .timeout(REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
                     .build();
-            try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            try (HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build()) {
                 HttpResponse<String> r = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (r.statusCode() != 200) {
                     log.warn("Telegram {}: HTTP {}", method, r.statusCode());
@@ -80,8 +96,9 @@ class TelegramBot {
                 }
                 return Optional.of(json.readTree(r.body()));
             }
-        } catch (IOException e) {
-            log.warn("Telegram {}: {}", method, e.getMessage());
+        } catch (IOException | IllegalArgumentException e) {
+            // Xato matnida soʻrov manzili (token bilan) boʻlishi mumkin — logga faqat metod va xato turi.
+            log.warn("Telegram {}: {}", method, e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

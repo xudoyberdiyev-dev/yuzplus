@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * BG1 N1 (egasi 26.11.2026): yangi narx turi yaratiladi → «Narx oʻrnatish»da darhol koʻrinadi; partiya boʻyicha tur
@@ -23,11 +24,7 @@ async function createType(page: Page, name: string, batch: boolean) {
 }
 
 test("BG1 N1: yangi narx turi Narx oʻrnatishda koʻrinadi", async ({ page }) => {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   const stamp = Date.now().toString().slice(-6);
   const plain = `E2E oddiy ${stamp}`;

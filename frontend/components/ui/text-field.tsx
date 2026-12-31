@@ -35,10 +35,14 @@ export function isSlashShortcut(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "meta
   return !(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable);
 }
 
+/** Summaning butun qismi koʻpi bilan shuncha xona (NUMERIC(18,2)). */
+export const MAX_AMOUNT_DIGITS = 16;
+
 /**
  * Summa maydoniga kiritilgan matnni kanonik satrga aylantiradi: «1 250 000,5» / «1.250.000,5» / «1250000.50» → «1250000.50».
  * Vergul — kasr ajratgichi (undan oldingi nuqtalar — minglar). Vergul boʻlmasa: oxirdagi bitta nuqta va undan keyin 1–2 raqam — kasr,
  * aks holda nuqtalar minglar guruhi («1.250.000», «1.250»). Noaniq yoki aralash yozuv — null.
+ * Butun qismi 16 xonadan uzun boʻlsa ham null: bazadagi pul ustuni NUMERIC(18,2) (|summa| < 10^16), server baribir rad etadi.
  */
 export function parseAmount(input: string): string | null {
   const s = input.replace(/[\s\u00a0\u202f]/g, "");
@@ -67,7 +71,9 @@ export function parseAmount(input: string): string | null {
     return null;
   }
   if (int === "") return null;
-  const canonical = `${BigInt(int)}.${frac.padEnd(2, "0")}`;
+  const whole = BigInt(int).toString();
+  if (whole.length > MAX_AMOUNT_DIGITS) return null;
+  const canonical = `${whole}.${frac.padEnd(2, "0")}`;
   return m[1] === "-" && /[1-9]/.test(canonical) ? `-${canonical}` : canonical;
 }
 

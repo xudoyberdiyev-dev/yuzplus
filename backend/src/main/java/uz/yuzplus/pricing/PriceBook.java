@@ -146,4 +146,73 @@ public class PriceBook {
         });
         return out;
     }
+
+    /**
+     * TK-9: partiya ulushining narxi va manbasi. {@code price} — {@link #quotes(long, Long, Map, LocalDate)} bilan bir xil tanlov
+     * (partiya narxi mijoz turida → bazaviy turda → mahsulot narxi). {@code approvedCost} — shu narx yozuvida Direktor oldindan
+     * tasdiqlagan tannarx chegarasi (NULL — tasdiq yoʻq): partiya tannarxi undan oshmasa qayta soʻralmaydi.
+     */
+    public record BatchPart(Long batchId, int qty, Money price, Money approvedCost) {}
+
+    /** TK-9: mahsulot → ulushlar boʻyicha narx va «oldindan tasdiqlangan» belgisi. Biror ulushga narx topilmasa — mahsulot yoʻq. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<BatchPart>> batchParts(long branchId, Long customerPriceTypeId, Map<Long, List<BatchShare>> shares, LocalDate at) {
+        Map<Long, List<BatchPart>> out = new HashMap<>();
+        if (shares.isEmpty()) {
+            return out;
+        }
+        long base = basePriceTypeId();
+        List<Long> types = customerPriceTypeId == null ? List.of(base) : List.of(base, customerPriceTypeId);
+        record Src(Money amount, Money approved) {}
+        Map<String, Src> pp = new HashMap<>();
+        jdbc.sql("""
+                SELECT DISTINCT ON (p.product_id, p.price_type_id) p.product_id, p.price_type_id, p.amount, p.below_cost_approved_cost
+                FROM price p
+                WHERE p.branch_id = :b AND p.product_id IN (:p) AND p.price_type_id IN (:t) AND p.effective_from <= :at
+                ORDER BY p.product_id, p.price_type_id, p.effective_from DESC, p.id DESC""")
+                .param("b", branchId)
+                .param("p", shares.keySet())
+                .param("t", types)
+                .param("at", Date.valueOf(at))
+                .query((rs, n) -> pp.put(rs.getLong("product_id") + ":" + rs.getLong("price_type_id"),
+                        new Src(new Money(rs.getBigDecimal("amount")), approved(rs.getBigDecimal("below_cost_approved_cost")))))
+                .list();
+        List<Long> batchIds = shares.values().stream().flatMap(List::stream).map(BatchShare::batchId).filter(java.util.Objects::nonNull)
+                .distinct().toList();
+        Map<String, Src> bp = new HashMap<>();
+        if (!batchIds.isEmpty()) {
+            jdbc.sql("""
+                    SELECT DISTINCT ON (p.batch_id, p.price_type_id) p.batch_id, p.price_type_id, p.amount, p.below_cost_approved_cost
+                    FROM batch_price p
+                    WHERE p.branch_id = :b AND p.batch_id IN (:ids) AND p.price_type_id IN (:t) AND p.effective_from <= :at
+                    ORDER BY p.batch_id, p.price_type_id, p.effective_from DESC, p.id DESC""")
+                    .param("b", branchId)
+                    .param("ids", batchIds)
+                    .param("t", types)
+                    .param("at", Date.valueOf(at))
+                    .query((rs, n) -> bp.put(rs.getLong("batch_id") + ":" + rs.getLong("price_type_id"),
+                            new Src(new Money(rs.getBigDecimal("amount")), approved(rs.getBigDecimal("below_cost_approved_cost")))))
+                    .list();
+        }
+        shares.forEach((productId, list) -> {
+            Src productSrc = Optional.ofNullable(customerPriceTypeId == null ? null : pp.get(productId + ":" + customerPriceTypeId))
+                    .orElse(pp.get(productId + ":" + base));
+            List<BatchPart> parts = new ArrayList<>();
+            for (BatchShare s : list) {
+                Src own = s.batchId() == null || customerPriceTypeId == null ? null : bp.get(s.batchId() + ":" + customerPriceTypeId);
+                Src b = s.batchId() == null ? null : bp.get(s.batchId() + ":" + base);
+                Src chosen = own != null ? own : b != null ? b : productSrc;
+                if (chosen == null) {
+                    return;
+                }
+                parts.add(new BatchPart(s.batchId(), s.qty(), chosen.amount(), chosen.approved()));
+            }
+            out.put(productId, parts);
+        });
+        return out;
+    }
+
+    private static Money approved(java.math.BigDecimal v) {
+        return v == null ? null : new Money(v);
+    }
 }

@@ -25,6 +25,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { ApiError } from "@/lib/api/errors";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   QM_APPROVE,
@@ -42,6 +43,8 @@ import {
 } from "./api";
 import { CustomerReturnStatusBadge } from "./customer-returns-page";
 import { QM_REASONS, qmLinesFrom, qmTotal, type QmLineError, type QmReason } from "./model";
+import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -95,9 +98,11 @@ export function CustomerReturnDrawer(props: { id: number | null; onClose: () => 
 }
 
 function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClose: () => void; page?: boolean }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("customerReturns");
   const tc = useTranslations("common");
   const me = useMe();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const approve = useApproveCustomerReturn();
   const reject = useRejectCustomerReturn();
   const [confirming, setConfirming] = useState(false);
@@ -113,8 +118,8 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
   const columns: TableColumn<Line>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
-    { key: "qty", title: t("col.qty"), align: "right", render: (l) => formatQuantity(l.qty) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "qty", title: t("col.qty"), align: "right", render: (l) => formatQuantity(l.qty, scaleOf(l.productId)) },
     { key: "price", title: t("col.price"), align: "right", render: (l) => formatMoney(l.price) },
     { key: "amount", title: t("col.sum"), align: "right", render: (l) => formatMoney(l.amount) },
     { key: "reason", title: t("col.reason"), render: (l) => t(`reason.${l.reason}`) },
@@ -123,7 +128,7 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
   const fail = (e: unknown) => toast({ tone: "danger", title: t("failed"), description: describeError(e).message ?? t("retryHint") });
   const actions = (
     <>
-      <Button variant="tertiary" icon={Printer} onClick={() => window.open(`/api/customer-returns/${doc.id}/pdf`, "_blank", "noopener")}>
+      <Button variant="tertiary" icon={Printer} onClick={() => void openFile(`/api/customer-returns/${doc.id}/pdf`)}>
         {t("view.print")}
       </Button>
       {canCancel ? (
@@ -208,7 +213,11 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
       </dl>
       <Table caption={t("view.linesCaption")} density="compact" columns={columns} rows={doc.lines} rowKey={(l) => String(l.id)} />
       <p className="text-right text-body">
-        {t("totals", { lines: formatQuantity(doc.lines.length), qty: formatQuantity(doc.totalQty) })}{" "}
+        {t("totals", {
+          lines: formatQuantity(doc.lines.length),
+          qty: qtyTotals(doc.lines, scaleOf, unitOf),
+          frac: fracOf(doc.lines, scaleOf),
+        })}{" "}
         <span className="font-semibold">{t("totalSum", { sum: formatMoney(doc.total) })}</span>
       </p>
     </div>
@@ -234,7 +243,8 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
             <ShieldAlert size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-warning" aria-hidden />
             {t("confirm.quarantine", {
               lines: formatQuantity(doc.lines.length),
-              qty: formatQuantity(doc.totalQty),
+              qty: qtyTotals(doc.lines, scaleOf, unitOf),
+              frac: fracOf(doc.lines, scaleOf),
               wh: doc.warehouse,
             })}
           </li>
@@ -370,9 +380,11 @@ export function CreateForm({
   /** Toʻliq sahifa (prototip `StockDocs`, kind = qm, yangi hujjat). */
   page?: boolean;
 }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("customerReturns");
   const me = useMe();
   const selectedBranch = useBranchStore((s) => s.branchId);
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const create = useCreateCustomerReturn();
   const seen = useRef(new Map<string, string>());
   const [customer, setCustomer] = useState<string | null>(null);
@@ -390,13 +402,14 @@ export function CreateForm({
   const canLate = can(me.data, "qm.late");
 
   const sale = (sales.data ?? []).find((s) => String(s.id) === saleId);
-  const rows = lines.data ?? [];
+  const rows = (lines.data ?? []).map((r) => ({ ...r, scale: scaleOf(r.productId) }));
   const picked = qmLinesFrom(rows, { qty, reason: reasons });
   const total = qmTotal(rows, qty);
-  const pickedQty = picked.lines.reduce((a, l) => a + l.qty, 0);
+  // KS5-5: jami birlik boʻyicha — sotuv qatori → mahsulot (aniqlik va birlik nomi)
+  const pickedQty = picked.lines.map((l) => ({ productId: rows.find((r) => r.saleLineId === l.saleLineId)?.productId ?? 0, qty: l.qty }));
   const errText = (e: QmLineError) =>
     e.kind === "left"
-      ? `${e.line}. ${e.product}: ${t("err.left", { n: formatQuantity(e.left) })}`
+      ? `${e.line}. ${e.product}: ${t("err.left", { n: formatQuantity(e.left, e.scale ?? 0) })}`
       : `${e.line}. ${e.product}: ${t(e.kind === "qty" ? "err.qty" : "err.reason")}`;
   const otherNote = picked.lines.some((l) => l.reason === "OTHER") && note.trim() === "";
   const errors = [
@@ -407,12 +420,12 @@ export function CreateForm({
     ...(otherNote ? [t("err.otherNote")] : []),
   ];
 
-  const columns: TableColumn<ReturnableLine>[] = [
+  const columns: TableColumn<ReturnableLine & { scale: number }>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (r) => day(r.expiryDate) },
-    { key: "sold", title: t("col.sold"), align: "right", render: (r) => formatQuantity(r.sold) },
-    { key: "returned", title: t("col.prior"), align: "right", render: (r) => formatQuantity(r.returned) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (r) => day(r.expiryDate) },
+    { key: "sold", title: t("col.sold"), align: "right", render: (r) => formatQuantity(r.sold, r.scale) },
+    { key: "returned", title: t("col.prior"), align: "right", render: (r) => formatQuantity(r.returned, r.scale) },
     { key: "price", title: t("col.price"), align: "right", render: (r) => formatMoney(r.price) },
     {
       key: "qty",
@@ -425,9 +438,9 @@ export function CreateForm({
             className="[&>label]:sr-only"
             value={qty[r.saleLineId] ?? ""}
             onChange={(v) => (setQty((q) => ({ ...q, [r.saleLineId]: v })), setError(null))}
-            placeholder={r.left > 0 ? `≤ ${r.left}` : "0"}
+            placeholder={r.left > 0 ? `≤ ${formatQuantity(r.left, r.scale)}` : "0"}
             disabled={r.left === 0}
-            inputMode="numeric"
+            inputMode={r.scale > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),
@@ -572,7 +585,11 @@ export function CreateForm({
       )}
       {saleId ? (
         <p className="text-right text-body">
-          {t("totals", { lines: formatQuantity(picked.lines.length), qty: formatQuantity(pickedQty) })}{" "}
+          {t("totals", {
+            lines: formatQuantity(picked.lines.length),
+            qty: qtyTotals(pickedQty, scaleOf, unitOf),
+            frac: fracOf(pickedQty, scaleOf),
+          })}{" "}
           <span className="font-semibold">{t("totalSum", { sum: formatMoney(total) })}</span>
         </p>
       ) : null}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 import { assignToPicker } from "./queue";
 import { saplaynFinish } from "./saplayn";
 
@@ -32,15 +33,6 @@ function field(page: Page, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page, login: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 async function choose(page: Page, label: string, option: RegExp, search?: string) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   if (search) await page.getByPlaceholder("Qidirish").fill(search);
@@ -48,7 +40,7 @@ async function choose(page: Page, label: string, option: RegExp, search?: string
 }
 
 test("Direktor: markirovkali mahsulotda «Qadoqdagi soni» = 2 (quti hajmi)", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const res = await page.request.get("/api/products?q=Amoksitsillin%20E2E");
   expect(res.ok()).toBeTruthy();
   const id = ((await res.json()) as { items: { id: number }[] }).items[0]?.id;
@@ -61,7 +53,7 @@ test("Direktor: markirovkali mahsulotda «Qadoqdagi soni» = 2 (quti hajmi)", as
 });
 
 test("Buyurtma 3 dona → yigʻish", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();
   await choose(page, "Mijoz", new RegExp(CUSTOMER), "Shifo");
@@ -77,7 +69,7 @@ test("Buyurtma 3 dona → yigʻish", async ({ page }) => {
   await page.getByRole("button", { name: "Navbatga oʻtkazish" }).click();
   await expect(page.getByText("Buyurtma navbatga yuborildi")).toBeVisible();
 
-  await login(page, "keeper.1", PASSWORD);
+  await loginAs(page, "keeper.1", PASSWORD);
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Vaqt berish/ }).click();
   await page.getByRole("list", { name: "Vaqt berilmagan buyurtmalar" }).getByText(number).click();
@@ -86,7 +78,7 @@ test("Buyurtma 3 dona → yigʻish", async ({ page }) => {
   await page.getByRole("button", { name: "Vaqt berish" }).click();
   await expect(page.getByRole("status").getByText("Vaqt berildi", { exact: true })).toBeVisible();
 
-  await login(page, "picker.1", PASSWORD);
+  await loginAs(page, "picker.1", PASSWORD);
   // NQ: qatʼiy navbat — aniq buyurtma Ombor mudiri orqali navbatsiz beriladi
   await assignToPicker(number);
   await page.goto("/picking");
@@ -98,7 +90,7 @@ test("Buyurtma 3 dona → yigʻish", async ({ page }) => {
 });
 
 test("Markirovkachi: quti (SSCC) + ochiq dona → 3 / 3 → yakunlash", async ({ page }) => {
-  await login(page, "marker.1", PASSWORD);
+  await loginAs(page, "marker.1", PASSWORD);
   await page.goto("/marking");
   await page.getByRole("tab", { name: /Navbat/ }).click();
   await page.locator("article").filter({ hasText: number }).getByRole("button", { name: "Markirovkani boshlash" }).click();

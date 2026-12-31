@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleX, Download, FileSpreadsheet } from "lucide-react";
+import { CircleCheck, CircleX, Download, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -9,10 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
+import { codeCheckKey } from "@/features/integrations/asl-code-check";
+import { markingWarningKey } from "@/features/receipts/marking-codes-model";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatQuantity } from "@/lib/format";
+import { FileLink } from "@/components/ui/file-link";
 
 export type MarkImportResult = components["schemas"]["MarkImportResult"];
 
@@ -57,6 +60,7 @@ export function MarkImportButton({ orderId }: { orderId: number }) {
 
 function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () => void }) {
   const t = useTranslations("orders.markImport");
+  const tm = useTranslations("orders.marking");
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -87,6 +91,7 @@ function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () =
       const r = await importMarkCodes(orderId, file, true);
       if (r.work) qc.setQueryData(["marking", "mine"], r.work);
       await qc.invalidateQueries({ queryKey: ["marking"] });
+      void qc.invalidateQueries({ queryKey: codeCheckKey(orderId) });
       toast({
         tone: r.rejected ? "warning" : "success",
         title: t("done", { n: formatQuantity(r.accepted) }),
@@ -132,13 +137,13 @@ function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () =
           <Button icon={FileSpreadsheet} loading={busy === "check"} onClick={() => fileRef.current?.click()}>
             {file ? t("pickOther") : t("pick")}
           </Button>
-          <a
+          <FileLink
             href="/api/marking/import-template"
             download
             className="inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-primary hover:bg-primary-soft"
           >
             <Download size={16} strokeWidth={1.5} aria-hidden /> {t("template")}
-          </a>
+          </FileLink>
           {file ? <span className="truncate text-caption text-text-secondary">{file.name}</span> : null}
         </div>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
@@ -178,9 +183,17 @@ function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () =
                       </td>
                       <td className="px-3 py-2">
                         {r.ok ? (
-                          <span className="inline-flex items-center gap-1.5 text-success">
-                            <CircleCheck size={14} strokeWidth={1.5} aria-hidden /> {r.productName ?? t("accepted")}
-                          </span>
+                          <>
+                            <span className="inline-flex items-center gap-1.5 text-success">
+                              <CircleCheck size={14} strokeWidth={1.5} aria-hidden /> {r.productName ?? t("accepted")}
+                            </span>
+                            {markingWarningKey(r.warning) ? (
+                              <span className="mt-1 flex items-start gap-1.5 text-caption text-warning">
+                                <TriangleAlert size={14} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden />
+                                {tm(markingWarningKey(r.warning) ?? "notInRegistry")}
+                              </span>
+                            ) : null}
+                          </>
                         ) : (
                           <span className="inline-flex items-start gap-1.5 text-danger">
                             <CircleX size={14} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden /> {r.error ?? r.errorCode}

@@ -53,11 +53,14 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { InventoryCountCodes } from "./count-codes";
+import { canScanCountCodes, countCodesShown } from "./count-codes-model";
 import { useBranchList, useWarehouses } from "@/features/organization/api";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   IN_APPROVE,
   IN_COUNT,
@@ -92,6 +95,8 @@ import {
   type StartError,
 } from "./doc-model";
 import { InventoryCountStatusBadge } from "./inventory-counts-page";
+import { hasFeature, moduleShown, useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const ZONE_ICON: Record<string, LucideIcon> = {
   RECEIVING: PackageOpen,
@@ -697,7 +702,9 @@ function errText(t: T, e: StartError): string {
 // ===== Sanoq / Tekshirish / Yakunlangan =====
 
 function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("inventoryCounts");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const warehouses = useWarehouses("all");
   const branches = useBranchList();
@@ -770,7 +777,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
       key: "print",
       label: t("doc.print"),
       icon: <Printer size={16} strokeWidth={1.5} />,
-      onSelect: () => window.open(`/api/inventory-counts/${doc.id}/pdf`, "_blank", "noopener"),
+      onSelect: () => void openFile(`/api/inventory-counts/${doc.id}/pdf`),
     },
   ];
   if ((counting || isCheck) && canCreate)
@@ -810,13 +817,13 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
     if (d < 0)
       return (
         <Badge tone="danger" icon={CircleMinus}>
-          {t("doc.dShort", { n: formatQuantity(-d) })}
+          {t("doc.dShort", { n: formatQuantity(-d, scaleOf(l.productId)) })}
         </Badge>
       );
     if (d > 0)
       return (
         <Badge tone="info" icon={CirclePlus}>
-          {t("doc.dOver", { n: formatQuantity(d) })}
+          {t("doc.dOver", { n: formatQuantity(d, scaleOf(l.productId)) })}
         </Badge>
       );
     return (
@@ -853,6 +860,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
     { key: "b", title: t("doc.cBatch"), mono: true, render: (l) => l.batchNumber },
     {
       key: "e",
+      hidden: !expiryOn,
       title: t("doc.cExp"),
       render: (l) => <span className={l.expiryDate < todayIso() ? "text-danger" : "text-text-secondary"}>{day(l.expiryDate)}</span>,
     },
@@ -866,7 +874,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
             title: t("doc.cBook"),
             align: "right" as const,
             render: (l: InventoryCountLine) => (
-              <span className="text-text-secondary">{l.bookQty != null ? formatQuantity(l.bookQty) : "—"}</span>
+              <span className="text-text-secondary">{l.bookQty != null ? formatQuantity(l.bookQty, scaleOf(l.productId)) : "—"}</span>
             ),
           },
         ]),
@@ -876,7 +884,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
       align: "right",
       render: (l) => (
         <span className={cn("font-semibold", l.countedQty == null && "text-text-disabled")}>
-          {l.countedQty == null ? "—" : formatQuantity(l.countedQty)}
+          {l.countedQty == null ? "—" : formatQuantity(l.countedQty, scaleOf(l.productId))}
         </span>
       ),
     },
@@ -1049,6 +1057,13 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
           </div>
         ) : null}
       </section>
+      {countCodesShown({
+        newFeatures: hasFeature(me.data, "new_features"),
+        markingModule: moduleShown(me.data, "mod_marking"),
+        status: st,
+      }) ? (
+        <InventoryCountCodes countId={doc.id} canScan={canScanCountCodes({ status: st, canCount })} />
+      ) : null}
 
       <Modal
         open={dlg === "post"}

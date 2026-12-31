@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * DH (egasi 04.12.2026): Direktor analitikasi bosh sahifasi va R1–R5 hisobotlari ochiladi (Direktor — ceo); Operator — ruxsat yoʻq.
@@ -8,23 +9,10 @@ test.describe.configure({ mode: "serial" });
 const CEO = { login: process.env.E2E_CEO_LOGIN ?? "ceo", password: "Yangi-CEO-parol-2026" };
 const OPERATOR = { login: "operator.1", password: "Operator-parol-2026" };
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, user: { login: string; password: string }) {
-  await page.goto("/login");
-  await field(page, "Login").fill(user.login);
-  await field(page, "Parol").fill(user.password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("DH: Direktor — analitika bosh sahifasi, R1–R5 kartalari va hisobotlar ochiladi", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await login(page, CEO);
+  await loginAs(page, CEO.login, CEO.password);
   await page.getByRole("link", { name: "Direktor analitikasi" }).first().click();
   await expect(page).toHaveURL(/\/reports\/director$/);
   await expect(page.getByRole("heading", { level: 1, name: "Direktor analitikasi" })).toBeVisible();
@@ -57,7 +45,7 @@ test("DH: Direktor — analitika bosh sahifasi, R1–R5 kartalari va hisobotlar 
 });
 
 test("DH: Operator — direktor analitikasiga ruxsat yoʻq", async ({ page }) => {
-  await login(page, OPERATOR);
+  await loginAs(page, OPERATOR.login, OPERATOR.password);
   await expect(page.getByRole("link", { name: "Direktor analitikasi" })).toHaveCount(0);
   await page.goto("/reports/director");
   await expect(page.getByText("Direktor analitikasini koʻrish uchun hisobotlar ruxsati kerak.", { exact: false })).toBeVisible();

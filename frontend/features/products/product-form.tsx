@@ -13,6 +13,7 @@ import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { moduleShown } from "@/features/auth/use-feature";
 import { useMe } from "@/features/auth/session";
 import { useThresholds, useThresholdsState } from "@/features/settings/thresholds";
 import { useDictionary, useSaveEntry, type Entry } from "@/features/dictionaries/api";
@@ -104,6 +105,9 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
   const tf = useTranslations("products.dosageForm");
   const router = useRouter();
   const me = useMe();
+  // KS1-2: «Farmatsevtika» (MNN, nazoratdagi, retsept) va «Markirovka» moduli oʻchiq kompaniyada bu maydonlar koʻrinmaydi
+  const pharma = moduleShown(me.data, "mod_pharma");
+  const marking = moduleShown(me.data, "mod_marking");
   const [f, setF] = useState<PageForm>(initial);
   const [base, setBase] = useState<PageForm>(initial);
   const [tried, setTried] = useState(false);
@@ -328,16 +332,18 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
                   maxLength={300}
                 />
               </div>
-              <div data-f="mnn" className="col-span-2">
-                <TextField
-                  label={t("fields.mnn")}
-                  value={f.mnn}
-                  onChange={set("mnn")}
-                  hint={t("mnnHint")}
-                  placeholder="Omeprazole"
-                  maxLength={300}
-                />
-              </div>
+              {pharma ? (
+                <div data-f="mnn" className="col-span-2">
+                  <TextField
+                    label={t("fields.mnn")}
+                    value={f.mnn}
+                    onChange={set("mnn")}
+                    hint={t("mnnHint")}
+                    placeholder="Omeprazole"
+                    maxLength={300}
+                  />
+                </div>
+              ) : null}
               <div data-f="classifierName">
                 <TextField
                   label={t("fields.classifierName")}
@@ -611,56 +617,65 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
             </div>
           </Section>
 
-          <Section id="pf-sec-storage" title={t("sec.storage")} description={t("sec.storageD")}>
-            <div className="flex flex-col">
-              <Toggle
-                label={t("fields.controlled")}
-                help={t("ctrlHelp")}
-                on={f.controlled}
-                locked={locked}
-                lockTip={t("lockedTip")}
-                onToggle={() => set("controlled")(!f.controlled)}
-                extra={
-                  f.controlled ? (
-                    <div className="flex gap-2.5 rounded-control border border-danger/30 bg-danger-bg px-3 py-2.5 text-danger">
-                      <Icon icon={Lock} className="mt-px" />
-                      <span>{t("ctrlInfo")}</span>
-                    </div>
-                  ) : null
-                }
-              />
-              <Toggle
-                label={t("fields.marked")}
-                help={t("markHelp")}
-                on={f.marked}
-                locked={locked}
-                lockTip={t("lockedTip")}
-                onToggle={() => set("marked")(!f.marked)}
-                extra={
-                  f.marked ? (
-                    <div className="flex gap-2.5 rounded-control border border-border bg-table-header px-3 py-2.5">
-                      <Icon icon={ScanBarcode} className="mt-px text-text-secondary" />
-                      <span>{t("markInfo")}</span>
-                    </div>
-                  ) : null
-                }
-              />
-              {locked && editId !== null && can(me.data, "products.flagsOverride") ? (
-                <div className="flex justify-end border-b border-border py-3">
-                  <Button variant="secondary" icon={ShieldAlert} onClick={() => setFlagsOpen(true)}>
-                    {t("flagsOverride")}
-                  </Button>
-                </div>
-              ) : null}
-              <Toggle
-                label={t("fields.prescription")}
-                help={t("rxHelp")}
-                on={f.prescription}
-                last
-                onToggle={() => set("prescription")(!f.prescription)}
-              />
-            </div>
-          </Section>
+          {pharma || marking ? (
+            <Section id="pf-sec-storage" title={t("sec.storage")} description={t("sec.storageD")}>
+              <div className="flex flex-col">
+                {pharma ? (
+                  <Toggle
+                    label={t("fields.controlled")}
+                    help={t("ctrlHelp")}
+                    on={f.controlled}
+                    locked={locked}
+                    lockTip={t("lockedTip")}
+                    onToggle={() => set("controlled")(!f.controlled)}
+                    extra={
+                      f.controlled ? (
+                        <div className="flex gap-2.5 rounded-control border border-danger/30 bg-danger-bg px-3 py-2.5 text-danger">
+                          <Icon icon={Lock} className="mt-px" />
+                          <span>{t("ctrlInfo")}</span>
+                        </div>
+                      ) : null
+                    }
+                  />
+                ) : null}
+                {marking ? (
+                  <Toggle
+                    label={t("fields.marked")}
+                    last={!pharma}
+                    help={t("markHelp")}
+                    on={f.marked}
+                    locked={locked}
+                    lockTip={t("lockedTip")}
+                    onToggle={() => set("marked")(!f.marked)}
+                    extra={
+                      f.marked ? (
+                        <div className="flex gap-2.5 rounded-control border border-border bg-table-header px-3 py-2.5">
+                          <Icon icon={ScanBarcode} className="mt-px text-text-secondary" />
+                          <span>{t("markInfo")}</span>
+                        </div>
+                      ) : null
+                    }
+                  />
+                ) : null}
+                {locked && editId !== null && can(me.data, "products.flagsOverride") ? (
+                  <div className="flex justify-end border-b border-border py-3">
+                    <Button variant="secondary" icon={ShieldAlert} onClick={() => setFlagsOpen(true)}>
+                      {t("flagsOverride")}
+                    </Button>
+                  </div>
+                ) : null}
+                {pharma ? (
+                  <Toggle
+                    label={t("fields.prescription")}
+                    help={t("rxHelp")}
+                    on={f.prescription}
+                    last
+                    onToggle={() => set("prescription")(!f.prescription)}
+                  />
+                ) : null}
+              </div>
+            </Section>
+          ) : null}
 
           <Section id="pf-sec-location" title={t("sec.location")} description={t("sec.locationD")}>
             <div className="flex flex-col gap-3">

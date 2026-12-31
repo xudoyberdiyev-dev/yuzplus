@@ -3,6 +3,7 @@ import { parseMoneyInput } from "@/features/counterparties/api";
 import {
   applyImport,
   applyMarkup,
+  discountCents,
   defaultTypeId,
   orderTypes,
   markupNetRounded,
@@ -190,5 +191,14 @@ describe("narx turlari tartibi (BG1 N1)", () => {
     expect(defaultTypeId(types, "prod")).toBe(1);
     expect(defaultTypeId(types, "rc")).toBe(3);
     expect(defaultTypeId([{ id: 9, name: "x", base: false, batch: false, active: false }], "prod")).toBeNull();
+  });
+});
+
+describe("TK-2 discountCents", () => {
+  it("joriy narxdan % past, butun soʻmgacha HALF_UP", () => {
+    expect(fromCents(discountCents(toCents("12345.00")!, 15))).toBe("10493.00");
+    expect(fromCents(discountCents(toCents("1000.00")!, 15))).toBe("850.00");
+    expect(fromCents(discountCents(toCents("999.99")!, 10))).toBe("900.00");
+    expect(fromCents(discountCents(toCents("15.00")!, 50))).toBe("8.00");
   });
 });

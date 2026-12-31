@@ -5,10 +5,12 @@ import { Check, Minus, Plus } from "lucide-react-native";
 import { useT, type MessageKey } from "../i18n";
 import { ApiError } from "../lib/api";
 import { formatTiyinAuto, toTiyin } from "../lib/format";
-import { parseReturned, returnedAmount, stepReturned } from "../lib/stop-view";
+import { returnedAmount } from "../lib/stop-view";
 import { sendOutcome } from "../lib/queue";
+import { SessionGoneError } from "../lib/owned-list";
 import { recordPoint } from "../lib/location";
-import { partial, requestDebt, stopLines, undeliver } from "../lib/trips";
+import { qtyInputText, formatQty, parseQty, stepQty } from "../lib/qty";
+import { partial, requestDebt, stopLinesScaled, undeliver } from "../lib/trips";
 import { debtApproval, defaultPay, planPayment, type PayInput } from "../lib/pay-view";
 import type { TripStop } from "../lib/trip-view";
 import { useAsync } from "../lib/use-async";
@@ -49,8 +51,10 @@ export function OutcomeV2({
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const lines = useAsync(() => stopLines(tripId, stop.id));
+  // KS5-5: qatorlar aniqlik bilan (kg/l — «1,5»); kasr maydonida yozilayotgan matn alohida saqlanadi
+  const lines = useAsync(() => stopLinesScaled(tripId, stop.id));
   const [returned, setReturned] = useState<Record<number, number>>({});
+  const [typed, setTyped] = useState<Record<number, string | undefined>>({});
   const [reason, setReason] = useState<Reason | null>(null);
   const [other, setOther] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,7 +86,13 @@ export function OutcomeV2({
       else await sendOutcome({ kind: "undeliver", tripId, stopId: stop.id, reason: reasonText }, () => undeliver(tripId, stop.id, reasonText));
       onDone();
     } catch (e) {
-      setError(e instanceof ApiError && e.problem.status > 0 && e.problem.detail ? e.problem.detail : t("common.saveError"));
+      setError(
+        e instanceof SessionGoneError
+          ? t("common.sessionGone")
+          : e instanceof ApiError && e.problem.status > 0 && e.problem.detail
+            ? e.problem.detail
+            : t("common.saveError"),
+      );
       setBusy(false);
     }
   }
@@ -124,7 +134,9 @@ export function OutcomeV2({
                       <View style={st.row}>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={[v2text.strong, { color: p.text, fontSize: 14 }]}>{l.product}</Text>
-                          <Text style={[v2text.lab, { color: p.text2 }]}>{t("sheet.line", { qty: l.qty, price: formatTiyinAuto(toTiyin(l.price)) })}</Text>
+                          <Text style={[v2text.lab, { color: p.text2 }]}>{l.scale > 0
+                              ? t("sheet.lineFrac", { qty: formatQty(l.qty, l.scale), unit: l.unit ?? "", price: formatTiyinAuto(toTiyin(l.price)) })
+                              : t("sheet.line", { qty: l.qty, price: formatTiyinAuto(toTiyin(l.price)) })}</Text>
                         </View>
                         <View style={[st.row, { gap: 6 }]}>
                           <Pressable
@@ -132,7 +144,10 @@ export function OutcomeV2({
                             accessibilityLabel={t("hv.outcome.dec", { product: l.product })}
                             accessibilityState={{ disabled: n <= 0 }}
                             disabled={n <= 0}
-                            onPress={() => setReturned({ ...returned, [l.id]: stepReturned(n, -1, l.qty) })}
+                            onPress={() => {
+                              setTyped({ ...typed, [l.id]: undefined });
+                              setReturned({ ...returned, [l.id]: stepQty(n, -1, l.qty, l.scale) });
+                            }}
                             hitSlop={4}
                             style={(s) => [st.step, { borderColor: p.line, backgroundColor: p.card }, (s.pressed || n <= 0) && { opacity: 0.5 }]}
                           >
@@ -140,9 +155,12 @@ export function OutcomeV2({
                           </Pressable>
                           <TextInput
                             accessibilityLabel={t("hv.outcome.qtyInput", { product: l.product })}
-                            value={String(n)}
-                            onChangeText={(v) => setReturned({ ...returned, [l.id]: parseReturned(v, l.qty) })}
-                            keyboardType="number-pad"
+                            value={qtyInputText(n, l.scale, typed[l.id])}
+                            onChangeText={(v) => {
+                              setTyped({ ...typed, [l.id]: v });
+                              setReturned({ ...returned, [l.id]: parseQty(v, l.scale, l.qty) });
+                            }}
+                            keyboardType={l.scale > 0 ? "decimal-pad" : "number-pad"}
                             selectTextOnFocus
                             style={[st.qty, { color: n > 0 ? p.warn : p.text }]}
                           />
@@ -151,7 +169,10 @@ export function OutcomeV2({
                             accessibilityLabel={t("hv.outcome.inc", { product: l.product })}
                             accessibilityState={{ disabled: n >= l.qty }}
                             disabled={n >= l.qty}
-                            onPress={() => setReturned({ ...returned, [l.id]: stepReturned(n, 1, l.qty) })}
+                            onPress={() => {
+                              setTyped({ ...typed, [l.id]: undefined });
+                              setReturned({ ...returned, [l.id]: stepQty(n, 1, l.qty, l.scale) });
+                            }}
                             hitSlop={4}
                             style={(s) => [st.step, { borderColor: p.line, backgroundColor: p.card }, (s.pressed || n >= l.qty) && { opacity: 0.5 }]}
                           >

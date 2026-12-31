@@ -23,7 +23,7 @@ import { searchSuppliers } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, parseQuantity, qtyText } from "@/lib/format";
 import {
   AVGSALES_VIEW,
   downloadOrderList,
@@ -53,10 +53,14 @@ import {
   reserveOptions,
   type AvgGroup,
 } from "./logic";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { ProductView } from "./product-view";
 import { AvgSearchBox } from "./search-box";
 
 const q = formatQuantity;
+
+/** Buyurtma roʻyxati qatori chegarasi (server: `AvgOrderLine.qty` ≤ 1 000 000, kasr birlikda — kichik birlikda). */
+const MAX_ORDER_QTY = 1_000_000;
 
 /** ISO sana → «13.12». */
 function dayMonth(iso: string): string {
@@ -129,6 +133,7 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
   // Hisob filial boʻyicha: barcha filiallar koʻrinishida (oʻz filiali yoʻq xodim) — avval filial tanlanadi
   const needBranch = allBranches && effBranch == null;
   const list = useAvgSales(f, !!me.data && !needBranch && ready);
+  const pageScales = useQtyScale();
 
   const d = list.data;
   const rows = useMemo(() => (d?.rows ?? []).slice().sort(byRisk), [d]);
@@ -160,7 +165,9 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
   }
   /** Yon paneldan «Roʻyxatga qoʻshish»: belgilanadi, soni (oʻzgartirilgan boʻlsa) saqlanadi. */
   function add(row: AvgSalesRow, qty?: number) {
-    const n = Math.max(1, Math.round(qty ?? (row.orderQty > 0 ? row.orderQty : (row.boxQty ?? 1))));
+    const fallback =
+      row.orderQty > 0 ? row.orderQty : pageScales.of(row.productId) > 0 ? 10 ** pageScales.of(row.productId) : (row.boxQty ?? 1);
+    const n = Math.min(MAX_ORDER_QTY, Math.max(1, Math.round(qty ?? fallback)));
     setOverrides((m) => new Map(m).set(row.productId, n));
     check(row.productId, true);
     toast({ tone: "success", title: t("added", { name: row.name }) });
@@ -193,7 +200,7 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
   };
 
   const counts = groupCounts(rows);
-  const summary = orderSummary(rows, unchecked, overrides);
+  const summary = orderSummary(rows, unchecked, overrides, pageScales.of);
   const shown = group ? rows.filter((r) => matchesGroup(r, group, unchecked, overrides)) : rows;
   const toOrder = group ? shown : shown.filter((r) => needsOrder(r) || overrides.has(r.productId));
   const enough = group ? [] : shown.filter((r) => !needsOrder(r) && !overrides.has(r.productId));
@@ -515,12 +522,28 @@ function subLine(row: AvgSalesRow, cheapest: TableProps["cheapest"], t: ReturnTy
   return [who, row.boxQty && row.boxQty > 1 ? t("perBox", { n: q(row.boxQty) }) : null].filter(Boolean).join(" · ");
 }
 
-function haveText(row: AvgSalesRow): string {
-  return row.inTransit > 0 ? `${q(row.onHand)} + ${q(row.inTransit)}` : q(row.onHand);
+function haveText(row: AvgSalesRow, scale = 0): string {
+  return row.inTransit > 0 ? `${q(row.onHand, scale)} + ${q(row.inTransit, scale)}` : q(row.onHand, scale);
 }
 
 function OrderQty({ row, qty, phone }: { row: AvgSalesRow; qty: number; phone?: boolean }) {
   const t = useTranslations("avgSales");
+  const scales = useQtyScale();
+  const scale = scales.of(row.productId);
+  if (scale > 0) {
+    // KS5: kasr birlik (kg, l) — quti/«ta» yoʻq, miqdor birlik nomi bilan
+    const unit = scales.unit(row.productId);
+    const text = (n: number) => (unit ? `${q(n, scale)}\u00a0${unit}` : q(n, scale));
+    return (
+      <div className={phone ? "" : "text-right"}>
+        {qty <= 0 ? (
+          <div className="text-text-secondary">{t("notNeeded")}</div>
+        ) : (
+          <div className="text-section-title tabular-nums text-text-primary">{text(qty)}</div>
+        )}
+      </div>
+    );
+  }
   if (qty <= 0)
     return (
       <div className={phone ? "" : "text-right"}>
@@ -540,6 +563,7 @@ function OrderQty({ row, qty, phone }: { row: AvgSalesRow; qty: number; phone?: 
 }
 
 function OrderTable({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: TableProps) {
+  const scaleOf = useQtyScale().of;
   const t = useTranslations("avgSales");
   const ta = useTranslations("avgSales.a");
   const th = "h-10 px-3 font-medium whitespace-nowrap text-text-secondary";
@@ -578,8 +602,8 @@ function OrderTable({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: T
                     {sub ? <span className="block text-caption text-text-secondary">{sub}</span> : null}
                   </button>
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums">{formatDaily(r.daily)}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{haveText(r)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatDaily(r.daily, scaleOf(r.productId))}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{haveText(r, scaleOf(r.productId))}</td>
                 <td className="px-3 py-3">
                   <CoverPill row={r} />
                 </td>
@@ -597,6 +621,7 @@ function OrderTable({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: T
 
 /** Telefon (390): jadval → kartochkalar. */
 function OrderCards({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: TableProps) {
+  const scaleOf = useQtyScale().of;
   const t = useTranslations("avgSales");
   const ta = useTranslations("avgSales.a");
   return (
@@ -619,8 +644,8 @@ function OrderCards({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: T
                 {sub ? <span className="block text-caption text-text-secondary">{sub}</span> : null}
               </button>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-text-secondary">
-                <span>{t("perDay", { n: formatDaily(r.daily) })}</span>
-                <span>{ta("haveShort", { n: haveText(r) })}</span>
+                <span>{t("perDay", { n: formatDaily(r.daily, scaleOf(r.productId)) })}</span>
+                <span>{ta("haveShort", { n: haveText(r, scaleOf(r.productId)) })}</span>
                 <CoverPill row={r} />
               </div>
             </div>
@@ -661,8 +686,18 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
   const t = useTranslations("avgSales");
   const d = props.detail;
   const [editing, setEditing] = useState(false);
-  const [qtyText, setQtyText] = useState("");
+  const [qtyInput, setQtyInput] = useState("");
   const row = d.row;
+  // KS5: kasr birlikda (kg, l) miqdorlar «1,5 kg» koʻrinishida, quti hisobi yoʻq; kiritish vergul bilan
+  const scales = useQtyScale();
+  const sc = scales.of(row.productId);
+  const unit = scales.unit(row.productId);
+  /** Miqdor: butunda «120» (soʻz «ta» xabarda), kasr birlikda birligi bilan «1,5 kg» (xabardagi «ta» — `frac: yes`). */
+  const qs = (n: number) => (sc > 0 && unit ? `${q(n, sc)}\u00a0${unit}` : q(n, sc));
+  const frac = sc > 0 ? "yes" : "no";
+  const amount = (n: number) => (sc > 0 ? qs(n) : t("pieces", { n: q(n) }));
+  const parsed = parseQuantity(qtyInput, sc);
+  const inputBad = editing && qtyInput.trim() !== "" && (parsed == null || parsed <= 0 || parsed > MAX_ORDER_QTY);
   const heights = useMemo(() => barHeights(row.weeks), [row]);
   const b = (chunks: ReactNode) => <b>{chunks}</b>;
 
@@ -680,7 +715,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
               {heights.map((h, i) => (
                 <div
                   key={i}
-                  title={`${dayMonth(d.weekStarts[i] ?? "")}: ${q(row.weeks[i] ?? 0)}`}
+                  title={`${dayMonth(d.weekStarts[i] ?? "")}: ${qs(row.weeks[i] ?? 0)}`}
                   className={`flex-1 rounded-t ${
                     row.stockoutWeeks[i]
                       ? "border border-dashed border-text-disabled bg-background"
@@ -712,35 +747,42 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
 
           <section className="rounded-card border border-border">
             <h3 className="border-b border-border px-4 py-3 text-subtitle">
-              {row.orderQty > 0 ? t("detail.why", { qty: q(row.orderQty) }) : t("detail.whyNone")}
+              {row.orderQty > 0 ? t("detail.why", { qty: qs(row.orderQty), frac }) : t("detail.whyNone")}
             </h3>
             <ol className="flex flex-col gap-3 p-4 text-body">
               <Step n={1}>
-                {t.rich("detail.step1", { daily: formatDaily(row.daily), period: t(`periodLower.${props.filter.period}`), b })}
+                {t.rich("detail.step1", {
+                  daily: sc > 0 && unit ? `${formatDaily(row.daily, sc)}\u00a0${unit}` : formatDaily(row.daily, sc),
+                  period: t(`periodLower.${props.filter.period}`),
+                  frac,
+                  b,
+                })}
               </Step>
               <Step n={2}>
                 {t.rich("detail.step2", {
                   lead: row.leadDays,
                   reserve: props.filter.reserveDays,
                   total,
-                  daily: formatDaily(row.daily),
-                  need: q(row.need),
+                  daily: formatDaily(row.daily, sc),
+                  need: qs(row.need),
+                  frac,
                   b,
                 })}
               </Step>
               <Step n={3}>
                 {t.rich("detail.step3", {
-                  onHand: q(row.onHand),
-                  inTransit: q(row.inTransit),
-                  reserved: q(row.reserved),
-                  usable: q(row.usable),
+                  onHand: qs(row.onHand),
+                  inTransit: qs(row.inTransit),
+                  reserved: qs(row.reserved),
+                  usable: qs(row.usable),
+                  frac,
                   b,
                 })}
               </Step>
               <Step n={4}>
                 {row.orderQty <= 0
-                  ? t.rich("detail.step4None", { need: q(row.need), have: q(have), surplus: q(row.surplus), b })
-                  : row.orderBoxes != null && row.boxQty != null
+                  ? t.rich("detail.step4None", { need: qs(row.need), have: qs(have), surplus: qs(row.surplus), frac, b })
+                  : sc === 0 && row.orderBoxes != null && row.boxQty != null
                     ? t.rich("detail.step4", {
                         need: q(row.need),
                         have: q(have),
@@ -749,7 +791,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                         boxes: q(row.orderBoxes),
                         b,
                       })
-                    : t.rich("detail.step4NoBox", { need: q(row.need), have: q(have), diff: q(row.need - have), b })}
+                    : t.rich("detail.step4NoBox", { need: qs(row.need), have: qs(have), diff: qs(row.need - have), frac, b })}
               </Step>
             </ol>
             <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary bg-primary-soft p-4">
@@ -757,9 +799,9 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                 <div className="text-body text-text-secondary">{t("detail.recommendation")}</div>
                 <div className="text-section-title tabular-nums">
                   {row.orderQty > 0
-                    ? row.orderBoxes != null
+                    ? sc === 0 && row.orderBoxes != null
                       ? `${t("boxes", { n: q(row.orderBoxes) })} · ${t("pieces", { n: q(row.orderQty) })}`
-                      : t("pieces", { n: q(row.orderQty) })
+                      : amount(row.orderQty)
                     : t("notNeeded")}
                 </div>
                 {d.estimate ? (
@@ -770,16 +812,17 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                 {editing ? (
                   <TextField
                     label={t("detail.qtyLabel")}
-                    value={qtyText}
-                    onChange={(v) => setQtyText(v.replace(/\D/g, "").slice(0, 7))}
+                    value={qtyInput}
+                    onChange={(v) => setQtyInput(sc > 0 ? v.replace(/[^\d,.]/g, "").slice(0, 12) : v.replace(/\D/g, "").slice(0, 7))}
+                    error={inputBad ? t("detail.qtyInvalid", { max: amount(MAX_ORDER_QTY) }) : undefined}
                     size="sm"
                   />
                 ) : null}
                 <Button
                   icon={Plus}
+                  disabled={inputBad}
                   onClick={() => {
-                    const n = Number(qtyText);
-                    props.onAdd(row, editing && n > 0 ? n : undefined);
+                    props.onAdd(row, editing && parsed != null && parsed > 0 ? parsed : undefined);
                   }}
                 >
                   {t("add")}
@@ -788,7 +831,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      setQtyText(String(row.orderQty));
+                      setQtyInput(row.orderQty > 0 ? qtyText(row.orderQty, sc) : "");
                       setEditing(true);
                     }}
                   >

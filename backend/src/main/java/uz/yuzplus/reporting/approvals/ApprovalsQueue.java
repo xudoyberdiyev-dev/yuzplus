@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ import uz.yuzplus.finance.PartyLedger.Side;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * «Tasdiqlash» sahifasi (prototip `Approvals`): kredit muammosi bo'lgan buyurtmalar (Tasdiqlashda), tannarxdan past narx hujjatlari
@@ -48,7 +50,10 @@ class ApprovalsQueue {
             @Schema(nullable = true) String customerTin, @Schema(nullable = true) String customerAddress, String createdBy, String total, int lines,
             Instant submittedAt, long waitMinutes, String level, boolean mine, List<String> reasons, String debt, String overdue, int overdueDays,
             @Schema(nullable = true) String creditLimit, @Schema(nullable = true) Integer limitOverPct, boolean blocked,
-            @Schema(nullable = true) String note) {}
+            @Schema(nullable = true) String note,
+            @Schema(description = "TK-9: sotuv narxi tannarxdan past — Direktor/Bosh admin tasdigʻi (tannarx qiymati berilmaydi)") boolean belowCost,
+            @Schema(nullable = true, description = "TK-9: operator sababi — NEAR_EXPIRY, PROMO, REGULAR, OTHER") String belowCostReason,
+            @Schema(nullable = true, description = "TK-9: «Boshqa» sabab izohi") String belowCostNote) {}
 
     /** Bugun hal qilingan buyurtma: decision — APPROVED / REJECTED. */
     record ResolvedApproval(long id, String number, String customer, String total, String decision, String decidedBy, Instant decidedAt,
@@ -72,8 +77,13 @@ class ApprovalsQueue {
     private final JdbcClient jdbc;
     private final PartyLedger ledger;
     private final Clock clock;
+    private final uz.yuzplus.shared.text.Texts texts;
 
-    ApprovalsQueue(JdbcClient jdbc, PartyLedger ledger, Clock clock) {
+    private final ClientZoneScope zoneScope;
+
+    ApprovalsQueue(JdbcClient jdbc, PartyLedger ledger, Clock clock, uz.yuzplus.shared.text.Texts texts, ClientZoneScope zoneScope) {
+        this.texts = texts;
+        this.zoneScope = zoneScope;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.clock = clock;
@@ -96,7 +106,7 @@ class ApprovalsQueue {
 
     private record OrderRaw(long id, String number, long branchId, String branchCode, long customerId, String customer, String customerTin,
             String customerAddress, String createdBy, BigDecimal total, int lines, Timestamp submittedAt, String level, String reasons,
-            BigDecimal creditLimit, boolean blocked, String note) {}
+            BigDecimal creditLimit, boolean blocked, String note, String belowCostReason, String belowCostNote, String levelOther) {}
 
     @Transactional(readOnly = true)
     ApprovalsView view(Actor actor, Set<String> perms, Long branchId) {
@@ -105,19 +115,24 @@ class ApprovalsQueue {
         boolean dir = perms.contains("approvals.director");
         Instant now = clock.instant();
         LocalDate today = today();
+        // OK2: operator (clients.zoneOnly) — buyurtmalar roʻyxatdagidek: mijozi oʻz zonasida yoki oʻzi yaratgan
+        Optional<Long> zoneOp = zoneScope.restrictedOperator();
+        String zone = zoneOp.isPresent() ? " AND " + ClientZoneScope.orderPredicate("o.customer_id", "o.created_by") : "";
+        Map<String, Object> zoneParams = zoneOp.isPresent() ? Map.of(ClientZoneScope.PARAM, zoneOp.get()) : Map.of();
         List<OrderRaw> raw = jdbc.sql("""
                 SELECT o.id, o.number, o.branch_id, br.code AS branch_code, o.customer_id, c.name AS customer, c.tin AS customer_tin,
                        coalesce(o.address, c.address) AS customer_address, e.full_name AS created_by, o.total,
                        (SELECT count(*) FROM sales_order_line l WHERE l.order_id = o.id) AS lines,
                        coalesce(o.submitted_at, o.status_changed_at) AS submitted_at, o.approval_level AS level, o.approval_reasons AS reasons,
-                       t.credit_limit, c.blocked, o.note
+                       t.credit_limit, c.blocked, o.note, o.below_cost_reason, o.below_cost_note, o.approval_level_other AS level_other
                 FROM sales_order o
                 JOIN branch br ON br.id = o.branch_id
                 JOIN counterparty c ON c.id = o.customer_id
                 JOIN employee e ON e.id = o.created_by
                 LEFT JOIN counterparty_branch_terms t ON t.counterparty_id = o.customer_id AND t.branch_id = o.branch_id
-                WHERE o.status = 'PENDING_APPROVAL' AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)
-                ORDER BY coalesce(o.submitted_at, o.status_changed_at), o.id""")
+                WHERE o.status = 'PENDING_APPROVAL' AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b) /*ZONE*/
+                ORDER BY coalesce(o.submitted_at, o.status_changed_at), o.id""".replace("/*ZONE*/", zone))
+                .params(zoneParams)
                 .param("b", b)
                 .query(OrderRaw.class)
                 .list();
@@ -131,13 +146,18 @@ class ApprovalsQueue {
                     overPct = over.multiply(BigDecimal.valueOf(100)).divide(r.creditLimit(), 0, RoundingMode.HALF_UP).intValue();
                 }
             }
-            boolean mine = "DIRECTOR".equals(r.level()) ? dir : br || dir;
-            List<String> reasons = r.reasons() == null || r.reasons().isBlank() ? List.of() : Arrays.asList(r.reasons().split("\n"));
+            boolean belowCost = r.belowCostReason() != null;
+            // TK-9: tannarxdan past — Direktor yoki approvals.belowCost (boshqa sabab Direktor darajasida boʻlmasa)
+            boolean mine = dir || (belowCost ? perms.contains("approvals.belowCost")
+                    && (r.levelOther() == null || ("BRANCH".equals(r.levelOther()) && br)) : !"DIRECTOR".equals(r.level()) && br);
+            List<String> reasons = r.reasons() == null || r.reasons().isBlank() ? List.of()
+                    : uz.yuzplus.shared.text.CostReasons.display(Arrays.asList(r.reasons().split("\n")),
+                            uz.yuzplus.shared.security.Authorities.has("prices.cost"), texts);
             orders.add(new OrderApproval(r.id(), r.number(), r.branchId(), r.branchCode(), r.customerId(), r.customer(), r.customerTin(),
                     r.customerAddress(), r.createdBy(), new Money(r.total()).toString(), r.lines(), r.submittedAt().toInstant(),
                     Math.max(0, Duration.between(r.submittedAt().toInstant(), now).toMinutes()), r.level(), mine, reasons, cs.debt().toString(),
                     cs.overdue().toString(), cs.overdueDays(), r.creditLimit() == null ? null : new Money(r.creditLimit()).toString(), overPct,
-                    r.blocked(), r.note()));
+                    r.blocked(), r.note(), belowCost, r.belowCostReason(), r.belowCostNote()));
         }
         List<PriceApproval> prices = !perms.contains("prices.below") ? List.of() : jdbc.sql("""
                 SELECT p.id, p.number, br.name AS branch, (SELECT count(*) FROM price_change_line l WHERE l.price_change_id = p.id) AS lines,
@@ -153,8 +173,9 @@ class ApprovalsQueue {
         List<ResolvedApproval> resolved = jdbc.sql("""
                 SELECT o.id, o.number, c.name AS customer, o.total, o.status, e.full_name AS decided_by, o.decided_at, o.decision_reason
                 FROM sales_order o JOIN counterparty c ON c.id = o.customer_id JOIN employee e ON e.id = o.decided_by
-                WHERE o.decided_at >= :from AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)
-                ORDER BY o.decided_at DESC, o.id DESC""")
+                WHERE o.decided_at >= :from AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b) /*ZONE*/
+                ORDER BY o.decided_at DESC, o.id DESC""".replace("/*ZONE*/", zone))
+                .params(zoneParams)
                 .param("from", Timestamp.from(dayStart))
                 .param("b", b)
                 .query((rs, n) -> new ResolvedApproval(rs.getLong("id"), rs.getString("number"), rs.getString("customer"),
@@ -164,16 +185,22 @@ class ApprovalsQueue {
         return new ApprovalsView(prices, orders, resolved);
     }
 
-    private record Head(long branchId, long customerId) {}
+    private record Head(long branchId, long customerId, long createdBy) {}
 
     @Transactional(readOnly = true)
     CreditDetail credit(Actor actor, long orderId) {
-        Head h = jdbc.sql("SELECT branch_id, customer_id FROM sales_order WHERE id = :id")
+        Head h = jdbc.sql("SELECT branch_id, customer_id, created_by FROM sales_order WHERE id = :id")
                 .param("id", orderId)
                 .query(Head.class)
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> zoneScope.orderVisible(x.customerId(), x.createdBy())) // OK2: qarz va toʻlovlar — faqat koʻrinadigan buyurtmada
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        // OK2: oʻzi yaratgan buyurtma, lekin mijoz begona zonada — mijozning qarz yoshi, toʻlovlari va intizomi qaytarilmaydi
+        if (!zoneScope.visible(h.customerId())) {
+            String zero = Money.ZERO.toString();
+            return new CreditDetail(zero, zero, zero, zero, List.of(), 0, List.of());
+        }
         LocalDate today = today();
         // Qarz yoshi: har bir qarz hujjatining ochiq qoldig'i (o'zi + unga qo'llangan yozuvlar) hujjat sanasidan beri o'tgan kun bo'yicha
         Map<String, BigDecimal> aging = new LinkedHashMap<>();

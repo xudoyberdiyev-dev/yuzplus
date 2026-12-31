@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,10 +33,14 @@ import uz.yuzplus.inventory.opening.OpeningModels.Status;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Expiry;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * BQ — boshlang'ich qoldiq (tovar). Qoralama → O'tkazildi (qoldiqqa kiradi) → [Bekor qilingan]. O'tkazish — bitta tranzaksiya:
@@ -56,7 +59,13 @@ class OpeningBalances {
     private final DocumentSequenceService numbers;
     private final Clock clock;
 
-    OpeningBalances(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Clock clock) {
+    private final Features features;
+    private final Texts texts;
+
+    OpeningBalances(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Clock clock, Features features,
+            Texts texts) {
+        this.features = features;
+        this.texts = texts;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.audit = audit;
@@ -94,8 +103,9 @@ class OpeningBalances {
                 FROM opening_balance o
                 JOIN warehouse w ON w.id = o.warehouse_id
                 JOIN employee e ON e.id = o.created_by
-                LEFT JOIN (SELECT opening_id, count(*) AS lines, sum(qty) AS qty, sum(cost * qty) AS cost
-                           FROM opening_balance_line GROUP BY opening_id) t ON t.opening_id = o.id""" + where
+                LEFT JOIN (SELECT ol.opening_id, count(*) AS lines, sum(ol.qty) AS qty, sum(yuzplus_scaled_amount(ol.cost, ol.qty, u.scale)) AS cost
+                           FROM opening_balance_line ol JOIN product p ON p.id = ol.product_id JOIN unit u ON u.id = p.unit_id
+                           GROUP BY ol.opening_id) t ON t.opening_id = o.id""" + where
                         + " ORDER BY o.created_at DESC, o.id DESC LIMIT :l OFFSET :o")
                 .params(params)
                 .param("l", size)
@@ -137,14 +147,14 @@ class OpeningBalances {
         long[] totalQty = {0};
         List<OpeningLine> lines = jdbc.sql("""
                 SELECT l.id, l.line_no, l.product_id, p.code, p.name, l.zone_id, z.name AS zone, z.type, l.batch_number, l.produced_on,
-                       l.expiry_date, l.cost, l.bonus, l.qty, l.batch_id
+                       l.expiry_date, l.cost, l.bonus, l.qty, l.batch_id, (SELECT u.scale FROM unit u WHERE u.id = p.unit_id) AS qty_scale
                 FROM opening_balance_line l JOIN product p ON p.id = l.product_id JOIN zone z ON z.id = l.zone_id
                 WHERE l.opening_id = :id ORDER BY l.line_no""")
                 .param("id", id)
                 .query((rs, n) -> {
                     Money cost = new Money(rs.getBigDecimal("cost"));
                     int qty = rs.getInt("qty");
-                    totalCost[0] = totalCost[0].plus(cost.times(qty));
+                    totalCost[0] = totalCost[0].plus(cost.times(qty, rs.getInt("qty_scale")));
                     totalQty[0] += qty;
                     LocalDate expiry = rs.getDate("expiry_date").toLocalDate();
                     Date produced = rs.getDate("produced_on");
@@ -190,10 +200,18 @@ class OpeningBalances {
 
     @Transactional
     void update(Actor actor, long id, OpeningRequest r) {
+        update(actor, id, r, true);
+    }
+
+    /** {@code seesCost} = false: xodim tannarxni koʻrmaydi, shuning uchun mavjud qatorni tannarxsiz yuboradi — saqlangani qoladi. */
+    @Transactional
+    void update(Actor actor, long id, OpeningRequest r, boolean seesCost) {
         Head h = lock(id, actor);
         requireStatus(h, Status.DRAFT);
         if (h.branchId() != r.branchId()) {
             branchCode(actor, r.branchId());
+            // Qoralama qulflangan filialga koʻchirilmasin (yaratishdagi kabi; XH 27.12)
+            requireUnlocked(r.branchId());
         }
         checkWarehouse(r.branchId(), r.warehouseId());
         checkCutoff(r.cutoffDate());
@@ -206,7 +224,7 @@ class OpeningBalances {
                 .param("note", blankToNull(r.note()))
                 .param("id", id)
                 .update();
-        replaceLines(id, r.warehouseId(), r.lines(), null);
+        replaceLines(id, r.warehouseId(), seesCost ? r.lines() : keepCosts(id, r.lines()), null);
         audit.record(AuditEntry.of("opening.update", "opening_balance", id).change(null, Map.of("lines", r.lines().size())));
     }
 
@@ -222,9 +240,23 @@ class OpeningBalances {
     /** O'tkazish: partiyalar yaratiladi va qoldiqqa kirim yoziladi — hammasi bitta tranzaksiyada. */
     @Transactional
     void post(Actor actor, long id) {
+        // Qulf tartibi: avval ombor navbati, keyin hujjat qatori — fayldan import ham shu tartibda oladi ({@link #lockWarehouse}),
+        // aks holda qoʻlda oʻtkazish (qator → ombor) va import (ombor → qator) bir-birini kutib qolardi.
+        Long queued = jdbc.sql("SELECT warehouse_id FROM opening_balance WHERE id = :id").param("id", id).query(Long.class).optional().orElse(null);
+        if (queued != null) {
+            lockWarehouse(queued);
+        }
         Head h = lock(id, actor);
         requireStatus(h, Status.DRAFT);
         checkCutoff(h.cutoffDate());
+        // Bir omborda bir partiya (mahsulot + raqam + bonus) faqat bitta oʻtkazilgan tovar BQ da boʻladi — aks holda shu fayl ikkinchi
+        // hujjat bilan oʻtkazilsa qoldiq ikki baravar, partiyalar takror (sinovchi 13-ssenariy). Bir omborga turli mahsulotlar alohida
+        // hujjatlar bilan kiritilishi mumkin (first-run, roles-chain). Parallel oʻtkazishlar shu ombor uchun navbatga turadi —
+        // ikkinchisi birinchisining natijasini koʻradi (pul BQ dagi advisory lock naqshi). Qoralama shu orada boshqa omborga
+        // oʻtkazilgan boʻlsa — yangi ombor navbati ham (qulf tranzaksiya oxirigacha; bir xil qulfni qayta olish kutmaydi).
+        if (queued == null || queued != h.warehouseId()) {
+            lockWarehouse(h.warehouseId());
+        }
         boolean warehouseActive = jdbc.sql("SELECT active FROM warehouse WHERE id = :w").param("w", h.warehouseId()).query(Boolean.class).single();
         if (!warehouseActive) {
             throw YuzplusException.conflict("opening.warehouseInactive");
@@ -242,6 +274,50 @@ class OpeningBalances {
         if (lines.isEmpty()) {
             throw YuzplusException.badRequest("opening.noLines");
         }
+        // Saqlashdagi qoidalar oʻtkazishda qayta tekshiriladi (qoralama qoidalar kuchaytirilishidan oldin saqlangan boʻlishi mumkin):
+        // partiya raqami oq roʻyxatda, «-B» faqat bonusda, bir partiya — bitta yaroqlilik / sana / tannarx / bonus (imzo). Aks holda bir
+        // partiyaga turli imzoli qatorlar birinchi qator imzosi bilan jimgina qoʻshilib ketardi.
+        Map<String, String> signatures = new HashMap<>();
+        for (LineRow l : lines) {
+            String bad = problemText(l.lineNo(), BatchNumbers.problem(l.batchNumber(), l.bonus()));
+            if (bad != null) {
+                throw YuzplusException.badRequest("opening.lineInvalid", bad);
+            }
+            String sig = signature(l.expiryDate().toLocalDate(), l.producedOn() == null ? null : l.producedOn().toLocalDate(),
+                    new Money(l.cost()), l.bonus());
+            String batch = BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
+            String prev = signatures.putIfAbsent(l.productId() + "|" + batch, sig);
+            if (prev != null && !prev.equals(sig)) {
+                throw YuzplusException.badRequest("opening.lineInvalid", texts.getIn(Texts.requestLocale(), "opening.batch.signature", String.valueOf(l.lineNo()), l.batchNumber()));
+            }
+        }
+        // Takror partiya: solishtirish SQL da emas, Java'da bitta kalit bilan ({@link BatchNumbers#effectiveKey}) — koʻrinmas belgilar,
+        // boʻsh joy turlari, tirelar, harf katta-kichikligi, kirill/yunon oʻxshash harflar va «-B» qoʻshimchasi himoyani chetlab oʻtmasin.
+        // Kalit — omborda yaratiladigan partiya nomi: bonus «X» va bonus «X-B» (ikkalasi «X-B» partiya) — bitta partiya.
+        // Oʻtkazilgan hujjatda ikki kalit band: hujjat qatoridagi (eski) raqam va ombor partiyasining hozirgi raqami («Partiya tahriri»
+        // uni oʻzgartirgan boʻlishi mumkin) — V207 dagi yuzplus_opening_goods_unique bilan bir xil.
+        Map<String, String> postedBatches = new HashMap<>();
+        jdbc.sql("""
+                SELECT p.product_id, p.bonus, n.batch_number, o.number
+                FROM opening_balance_line p JOIN opening_balance o ON o.id = p.opening_id
+                LEFT JOIN batch b ON b.id = p.batch_id
+                CROSS JOIN LATERAL (VALUES (p.batch_number), (b.number)) AS n (batch_number)
+                WHERE o.warehouse_id = :w AND o.status = 'POSTED' AND o.id <> :id AND p.product_id IN (:ids)
+                  AND n.batch_number IS NOT NULL
+                ORDER BY o.id""")
+                .param("w", h.warehouseId())
+                .param("id", id)
+                .param("ids", lines.stream().map(LineRow::productId).distinct().toList())
+                .query((rs, n) -> List.of(rs.getLong("product_id") + "|" + BatchNumbers.effectiveKey(rs.getString("batch_number"),
+                        rs.getBoolean("bonus")), rs.getString("number")))
+                .list()
+                .forEach(r -> postedBatches.putIfAbsent(r.get(0), r.get(1)));
+        for (LineRow l : lines) {
+            String number = postedBatches.get(l.productId() + "|" + BatchNumbers.effectiveKey(l.batchNumber(), l.bonus()));
+            if (number != null) {
+                throw YuzplusException.conflict("opening.batchAlreadyPosted", String.valueOf(l.lineNo()), l.batchNumber(), number);
+            }
+        }
         for (LineRow l : lines) {
             if (!l.zoneActive()) {
                 throw YuzplusException.conflict("opening.zoneInactive", l.lineNo());
@@ -254,17 +330,21 @@ class OpeningBalances {
         Map<String, Long> batches = new LinkedHashMap<>();
         List<Move> moves = new ArrayList<>();
         for (LineRow l : lines) {
-            String key = l.productId() + "|" + normalizeBatch(l.batchNumber()) + "|" + l.bonus();
+            String key = l.productId() + "|" + BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
             Long batchId = batches.get(key);
             if (batchId == null) {
-                batchId = ledger.createBatch(l.productId(), l.batchNumber(), l.producedOn() == null ? null : l.producedOn().toLocalDate(),
+                // Ombor partiyasi — yozilgan raqam (asl seriya): bonus — «<asl seriya>-B» (createBatch qoʻshadi). Sertifikat / chaqirib
+                // olish / kirim takrori uni kalit bilan topadi (BatchKeys, batch.number_key).
+                batchId = ledger.createBatch(l.productId(), BatchNumbers.seriesDisplay(l.batchNumber(), l.bonus()), l.producedOn() == null ? null : l.producedOn().toLocalDate(),
                         l.expiryDate().toLocalDate(), new Money(l.cost()), l.bonus(), DOC_TYPE, id);
                 batches.put(key, batchId);
             }
             jdbc.sql("UPDATE opening_balance_line SET batch_id = :b WHERE id = :id").param("b", batchId).param("id", l.id()).update();
             moves.add(Move.in(l.zoneId(), batchId, l.qty()));
         }
-        ledger.post(new DocRef(DOC_TYPE, id, h.number()), moves);
+        // Qoldiq jurnalida harakat — kesish kuni boshida (Asia/Tashkent), oʻtkazilgan vaqtda emas: «sanaga qoldiq» va harakat
+        // hisobotlari BQ ni kesish sanasidan koʻrsatadi.
+        ledger.post(new DocRef(DOC_TYPE, id, h.number()), moves, h.cutoffDate().atStartOfDay(TASHKENT).toInstant());
         jdbc.sql("""
                 UPDATE opening_balance SET status = 'POSTED', posted_by = :by, posted_at = now(), updated_at = now(), version = version + 1
                 WHERE id = :id""")
@@ -273,6 +353,18 @@ class OpeningBalances {
                 .update();
         audit.record(AuditEntry.of("opening.post", "opening_balance", id)
                 .change(Map.of("status", Status.DRAFT.name()), Map.of("status", Status.POSTED.name(), "batches", batches.size(), "lines", lines.size())));
+    }
+
+    /**
+     * Tovar BQ ombor navbati (tranzaksiya oxirigacha): oʻtkazish va fayldan import shu ombor uchun ketma-ket — ikkinchisi birinchisining
+     * natijasini koʻradi. Qulf tartibi: ombor navbati hujjat qatoridan ({@link #lock}) OLDIN.
+     */
+    void lockWarehouse(long warehouseId) {
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(CAST(:k AS INTEGER) # CAST(yuzplus_lock_salt() % 2147483647 AS INTEGER), CAST(:w AS INTEGER))) x")
+                .param("k", "opening_balance:goods".hashCode())
+                .param("w", warehouseId)
+                .query(Integer.class)
+                .single();
     }
 
     /**
@@ -305,7 +397,9 @@ class OpeningBalances {
                     .param("id", id)
                     .query((rs, n) -> new Move(rs.getLong("zone_id"), rs.getLong("batch_id"), -rs.getInt("qty"), "Bekor qilindi"))
                     .list();
-            ledger.post(new DocRef(DOC_TYPE, id, h.number()), out);
+            // Teskari harakat — oʻtkazish bilan bir xil sana (kesish kuni boshi): «sanaga qoldiq» va davr hisobotlarida kirim va uning
+            // bekor qilinishi bitta kunda, kesishdan keyingi kunlarda qoldiq 0 (oʻtkazilgan kunda yozilsa — oraliqda soxta qoldiq qolardi).
+            ledger.post(new DocRef(DOC_TYPE, id, h.number()), out, h.cutoffDate().atStartOfDay(TASHKENT).toInstant());
         }
         jdbc.sql("""
                 UPDATE opening_balance SET status = 'CANCELLED', cancelled_by = :by, cancelled_at = now(), cancel_reason = :r,
@@ -367,6 +461,49 @@ class OpeningBalances {
         }
     }
 
+    /**
+     * Tannarxsiz yuborilgan qatorlarga qoralamadagi tannarx qaytariladi: avval qator id si boʻyicha (partiya, zona yoki miqdor oʻzgargan
+     * boʻlsa ham), keyin mahsulot + partiya + bonus boʻyicha (bir partiya — bitta tannarx). Mos qator topilmasa yoki moslik noaniq
+     * boʻlsa tannarx boʻsh qoladi va {@link #validate} rad etadi — 0 yozilmaydi.
+     */
+    private List<OpeningLineRequest> keepCosts(long docId, List<OpeningLineRequest> lines) {
+        if (lines.stream().noneMatch(OpeningBalances::costHidden)) {
+            return lines;
+        }
+        record Saved(long id, long productId, String batchNumber, boolean bonus, String cost) {}
+        List<Saved> saved = jdbc.sql("SELECT id, product_id, batch_number, bonus, cost FROM opening_balance_line WHERE opening_id = :id")
+                .param("id", docId)
+                .query((rs, n) -> new Saved(rs.getLong("id"), rs.getLong("product_id"), rs.getString("batch_number"), rs.getBoolean("bonus"),
+                        new Money(rs.getBigDecimal("cost")).toString()))
+                .list();
+        Map<Long, Saved> byId = new HashMap<>();
+        Map<String, Set<String>> byBatch = new HashMap<>();
+        for (Saved s : saved) {
+            byId.put(s.id(), s);
+            if (!s.bonus()) {
+                byBatch.computeIfAbsent(s.productId() + "|" + BatchNumbers.effectiveKey(s.batchNumber(), false), k -> new HashSet<>()).add(s.cost());
+            }
+        }
+        Map<Long, Integer> idUses = new HashMap<>();
+        lines.stream().map(OpeningLineRequest::id).filter(Objects::nonNull).forEach(i -> idUses.merge(i, 1, Integer::sum));
+        return lines.stream().map(l -> {
+            if (!costHidden(l)) {
+                return l;
+            }
+            Saved own = l.id() == null || idUses.get(l.id()) > 1 ? null : byId.get(l.id());
+            if (own != null && !own.bonus() && own.productId() == l.productId()) {
+                return l.withCost(own.cost());
+            }
+            Set<String> costs = byBatch.getOrDefault(l.productId() + "|" + BatchNumbers.effectiveKey(l.batchNumber(), false), Set.of());
+            return costs.size() == 1 ? l.withCost(costs.iterator().next()) : l;
+        }).toList();
+    }
+
+    /** Tannarx yuborilmagan; yangilanishdan oldin ochilgan sahifa esa yashirin tannarx oʻrniga «0» yuboradi — u ham shu. */
+    private static boolean costHidden(OpeningLineRequest l) {
+        return !l.bonus() && (l.cost() == null || new java.math.BigDecimal(l.cost()).signum() == 0);
+    }
+
     private void replaceLines(long docId, long warehouseId, List<OpeningLineRequest> lines, String fileName) {
         jdbc.sql("DELETE FROM opening_balance_line WHERE opening_id = :id").param("id", docId).update();
         insertLines(docId, warehouseId, lines);
@@ -395,7 +532,8 @@ class OpeningBalances {
      * Qatorlarni tekshirish va yozish. Xato bo'lsa — {@link YuzplusException} (qator raqami bilan); chaqiruvchi tranzaksiyasi
      * qaytariladi. Import ham shu tekshiruvdan o'tadi.
      */
-    private void insertLines(long docId, long warehouseId, List<OpeningLineRequest> lines) {
+    private void insertLines(long docId, long warehouseId, List<OpeningLineRequest> requested) {
+        List<OpeningLineRequest> lines = withExpiry(requested);
         List<String> errors = validate(warehouseId, lines);
         if (!errors.isEmpty()) {
             throw YuzplusException.badRequest("opening.lineInvalid", errors.getFirst());
@@ -411,7 +549,7 @@ class OpeningBalances {
                     .param("no", no)
                     .param("p", l.productId())
                     .param("z", l.zoneId())
-                    .param("bn", l.batchNumber().strip())
+                    .param("bn", BatchNumbers.display(l.batchNumber()).orElseThrow())
                     .param("prod", l.producedOn() == null ? null : Date.valueOf(l.producedOn()))
                     .param("exp", Date.valueOf(l.expiryDate()))
                     .param("cost", l.bonus() ? Money.ZERO.amount() : Money.of(l.cost()).amount())
@@ -419,6 +557,15 @@ class OpeningBalances {
                     .param("q", l.qty())
                     .update();
         }
+    }
+
+    /** KS4: «Partiya va muddat» moduli oʻchiq kompaniyada muddatsiz qator — {@link Expiry#NONE}; yoqiq boʻlsa muddat majburiy. */
+    private List<OpeningLineRequest> withExpiry(List<OpeningLineRequest> lines) {
+        if (lines.stream().allMatch(l -> l.expiryDate() != null) || features.isOn(CompanyModule.BATCH_EXPIRY)) {
+            return lines;
+        }
+        return lines.stream().map(l -> l.expiryDate() != null ? l : new OpeningLineRequest(l.productId(), l.zoneId(), l.batchNumber(),
+                l.producedOn(), Expiry.NONE, l.cost(), l.bonus(), l.qty(), l.id())).toList();
     }
 
     /**
@@ -430,13 +577,28 @@ class OpeningBalances {
      *   <li>bir hujjatda (mahsulot, partiya, zona) takrorlanmaydi; bir partiya — bitta yaroqlilik, tannarx va bonus belgisi.</li>
      * </ul>
      */
-    List<String> validate(long warehouseId, List<OpeningLineRequest> lines) {
+    List<String> validate(long warehouseId, List<OpeningLineRequest> requested) {
+        return validate(warehouseId, requested, Map.of());
+    }
+
+    /**
+     * {@code pending} — hali bazada yoʻq (shu koʻchirishda yaratiladigan, vaqtinchalik manfiy id) mahsulotlar: qolgan qoidalar ular uchun
+     * ham xuddi qoʻllashdagidek ishlaydi (takror, bir partiya — bitta yaroqlilik, nazoratdagi — faqat Seyf).
+     */
+    List<String> validate(long warehouseId, List<OpeningLineRequest> requested, Map<Long, ProductRef> pending) {
+        List<OpeningLineRequest> lines = withExpiry(requested);
         List<String> errors = new ArrayList<>();
         if (lines.size() > OpeningModels.MAX_LINES) {
             errors.add("qatorlar soni " + OpeningModels.MAX_LINES + " dan oshmasin");
             return errors;
         }
-        Map<Long, ProductRef> products = products(lines.stream().map(OpeningLineRequest::productId).filter(Objects::nonNull).distinct().toList());
+        Map<Long, ProductRef> products = products(lines.stream().map(OpeningLineRequest::productId).filter(Objects::nonNull)
+                .filter(id -> id > 0).distinct().toList());
+        pending.forEach((id, ref) -> {
+            if (id < 0) {
+                products.put(id, ref);
+            }
+        });
         Map<Long, ZoneRef> zones = new HashMap<>();
         zones(warehouseId).forEach(z -> zones.put(z.id(), z));
         Set<String> seen = new HashSet<>();
@@ -467,6 +629,10 @@ class OpeningBalances {
             if (l.qty() == null || l.qty() < 1 || l.qty() > OpeningModels.MAX_QTY) {
                 errors.add(no + "-qator: soni 1 dan " + OpeningModels.MAX_QTY + " gacha");
             }
+            if (l.cost() == null && !l.bonus()) {
+                errors.add(texts.getIn(Texts.requestLocale(), "opening.costRequired", String.valueOf(no)));
+                continue;
+            }
             Money cost;
             try {
                 cost = l.bonus() ? Money.ZERO : Money.of(l.cost());
@@ -477,21 +643,38 @@ class OpeningBalances {
             if (cost.isNegative()) {
                 errors.add(no + "-qator: tannarx manfiy bo'lmaydi");
             }
-            String batch = normalizeBatch(l.batchNumber());
-            if (batch.isEmpty()) {
-                errors.add(no + "-qator: partiya raqami kiritilmagan");
+            String bad = problemText(no, BatchNumbers.problem(l.batchNumber(), l.bonus()));
+            if (bad != null) {
+                errors.add(bad);
                 continue;
             }
-            if (!seen.add(p.id() + "|" + batch + "|" + l.bonus() + "|" + z.id())) {
-                errors.add(no + "-qator: " + p.code() + " / " + l.batchNumber().strip() + " / " + z.name() + " ikki marta kiritilgan");
+            // Kalit — omborda yaratiladigan partiya nomi (bonus: «X» va «X-B» — bitta «X-B»), solishtirish kaliti (BatchKeys) bilan
+            String batch = BatchNumbers.effectiveKey(l.batchNumber(), l.bonus());
+            if (!seen.add(p.id() + "|" + batch + "|" + z.id())) {
+                errors.add(texts.getIn(Texts.requestLocale(), "opening.batch.twice", String.valueOf(no), p.code(), BatchNumbers.display(l.batchNumber()).orElseThrow(), z.name()));
             }
-            String signature = l.expiryDate() + "|" + l.producedOn() + "|" + cost;
-            String prev = batchSignature.putIfAbsent(p.id() + "|" + batch + "|" + l.bonus(), signature);
-            if (prev != null && !prev.equals(signature)) {
-                errors.add(no + "-qator: partiya " + l.batchNumber().strip() + " boshqa qatorda boshqa yaroqlilik / tannarx bilan");
+            String prev = batchSignature.putIfAbsent(p.id() + "|" + batch, signature(l.expiryDate(), l.producedOn(), cost, l.bonus()));
+            if (prev != null && !prev.equals(signature(l.expiryDate(), l.producedOn(), cost, l.bonus()))) {
+                errors.add(texts.getIn(Texts.requestLocale(), "opening.batch.signature", String.valueOf(no), BatchNumbers.display(l.batchNumber()).orElseThrow()));
             }
         }
         return errors;
+    }
+
+    /** Partiya raqami muammosi — foydalanuvchi tilida («N-qator: sabab»); muammo boʻlmasa null. */
+    private String problemText(int lineNo, BatchNumbers.Problem p) {
+        if (p == null) {
+            return null;
+        }
+        Object[] args = new Object[p.args().length + 1];
+        args[0] = String.valueOf(lineNo);
+        System.arraycopy(p.args(), 0, args, 1, p.args().length);
+        return texts.getIn(Texts.requestLocale(), p.key(), args);
+    }
+
+    /** Bir partiya — bitta yaroqlilik, ishlab chiqarilgan sana, tannarx va bonus belgisi (saqlashda ham, oʻtkazishda ham). */
+    private static String signature(LocalDate expiry, LocalDate produced, Money cost, boolean bonus) {
+        return expiry + "|" + produced + "|" + cost.amount().stripTrailingZeros().toPlainString() + "|" + bonus;
     }
 
     Map<Long, ProductRef> products(List<Long> ids) {
@@ -505,10 +688,6 @@ class OpeningBalances {
                         rs.getBoolean("controlled"))))
                 .list();
         return m;
-    }
-
-    static String normalizeBatch(String s) {
-        return s == null ? "" : s.strip().toUpperCase(Locale.ROOT);
     }
 
     private String branchCode(Actor actor, long branchId) {

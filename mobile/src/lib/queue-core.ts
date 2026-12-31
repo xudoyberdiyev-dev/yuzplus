@@ -18,7 +18,8 @@ export type QueuedAction =
     }
   | { kind: "point"; tripId: number; stopId: number | null; point: PointKind; lat: number; lng: number; accuracy: number | null; recordedAt: string }
   // HD2: yoʻl xarajati (+ chek rasmi); stopId yoʻq — reys darajasida
-  | { kind: "expense"; tripId: number; stopId: null; expense: ExpenseBody; uri: string | null }
+  // expenseId — chiqim yaratilgan, chek hali yuklanmagan (qayta urinishda chiqim ikkinchi marta yaratilmaydi)
+  | { kind: "expense"; tripId: number; stopId: null; expense: ExpenseBody; uri: string | null; expenseId?: number }
   // T8-1: «Xarajatlar» boʻlimi — reys ixtiyoriy (null — reyssiz), bir nechta rasm; expenseId/sent — qisman yuborilganini eslab qoladi
   | { kind: "driverExpense"; tripId: number | null; stopId: null; expense: ExpenseBody; uris: string[]; expenseId?: number; sent?: number };
 
@@ -40,7 +41,54 @@ export type ExpenseBody = {
 /** HD1: bir martalik GPS nuqta turi («Yetib keldim» yoki bekat natijasi). */
 export type PointKind = "ARRIVED" | "DELIVERED" | "PARTIAL" | "UNDELIVERED";
 
-export type Queued = QueuedAction & { id: string; at: string };
+/** {@code employeeId} — yozuvni yaratgan xodim (eski formatda yoʻq — yuborilmaydi). */
+export type Queued = QueuedAction & { id: string; at: string; employeeId?: number };
+
+/** Uzoq yuborish paytida navbat tozalangan/qayta oʻqilgan — toʻxtash (bajarilgan bosqich allaqachon yozilgan). */
+export class Stale extends Error {}
+
+export type ExpenseQueued = Extract<Queued, { kind: "expense" | "driverExpense" }>;
+
+/** Xarajatni yuborish bosqichlari (server chaqiruvlari va bosqich natijasini darhol saqlash). */
+export type ExpenseSteps = {
+  addExpense(tripId: number, body: ExpenseBody): Promise<{ id: number }>;
+  uploadReceipt(tripId: number, expenseId: number, uri: string): Promise<unknown>;
+  addDriverExpense(tripId: number | null, body: ExpenseBody): Promise<{ id: number }>;
+  uploadDriverPhoto(expenseId: number, uri: string): Promise<unknown>;
+  /** Bajarilgan bosqich (yaratilgan chiqim id’si, yuklangan rasmlar soni) darhol faylga — navbat qayta oʻqilgan boʻlsa ham. */
+  progress(patch: { expenseId: number; sent?: number }): Promise<void>;
+  /** Navbat hali oʻsha holatdami (yoʻq — keyingi bosqichga oʻtilmaydi, {@link Stale}). */
+  alive(): boolean;
+};
+
+/**
+ * Xarajat (+ chek / rasmlar) yuborish. Chiqim faqat bir marta yaratiladi: id’si saqlanadi va qayta urinishda
+ * faqat yuklanmagan rasmlar yuboriladi (chek yuklash yiqilsa — chiqim takrorlanmaydi).
+ */
+export async function sendExpense(a: ExpenseQueued, s: ExpenseSteps): Promise<void> {
+  if (a.kind === "expense") {
+    let id = a.expenseId;
+    if (id === undefined) {
+      id = (await s.addExpense(a.tripId, a.expense)).id;
+      if (a.uri) await s.progress({ expenseId: id });
+    }
+    if (!a.uri) return;
+    if (!s.alive()) throw new Stale();
+    await s.uploadReceipt(a.tripId, id, a.uri);
+    return;
+  }
+  let id = a.expenseId;
+  if (id === undefined) {
+    id = (await s.addDriverExpense(a.tripId, a.expense)).id;
+    await s.progress({ expenseId: id, sent: a.sent ?? 0 });
+  }
+  for (let i = a.sent ?? 0; i < a.uris.length; i++) {
+    if (!s.alive()) throw new Stale();
+    await s.uploadDriverPhoto(id, a.uris[i]);
+    // Qisman yuborilgan boʻlsa, qayta urinishda yuklangan rasmlar takrorlanmasin
+    await s.progress({ expenseId: id, sent: i + 1 });
+  }
+}
 
 /** Navbatdagi amallar serverga yetib bormagan boʻlsa ham reys ekranida koʻrinsin. */
 export function applyQueue(trip: TripDetail, queue: Queued[]): TripDetail {

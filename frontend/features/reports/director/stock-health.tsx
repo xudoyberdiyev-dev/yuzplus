@@ -11,6 +11,8 @@ import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-s
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useBranchList } from "@/features/organization/api";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { formatQuantity } from "@/lib/format";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
@@ -18,6 +20,7 @@ import { useBranchStore } from "@/lib/stores/branch";
 import { Kpi } from "./debt-collection";
 import { widthOf } from "./debt";
 import { formatDecimal, formatScaled, type PnlUnit, pickUnit } from "./pnl";
+import { downloadFile } from "@/lib/files";
 
 type StockHealthView = components["schemas"]["StockHealthView"];
 type StockInsight = components["schemas"]["StockInsight"];
@@ -81,10 +84,7 @@ export function StockHealthPage() {
             </Button>
             <Button
               onClick={() => {
-                const a = document.createElement("a");
-                a.href = exportHref;
-                a.download = "";
-                a.click();
+                void downloadFile(exportHref);
               }}
             >
               {t("stock.promo")}
@@ -107,7 +107,13 @@ export function StockHealthPage() {
   );
 }
 
+/** KS5: kunlik sotuv (kichik birlikda, 1 kasr) → haqiqiy birlikda («1,5» kg). */
+function dailyText(daily: string, scale: number): string {
+  return formatDecimal(scale === 0 ? daily : (Number(daily) / 10 ** scale).toFixed(scale));
+}
+
 function StockBody({ r }: { r: StockHealthView }) {
+  const scaleOf = useQtyScale().of;
   const t = useTranslations("director");
   const unit: PnlUnit = pickUnit([r.value]);
   const fmt = (v: string) => formatScaled(v, unit);
@@ -202,10 +208,10 @@ function StockBody({ r }: { r: StockHealthView }) {
                         <span className="text-danger">{t("stock.table.expired")}</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right tabular-nums">{qty(b.qty)}</td>
-                    <td className="px-3 py-3 text-right tabular-nums">{formatDecimal(b.daily)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{formatQuantity(b.qty, scaleOf(b.productId))}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{dailyText(b.daily, scaleOf(b.productId))}</td>
                     <td className="px-3 py-3 text-right tabular-nums">
-                      {qty(b.sellable)} ({b.sellablePct}%)
+                      {formatQuantity(b.sellable, scaleOf(b.productId))} ({b.sellablePct}%)
                     </td>
                     <td className="px-3 py-3 text-right font-mono text-danger tabular-nums">
                       {fmt(b.atRisk)} {u}

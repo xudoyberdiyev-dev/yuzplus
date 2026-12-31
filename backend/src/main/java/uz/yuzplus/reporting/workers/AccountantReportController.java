@@ -19,8 +19,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O10f «Buxgalter natijasi»: faktura navbati bo'yicha (ko'radi — `invoices.view`), .xlsx eksport. */
 @RestController
@@ -52,6 +54,7 @@ class AccountantReportController {
         return build(branchId, from, to);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/accountants/export")
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Buxgalter natijasi .xlsx")
@@ -105,5 +108,6 @@ class AccountantReportController {
                 c.setCellStyle(style);
             }
         }
+        ExcelCells.protect(x);
     }
 }

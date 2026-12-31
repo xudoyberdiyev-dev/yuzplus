@@ -15,8 +15,10 @@ import { Camera, Check, CheckCheck, CircleCheck, ClipboardList, Clock, ImageIcon
 import { useT } from "../i18n";
 import { API_BASE } from "../lib/api";
 import { enqueue, fileUrl, flushChat, markRead, outboxItems, subscribeOutbox, taskDone, thread, type MessageItem } from "../lib/chat";
+import { SessionGoneError } from "../lib/owned-list";
 import { MAX_VOICE_MS, formatDuration, pendingFor, voiceFile, type Outgoing } from "../lib/chat-core";
 import { readMark, threadName } from "../lib/chat-view";
+import { useUnlocked } from "../lib/lock";
 import { formatDate, formatTime } from "../lib/format";
 import { getMe, getToken } from "../lib/session";
 import { useAsync } from "../lib/use-async";
@@ -67,9 +69,11 @@ export function ChatThreadV2() {
 
   const lastId = data.data?.messages.at(-1)?.id;
   const unread = data.data?.thread.unread ?? 0;
+  // Ilova qulflangan (PIN ekrani ustida) boʻlsa oʻqildi belgisi qoʻyilmaydi — V1 dagidek
+  const unlocked = useUnlocked();
   useEffect(() => {
-    if (lastId != null && unread > 0) void markRead(threadId, lastId).catch(() => undefined);
-  }, [threadId, lastId, unread]);
+    if (unlocked && lastId != null && unread > 0) void markRead(threadId, lastId).catch(() => undefined);
+  }, [unlocked, threadId, lastId, unread]);
 
   const rows = useMemo<Row[]>(() => {
     const msgs: Row[] = (data.data?.messages ?? []).map((m) => ({ kind: "msg", m }));
@@ -79,8 +83,12 @@ export function ChatThreadV2() {
 
   async function send(text: string | null, file: Outgoing["file"]) {
     setError(null);
-    const rejected = await enqueue(threadId, text, file);
-    if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    try {
+      const rejected = await enqueue(threadId, text, file);
+      if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    } catch (e) {
+      setError(e instanceof SessionGoneError ? t("common.sessionGone") : t("chat.sendFailed"));
+    }
     void reload();
   }
 

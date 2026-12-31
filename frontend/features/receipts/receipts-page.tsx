@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { downloadFile } from "@/lib/files";
 import { Alert } from "@/components/ui/alert";
 import { ArrowUpRight, Ban, CircleCheck, Download, FilePen, PackageCheck, PackagePlus, Plus, Printer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -271,7 +272,7 @@ export function ReceiptsPage() {
                 key: "export",
                 label: t("list.export"),
                 icon: <Download size={16} strokeWidth={1.5} aria-hidden />,
-                onSelect: () => window.location.assign(receiptsExportHref(filters, branchId)),
+                onSelect: () => void downloadFile(receiptsExportHref(filters, branchId)),
               },
               {
                 key: "print",
@@ -401,7 +402,7 @@ export function ReceiptsPage() {
                 variant="secondary"
                 size="sm"
                 icon={Download}
-                onClick={() => window.location.assign(receiptsExportHref(filters, branchId, selected.map(Number)))}
+                onClick={() => void downloadFile(receiptsExportHref(filters, branchId, selected.map(Number)))}
               >
                 {t("list.excel")}
               </Button>

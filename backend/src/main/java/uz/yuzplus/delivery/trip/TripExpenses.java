@@ -17,6 +17,7 @@ import uz.yuzplus.finance.TripMoney;
 import uz.yuzplus.finance.TripMoney.Kind;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -170,8 +171,6 @@ public class TripExpenses {
         return id;
     }
 
-    private static final java.util.Set<String> IMAGE_TYPES = java.util.Set.of("image/jpeg", "image/png", "image/webp");
-
     /** Chek rasmi (hisob-kitobgacha) — reys orqali (eski yo'l). */
     @Transactional
     long addPhoto(Actor actor, long tripId, long expenseId, String contentType, byte[] data) {
@@ -200,16 +199,14 @@ public class TripExpenses {
         if (x.closed()) {
             throw YuzplusException.conflict("trip.expenseClosed");
         }
-        if (contentType == null || !IMAGE_TYPES.contains(contentType) || data.length == 0 || data.length > 5 * 1024 * 1024) {
-            throw YuzplusException.badRequest("trip.photoInvalid");
-        }
+        String type = Trips.imageType(contentType, data);
         int count = jdbc.sql("SELECT count(*) FROM trip_expense_photo WHERE expense_id = :e").param("e", expenseId).query(Integer.class).single();
         if (count >= MAX_PHOTOS) {
             throw YuzplusException.badRequest("trip.photoTooMany");
         }
         return jdbc.sql("""
                 INSERT INTO trip_expense_photo (expense_id, content_type, size_bytes, data) VALUES (:e, :ct, :sz, :d) RETURNING id""")
-                .param("e", expenseId).param("ct", contentType).param("sz", data.length).param("d", data)
+                .param("e", expenseId).param("ct", type).param("sz", data.length).param("d", data)
                 .query(Long.class).single();
     }
 
@@ -275,8 +272,8 @@ public class TripExpenses {
                         rs.getString("full_name"), rs.getTimestamp("created_at").toInstant(), rs.getObject("accept_id") != null))
                 .list();
         List<TripExpense> expenses = expenses("x.trip_id = :t", Map.of("t", tripId), 500);
-        Money advOpen = advances.stream().filter(a -> !a.settled()).map(a -> Money.of(a.amount())).reduce(Money.ZERO, Money::plus);
-        Money expOpen = expenses.stream().filter(x -> !x.settled() && x.status() != Status.REJECTED).map(x -> Money.of(x.amount()))
+        Money advOpen = advances.stream().filter(a -> !a.settled()).map(a -> Money.ofStored(a.amount())).reduce(Money.ZERO, Money::plus);
+        Money expOpen = expenses.stream().filter(x -> !x.settled() && x.status() != Status.REJECTED).map(x -> Money.ofStored(x.amount()))
                 .reduce(Money.ZERO, Money::plus);
         int pending = (int) expenses.stream().filter(x -> x.status() == Status.PENDING).count();
         return new TripMoneyView(h.id(), h.number(), TripModels.TripStatus.valueOf(h.status()), h.driver(), h.branchId(), advances, expenses,
@@ -368,7 +365,7 @@ public class TripExpenses {
     }
 
     private static Money sum(List<TripExpense> rows, boolean approvedOnly) {
-        return rows.stream().filter(x -> !approvedOnly || x.status() == Status.APPROVED).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
+        return rows.stream().filter(x -> !approvedOnly || x.status() == Status.APPROVED).map(x -> Money.ofStored(x.amount())).reduce(Money.ZERO, Money::plus);
     }
 
     /** Guruhlar; {@code withKm} — odometr (max − min) va tasdiqlangan xarajat / km. */
@@ -414,7 +411,7 @@ public class TripExpenses {
                         new Money(rs.getBigDecimal("amount")).toString(), Source.valueOf(rs.getString("source")), rs.getString("note"),
                         rs.getBigDecimal("liters") == null ? null : rs.getBigDecimal("liters").toPlainString(),
                         rs.getBigDecimal("price") == null ? null : new Money(rs.getBigDecimal("price")).toString(),
-                        rs.getObject("odometer", Integer.class), rs.getBigDecimal("lat"), rs.getBigDecimal("lng"),
+                        Rows.intOrNull(rs, "odometer"), rs.getBigDecimal("lat"), rs.getBigDecimal("lng"),
                         rs.getTimestamp("spent_at").toInstant(), Status.valueOf(rs.getString("status")), rs.getString("reject_reason"),
                         rs.getString("decided_by"), rs.getObject("accept_id") != null || (rs.getObject("trip_id") == null
                                 && !"PENDING".equals(rs.getString("status"))), rs.getString("ko"), rs.getInt("photos"),
@@ -578,8 +575,8 @@ public class TripExpenses {
         p.put("f", java.sql.Timestamp.from(month.atDay(1).atStartOfDay(TASHKENT).toInstant()));
         p.put("to", java.sql.Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(TASHKENT).toInstant()));
         List<TripExpense> rows = expenses("x.driver_id = :d AND x.spent_at >= :f AND x.spent_at < :to", p, 500);
-        Money total = rows.stream().filter(x -> x.status() != Status.REJECTED).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
-        Money pending = rows.stream().filter(x -> x.status() == Status.PENDING).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
+        Money total = rows.stream().filter(x -> x.status() != Status.REJECTED).map(x -> Money.ofStored(x.amount())).reduce(Money.ZERO, Money::plus);
+        Money pending = rows.stream().filter(x -> x.status() == Status.PENDING).map(x -> Money.ofStored(x.amount())).reduce(Money.ZERO, Money::plus);
         int pendingCount = (int) rows.stream().filter(x -> x.status() == Status.PENDING).count();
         return new MyExpenses(month.toString(), rows, total.toString(), pending.toString(), pendingCount, sum(rows, true).toString());
     }

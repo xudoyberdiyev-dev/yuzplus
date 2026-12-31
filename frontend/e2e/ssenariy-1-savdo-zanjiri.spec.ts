@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { saplaynFinish } from "./saplayn";
+import { RUN_DAY } from "./run-day";
+import { firstLoginAs, loginAs } from "./login";
 
 /**
  * Sinovchi xodim — 1-ssenariy: toʻliq savdo zanjiri, har qadam oʻz roli bilan va UI orqali.
@@ -75,30 +77,6 @@ function field(page: Page | Locator, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await login(page, user, password);
-  await expect(page).toHaveURL(/\/$/);
-}
-
-/** Birinchi kirish: vaqtinchalik parol → doimiy parol. */
-async function firstLogin(page: Page, user: string) {
-  await login(page, user, TEMP_PASSWORD);
-  await expect(page).toHaveURL(/\/password/);
-  await field(page, "Yangi parol").fill(PASSWORD);
-  await field(page, "Yangi parolni takrorlang").fill(PASSWORD);
-  await page.getByRole("button", { name: "Parolni saqlash" }).click();
-  await page.getByRole("button", { name: "Davom etish" }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 async function choose(page: Page, label: string, option: RegExp) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByRole("option", { name: option }).first().click();
@@ -138,7 +116,7 @@ async function ceoApi(page: Page): Promise<Api> {
     .browser()!
     .newContext({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000" });
   const p = await ctx.newPage();
-  await loginHome(p, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(p, CEO_LOGIN, CEO_PASSWORD);
   return api(p);
 }
 
@@ -178,7 +156,7 @@ type Payment = { id: number; number: string; amount: string; status: string; sou
 // =====================================================================================================================
 
 test("Tayyorlov (CEO): mahsulot, narx, mijoz; API — kassa, kassir, haydovchi, mashina", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   // Markirovkali mahsulot
   await page.goto("/products");
@@ -255,7 +233,7 @@ test("Tayyorlov (CEO): mahsulot, narx, mijoz; API — kassa, kassir, haydovchi, 
 });
 
 test("Kirim (CEO): qoralama → qabul → «Oʻtkazish» ikki marta bosiladi — bitta oʻtkazish", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/receipts");
   await page.getByRole("button", { name: "Yangi kirim" }).first().click();
   await choose(page, "Ombor", /Markaziy ombor/);
@@ -292,7 +270,7 @@ test("Kirim (CEO): qoralama → qabul → «Oʻtkazish» ikki marta bosiladi —
 });
 
 test("Buyurtma (operator.1): 5 dona, naqd — jami 61 728,35, navbatga", async ({ page }) => {
-  await loginHome(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();
   await searchPick(page, "Mijoz", "Ssenariy-1", new RegExp(CUSTOMER));
@@ -310,7 +288,7 @@ test("Buyurtma (operator.1): 5 dona, naqd — jami 61 728,35, navbatga", async (
 });
 
 test("Ombor: vaqt → yigʻish (picker.1) → markirovka 5 kod (marker.1) → hisobdan oʻtkazish → reys", async ({ page }) => {
-  await loginHome(page, "keeper.1", PASSWORD);
+  await loginAs(page, "keeper.1", PASSWORD);
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Vaqt berish/ }).click();
   await page.getByRole("list", { name: "Vaqt berilmagan buyurtmalar" }).getByText(CUSTOMER).click();
@@ -335,7 +313,7 @@ test("Ombor: vaqt → yigʻish (picker.1) → markirovka 5 kod (marker.1) → hi
     .context()
     .browser()!
     .newPage({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000" });
-  await loginHome(other, "picker.1", PASSWORD);
+  await loginAs(other, "picker.1", PASSWORD);
   await other.goto("/picking");
   await other.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(other.getByRole("timer")).toBeVisible();
@@ -344,7 +322,7 @@ test("Ombor: vaqt → yigʻish (picker.1) → markirovka 5 kod (marker.1) → hi
   await other.getByRole("button", { name: "Yigʻishni yakunlash" }).click();
   await expect(other.getByText("Yigʻish yakunlandi")).toBeVisible();
 
-  await loginHome(other, "marker.1", PASSWORD);
+  await loginAs(other, "marker.1", PASSWORD);
   await other.goto("/marking");
   await other.getByRole("tab", { name: /Navbat/ }).click();
   await other
@@ -387,7 +365,7 @@ test("Ombor: vaqt → yigʻish (picker.1) → markirovka 5 kod (marker.1) → hi
 });
 
 test("Haydovchi (driver.s1): yetkazadi, qisman naqd 30 000,50, qolgani qarzga", async ({ page }) => {
-  await firstLogin(page, DRIVER.login);
+  await firstLoginAs(page, DRIVER.login, TEMP_PASSWORD, PASSWORD);
   await page.goto("/driver");
   await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
   await page.getByRole("button", { name: "Yuklab boʻlindi — reysni boshlash" }).click();
@@ -414,7 +392,7 @@ test("Haydovchi (driver.s1): yetkazadi, qisman naqd 30 000,50, qolgani qarzga", 
 });
 
 test("Kassir (cashier.s1): haydovchi pulini qabul qiladi — «Pulni qabul qilish» ikki marta, bitta kirim", async ({ page }) => {
-  await firstLogin(page, CASHIER.login);
+  await firstLoginAs(page, CASHIER.login, TEMP_PASSWORD, PASSWORD);
   await page.goto("/cash");
   await expect(page.getByRole("heading", { name: "Haydovchilardan kutilayotgan pul" })).toBeVisible();
   const row = page.getByText(CUSTOMER).first();
@@ -426,13 +404,13 @@ test("Kassir (cashier.s1): haydovchi pulini qabul qiladi — «Pulni qabul qilis
 
   const a = await ceoApi(page);
   const { kassa } = await ids(a);
-  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${today()}&to=${today()}`);
+  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${RUN_DAY}&to=${today()}`);
   expect(st.moves, "haydovchi puli kassaga bir marta kirgan").toHaveLength(1);
   expect(cents(st.closing)).toBe(DRIVER_CASH);
 });
 
 test("Qaytarish: operator.1 QM (1 dona) → keeper.1 qabul qiladi (ikki marta bosish)", async ({ page }) => {
-  await loginHome(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   await page.goto("/customer-returns");
   await page.getByRole("button", { name: "Yangi qaytarish" }).first().click();
   await expect(page).toHaveURL(/\/customer-returns\/new$/);
@@ -454,7 +432,7 @@ test("Qaytarish: operator.1 QM (1 dona) → keeper.1 qabul qiladi (ikki marta bo
   await main.getByRole("button", { name: "Qabul qilishga yuborish" }).click();
   await expect(page.getByText("Hujjat ombor mudiriga yuborildi").first()).toBeVisible();
 
-  await loginHome(page, "keeper.1", PASSWORD);
+  await loginAs(page, "keeper.1", PASSWORD);
   await page.goto("/customer-returns");
   const row = page.getByRole("row", { name: /QM-/ }).filter({ hasText: "Qabul kutilmoqda" }).filter({ hasText: CUSTOMER }).first();
   await row.click();
@@ -473,7 +451,7 @@ test("Qaytarish: operator.1 QM (1 dona) → keeper.1 qabul qiladi (ikki marta bo
 });
 
 test("Kassir: mijozdan toʻlov (MT) — 0 va boʻsh summa xatolari, «Tasdiqlash» ikki marta", async ({ page }) => {
-  await loginHome(page, CASHIER.login, PASSWORD);
+  await loginAs(page, CASHIER.login, PASSWORD);
   await page.goto("/payments/mt/new");
   await searchPick(page, "Mijoz", "Ssenariy-1", new RegExp(CUSTOMER));
   await choose(page, "Kassa", new RegExp(KASSA));
@@ -517,7 +495,7 @@ test("Kassir: mijozdan toʻlov (MT) — 0 va boʻsh summa xatolari, «Tasdiqlash
 });
 
 test("Kassa kunini yopish: kassir «Jami summa» 40 000,50 → tasdiqqa, CEO tasdiqlaydi", async ({ page }) => {
-  await loginHome(page, CASHIER.login, PASSWORD);
+  await loginAs(page, CASHIER.login, PASSWORD);
   const a = await ceoApi(page);
   const { kassa } = await ids(a);
   await page.goto(`/cash/close?acct=${kassa}`);
@@ -534,14 +512,14 @@ test("Kassa kunini yopish: kassir «Jami summa» 40 000,50 → tasdiqqa, CEO tas
   await page.getByRole("dialog").getByRole("button", { name: "Kunni yopish" }).click();
   await expect(page.getByText(/tasdiqqa yuborildi/).first()).toBeVisible();
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto(`/cash/close?acct=${kassa}`);
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(page.getByText(/kassa kuni yopildi/).first()).toBeVisible();
 });
 
 test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobotlari", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const a = await api(page);
   const { branch, product, customer, kassa } = await ids(a);
   const d = today();
@@ -560,7 +538,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
 
   // 2) Mijoz qarzi = hujjatlar − toʻlovlar (akt sverka)
   type Act = { opening: string; closing: string; debitTotal: string; creditTotal: string; lines: { debit: string; credit: string }[] };
-  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${d}&to=${d}`);
+  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${RUN_DAY}&to=${d}`);
   const debit = act.lines.reduce((s, l) => s + cents(l.debit), 0n);
   const credit = act.lines.reduce((s, l) => s + cents(l.credit), 0n);
   expect(cents(act.opening)).toBe(0n);
@@ -580,7 +558,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
   expect(cents(drow!.buckets.advance)).toBe(0n);
 
   // 4) Kassa = tushum − chiqim
-  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${d}&to=${d}`);
+  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${RUN_DAY}&to=${d}`);
   const movesSum = st.moves.reduce((s, m) => s + cents(m.amount), 0n);
   expect(cents(st.opening)).toBe(0n);
   expect(cents(st.income), "kassa tushumi").toBe(CASH);
@@ -591,7 +569,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
   expect(cents(accounts.find((x) => x.id === kassa)?.balance), "kassa qoldigʻi = koʻchirma").toBe(cents(st.closing));
   type Close = { accountId: number; closeDate: string; status: string; counted: string; expected: string; diff: string };
   const closes = await a.get<Close[]>(`/api/cash-close?branchId=${branch}&accountId=${kassa}`);
-  const close = closes.find((c) => c.closeDate === d);
+  const close = closes.find((c) => c.closeDate >= RUN_DAY && c.closeDate <= d);
   expect(close, "kassa kuni yopilgan").toBeTruthy();
   expect(cents(close!.expected)).toBe(CASH);
   expect(cents(close!.counted)).toBe(CASH);
@@ -599,7 +577,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
 
   // 5) Savdo hisoboti — mijoz qatori
   type Row = { name: string; sales: string; returns: string; net: string; orders: number };
-  const sales = await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${d}&to=${d}&groupBy=CUSTOMER`);
+  const sales = await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`);
   const srow = sales.rows.find((r) => r.name === CUSTOMER);
   expect(srow, "savdo hisobotida mijoz bor").toBeTruthy();
   expect(cents(srow!.sales), "savdo").toBe(ORDER_SUM);
@@ -614,7 +592,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
 // ===== Ataylab xatolar (zanjirdan keyin — yiqilsa ham solishtirish natijasi saqlanadi) =====
 
 test("Ataylab: summa formatlari — «1 250 000,50», «1250000.5», boʻsh joy, nuqtali minglar; notoʻgʻri yozuv xatosi", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/payments/mt/new");
   await searchPick(page, "Mijoz", "Ssenariy-1", new RegExp(CUSTOMER));
   const sum = field(page, "Summa");
@@ -627,11 +605,11 @@ test("Ataylab: summa formatlari — «1 250 000,50», «1250000.5», boʻsh joy,
   // Notoʻgʻri yozuv — xato matni (nima boʻldi + namuna)
   await sum.fill("12,5,0");
   await sum.press("Tab");
-  await expect(page.getByText("Summa notoʻgʻri. Masalan: 1 250 000,50.")).toBeVisible();
+  await expect(page.getByText(/^Summa notoʻgʻri\..*1\s250\s000,50\.$/)).toBeVisible();
 });
 
 async function hugePayment(page: Page) {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const a = await api(page);
   const { customer, branch } = await ids(a);
   // «Ssenariy-1 kassa» kuni yopilgan — yopilmagan «Kassa 2» (roles-chain) bilan; hujjat yaratilmasligi kerak
@@ -655,9 +633,7 @@ test("Ataylab: juda katta summa (NUMERIC(18,2) dan katta) — rad etiladi, hujja
   expect(res.created, "hujjat yaratilmagan").toBe(0);
 });
 
-// XATO (sinovchi, 24.12.2026): server 400 + «Summa notoʻgʻri» oʻrniga 500 «Soʻrov bajarilmadi» qaytaradi
-// (PostgreSQL «numeric field overflow»). Tuzatilgach bu test «unexpectedly passed» boʻladi — `test.fail` ni olib tashlang.
-test.fail("Ataylab: juda katta summa — 400 va tushunarli xato «Summa notoʻgʻri» (hozir 500)", async ({ page }) => {
+test("Ataylab: juda katta summa — 400 va tushunarli xato «Summa notoʻgʻri»", async ({ page }) => {
   const res = await hugePayment(page);
   expect(res.status, res.body).toBe(400);
   expect(res.body).toMatch(/Summa notoʻgʻri/);

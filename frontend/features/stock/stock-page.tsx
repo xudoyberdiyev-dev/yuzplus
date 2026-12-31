@@ -15,10 +15,12 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { canAny } from "@/features/auth/can";
 import { useMe, useScopeBranchId } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { useWarehouses, useWarehouseOptions } from "@/features/organization/api";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { BatchPanel } from "./batch-panel";
 import {
   STOCK_SORT_COLUMNS,
@@ -28,6 +30,7 @@ import {
   type StockFilters,
   type StockSort,
 } from "./url-state";
+import { FileLink } from "@/components/ui/file-link";
 
 type StockRow = components["schemas"]["StockRow"];
 
@@ -86,6 +89,7 @@ export function StockPage({
   /** Qoldiqlar ekranidagi «Partiya boʻyicha» koʻrinishi — sarlavha va kartalarsiz. */ embedded?: boolean;
 }) {
   const t = useTranslations("stock");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const warehouses = useWarehouses();
   const scopeBranch = useScopeBranchId();
@@ -156,7 +160,10 @@ export function StockPage({
         </span>
       ),
     },
-    { key: "expiryDate", title: t("expiry"), sortable: true, render: (r) => <ExpiryBadge row={r} /> },
+    // KS4: «Partiya va muddat» moduli oʻchiq — muddat ustuni yoʻq
+    ...(moduleShown(me.data, "mod_batch_expiry")
+      ? [{ key: "expiryDate", title: t("expiry"), sortable: true, render: (r: StockRow) => <ExpiryBadge row={r} /> }]
+      : []),
     { key: "warehouse", title: t("warehouse"), sortable: true },
     {
       key: "zone",
@@ -174,7 +181,7 @@ export function StockPage({
       title: t("qty"),
       align: "right",
       sortable: true,
-      render: (r) => <span className="tabular-nums">{formatQuantity(r.qty)}</span>,
+      render: (r) => <span className="tabular-nums">{formatQuantity(r.qty, scaleOf(r.productId))}</span>,
     },
     ...(showCost
       ? [{ key: "cost", title: t("cost"), align: "right" as const, render: (r: StockRow) => (r.cost ? formatMoney(r.cost) : "") }]
@@ -275,10 +282,10 @@ export function StockPage({
                 />
               </div>
               {stock.data && stock.data.total > 0 ? (
-                <a href={exportHref} download className="inline-flex items-center gap-1 text-primary hover:underline">
+                <FileLink href={exportHref} download className="inline-flex items-center gap-1 text-primary hover:underline">
                   <Download size={16} strokeWidth={1.5} aria-hidden />
                   {t("export")}
-                </a>
+                </FileLink>
               ) : null}
             </div>
           }

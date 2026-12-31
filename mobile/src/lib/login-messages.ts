@@ -9,6 +9,7 @@ export const LOGIN_ERROR = {
   role: "login.notDriver",
   passwordChange: "login.passwordChange",
   blocked: "login.blocked",
+  maintenance: "login.maintenance",
   network: "login.network",
 } as const satisfies Record<LoginErrorKind, MessageKey>;
 

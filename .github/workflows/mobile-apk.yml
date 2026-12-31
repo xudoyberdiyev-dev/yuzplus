@@ -140,14 +140,17 @@ jobs:
         if: env.SINOV != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          CERT_SHA: ${{ steps.sig.outputs.sha }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          APK_VER: ${{ steps.apk.outputs.ver }}
         run: |
-          NOTE="100+ Haydovchi — ${GITHUB_SHA::7}. Imzo: $([ "$HAS_KEYSTORE" = true ] && echo 'egasining kaliti' || echo 'vaqtinchalik debug kalit (docs/mobil-apk.md)'). Sertifikat SHA-256: ${{ steps.sig.outputs.sha }}."
+          NOTE="100+ Haydovchi — ${GITHUB_SHA::7}. Imzo: $([ "$HAS_KEYSTORE" = true ] && echo 'egasining kaliti' || echo 'vaqtinchalik debug kalit (docs/mobil-apk.md)'). Sertifikat SHA-256: $CERT_SHA."
           if [ "$GITHUB_REF_NAME" = main ]; then
-            TAG="haydovchi-v${{ steps.apk.outputs.ver }}-$GITHUB_RUN_NUMBER"
-            gh release create "$TAG" "${{ steps.apk.outputs.path }}" --target "$GITHUB_SHA" \
-              --title "100+ Haydovchi ${{ steps.apk.outputs.ver }} (#$GITHUB_RUN_NUMBER)" --notes "$NOTE"
+            TAG="haydovchi-v$APK_VER-$GITHUB_RUN_NUMBER"
+            gh release create "$TAG" "$APK_PATH" --target "$GITHUB_SHA" \
+              --title "100+ Haydovchi $APK_VER (#$GITHUB_RUN_NUMBER)" --notes "$NOTE"
           else
             gh release delete haydovchi-dev --yes --cleanup-tag 2>/dev/null || true
-            gh release create haydovchi-dev "${{ steps.apk.outputs.path }}" --target "$GITHUB_SHA" --prerelease \
+            gh release create haydovchi-dev "$APK_PATH" --target "$GITHUB_SHA" --prerelease \
               --title "100+ Haydovchi — sinov (develop)" --notes "$NOTE"
           fi

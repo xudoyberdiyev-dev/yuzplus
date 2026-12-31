@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatMoney, formatQuantity } from "./format";
+import {
+  NO_EXPIRY,
+  formatDate,
+  hasExpiry,
+  formatDateTime,
+  formatDateTimeSeconds,
+  formatMoney,
+  formatQuantity,
+  parseQuantity,
+} from "./format";
 
 describe("formatMoney", () => {
   it.each([
@@ -33,6 +42,30 @@ describe("formatQuantity", () => {
     expect(formatQuantity(-1000000)).toBe("-1\u00a0000\u00a0000");
     expect(() => formatQuantity(1.5)).toThrow();
   });
+
+  it("KS5: kasr miqdor — butun kichik birlikdan", () => {
+    expect(formatQuantity(1250, 3)).toBe("1,250");
+    expect(formatQuantity(5, 3)).toBe("0,005");
+    expect(formatQuantity(1234500, 3)).toBe("1\u00a0234,500");
+    expect(formatQuantity(-1250, 2)).toBe("-12,50");
+    expect(formatQuantity(1240, 0)).toBe("1\u00a0240");
+    expect(() => formatQuantity(1, 4)).toThrow();
+  });
+});
+
+describe("parseQuantity", () => {
+  it("KS5: kiritilgan matn → kichik birlik (yaxlitlamaydi)", () => {
+    expect(parseQuantity("1,25", 3)).toBe(1250);
+    expect(parseQuantity("1.250", 3)).toBe(1250);
+    expect(parseQuantity("1\u00a0234,5", 3)).toBe(1234500);
+    expect(parseQuantity("7", 3)).toBe(7000);
+    expect(parseQuantity("12", 0)).toBe(12);
+    expect(parseQuantity("1,5", 0)).toBeNull();
+    expect(parseQuantity("1,2505", 3)).toBeNull();
+    expect(parseQuantity("-1", 0)).toBeNull();
+    expect(parseQuantity("", 0)).toBeNull();
+    expect(parseQuantity("abc", 3)).toBeNull();
+  });
 });
 
 describe("dates in Asia/Tashkent", () => {
@@ -54,5 +87,27 @@ describe("formatMoneyOrDash (U8)", () => {
     expect(formatMoneyOrDash("0")).toBe("—");
     expect(formatMoneyOrDash("0.004")).toBe("—");
     expect(formatMoneyOrDash("1250.5")).toBe("1\u00a0250,50");
+  });
+});
+
+describe("KS4 muddatsiz partiya", () => {
+  it("9999-12-31 — «—»", () => {
+    expect(formatDate(new Date(`${NO_EXPIRY}T00:00:00+05:00`))).toBe("—");
+    expect(formatDate(new Date("2028-06-30T00:00:00+05:00"))).toBe("30.06.2028");
+  });
+});
+
+describe("KS4 hasExpiry", () => {
+  it("muddatsiz partiya va boʻsh qiymat — muddat yoʻq", () => {
+    expect(hasExpiry(NO_EXPIRY)).toBe(false);
+    expect(hasExpiry(null)).toBe(false);
+    expect(hasExpiry(undefined)).toBe(false);
+    expect(hasExpiry("2028-06-30")).toBe(true);
+  });
+});
+
+describe("formatDateTimeSeconds", () => {
+  it("Toshkent vaqtida sekund bilan", () => {
+    expect(formatDateTimeSeconds(new Date("2026-11-25T11:32:10Z"))).toBe("25.11.2026, 16:32:10");
   });
 });

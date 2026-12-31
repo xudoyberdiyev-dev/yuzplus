@@ -46,8 +46,10 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { useBranchList } from "@/features/organization/api";
 import { mainBank, requisiteGaps } from "./requisites";
+import { moduleShown, useFeature } from "@/features/auth/use-feature";
 import { FeaturesSection } from "./features-section";
 import { SystemStatusSection } from "./system-status";
+import { ScreenKeysSection } from "@/features/tv/screen-keys-section";
 import { displaySetting, settingChanges, settingError, vatRateValid, type SettingKind } from "./settings-form";
 import { QueueSlaCard } from "@/features/orders/queue-sla";
 
@@ -99,6 +101,10 @@ export function SettingsPage() {
     return n === undefined ? undefined : t(`fx.${k}` as "fx.pinTries", { n });
   };
   const [sec, setSec] = useState<SectionKey>("WH");
+  const newFeatures = useFeature("new_features");
+  // MK2: qatʼiy rejim faqat «Yangi imkoniyatlar» (kodlar reyestri) va «Markirovka» moduli yoqilganda ishlaydi
+  const strictCodesActive = newFeatures && moduleShown(me.data, "mod_marking");
+  const migration = newFeatures && can(me.data, "migration.run");
   const [draft, setDraft] = useState<Partial<Record<SettingKeyName, string>>>({});
   const [confirm, setConfirm] = useState(false);
   const [roMsg, setRoMsg] = useState<string | null>(null);
@@ -261,11 +267,16 @@ export function SettingsPage() {
                   const raw = draft[v.key] ?? displaySetting(v.kind as SettingKind, v.value);
                   const err = has ? errText(v, raw) : null;
                   const changed = has && !err;
+                  const inactive = v.key === "markingStrictCodes" && !strictCodesActive;
                   return (
                     <SettingRow
                       key={v.key}
                       name={t(`cfg.${v.key}.name` as "cfg.pwMin.name")}
-                      desc={t(`cfg.${v.key}.desc` as "cfg.pwMin.desc")}
+                      desc={
+                        inactive
+                          ? `${t("cfg.markingStrictCodes.desc")} ${t("cfg.markingStrictCodes.inactive")}`
+                          : t(`cfg.${v.key}.desc` as "cfg.pwMin.desc")
+                      }
                       meta={meta(v)}
                       fields={[
                         {
@@ -279,8 +290,16 @@ export function SettingsPage() {
                           onChange: (x) => setVal(v, x),
                         },
                       ]}
-                      readOnly={!editable}
-                      roMsg={roMsg === v.key ? (cur.scope === "sec" ? t("roSec") : t("roDir")) : null}
+                      readOnly={!editable || inactive}
+                      roMsg={
+                        roMsg === v.key
+                          ? inactive
+                            ? t("cfg.markingStrictCodes.inactive")
+                            : cur.scope === "sec"
+                              ? t("roSec")
+                              : t("roDir")
+                          : null
+                      }
                       onRoClick={() => showRo(v.key)}
                       effect={effect(v.key)}
                     />
@@ -309,6 +328,8 @@ export function SettingsPage() {
                 {sec === "PRINT" ? <PrintSection view={d} onSaved={onSaved} onFail={onFail} onRo={() => showRo("print")} /> : null}
                 {sec === "DOCS" ? <DocsSection view={d} /> : null}
                 {sec === "SEC" && d.canSecurity ? <SystemStatusSection /> : null}
+                {/* TVM-2: televizor ekranlari kalitlari — «Yangi imkoniyatlar» ortida */}
+                {sec === "SEC" && d.canSecurity && newFeatures ? <ScreenKeysSection /> : null}
                 {sec === "NEW" ? <FeaturesSection canEdit={d.canEdit} /> : null}
                 {sec === "BQ" ? (
                   <SettingRow
@@ -331,6 +352,17 @@ export function SettingsPage() {
                     roMsg={roMsg === "bq" && d.opening.locked ? t("bqLockedShort") : null}
                     onRoClick={() => showRo("bq")}
                   />
+                ) : null}
+                {sec === "BQ" && migration ? (
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-4">
+                    <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
+                      <span className="text-body font-medium">{t("migration.name")}</span>
+                      <span className="text-[13px] leading-[18px] text-pretty text-text-secondary">{t("migration.desc")}</span>
+                    </div>
+                    <Link href="/settings/migration" className="inline-flex items-center gap-1 text-link hover:underline">
+                      {t("migration.open")}
+                    </Link>
+                  </div>
                 ) : null}
               </>
             )}
@@ -819,6 +851,12 @@ function TelegramReportCard({ canEdit, onFail }: { canEdit: boolean; onFail: (e:
           {d ? t("tgRep.desc", { t: d.reportTime }) : t("tgRep.descShort")}
           {d?.lastSent ? ` ${t("tgRep.last", { d: formatIsoDate(d.lastSent) })}` : ""}
         </span>
+        {d ? (
+          <span className="text-[13px] text-text-secondary">
+            {d.morningEnabled ? t("tgRep.morning", { t: d.morningTime }) : t("tgRep.morningOff")}
+            {d.morningLastSent ? ` ${t("tgRep.morningLast", { d: formatIsoDate(d.morningLastSent) })}` : ""}
+          </span>
+        ) : null}
       </div>
       {q.error ? (
         <ErrorState onRetry={() => q.refetch()} />

@@ -67,6 +67,9 @@ describe("T8-4 oʻrtacha sotuv", () => {
     expect(formatDaily("42.00")).toBe("42");
     expect(formatDaily("1260.40")).toBe("1 260");
     expect(formatDaily("0.43")).toBe("0,4");
+    // KS5: kg (aniqlik 3) — kunlik 1500 g → «1,5»
+    expect(formatDaily("1500.0", 3)).toBe("1,5");
+    expect(formatDaily("0", 3)).toBe("0");
     expect(formatDaily("4.00")).toBe("4");
     expect(formatDaily("0.00")).toBe("0");
   });
@@ -201,6 +204,8 @@ describe("V1Y-8 «Buyurtma berish kerak» (A varianti)", () => {
     ];
     expect(orderSummary(rows, none, noOv)).toEqual({ products: 4, boxes: 15, pieces: 7, suppliers: 3 });
     expect(orderSummary(rows, new Set([2, 4]), noOv)).toEqual({ products: 2, boxes: 11, pieces: 0, suppliers: 1 });
+    // KS5: kasr birlikdagi dori quti/dona yigʻindisiga qoʻshilmaydi, lekin dori va taʼminotchi sanaladi
+    expect(orderSummary(rows, none, noOv, (id) => (id === 1 ? 3 : 0))).toEqual({ products: 4, boxes: 8, pieces: 7, suppliers: 3 });
     expect(rows.filter((r) => matchesGroup(r, "ORDER", new Set([2, 4]), noOv)).map((r) => r.productId)).toEqual([1, 3]);
     expect(rows.filter((r) => matchesGroup(r, "SOON", none, noOv)).map((r) => r.productId)).toEqual([3, 4]);
   });
@@ -208,5 +213,22 @@ describe("V1Y-8 «Buyurtma berish kerak» (A varianti)", () => {
   it("zaxira tanlovi sozlamadagi qiymatni ham oʻz ichiga oladi", () => {
     expect(reserveOptions(30)).toEqual([7, 14, 21, 30, 45, 60, 90]);
     expect(reserveOptions(35)).toEqual([7, 14, 21, 30, 35, 45, 60, 90]);
+  });
+});
+
+describe("KS5: «Nega shuncha?» xabarlari", () => {
+  it("frac bilan uchala tilda ham formatlanadi", async () => {
+    const { createTranslator } = await import("next-intl");
+    for (const locale of ["uz-Latn", "uz-Cyrl", "ru"] as const) {
+      const messages = (await import(`@/messages/${locale}/avgSales.json`)).default;
+      const t = createTranslator({ locale, messages: { avgSales: messages }, namespace: "avgSales" });
+      const b = (c: unknown) => String(c);
+      for (const frac of ["yes", "no"]) {
+        expect(t("detail.why", { qty: "1,5 kg", frac })).toContain("1,5 kg");
+        const s = String(t.rich("detail.step4NoBox", { need: "3", have: "1", diff: "2", frac, b }));
+        expect(s).toContain("2");
+        expect(s.includes("ta") || s.includes("шт") || s.includes("та")).toBe(frac === "no");
+      }
+    }
   });
 });

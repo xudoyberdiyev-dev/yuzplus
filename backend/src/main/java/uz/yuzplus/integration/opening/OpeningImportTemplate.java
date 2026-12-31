@@ -44,38 +44,46 @@ final class OpeningImportTemplate {
 
     static void write(OutputStream out) throws IOException {
         try (XSSFWorkbook wb = new XSSFWorkbook()) {
-            CellStyle header = wb.createCellStyle();
-            Font bold = wb.createFont();
-            bold.setBold(true);
-            header.setFont(bold);
-            CellStyle note = wb.createCellStyle();
-            Font italic = wb.createFont();
-            italic.setItalic(true);
-            italic.setColor(org.apache.poi.ss.usermodel.IndexedColors.GREY_50_PERCENT.getIndex());
-            note.setFont(italic);
-            for (SheetSpec spec : SHEETS) {
-                Sheet sheet = wb.createSheet(spec.name());
-                Row h = sheet.createRow(0);
-                Row n = sheet.createRow(1);
-                for (int i = 0; i < spec.headers().size(); i++) {
-                    Cell c = h.createCell(i);
-                    c.setCellValue(spec.headers().get(i));
-                    c.setCellStyle(header);
+            sheets(wb, SHEETS);
+            wb.write(out);
+        }
+    }
+
+    /** Varaqlar: sarlavha (qalin), izoh qatori (kulrang; {@code notes} boʻsh boʻlsa — yoʻq) va namuna qatorlar. */
+    static void sheets(XSSFWorkbook wb, List<SheetSpec> specs) {
+        CellStyle header = wb.createCellStyle();
+        Font bold = wb.createFont();
+        bold.setBold(true);
+        header.setFont(bold);
+        CellStyle note = wb.createCellStyle();
+        Font italic = wb.createFont();
+        italic.setItalic(true);
+        italic.setColor(org.apache.poi.ss.usermodel.IndexedColors.GREY_50_PERCENT.getIndex());
+        note.setFont(italic);
+        for (SheetSpec spec : specs) {
+            Sheet sheet = wb.createSheet(spec.name());
+            Row h = sheet.createRow(0);
+            boolean notes = !spec.notes().isEmpty();
+            Row n = notes ? sheet.createRow(1) : null;
+            for (int i = 0; i < spec.headers().size(); i++) {
+                Cell c = h.createCell(i);
+                c.setCellValue(spec.headers().get(i));
+                c.setCellStyle(header);
+                if (n != null) {
                     Cell nc = n.createCell(i);
                     nc.setCellValue("(" + spec.notes().get(i) + ")");
                     nc.setCellStyle(note);
-                    sheet.setColumnWidth(i, 22 * 256);
                 }
-                int r = 2;
-                for (List<String> sample : spec.samples()) {
-                    Row row = sheet.createRow(r++);
-                    for (int i = 0; i < sample.size(); i++) {
-                        row.createCell(i).setCellValue(sample.get(i));
-                    }
-                }
-                sheet.createFreezePane(0, 2);
+                sheet.setColumnWidth(i, 22 * 256);
             }
-            wb.write(out);
+            int r = notes ? 2 : 1;
+            for (List<String> sample : spec.samples()) {
+                Row row = sheet.createRow(r++);
+                for (int i = 0; i < sample.size(); i++) {
+                    row.createCell(i).setCellValue(sample.get(i));
+                }
+            }
+            sheet.createFreezePane(0, notes ? 2 : 1);
         }
     }
 }

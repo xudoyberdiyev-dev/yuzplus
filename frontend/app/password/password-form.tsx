@@ -53,7 +53,6 @@ export function PasswordForm() {
   const t = useTranslations("password");
   const tc = useTranslations("common");
   const me = useMe();
-  const change = useChangePassword();
   const caps = useCapsLock();
   // Login sahifasidan kelganda vaqtinchalik parol xotirada — qayta soʻralmaydi.
   const [remembered] = useState(() => tempPasswordValue());
@@ -65,6 +64,22 @@ export function PasswordForm() {
   const [tried, setTried] = useState(false);
   const [errors, setErrors] = useState<{ current?: string; pw1?: string; pw2?: string }>({});
   const [done, setDone] = useState(false);
+  // Takror yuborilmaydi (`isPending` keyingi chizishgacha yangilanmaydi); natija mutatsiya darajasida — chaqiruv callback’lari
+  // ikkinchi `mutate` da yoʻqolardi (sinovchi, 29.12).
+  const sending = useRef(false);
+  const change = useChangePassword({
+    onSuccess: () => {
+      rememberTempPassword(null);
+      setDone(true);
+    },
+    onError: (err) => {
+      if (!(err instanceof ApiError)) return;
+      setErrors({ current: err.fieldErrors.currentPassword, pw1: err.fieldErrors.newPassword });
+    },
+    onSettled: () => {
+      sending.current = false;
+    },
+  });
   const pw1Ref = useRef<HTMLInputElement>(null);
 
   const currentValue = remembered ?? current;
@@ -93,19 +108,9 @@ export function PasswordForm() {
     };
     setErrors(next);
     if (next.current || next.pw1 || next.pw2) return;
-    change.mutate(
-      { currentPassword: currentValue, newPassword: pw1 },
-      {
-        onSuccess: () => {
-          rememberTempPassword(null);
-          setDone(true);
-        },
-        onError: (err) => {
-          if (!(err instanceof ApiError)) return;
-          setErrors({ current: err.fieldErrors.currentPassword, pw1: err.fieldErrors.newPassword });
-        },
-      },
-    );
+    if (sending.current) return;
+    sending.current = true;
+    change.mutate({ currentPassword: currentValue, newPassword: pw1 });
   }
 
   if (done) {

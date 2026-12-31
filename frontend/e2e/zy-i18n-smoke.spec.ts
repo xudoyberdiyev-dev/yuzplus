@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { submitLogin } from "./login";
 
 /**
  * Tillar smoke (SPEC 10): CEO rus va kirill tilida asosiy sahifalarni ochadi — sahifa xatosi yoʻq,
@@ -51,10 +52,11 @@ for (const [locale, loginLabel, passwordLabel, submit] of [
         problems.push(`${page.url()}: ${m.text()}`);
     });
 
-    await page.goto("/login");
-    await page.getByLabel(new RegExp(`^${loginLabel}\\s*\\*?$`)).fill(CEO_LOGIN);
-    await page.getByLabel(new RegExp(`^${passwordLabel}\\s*\\*?$`)).fill(CEO_PASSWORD);
-    await page.getByRole("button", { name: submit, exact: true }).click();
+    // Til cookie'si saqlanadi (testning oʻzi qoʻygan)
+    await submitLogin(page, CEO_LOGIN, CEO_PASSWORD, {
+      keepCookies: true,
+      labels: { login: loginLabel, password: passwordLabel, submit },
+    });
     await expect(page).not.toHaveURL(/\/login/);
 
     for (const path of PAGES) {

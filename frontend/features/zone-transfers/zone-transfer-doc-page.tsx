@@ -21,6 +21,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   TRANSFER_QUAR,
   TRANSFER_VIEW_KEYS,
@@ -32,6 +33,7 @@ import {
 import { zkHistory, zkSteps } from "./doc-model";
 import { NewZoneTransferPage } from "./zk-new-page";
 import { ZoneTransferStatusBadge } from "./zone-transfers-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 type Line = ZoneTransferDetail["lines"][number];
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
@@ -55,9 +57,11 @@ export function ZoneTransferDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: ZoneTransferDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("zoneTransfers.doc");
   const td = useTranslations("warehouseTransfers.doc");
   const tz = useTranslations("zoneTransfers");
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const branches = useBranchList();
   const approve = useApproveZoneTransfer();
@@ -90,13 +94,13 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
       ),
     },
     { key: "batchNumber", title: td("cBatch"), mono: true },
-    { key: "expiryDate", title: td("cExpiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: td("cExpiry"), render: (l) => day(l.expiryDate) },
     { key: "fromZone", title: td("cFromZone"), render: () => <ZoneCell name={doc.from.name} /> },
     {
       key: "qty",
       title: td("cQty"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     { key: "toZone", title: td("cToZone"), render: () => <ZoneCell name={doc.to.name} /> },
   ];
@@ -189,7 +193,7 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={td("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={td("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={td("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             <SideCard label={t("sBy")} value={doc.createdBy} note={`${place} · ${at(doc.createdAt)}`} />
             {doc.needsApproval ? (
               <SideCard label={t("sAppr")} value={decider ?? "—"} note={decidedAt ? at(decidedAt) : t("sApprWho")} muted={!decider} />
@@ -225,7 +229,14 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
         <ul className="flex flex-col gap-2 text-body">
           <li className="flex items-start gap-2">
             <Layers size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />
-            {t("cfZk", { w: place, a: doc.from.name, b: doc.to.name, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+            {t("cfZk", {
+              w: place,
+              a: doc.from.name,
+              b: doc.to.name,
+              q: qtyTotals(doc.lines, scaleOf, unitOf),
+              n: doc.lines.length,
+              frac: fracOf(doc.lines, scaleOf),
+            })}
           </li>
         </ul>
       </Modal>

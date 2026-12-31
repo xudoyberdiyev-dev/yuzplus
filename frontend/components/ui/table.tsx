@@ -26,6 +26,8 @@ export interface TableColumn<T> {
    * Birinchi va pul ustunlariga qoʻyilmaydi.
    */
   hideBelow?: "xl" | "2xl";
+  /** KS4: ustun umuman koʻrsatilmaydi (masalan, kompaniyada tegishli modul oʻchiq). */
+  hidden?: boolean;
   render?: (row: T) => ReactNode;
 }
 
@@ -81,7 +83,7 @@ function cellValue<T>(row: T, col: TableColumn<T>): ReactNode {
 /** Tanlash ustuni — yopishqoq ustunlar chap chegarasi shunga tayanadi (jadval kengayganda ham qisqarmasin). */
 const SELECT_COL: CSSProperties = { width: 44, minWidth: 44 };
 export function Table<T>({
-  columns,
+  columns: allColumns,
   rows,
   rowKey,
   caption,
@@ -104,6 +106,7 @@ export function Table<T>({
   pagination,
 }: TableProps<T>) {
   const t = useTranslations("ui.table");
+  const columns = allColumns.filter((c) => !c.hidden);
   const keys = rows.map(rowKey);
   const selectedOnPage = keys.filter((k) => selectedKeys.includes(k));
   const allSelected = keys.length > 0 && selectedOnPage.length === keys.length;

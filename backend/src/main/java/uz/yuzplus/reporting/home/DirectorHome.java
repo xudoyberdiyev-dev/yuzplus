@@ -59,7 +59,8 @@ class DirectorHome {
     /**
      * DB2-1 «Tasdigʻingizni kutmoqda» qatori — faqat foydalanuvchi tasdiqlay oladigan tur (ruxsat boʻyicha), soni 0 boʻlsa ham.
      * kind: CASH_OUT (kassa/bank chiqimi), YT (taʼminotchiga toʻlov), DAY_CLOSE (kassa kunini yopish), WRITE_OFF (hisobdan chiqarish),
-     * INVENTORY (inventarizatsiya tekshiruvi), ORDER (limitdan oshgan buyurtma, Direktor darajasi).
+     * INVENTORY (inventarizatsiya tekshiruvi), ORDER (limitdan oshgan buyurtma, Direktor darajasi), BELOW_COST (TK-9: tannarxdan past
+     * sotuvli buyurtma — Direktor yoki Bosh admin).
      */
     record Approval(String kind, int count,
             @Schema(nullable = true, description = "Summa; hisobdan chiqarishda — tannarx (faqat prices.cost bilan), inventarizatsiyada — yoʻq") String amount,
@@ -192,7 +193,7 @@ class DirectorHome {
         List<Amount> customerOpen = openByPayment("CUSTOMER", branchId);
         List<Amount> supplierOpen = openByPayment("SUPPLIER", branchId);
         Map<Long, BigDecimal> stock = canSeeCost ? perBranch("""
-                SELECT sb.branch_id AS id, sum(sb.qty * b.cost) AS amount FROM stock_balance sb JOIN batch b ON b.id = sb.batch_id
+                SELECT sb.branch_id AS id, sum(yuzplus_qty_amount(b.cost, sb.qty, sb.product_id)) AS amount FROM stock_balance sb JOIN batch b ON b.id = sb.batch_id
                 WHERE sb.qty > 0 AND (CAST(:b AS BIGINT) IS NULL OR sb.branch_id = :b) GROUP BY sb.branch_id""", branchId) : Map.of();
         Map<Long, BigDecimal> money = perBranch("""
                 SELECT branch_id AS id, sum(balance) AS amount FROM money_account
@@ -290,7 +291,7 @@ class DirectorHome {
         return new MonthKpi(month.toString(), elapsed, days, sales.toString(), plan == null ? null : plan.toString(),
                 DirectorKpiMath.pct(sales, plan), forecast.toString(), DirectorKpiMath.pct(forecast, plan), gross == null ? null : gross.gross(),
                 gross == null ? null : gross.marginPct(), collected.toString(), DirectorKpiMath.pct(collected, sales),
-                avg == null ? null : avg.toString(), DirectorKpiMath.runwayDays(Money.of(cashNow.total()), out), DirectorKpiMath.RUNWAY_WARN_DAYS);
+                avg == null ? null : avg.toString(), DirectorKpiMath.runwayDays(Money.ofStored(cashNow.total()), out), DirectorKpiMath.RUNWAY_WARN_DAYS);
     }
 
     /** (tur, filial) → soni, summasi, farqi; DAY_CLOSE da bitta yozuv boʻlsa — kassa va sana (havola uchun). */
@@ -298,7 +299,7 @@ class DirectorHome {
             String branchName) {}
 
     /** Approval.kind tartibi va ruxsati: tur → kerakli ruxsatlardan biri. */
-    static final List<String> APPROVAL_KINDS = List.of("CASH_OUT", "YT", "DAY_CLOSE", "WRITE_OFF", "INVENTORY", "ORDER");
+    static final List<String> APPROVAL_KINDS = List.of("CASH_OUT", "YT", "DAY_CLOSE", "WRITE_OFF", "INVENTORY", "ORDER", "BELOW_COST");
 
     static boolean canApprove(Set<String> perms, String kind) {
         return switch (kind) {
@@ -308,6 +309,7 @@ class DirectorHome {
             case "WRITE_OFF" -> perms.contains("hc.approve") || perms.contains("hc.director");
             case "INVENTORY" -> perms.contains("inventory.approve") || perms.contains("inventory.director");
             case "ORDER" -> perms.contains("approvals.director");
+            case "BELOW_COST" -> perms.contains("approvals.director") || perms.contains("approvals.belowCost");
             default -> false;
         };
     }
@@ -316,13 +318,15 @@ class DirectorHome {
      * DB2-1: foydalanuvchi tasdigʻini kutayotgan hujjatlar — filial va tur boʻyicha (filial filtri bilan). Hisobdan chiqarish: Direktor
      * darajasidagisi (needs_director) faqat hc.director bilan, qolgani hc.approve bilan (BranchHome.approvals bilan bir qoida).
      */
-    private List<ApprovalRaw> approvalRaw(Set<String> perms, Long branchId, boolean canSeeCost) {
+    List<ApprovalRaw> approvalRaw(Set<String> perms, Long branchId, boolean canSeeCost) {
         List<String> parts = new ArrayList<>();
         if (canApprove(perms, "CASH_OUT")) {
             parts.add("""
                     SELECT 'CASH_OUT' AS kind, branch_id, count(*) AS cnt, sum(amount) AS amount, CAST(NULL AS NUMERIC) AS diff,
                            CAST(NULL AS BIGINT) AS acct, CAST(NULL AS DATE) AS close_date
-                    FROM cash_op WHERE status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+                    FROM (SELECT branch_id, amount FROM cash_op WHERE status = 'PENDING'
+                          UNION ALL SELECT branch_id, amount FROM money_transfer WHERE status = 'PENDING') x
+                    WHERE CAST(:b AS BIGINT) IS NULL OR branch_id = :b GROUP BY branch_id""");
         }
         if (canApprove(perms, "YT")) {
             parts.add("""
@@ -350,7 +354,13 @@ class DirectorHome {
         if (canApprove(perms, "ORDER")) {
             parts.add("""
                     SELECT 'ORDER', branch_id, count(*), sum(total), NULL, NULL, NULL
-                    FROM sales_order WHERE status = 'PENDING_APPROVAL' AND approval_level = 'DIRECTOR'
+                    FROM sales_order WHERE status = 'PENDING_APPROVAL' AND approval_level = 'DIRECTOR' AND below_cost_reason IS NULL
+                      AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+        }
+        if (canApprove(perms, "BELOW_COST")) {
+            parts.add("""
+                    SELECT 'BELOW_COST', branch_id, count(*), sum(total), NULL, NULL, NULL
+                    FROM sales_order WHERE status = 'PENDING_APPROVAL' AND below_cost_reason IS NOT NULL
                       AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
         }
         if (parts.isEmpty()) {
@@ -413,7 +423,7 @@ class DirectorHome {
     }
 
     /** Sof savdo: o'tkazilgan sotuv (bekor qilingan — yetkazilmagan — kirmaydi) − qaytarishlar, davr sanasi bo'yicha. */
-    private List<Amount> salesByPayment(LocalDate f, LocalDate t, Long branchId) {
+    List<Amount> salesByPayment(LocalDate f, LocalDate t, Long branchId) {
         return jdbc.sql("""
                 SELECT branch_id, kind, sum(amount) AS amount FROM (
                     SELECT s.branch_id, o.payment_type AS kind, s.total AS amount
@@ -678,7 +688,7 @@ class DirectorHome {
         return list.stream().filter(a -> a.branchId() == branchId).toList();
     }
 
-    private static Money byPaymentTotal(List<Amount> list) {
+    static Money byPaymentTotal(List<Amount> list) {
         Money total = Money.ZERO;
         for (Amount a : list) {
             total = total.plus(m(a.amount()));

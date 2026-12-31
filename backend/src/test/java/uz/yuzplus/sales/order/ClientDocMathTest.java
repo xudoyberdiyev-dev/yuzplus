@@ -113,4 +113,20 @@ class ClientDocMathTest {
         assertThat(ClientDocs.weightedCost(List.of(new long[] {2, 10000}, new long[] {1, 13000}))).isEqualTo("110.00");
         assertThat(ClientDocs.weightedCost(List.of())).isNull();
     }
+
+    @Test
+    void fractionalQtyUsesUnitScale() {
+        // KS5-5: 1,250 kg × 10 000 = 12 500,00 (bazada 1250, aniqlik 3); QQS 12% narx ichida
+        ClientDocMath.Line l = ClientDocMath.line(new ClientDocMath.In(1250, new BigDecimal("10000"), VAT, null, 3));
+        assertThat(l.gross()).isEqualTo("12500.00");
+        assertThat(l.quantity()).isEqualByComparingTo("1.250");
+        assertThat(ClientDocs.qtyNum(l.quantity())).isEqualTo("1,250");
+        // HALF_UP bitta yaxlitlash: 0,333 × 1 000,05 = 333,01665 → 333,02
+        assertThat(ClientDocMath.line(new ClientDocMath.In(333, new BigDecimal("1000.05"), BigDecimal.ZERO, null, 3)).gross())
+                .isEqualTo("333.02");
+        // Butun birlik — avvalgidek
+        ClientDocMath.Line w = ClientDocMath.line(new ClientDocMath.In(12, new BigDecimal("100"), BigDecimal.ZERO, null));
+        assertThat(w.gross()).isEqualTo("1200.00");
+        assertThat(ClientDocs.qtyNum(w.quantity())).isEqualTo("12,00");
+    }
 }

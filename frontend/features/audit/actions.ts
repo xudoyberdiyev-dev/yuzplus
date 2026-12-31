@@ -4,6 +4,8 @@ export const AUDIT_ACTIONS = [
   "auth.loginFailed",
   "auth.loginBlocked",
   "auth.passwordChanged",
+  "auth.companySwitch",
+  "auth.logout",
   "employee.create",
   "employee.block",
   "employee.unblock",
@@ -20,6 +22,15 @@ export const AUDIT_ACTIONS = [
   "product.vatBulk",
   "branch.signers",
   "batch.edit",
+  "feedback.problem",
+  "feedback.problemResult",
+  "supportAccess.grant",
+  "supportAccess.revoke",
+  "supportAccess.start",
+  "supportAccess.end",
+  "supportAccess.view",
+  "supportAccess.denied",
+  "supportAccess.export",
 ] as const;
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

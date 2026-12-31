@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * O23 — sahifa balandligi: kirish sahifasi bitta ekranga sigʻadi (1366×768, 1920×1080), ilova qobigʻida
@@ -32,11 +33,7 @@ for (const size of SIZES) {
 
 test("ilova qobigʻi — faqat kontent aylanadi, sidebar toʻliq balandlikda (O23a)", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto("/login");
-  await page.getByLabel(/^Login\s*\*?$/).fill("keeper.1");
-  await page.getByLabel(/^Parol\s*\*?$/).fill("Rol-parol-2026");
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, "keeper.1", "Rol-parol-2026");
   for (const path of ["/", "/stock", "/receipts"]) {
     await page.goto(path);
     await expect(page.locator("[data-app-content] main")).toBeVisible();

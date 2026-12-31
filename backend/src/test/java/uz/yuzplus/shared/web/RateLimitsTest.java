@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
-/** XV-15: foydalanuvchi boʻyicha daqiqalik chegara; ogʻir soʻrovlar roʻyxati. */
+/** XV-15: foydalanuvchi boʻyicha daqiqalik chegara. */
 class RateLimitsTest {
 
     @Test
@@ -22,6 +22,17 @@ class RateLimitsTest {
         assertThat(limits.tryAcquire("heavy", "ali", 3)).isTrue();
     }
 
+    @Test
+    void secondsToNextWindow() {
+        AtomicLong now = new AtomicLong(60_000L * 100);
+        RateLimits limits = new RateLimits(now::get);
+        assertThat(limits.secondsToNextWindow()).isEqualTo(60);
+        now.addAndGet(17_500);
+        assertThat(limits.secondsToNextWindow()).isEqualTo(43);
+        now.addAndGet(42_499);
+        assertThat(limits.secondsToNextWindow()).isEqualTo(1);
+    }
+
     /** SA0-1: bir xil foydalanuvchi kaliti ikki kompaniyada — chegaralar alohida. */
     @Test
     void perCompany() {
@@ -34,13 +45,16 @@ class RateLimitsTest {
         uz.yuzplus.shared.tenant.TenantContext.runAs(b, () -> assertThat(limits.tryAcquire("heavy", "7", 1)).isTrue());
     }
 
+    /** Super admin: platforma hisobi sessiyadagi kompaniyaga bogʻliq emas va kompaniya kalitlari bilan toʻqnashmaydi. */
     @Test
-    void heavyPaths() {
-        assertThat(HeavyRequestLimit.heavy("/api/reports/sales/export")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/orders/15/client-docs/zip")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/orders/15/invoice/xlsx")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/avg-sales/order-list.xlsx")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/orders/15")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("/api/orders")).isFalse();
+    void platformAcrossCompanies() {
+        RateLimits limits = new RateLimits(() -> 1_000_000_000L);
+        uz.yuzplus.shared.tenant.Tenant b = new uz.yuzplus.shared.tenant.Tenant(2, "c_0002");
+        uz.yuzplus.shared.tenant.TenantContext.runAs(uz.yuzplus.shared.tenant.Tenant.DEFAULT,
+                () -> assertThat(limits.tryAcquirePlatform("heavy", "admin:7", 1)).isTrue());
+        uz.yuzplus.shared.tenant.TenantContext.runAs(b, () -> {
+            assertThat(limits.tryAcquirePlatform("heavy", "admin:7", 1)).isFalse();
+            assertThat(limits.tryAcquire("heavy", "admin:7", 1)).isTrue();
+        });
     }
 }

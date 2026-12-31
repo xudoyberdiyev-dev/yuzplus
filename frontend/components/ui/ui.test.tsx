@@ -48,6 +48,11 @@ describe("TextField", () => {
     expect(parseAmount("1.250.000,5")).toBe("1250000.50"); // T8-2: eski nuqtali yozuv ham qabul qilinadi
     expect(parseAmount("1 250 000,5")).toBe("1250000.50");
     expect(parseAmount("12")).toBe("12.00");
+    // NUMERIC(18,2): butun qismi ≤ 16 xona
+    expect(parseAmount("9999999999999999,99")).toBe("9999999999999999.99");
+    expect(parseAmount("99999999999999999999,99")).toBeNull();
+    expect(parseAmount("10000000000000000")).toBeNull();
+    expect(parseAmount("0000000000000000012")).toBe("12.00");
     expect(parseAmount("-0,5")).toBe("-0.50");
     expect(parseAmount("-0")).toBe("0.00");
     expect(parseAmount("")).toBe("");
@@ -270,6 +275,19 @@ const columns: TableColumn<Row>[] = [
 ];
 
 describe("Table", () => {
+  it("KS4: hidden ustun koʻrsatilmaydi", () => {
+    render(
+      <Table
+        caption="Mahsulotlar"
+        columns={[...columns, { key: "exp", title: "Yaroqlilik", hidden: true, render: () => "31.12.2027" }]}
+        rows={rows}
+        rowKey={(r) => r.id}
+      />,
+    );
+    expect(screen.queryByRole("columnheader", { name: /Yaroqlilik/ })).toBeNull();
+    expect(screen.queryByText("31.12.2027")).toBeNull();
+    expect(screen.getByRole("columnheader", { name: /Qoldiq/ })).toBeInTheDocument();
+  });
   it("saralash, tanlash va ommaviy panel", async () => {
     const onSort = vi.fn();
     function Wrapper() {
@@ -363,6 +381,16 @@ describe("Tabs", () => {
 });
 
 describe("Modal", () => {
+  it("bekor qilish tugmasi tanlangan tilda", () => {
+    render(
+      <Modal open onClose={() => {}} title="T" primaryAction={{ label: "OK", onClick: () => {} }}>
+        x
+      </Modal>,
+      { locale: "ru" },
+    );
+    expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
+  });
+
   it("«Ortga» va asosiy tugma, xavfli tonda danger", async () => {
     const onClose = vi.fn();
     const onConfirm = vi.fn();

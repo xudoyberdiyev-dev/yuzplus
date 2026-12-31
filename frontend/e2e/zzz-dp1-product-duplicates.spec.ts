@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * DP1 (egasi 01.12.2026): dublikat mahsulot serverda rad etiladi (normallashtirilgan nom + ishlab chiqaruvchi),
@@ -6,19 +7,6 @@ import { expect, test, type Page } from "@playwright/test";
  */
 const CEO = { login: process.env.E2E_CEO_LOGIN ?? "ceo", password: "Yangi-CEO-parol-2026" };
 const BUYER = { login: "buyer.1", password: "Rol-parol-2026" };
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, user: { login: string; password: string }) {
-  await page.goto("/login");
-  await field(page, "Login").fill(user.login);
-  await field(page, "Parol").fill(user.password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
 
 async function csrf(page: Page) {
   await page.request.get("/api/auth/csrf");
@@ -41,7 +29,7 @@ function body(name: string, makerId: number | undefined, unitId: number, barcode
 }
 
 test("DP1: Direktor — «PARACETAMOL e2e 500mg» dublikat sifatida rad etiladi, havola bilan", async ({ page }) => {
-  await login(page, CEO);
+  await loginAs(page, CEO.login, CEO.password);
   const p = await existing(page);
   const res = await page.request.post("/api/products", {
     headers: { "X-XSRF-TOKEN": await csrf(page) },
@@ -57,7 +45,7 @@ test("DP1: Direktor — «PARACETAMOL e2e 500mg» dublikat sifatida rad etiladi,
 });
 
 test("DP1: Xarid — shtrix-kodsiz yangi mahsulot rad etiladi; dublikatlar roʻyxati yopiq", async ({ page }) => {
-  await login(page, BUYER);
+  await loginAs(page, BUYER.login, BUYER.password);
   const p = await existing(page);
   const res = await page.request.post("/api/products", {
     headers: { "X-XSRF-TOKEN": await csrf(page) },

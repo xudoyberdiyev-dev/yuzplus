@@ -12,6 +12,7 @@
   "expectedReceipts": "Kutilayotgan kirim",
   "stock": "Qoldiqlar",
   "expiry": "Muddat nazorati",
+  "certificates": "Sertifikatlar",
   "transfers": "Koʻchirish",
   "inventory-counts": "Inventarizatsiya",
   "returns": "Qaytarish va hisobdan chiqarish",
@@ -43,5 +44,13 @@
   "boxLabels": "Quti etiketkalari",
   "kpi": "Operatorlar KPI",
   "directorAnalytics": "Direktor analitikasi",
-  "avgSales": "Oʻrtacha sotuv"
+  "avgSales": "Oʻrtacha sotuv",
+  "monitoring": "Kuzatuv",
+  "cashBank": "Kassa va bank",
+  "debts": "Qarzlar",
+  "staffRoles": "Xodimlar va rollar",
+  "lapsed": "Qoʻngʻiroq roʻyxati",
+  "temperature": "Harorat jurnali",
+  "accounting": "Buxgalteriya",
+  "assets": "Inventar"
 }

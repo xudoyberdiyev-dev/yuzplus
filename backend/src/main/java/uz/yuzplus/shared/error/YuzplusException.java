@@ -13,6 +13,7 @@ public class YuzplusException extends RuntimeException {
     private final String code;
     private final transient Object[] args;
     private String refType;
+    private transient java.util.Map<String, Object> properties = java.util.Map.of();
     private Long refId;
 
     public YuzplusException(HttpStatus status, String code, Object... args) {
@@ -35,6 +36,16 @@ public class YuzplusException extends RuntimeException {
         this.refType = type;
         this.refId = id;
         return this;
+    }
+
+    /** ProblemDetail ga qoʻshimcha maydonlar (masalan, texnik ishlar davri va matni). */
+    public YuzplusException withProperties(java.util.Map<String, Object> props) {
+        this.properties = java.util.Map.copyOf(props);
+        return this;
+    }
+
+    public java.util.Map<String, Object> properties() {
+        return properties;
     }
 
     public String refType() {

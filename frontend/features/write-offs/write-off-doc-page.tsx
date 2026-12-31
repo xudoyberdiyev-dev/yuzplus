@@ -19,6 +19,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   HC_APPROVE,
   HC_DIRECTOR,
@@ -30,6 +31,8 @@ import {
   type WriteOffDetail,
 } from "./api";
 import { WriteOffStatusBadge } from "./write-offs-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 type Line = WriteOffDetail["lines"][number];
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
@@ -52,9 +55,11 @@ export function WriteOffDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: WriteOffDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("writeOffs");
   const td = useTranslations("writeOffs.doc");
   const tw = useTranslations("warehouseTransfers.doc");
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const approve = useApproveWriteOff();
   const reject = useRejectWriteOff();
@@ -88,13 +93,13 @@ function View({ doc }: { doc: WriteOffDetail }) {
       ),
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "zone", title: tw("cFromZone"), render: () => <ZoneCell name={doc.zone.name} /> },
     {
       key: "qty",
       title: t("col.count"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     ...(withCost
       ? [
@@ -133,7 +138,7 @@ function View({ doc }: { doc: WriteOffDetail }) {
         meta={<Steps steps={steps} />}
         actions={
           <>
-            <Button variant="secondary" icon={Printer} onClick={() => window.open(`/api/write-offs/${doc.id}/pdf`, "_blank", "noopener")}>
+            <Button variant="secondary" icon={Printer} onClick={() => void openFile(`/api/write-offs/${doc.id}/pdf`)}>
               {t("view.print")}
             </Button>
             {canDecide ? (
@@ -188,7 +193,7 @@ function View({ doc }: { doc: WriteOffDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={tw("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={tw("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={tw("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             {withCost && doc.totalCost ? <SideCard label={td("sCost")} value={formatMoney(doc.totalCost)} /> : null}
             <SideCard label={td("sBy")} value={doc.createdBy} note={at(doc.createdAt)} />
             <SideCard
@@ -215,7 +220,12 @@ function View({ doc }: { doc: WriteOffDetail }) {
         }}
       >
         <p className="text-body">
-          {td("dApprove", { zone: doc.zone.name, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+          {td("dApprove", {
+            zone: doc.zone.name,
+            q: qtyTotals(doc.lines, scaleOf, unitOf),
+            n: doc.lines.length,
+            frac: fracOf(doc.lines, scaleOf),
+          })}
           {withCost && doc.totalCost ? ` ${td("dApproveCost", { amount: formatMoney(doc.totalCost) })}` : ""}
         </p>
       </Modal>

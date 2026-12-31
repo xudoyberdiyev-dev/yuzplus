@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
@@ -44,7 +45,11 @@ import uz.yuzplus.purchasing.receipt.ReceiptModels.Resolution;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Expiry;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
@@ -75,8 +80,18 @@ class Receipts {
     private final SupplierBonuses bonuses;
     private final Notifications notifications;
 
+    private final Features features;
+    private final QtyScales qtyScales;
+
+    /** MK1: kirim bekor qilinsa — uning markirovka kodlari ham bekor qilinadi. */
+    private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
-            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings) {
+            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features,
+            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes) {
+        this.markingCodes = markingCodes;
+        this.features = features;
+        this.qtyScales = qtyScales;
         this.settings = settings;
         this.kkLinks = kkLinks;
         this.bonuses = bonuses;
@@ -98,8 +113,9 @@ class Receipts {
     /** Chegirma (bonus) summasi: SUM — qiymat, PERCENT — qarzdan (o'tkazilmagan bo'lsa qatorlar summasidan) foiz, HALF_UP. */
     private static final String BONUS_SQL = " CASE r.discount_kind WHEN 'SUM' THEN r.discount_value"
             + " WHEN 'PERCENT' THEN round(coalesce(r.debt_amount, t.amount, 0) * r.discount_value / 100, 2) END ";
-    private static final String LINES_SQL = " LEFT JOIN (SELECT receipt_id, count(*) AS lines, sum(qty + bonus_qty) AS qty,"
-            + " sum(bonus_qty) AS bonus_qty, sum(price * qty) AS amount FROM receipt_line GROUP BY receipt_id) t ON t.receipt_id = r.id";
+    private static final String LINES_SQL = " LEFT JOIN (SELECT rl.receipt_id, count(*) AS lines, sum(rl.qty + rl.bonus_qty) AS qty,"
+            + " sum(rl.bonus_qty) AS bonus_qty, sum(yuzplus_scaled_amount(rl.price, rl.qty, u.scale)) AS amount FROM receipt_line rl"
+            + " JOIN product p ON p.id = rl.product_id JOIN unit u ON u.id = p.unit_id GROUP BY rl.receipt_id) t ON t.receipt_id = r.id";
 
     @Transactional(readOnly = true)
     ReceiptPage list(Actor actor, ReceiptFilter f, int page, int size, boolean prices) {
@@ -284,6 +300,7 @@ class Receipts {
         boolean diff = false;
         List<ReceiptLine> out = new ArrayList<>();
         Money damaged = Money.ZERO;
+        QtyScales.Scales sc = qtyScales.of(rows.stream().map(LineRow::productId).toList());
         for (LineRow l : rows) {
             qty += l.qty();
             bonus += l.bonusQty();
@@ -292,10 +309,10 @@ class Receipts {
             } else {
                 anyPriced = true;
                 Money p = new Money(l.price());
-                amount = amount.plus(p.times(l.qty()));
+                amount = amount.plus(sc.amount(p, l.productId(), l.qty()));
                 if (l.receivedQty() != null) {
-                    actual = actual.plus(p.times(l.receivedQty() + l.damagedQty()));
-                    damaged = damaged.plus(p.times(l.damagedQty()));
+                    actual = actual.plus(sc.amount(p, l.productId(), l.receivedQty() + l.damagedQty()));
+                    damaged = damaged.plus(sc.amount(p, l.productId(), l.damagedQty()));
                 }
             }
             diff |= l.hasDiff();
@@ -360,6 +377,44 @@ class Receipts {
 
     // ===== Qoralama =====
 
+    /** Partiya raqami eng uzun — «-B» qoʻshimchasiga joy bilan (batch.number VARCHAR(64)). */
+    private static final int BATCH_MAX = 60;
+
+    /** Saqlanadigan raqam ({@link BatchKeys#written}); faqat koʻrinmas belgilar, boshqaruv belgisi yoki juda uzun — xato. */
+    private static String batchNumber(int lineNo, String raw) {
+        return BatchKeys.written(raw).filter(n -> n.length() <= BATCH_MAX)
+                .orElseThrow(() -> YuzplusException.badRequest("receipt.batchInvalid", lineNo, BATCH_MAX));
+    }
+
+    /** Qatorlar partiya raqamining saqlanadigan shakli bilan — takror tekshiruvi ham, bazaga yozish ham shu shakldan. */
+    private static List<ReceiptLineRequest> normalized(List<ReceiptLineRequest> lines) {
+        List<ReceiptLineRequest> out = new ArrayList<>();
+        for (ReceiptLineRequest l : lines) {
+            out.add(new ReceiptLineRequest(l.productId(), batchNumber(out.size() + 1, l.batchNumber()), l.producedOn(), l.expiryDate(), l.zoneId(),
+                    l.qty(), l.bonusQty(), l.price()));
+        }
+        return out;
+    }
+
+    /**
+     * Bir kirimda bir mahsulotning bir partiyasi ikki qatorda boʻlmasin — kalit ({@link BatchKeys}) boʻyicha, qator yaratadigan
+     * partiyalar nomi bilan: asosiy «X» va bonus soni boʻlsa «X-B» (bonus balansdan kirimda faqat «X-B»).
+     */
+    private static void checkBatchOnce(Set<String> seen, int lineNo, long productId, String number, boolean hasBonus, boolean fromBonus) {
+        Set<String> own = new HashSet<>();
+        if (!fromBonus) {
+            own.add(productId + "|" + BatchKeys.key(number));
+        }
+        if (fromBonus || hasBonus) {
+            own.add(productId + "|" + BatchKeys.bonusKey(number));
+        }
+        for (String k : own) {
+            if (!seen.add(k)) {
+                throw YuzplusException.badRequest("receipt.duplicateBatch", lineNo);
+            }
+        }
+    }
+
     @Transactional
     long create(Actor actor, ReceiptRequest r, boolean pricesVisible) {
         return create(actor, r, pricesVisible, true, null);
@@ -372,7 +427,8 @@ class Receipts {
         checkSupplier(r.supplierId(), place.branchId());
         checkHeader(r);
         checkDuplicateInvoice(null, place.branchId(), r.supplierId(), r.facturaNumber(), r.invoiceNumber(), expectedReceiptId);
-        List<String> similar = softCheck ? similarReceipts(null, place.branchId(), r.supplierId(), r.lines()) : List.of();
+        List<ReceiptLineRequest> lines = normalized(r.lines());
+        List<String> similar = softCheck ? similarReceipts(null, place.branchId(), r.supplierId(), lines) : List.of();
         String number = numbers.next(DocumentPrefix.KR, place.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, prepaid, from_bonus, due_date,
@@ -391,7 +447,7 @@ class Receipts {
                 .query(Long.class)
                 .single();
         writeHeader(id, place.branchId(), r);
-        insertLines(id, r.warehouseId(), r.lines(), pricesVisible);
+        insertLines(id, r.warehouseId(), lines, fromBonus(r), pricesVisible);
         audit.record(AuditEntry.of("receipt.create", "receipt", id).change(null, Map.of("number", number, "lines", r.lines().size())));
         ackSimilar(id, similar, r.duplicateReason());
         return id;
@@ -416,7 +472,8 @@ class Receipts {
         checkSupplier(r.supplierId(), place.branchId());
         checkHeader(r);
         checkDuplicateInvoice(id, place.branchId(), r.supplierId(), r.facturaNumber(), r.invoiceNumber(), null);
-        List<String> similar = similarReceipts(id, place.branchId(), r.supplierId(), r.lines());
+        List<ReceiptLineRequest> lines = normalized(r.lines());
+        List<String> similar = similarReceipts(id, place.branchId(), r.supplierId(), lines);
         ackSimilar(id, similar, r.duplicateReason());
         jdbc.sql("""
                 UPDATE receipt SET branch_id = :b, warehouse_id = :w, supplier_id = :s, receipt_date = :d, payment_type = :pt, prepaid = :pp,
@@ -432,7 +489,7 @@ class Receipts {
                 .update();
         writeHeader(id, place.branchId(), r);
         jdbc.sql("DELETE FROM receipt_line WHERE receipt_id = :id").param("id", id).update();
-        insertLines(id, r.warehouseId(), r.lines(), pricesVisible);
+        insertLines(id, r.warehouseId(), lines, fromBonus(r), pricesVisible);
         audit.record(AuditEntry.of("receipt.update", "receipt", id).change(null, Map.of("lines", r.lines().size())));
     }
 
@@ -529,7 +586,8 @@ class Receipts {
         }
     }
 
-    private void insertLines(long id, long warehouseId, List<ReceiptLineRequest> lines, boolean pricesVisible) {
+    private void insertLines(long id, long warehouseId, List<ReceiptLineRequest> lines, boolean fromBonus, boolean pricesVisible) {
+        boolean batchExpiry = features.isOn(CompanyModule.BATCH_EXPIRY);
         Map<Long, ZoneRef> zones = zones(warehouseId);
         Map<Long, Boolean> products = new HashMap<>();
         List<Long> ids = lines.stream().map(ReceiptLineRequest::productId).distinct().toList();
@@ -548,12 +606,18 @@ class Receipts {
                 throw YuzplusException.badRequest("receipt.productUnknown", no);
             }
             checkTargetZone(zones.get(l.zoneId()), controlled, no);
-            if (l.producedOn() != null && l.producedOn().isAfter(l.expiryDate())) {
+            // KS4: muddat majburiy; «Partiya va muddat» moduli oʻchiq kompaniyada — muddatsiz partiya (Expiry.NONE)
+            LocalDate expiry = l.expiryDate();
+            if (expiry == null) {
+                if (batchExpiry) {
+                    throw YuzplusException.badRequest("receipt.expiryRequired", no);
+                }
+                expiry = Expiry.NONE;
+            }
+            if (l.producedOn() != null && l.producedOn().isAfter(expiry)) {
                 throw YuzplusException.badRequest("receipt.producedAfterExpiry", no);
             }
-            if (!seen.add(l.productId() + "|" + l.batchNumber().strip().toUpperCase(Locale.ROOT))) {
-                throw YuzplusException.badRequest("receipt.duplicateBatch", no);
-            }
+            checkBatchOnce(seen, no, l.productId(), l.batchNumber(), l.bonusQty() > 0, fromBonus);
             String price = pricesVisible ? l.price() : null;
             jdbc.sql("""
                     INSERT INTO receipt_line (receipt_id, line_no, product_id, batch_number, produced_on, expiry_date, zone_id, qty, bonus_qty,
@@ -562,9 +626,9 @@ class Receipts {
                     .param("r", id)
                     .param("no", no)
                     .param("p", l.productId())
-                    .param("bn", l.batchNumber().strip())
+                    .param("bn", l.batchNumber())
                     .param("prod", l.producedOn() == null ? null : Date.valueOf(l.producedOn()))
-                    .param("exp", Date.valueOf(l.expiryDate()))
+                    .param("exp", Date.valueOf(expiry))
                     .param("z", l.zoneId())
                     .param("q", l.qty())
                     .param("bq", l.bonusQty())
@@ -595,7 +659,11 @@ class Receipts {
         Map<Long, ZoneRef> zones = zones(h.warehouseId());
         long receiving = zoneOf(zones, ZoneType.RECEIVING);
         List<Move> moves = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         for (LineRow l : rows) {
+            // Qoralama avvalgi (kalitsiz) qoida bilan saqlangan boʻlishi mumkin — partiya yaratishdan oldin qayta tekshiriladi
+            String number = batchNumber(l.lineNo(), l.batchNumber());
+            checkBatchOnce(seen, l.lineNo(), l.productId(), number, l.bonusQty() > 0, h.fromBonus());
             if (l.price() == null) {
                 throw YuzplusException.conflict("receipt.priceMissing", l.lineNo());
             }
@@ -616,13 +684,13 @@ class Receipts {
             // Bonus balans hisobidan kirim: butun tovar (aksiya bonusi ham) — bitta «Bonus» partiya, tannarx 0.
             int extra = h.fromBonus() ? l.bonusQty() : 0;
             if (arrived + extra > 0) {
-                batch = stock.createBatch(l.productId(), l.batchNumber(), produced, l.expiryDate().toLocalDate(), new Money(l.price()),
+                batch = stock.createBatch(l.productId(), number, produced, l.expiryDate().toLocalDate(), new Money(l.price()),
                         h.fromBonus(), DOC_TYPE, l.id());
                 moves.add(Move.in(receiving, batch, arrived + extra));
             }
             Long bonusBatch = null;
             if (l.bonusQty() > 0 && !h.fromBonus()) {
-                bonusBatch = stock.createBatch(l.productId(), l.batchNumber(), produced, l.expiryDate().toLocalDate(), Money.ZERO, true,
+                bonusBatch = stock.createBatch(l.productId(), number, produced, l.expiryDate().toLocalDate(), Money.ZERO, true,
                         DOC_TYPE, l.id());
                 moves.add(Move.in(receiving, bonusBatch, l.bonusQty()));
             }
@@ -666,6 +734,7 @@ class Receipts {
         checkStoredDuplicate(h);
         requireStatus(h, ReceiptStatus.ACCEPTED);
         List<LineRow> rows = lines(id);
+        QtyScales.Scales sc = qtyScales.of(rows.stream().map(LineRow::productId).toList());
         boolean diff = rows.stream().anyMatch(LineRow::hasDiff);
         if (diff && resolution == null) {
             throw YuzplusException.badRequest("receipt.resolutionRequired");
@@ -697,8 +766,8 @@ class Receipts {
                 moves.add(Move.in(l.zoneId(), l.bonusBatchId(), l.bonusQty()));
             }
             int paid = applied == Resolution.DOCUMENT ? l.qty() : arrived;
-            debt = debt.plus(new Money(l.price()).times(paid));
-            planned = planned.plus(new Money(l.price()).times(l.qty()));
+            debt = debt.plus(sc.amount(new Money(l.price()), l.productId(), paid));
+            planned = planned.plus(sc.amount(new Money(l.price()), l.productId(), l.qty()));
         }
         // O15: KK dan tuzilgan kirim — «qarzga» KK da qarz allaqachon yozilgan, faqat farq (KK ga qo'llanadi).
         Optional<ExpectedReceiptLinks.Link> kk = kkLinks.lockForReceipt(id);
@@ -837,6 +906,8 @@ class Receipts {
         if (h.status() != ReceiptStatus.POSTED && !canCancel) {
             throw YuzplusException.forbidden("receipt.cancelForbidden");
         }
+        // MK2: qoldiq va kodlar oʻzgaradi — markirovkadagi «kodsiz qoldiq» qulfi (qoldiq qulflaridan oldin)
+        markingCodes.lockUncodedForReceipt(id);
         if (h.status() != ReceiptStatus.DRAFT) {
             boolean used = jdbc.sql("""
                     SELECT EXISTS (SELECT 1 FROM stock_move m
@@ -888,6 +959,7 @@ class Receipts {
                 .param("r", why)
                 .param("id", id)
                 .update();
+        markingCodes.voidReceipt(id, h.number(), actor.employeeId(), why);
         audit.record(AuditEntry.of("receipt.cancel", "receipt", id)
                 .change(Map.of("status", h.status().name()), Map.of("status", ReceiptStatus.CANCELLED.name()))
                 .withReason(why));
@@ -985,7 +1057,7 @@ class Receipts {
         if (fn == null && inv == null) {
             return;
         }
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('receipt-invoice:' || :b || ':' || :s))")
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('receipt-invoice:' || :b || ':' || :s)::bigint # yuzplus_lock_salt())")
                 .param("b", branchId).param("s", supplierId).query((rs, n) -> 1).list();
         jdbc.sql("""
                 SELECT r.id, r.number, coalesce(r.factura_number, r.invoice_number) AS invoice, r.receipt_date, e.full_name
@@ -1026,13 +1098,13 @@ class Receipts {
             return List.of();
         }
         List<Long> products = lines.stream().map(ReceiptLineRequest::productId).toList();
-        List<String> keys = lines.stream().map(l -> l.productId() + "|" + normInvoice(l.batchNumber())).distinct().toList();
+        List<String> keys = lines.stream().map(l -> l.productId() + "|" + BatchKeys.key(l.batchNumber())).distinct().toList();
         int days = settings.intValue(SettingKey.receiptDupDays);
         return jdbc.sql("""
                 SELECT DISTINCT r.number FROM receipt r JOIN receipt_line l ON l.receipt_id = r.id
                 WHERE r.branch_id = :b AND r.supplier_id = :s AND r.status <> 'CANCELLED' AND r.id <> :self
                   AND r.receipt_date >= :from AND l.product_id IN (:p)
-                  AND (l.product_id || '|' || upper(regexp_replace(l.batch_number, '\\s', '', 'g'))) IN (:k)
+                  AND (l.product_id || '|' || yuzplus_batch_key(l.batch_number)) IN (:k)
                 ORDER BY r.number""")
                 .param("b", branchId)
                 .param("s", supplierId)

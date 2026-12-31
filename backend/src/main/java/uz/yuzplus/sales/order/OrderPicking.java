@@ -25,7 +25,10 @@ import uz.yuzplus.sales.order.OrderModels.PickLineConfirm;
 import uz.yuzplus.sales.order.OrderModels.PickQueueItem;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 
 /**
@@ -43,7 +46,15 @@ class OrderPicking {
     private final Orders orders;
     private final OrderQueue orderQueue;
 
-    OrderPicking(JdbcClient jdbc, StockLedger stock, StockReservations reservations, AuditLog audit, Orders orders, OrderQueue orderQueue) {
+    private final Features features;
+
+    /** MK1: yigʻishga qaytarishda reyestrdagi kodlar omborga qaytadi. */
+    private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+
+    OrderPicking(JdbcClient jdbc, StockLedger stock, StockReservations reservations, AuditLog audit, Orders orders, OrderQueue orderQueue,
+            Features features, uz.yuzplus.inventory.MarkingCodes markingCodes) {
+        this.markingCodes = markingCodes;
+        this.features = features;
         this.orders = orders;
         this.orderQueue = orderQueue;
         this.jdbc = jdbc;
@@ -58,7 +69,7 @@ class OrderPicking {
         return jdbc.sql("SELECT id, number, branch_id, warehouse_id, status, pick_minutes, picker_id FROM sales_order WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("warehouse_id"),
-                        OrderStatus.valueOf(rs.getString("status")), (Integer) rs.getObject("pick_minutes"), (Long) rs.getObject("picker_id")))
+                        OrderStatus.valueOf(rs.getString("status")), Rows.intOrNull(rs, "pick_minutes"), (Long) rs.getObject("picker_id")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -114,7 +125,7 @@ class OrderPicking {
                         return null;
                     }
                     Instant started = instant(rs.getTimestamp("pick_started_at"));
-                    Integer minutes = (Integer) rs.getObject("pick_minutes");
+                    Integer minutes = Rows.intOrNull(rs, "pick_minutes");
                     return new PickQueueItem(rs.getLong("id"), rs.getString("number"), rs.getString("customer"),
                             OrderStatus.valueOf(rs.getString("status")), rs.getInt("lines"), rs.getLong("total_qty"), rs.getBoolean("marked"),
                             minutes, rs.getString("picker"), (Long) rs.getObject("picker_id"), started,
@@ -176,7 +187,7 @@ class OrderPicking {
                 .query((rs, n) -> {
                     Instant started = instant(rs.getTimestamp("pick_started_at"));
                     Instant finished = instant(rs.getTimestamp("pick_finished_at"));
-                    Integer minutes = (Integer) rs.getObject("pick_minutes");
+                    Integer minutes = Rows.intOrNull(rs, "pick_minutes");
                     boolean onTime = minutes == null || started == null || !finished.isAfter(started.plusSeconds(minutes * 60L));
                     return new PickDoneItem(rs.getLong("id"), rs.getString("number"), rs.getString("customer"),
                             OrderStatus.valueOf(rs.getString("status")), rs.getInt("lines"), rs.getLong("total_qty"), started, finished, minutes,
@@ -327,6 +338,8 @@ class OrderPicking {
                 if (!sameProduct) {
                     throw YuzplusException.badRequest("order.batchWrongProduct");
                 }
+                // TK-9: boshqa partiya — muzlatilgan narx shu partiya tannarxidan past boʻlmasin (tasdiqsiz sotilmasin)
+                orders.requireBatchesNotBelowCost(id, Map.of(l.id(), Set.of(other)), "order.pickBelowCost");
                 int left = l.qty();
                 for (Free f : reservations.freeOf(h.warehouseId(), other)) {
                     int take = Math.min(left, f.qty());
@@ -362,8 +375,9 @@ class OrderPicking {
                     .update();
         }
         stock.post(new DocRef(Orders.DOC_TYPE, id, h.number()), moves);
-        // E1 (07.11.2026): har bir buyurtma Markirovkachidan o'tadi — markirovkasiz qatorlar u yerda tasdiqlanadi
-        OrderStatus next = OrderStatus.MARKING;
+        // E1 (07.11.2026): har bir buyurtma Markirovkachidan o'tadi — markirovkasiz qatorlar u yerda tasdiqlanadi.
+        // KS1-2: «Markirovka» moduli oʻchiq kompaniyada bosqich yoʻq — yigʻishdan keyin darhol «Hisobdan oʻtkazish»ga.
+        OrderStatus next = features.isOn(CompanyModule.MARKING) ? OrderStatus.MARKING : OrderStatus.CHECKING;
         jdbc.sql("""
                 UPDATE sales_order SET status = :s, pick_finished_at = now(), fefo_deviation = :dev, status_changed_at = now(), updated_at = now(),
                        version = version + 1 WHERE id = :id""")
@@ -445,7 +459,7 @@ class OrderPicking {
             stock.post(new DocRef(Orders.DOC_TYPE, id, h.number()), moves);
         }
         // Kodlar bekor qilinadi (tarixda qoladi), qayta markirovkada yana urish mumkin (SPEC 5.2)
-        OrderMarking.releaseCodes(jdbc, id, whole ? null : chosen, actor.employeeId(), reason.strip());
+        OrderMarking.releaseCodes(jdbc, markingCodes, id, whole ? null : chosen, actor.employeeId(), reason.strip());
         List<Long> repick = whole ? null : all.stream().filter(chosen::contains).toList();
         String repickText = repick == null ? null : "{" + String.join(",", repick.stream().map(String::valueOf).toList()) + "}";
         jdbc.sql("""

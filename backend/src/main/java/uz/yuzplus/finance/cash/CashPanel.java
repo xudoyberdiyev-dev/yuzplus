@@ -88,7 +88,7 @@ class CashPanel {
         Money terminal = Money.ZERO;
         Money bank = Money.ZERO;
         for (Accounts.Account a : scope) {
-            Money b = Money.of(a.balance());
+            Money b = Money.ofStored(a.balance());
             switch (a.kind()) {
                 case CASH -> cash = cash.plus(b);
                 case TERMINAL -> terminal = terminal.plus(b);
@@ -157,7 +157,7 @@ class CashPanel {
                 .param("ids", ids).param("f", Date.valueOf(f)).param("t", Date.valueOf(t))
                 .query((rs, n) -> new ItemTotal(rs.getString("item"), m(rs.getBigDecimal("amount")).toString()))
                 .list();
-        Money itemsTotal = items.stream().map(i -> Money.of(i.amount())).reduce(Money.ZERO, Money::plus);
+        Money itemsTotal = items.stream().map(i -> Money.ofStored(i.amount())).reduce(Money.ZERO, Money::plus);
 
         // Kirim/chiqim tarkibi (davr ichida, hujjat turlari bo'yicha)
         record Fl(BigDecimal mt, BigDecimal otherIn, BigDecimal ioIn, BigDecimal yt, BigDecimal otherOut, BigDecimal ioOut, int inDocs,
@@ -181,7 +181,10 @@ class CashPanel {
         record Cnt(int cnt, BigDecimal amount) {}
         Cnt drafts = jdbc.sql("SELECT count(*)::int AS cnt, sum(amount) AS amount FROM customer_payment WHERE account_id IN (:ids) AND status = 'DRAFT'")
                 .param("ids", ids).query(Cnt.class).single();
-        Cnt pending = jdbc.sql("SELECT count(*)::int AS cnt, sum(amount) AS amount FROM cash_op WHERE account_id IN (:ids) AND status = 'PENDING'")
+        Cnt pending = jdbc.sql("""
+                SELECT count(*)::int AS cnt, sum(amount) AS amount FROM (
+                    SELECT amount FROM cash_op WHERE account_id IN (:ids) AND status = 'PENDING'
+                    UNION ALL SELECT amount FROM money_transfer WHERE from_account_id IN (:ids) AND status = 'PENDING') x""")
                 .param("ids", ids).query(Cnt.class).single();
 
         List<RecentMove> recent = jdbc.sql("""

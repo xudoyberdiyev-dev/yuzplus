@@ -153,11 +153,70 @@ class CatalogDictionariesIT {
     }
 
     @Test
+    void unitScaleNeedsModuleAndUnusedUnit() throws Exception {
+        // KS5-1: birlik aniqligi 0..3; noldan katta — faqat «Kasr miqdor» moduli bilan; mahsulotda ishlatilgan birlikda oʻzgarmaydi
+        Cookie admin = loginAs("ADMIN", branch());
+        String name = "Kilogramm " + UUID.randomUUID().toString().substring(0, 4);
+        long id = id(mvc.perform(json(post("/api/dictionaries/UNIT"), admin, "{\"name\":\"" + name + "\",\"shortName\":\"kg\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.scale").value(0))
+                .andReturn());
+        mvc.perform(json(post("/api/dictionaries/UNIT"), admin, "{\"name\":\"X " + name + "\",\"scale\":3}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("dictionary.unitScaleModule"));
+        jdbc.sql("INSERT INTO company_feature (key, enabled) VALUES ('mod_fractional_qty', true) ON CONFLICT (key) DO UPDATE SET enabled = true")
+                .update();
+        try {
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"scale\":4}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("dictionary.unitScale"));
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"scale\":3}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scale").value(3));
+            // scale yuborilmasa — oʻzgarmaydi
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"shortName\":\"kg\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scale").value(3));
+            // Boshqa turlarda har doim 0
+            // (yangi yozuv yaratilmaydi: boshqa jadval id’lari dictionaryLifecycle dagi «topilmaydi» tekshiruvini buzadi)
+            mvc.perform(get("/api/dictionaries/COUNTRY").cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].scale").value(0));
+            jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n))")
+                    .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                    .param("n", "Shakar " + name)
+                    .param("u", id)
+                    .update();
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"scale\":0}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("dictionary.unitScaleUsed"));
+            // Nomni oʻzgartirish (scale oʻsha) — mumkin
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + " (kg)\",\"scale\":3}"))
+                    .andExpect(status().isOk());
+            // Bazada ham himoya (trigger)
+            org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
+                    () -> jdbc.sql("UPDATE unit SET scale = 0 WHERE id = :id").param("id", id).update());
+            // KS5-4: ekranlar uchun aniqlik roʻyxati — faqat kasr birlikli mahsulotlar (har qanday kirgan xodim)
+            long sugar = jdbc.sql("SELECT id FROM product WHERE unit_id = :u").param("u", id).query(Long.class).single();
+            mvc.perform(get("/api/products/qty-scales").cookie(loginAs("PICKER", branch())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scales['" + sugar + "']").value(3))
+                    .andExpect(jsonPath("$.units['" + sugar + "']").isNotEmpty());
+            mvc.perform(get("/api/products/qty-scales")).andExpect(status().isUnauthorized());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_fractional_qty'").update();
+        }
+    }
+
+    @Test
     void vehiclesAreBranchScoped() throws Exception {
         long own = branch();
         long other = branch();
         Cookie manager = loginAs("BRANCH_MANAGER", own);
-        String plate = "01 a " + ThreadLocalRandom.current().nextInt(100, 999) + " bc";
+        var rnd = ThreadLocalRandom.current();
+        // Umumiy test bazasida 900 ta raqam tez toʻqnashardi (409) — harflar ham tasodifiy
+        String plate = "01 " + (char) ('a' + rnd.nextInt(26)) + " " + rnd.nextInt(100, 999) + " " + (char) ('a' + rnd.nextInt(26))
+                + (char) ('a' + rnd.nextInt(26));
         long vid = id(mvc.perform(json(post("/api/vehicles"), manager,
                         "{\"branchId\":" + own + ",\"plateNumber\":\"" + plate + "\",\"model\":\"Damas\",\"hasRefrigerator\":true}"))
                 .andExpect(status().isCreated())

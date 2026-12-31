@@ -278,4 +278,45 @@ class ProductSalesReportIT {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
     }
+
+    /** V2-M2: «Menejer» filtri — buyurtmaga yozilgan masʼul boʻyicha; kalit oʻchiq boʻlsa eʼtiborsiz. */
+    @Test
+    void managerFilter() throws Exception {
+        long b = branch();
+        long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b).query(Long.class).single();
+        long pa = product("Ibuprofen", null, null);
+        long ba = batch(pa, "1000.00");
+        Session op = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
+        Session mgr = loginAs("OPERATOR", b);
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        long c1 = customer();
+        long c2 = customer();
+        jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", mgr.id()).param("c", c1).update();
+        sale(b, w, c1, op.id(), "POSTED", new L(pa, ba, 3, "2000.00", "6000.00", "0.00", "1000.00"));
+        sale(b, w, c2, op.id(), "POSTED", new L(pa, ba, 2, "2000.00", "4000.00", "0.00", "1000.00"));
+        String t = today().toString();
+
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            mvc.perform(get("/api/reports/product-sales").param("branchId", "" + b).param("from", t).param("managerId", "" + mgr.id()).cookie(director))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.managerId").value(mgr.id()))
+                    .andExpect(jsonPath("$.total.qtySold").value(3))
+                    .andExpect(jsonPath("$.total.net").value("6000.00"))
+                    .andExpect(jsonPath("$.managers.length()").value(1))
+                    .andExpect(jsonPath("$.managers[0].id").value(mgr.id()));
+            mvc.perform(get("/api/reports/product-sales").param("branchId", "" + b).param("from", t).param("noManager", "true").cookie(director))
+                    .andExpect(jsonPath("$.noManager").value(true))
+                    .andExpect(jsonPath("$.total.qtySold").value(2));
+            mvc.perform(get("/api/reports/product-sales/export").param("branchId", "" + b).param("from", t).param("managerId", "" + mgr.id())
+                            .cookie(director))
+                    .andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+        mvc.perform(get("/api/reports/product-sales").param("branchId", "" + b).param("from", t).param("managerId", "" + mgr.id()).cookie(director))
+                .andExpect(jsonPath("$.total.qtySold").value(5))
+                .andExpect(jsonPath("$.managerId").doesNotExist())
+                .andExpect(jsonPath("$.managers").doesNotExist());
+    }
 }

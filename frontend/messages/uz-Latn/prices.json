@@ -43,10 +43,10 @@
     "lines": "Qatorlar",
     "createdBy": "Kiritdi",
     "status": "Holat",
-    "caption": "NO hujjatlari",
+    "caption": "Narx oʻzgarishi hujjatlari",
     "allStatuses": "Barcha holatlar",
     "emptyTitle": "Hali narx oʻzgarishi yoʻq",
-    "emptyDescription": "Har narx saqlash NO hujjati boʻladi va tarixi yoziladi.",
+    "emptyDescription": "Har narx saqlash narx oʻzgarishi hujjati boʻladi va tarixi yoziladi.",
     "no": "№",
     "createdAt": "Hujjat sanasi",
     "priceType": "Narx turi",
@@ -67,7 +67,7 @@
   "drawer": {
     "kind": "Narx oʻzgarishi",
     "kindBy": "Narx oʻzgarishi · {name}",
-    "newTitle": "Yangi NO",
+    "newTitle": "Yangi narx oʻzgarishi",
     "errors": {
       "date": "Kuchga kirish sanasi KK.OO.YYYY koʻrinishida boʻlsin.",
       "noLines": "Hujjatda qator yoʻq. Kamida bitta mahsulot narxini kiriting.",
@@ -316,7 +316,9 @@
       "empty": "Bu kirimda partiya yoʻq",
       "foot": "{n} ta narx oʻzgartirildi · {m} ta tannarxdan past",
       "dReceipt": "Kirim: {r} · narx turi: {t}",
-      "dBatches": "Narx faqat shu kirim partiyalariga qoʻyiladi; boshqa partiyalar narxi oʻzgarmaydi"
+      "dBatches": "Narx faqat shu kirim partiyalariga qoʻyiladi; boshqa partiyalar narxi oʻzgarmaydi",
+      "discountPreset": "Muddati yaqin {batch} seriyasi: narx joriy narxdan {pct}% past qilib toʻldirildi. Tekshiring va «Saqlash»ni bosing.",
+      "discountNoPrice": "Bu partiyaning joriy narxi topilmadi — yangi narxni qoʻlda kiriting."
     },
     "typeBatch": "partiya boʻyicha",
     "typeInactive": "faol emas",

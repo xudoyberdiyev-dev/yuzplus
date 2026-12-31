@@ -33,7 +33,7 @@ class ApprovalsController {
     }
 
     @GetMapping("/api/approvals")
-    @PreAuthorize("hasAnyAuthority('approvals.view', 'approvals.branch', 'approvals.director')")
+    @PreAuthorize("hasAnyAuthority('approvals.view', 'approvals.branch', 'approvals.director', 'approvals.belowCost')")
     @Operation(summary = "Tasdiq navbati: buyurtmalar (Tasdiqlashda), narx tasdiqlari, bugun hal qilinganlar",
             description = "branchId bo'lmasa — barcha filiallarni ko'radiganlarga hammasi, qolganlarga o'z filiali.")
     ApprovalsQueue.ApprovalsView view(@RequestParam(required = false) Long branchId, Authentication auth) {
@@ -42,7 +42,7 @@ class ApprovalsController {
     }
 
     @GetMapping("/api/approvals/orders/{id}/credit")
-    @PreAuthorize("hasAnyAuthority('approvals.view', 'approvals.branch', 'approvals.director')")
+    @PreAuthorize("hasAnyAuthority('approvals.view', 'approvals.branch', 'approvals.director', 'approvals.belowCost')")
     @Operation(summary = "Buyurtma mijozining kredit tafsiloti: qarz yoshi, oxirgi to'lovlar, to'lov intizomi (so'nggi 6 oy)")
     ApprovalsQueue.CreditDetail credit(@PathVariable long id) {
         return queue.credit(actor(), id);

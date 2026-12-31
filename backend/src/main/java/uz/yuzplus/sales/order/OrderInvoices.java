@@ -24,9 +24,11 @@ import uz.yuzplus.shared.security.Actor;
 class OrderInvoices {
 
     private final JdbcClient jdbc;
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
 
-    OrderInvoices(JdbcClient jdbc) {
+    OrderInvoices(JdbcClient jdbc, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
+        this.zoneScope = zoneScope;
     }
 
     private record Head(long saleId, long orderId, String invoiceNumber, String saleNumber, String orderNumber, long branchId, String status,
@@ -34,10 +36,11 @@ class OrderInvoices {
             String customerBank, String customerAccount, String customerMfo, String customerVat, String address, String paymentType,
             String warehouse, BigDecimal total, BigDecimal vatTotal, String contract, Date contractDate, String sellerName, String sellerTin,
             String sellerAddress, String sellerPhone, String sellerVat, String sellerBank, String sellerAccount, String sellerMfo,
-            String tripNumber, String vehicle, String driver) {}
+            String tripNumber, String vehicle, String driver, long customerId, long createdBy) {}
 
     private record Row(String productCode, String productName, String manufacturer, String batch, Date expiryDate, int qty, BigDecimal price,
-            BigDecimal amount, BigDecimal vatRate, BigDecimal vatAmount, String ikpu, String unit, String unitCode, int marks) {}
+            BigDecimal amount, BigDecimal vatRate, BigDecimal vatAmount, String ikpu, String unit, String unitCode, int marks,
+            int qtyScale) {}
 
     @Transactional(readOnly = true)
     Optional<InvoiceDoc> find(Actor actor, long orderId) {
@@ -49,7 +52,8 @@ class OrderInvoices {
                        w.name AS warehouse, s.total, s.vat_total, k.number AS contract, k.signed_on AS contract_date,
                        coalesce(br.legal_name, br.name) AS seller_name, br.tin AS seller_tin, coalesce(br.address, br.actual_address) AS seller_address,
                        br.phone AS seller_phone, br.vat_cert_no AS seller_vat, ba.bank_name AS seller_bank, ba.account AS seller_account,
-                       ba.mfo AS seller_mfo, tr.number AS trip_number, tr.plate_number AS vehicle, tr.driver
+                       ba.mfo AS seller_mfo, tr.number AS trip_number, tr.plate_number AS vehicle, tr.driver,
+                       o.customer_id, o.created_by
                 FROM sale s JOIN sales_order o ON o.id = s.order_id JOIN counterparty c ON c.id = s.customer_id
                 JOIN warehouse w ON w.id = s.warehouse_id JOIN branch br ON br.id = s.branch_id
                 LEFT JOIN LATERAL (SELECT kk.number, kk.signed_on FROM counterparty_contract kk
@@ -65,14 +69,15 @@ class OrderInvoices {
                 .param("id", orderId)
                 .query(Head.class)
                 .optional()
-                .filter(h -> actor.canAccessBranch(h.branchId()));
+                .filter(h -> actor.canAccessBranch(h.branchId()))
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdBy()));
         if (head.isEmpty()) {
             return Optional.empty();
         }
         Head h = head.get();
         List<InvoiceLine> lines = jdbc.sql("""
                 SELECT p.code AS product_code, p.name AS product_name, m.name AS manufacturer, b.number AS batch, b.expiry_date, sl.qty, sl.price,
-                       sl.amount, sl.vat_rate, sl.vat_amount, p.ikpu, coalesce(u.short_name, u.name) AS unit, u.code AS unit_code,
+                       sl.amount, sl.vat_rate, sl.vat_amount, p.ikpu, coalesce(u.short_name, u.name) AS unit, u.code AS unit_code, coalesce(u.scale, 0) AS qty_scale,
                        (SELECT count(*) FROM sales_order_mark mk WHERE mk.line_id = sl.order_line_id AND mk.batch_id = sl.batch_id
                           AND mk.status IN ('ACTIVE', 'SOLD') AND (SELECT\s""" + CodesOwners.LINE_EFFECTIVE + """
                  FROM sales_order_line l JOIN sales_order o ON o.id = l.order_id WHERE l.id = sl.order_line_id) = 'CUSTOMER')::int AS marks
@@ -88,7 +93,7 @@ class OrderInvoices {
                 .map(r -> new InvoiceLine(r.productCode(), r.productName(), r.manufacturer(), r.batch(), local(r.expiryDate()), r.qty(),
                         new Money(r.price()).toString(), new Money(r.amount()).toString(), r.vatRate().stripTrailingZeros().toPlainString(),
                         new Money(r.vatAmount()).toString(), new Money(r.amount().subtract(r.vatAmount())).toString(), r.ikpu(), r.unit(),
-                        r.unitCode(), r.marks()))
+                        r.unitCode(), r.marks(), r.qtyScale()))
                 .toList();
         Money total = new Money(h.total());
         Money vat = new Money(h.vatTotal());

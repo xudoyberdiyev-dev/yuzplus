@@ -18,7 +18,8 @@
     "DAMAGED": "Shikastlangan",
     "WRONG_ITEM": "Notoʻgʻri yuborilgan",
     "REFUSED": "Mijoz rad etdi",
-    "OTHER": "Boshqa"
+    "OTHER": "Boshqa",
+    "RECALL": "Seriya qaytarib olindi"
   },
   "filter": {
     "status": "Holat",
@@ -77,7 +78,7 @@
   "qtyLabel": "{product}, {batch}: qaytarilayotgan miqdor",
   "reasonLabel": "{product}: sabab",
   "notePlaceholder": "Masalan: qadoq ezilgan",
-  "totals": "Qatorlar: {lines} · Jami dona: {qty} ·",
+  "totals": "Qatorlar: {lines} · Jami{frac, select, yes { miqdor} other { dona}}: {qty} ·",
   "totalSum": "Jami: {sum}",
   "errorTitle": "Saqlanmadi",
   "vsTitle": "Tasdiqlab boʻlmaydi: {n} ta xato",
@@ -92,7 +93,7 @@
   },
   "postTitle": "Qaytarishni tasdiqlaysizmi?",
   "confirm": {
-    "quarantine": "{lines} qator, {qty} dona {wh} Karantin zonasiga kiradi",
+    "quarantine": "{lines} qator, {qty}{frac, select, yes {} other { dona}} {wh} Karantin zonasiga kiradi",
     "debt": "{customer} qarzi {sum} soʻmga kamayadi",
     "link": "{n} ga bogʻlanadi"
   },

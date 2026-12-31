@@ -1,6 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { FileLink } from "@/components/ui/file-link";
+import { openFile } from "@/lib/files";
 import { DocComments, useCommentsTabLabel } from "@/features/messages/doc-comments";
 import { Check, CheckCheck, Download, FilePenLine, FileText, PackageCheck, Paperclip, Truck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -17,12 +19,14 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { parseUzDate } from "@/features/counterparties/api";
 import { useWarehouses, zoneLabel } from "@/features/organization/api";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard } from "@/features/warehouse-transfers/transfer-doc-page";
-import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatMoney, formatQuantity, parseQuantity, qtyText } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   KK_APPROVE,
   KK_CREATE,
@@ -67,7 +71,10 @@ interface RecvRow {
 function View({ doc }: { doc: KkDetail }) {
   const t = useTranslations("expectedReceipts");
   const td = useTranslations("expectedReceipts.doc");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
+  // KS4: «Partiya va muddat» moduli oʻchiq — qabulda muddat soʻralmaydi (partiya muddatsiz)
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const approve = useApproveExpectedReceipt();
   const cancel = useCancelExpectedReceipt();
   const close = useCloseExpectedReceipt();
@@ -106,7 +113,11 @@ function View({ doc }: { doc: KkDetail }) {
   const startReceive = () => {
     const init: Record<number, RecvRow> = {};
     for (const l of remaining)
-      init[l.id] = { qty: String(l.remainingQty), batch: l.batchNumber ?? "", expiry: kkDay(l.expiryDate).replace("—", "") };
+      init[l.id] = {
+        qty: qtyText(l.remainingQty, scaleOf(l.productId)),
+        batch: l.batchNumber ?? "",
+        expiry: kkDay(l.expiryDate).replace("—", ""),
+      };
     setRecv(init);
     setZone(zones.find((z) => z.type === "MAIN")?.id.toString() ?? "");
     setRecvError(null);
@@ -118,12 +129,13 @@ function View({ doc }: { doc: KkDetail }) {
     for (const l of remaining) {
       const r = recv[l.id];
       if (!r || r.qty.trim() === "" || r.qty.trim() === "0") continue;
-      const qty = Number(r.qty);
-      const expiry = parseUzDate(r.expiry);
-      if (!Number.isInteger(qty) || qty <= 0 || qty > l.remainingQty)
-        return setRecvError(td("errQty", { n: l.lineNo, max: l.remainingQty }));
-      if (!r.batch.trim() || !expiry) return setRecvError(td("errBatch", { n: l.lineNo }));
-      lines.push({ expectedLineId: l.id, qty, batchNumber: r.batch.trim(), expiryDate: expiry, zoneId: Number(zone) });
+      const sc = scaleOf(l.productId);
+      const qty = parseQuantity(r.qty, sc);
+      const expiry = expiryOn ? parseUzDate(r.expiry) : undefined;
+      if (qty === null || qty <= 0 || qty > l.remainingQty)
+        return setRecvError(td("errQty", { n: l.lineNo, max: formatQuantity(l.remainingQty, sc) }));
+      if (!r.batch.trim() || (expiryOn && !expiry)) return setRecvError(td("errBatch", { n: l.lineNo }));
+      lines.push({ expectedLineId: l.id, qty, batchNumber: r.batch.trim(), expiryDate: expiry ?? undefined, zoneId: Number(zone) });
     }
     if (!zone) return setRecvError(td("errZone"));
     if (lines.length === 0) return setRecvError(td("errNothing"));
@@ -160,24 +172,31 @@ function View({ doc }: { doc: KkDetail }) {
     },
     { key: "batchNumber", title: t("col.batch"), mono: true, render: (l) => l.batchNumber ?? "—" },
     { key: "expiryDate", title: t("col.expiry"), render: (l) => kkDay(l.expiryDate) },
-    { key: "qty", title: td("cExpected"), align: "right", render: (l) => <span className="tabular-nums">{formatQuantity(l.qty)}</span> },
+    {
+      key: "qty",
+      title: td("cExpected"),
+      align: "right",
+      render: (l) => <span className="tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
+    },
     {
       key: "receivedQty",
       title: td("cReceived"),
       align: "right",
-      render: (l) => <span className="tabular-nums">{formatQuantity(l.receivedQty)}</span>,
+      render: (l) => <span className="tabular-nums">{formatQuantity(l.receivedQty, scaleOf(l.productId))}</span>,
     },
     {
       key: "writtenOffQty",
       title: td("cWrittenOff"),
       align: "right",
-      render: (l) => <span className="tabular-nums">{l.writtenOffQty > 0 ? formatQuantity(l.writtenOffQty) : "—"}</span>,
+      render: (l) => (
+        <span className="tabular-nums">{l.writtenOffQty > 0 ? formatQuantity(l.writtenOffQty, scaleOf(l.productId)) : "—"}</span>
+      ),
     },
     {
       key: "remainingQty",
       title: td("cRemaining"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.remainingQty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.remainingQty, scaleOf(l.productId))}</span>,
     },
     ...(withCost
       ? [
@@ -221,11 +240,7 @@ function View({ doc }: { doc: KkDetail }) {
         actions={
           <>
             {doc.receipts.some((r) => r.status === "POSTED") || st === "RECEIVED" ? (
-              <Button
-                variant="secondary"
-                icon={FileText}
-                onClick={() => window.open(`/api/expected-receipts/${doc.id}/act/pdf`, "_blank", "noopener")}
-              >
+              <Button variant="secondary" icon={FileText} onClick={() => void openFile(`/api/expected-receipts/${doc.id}/act/pdf`)}>
                 {td("act")}
               </Button>
             ) : null}
@@ -326,10 +341,15 @@ function View({ doc }: { doc: KkDetail }) {
             <span className="text-caption text-text-secondary">{td("files")}</span>
             {doc.files.length === 0 ? <span className="text-body text-text-secondary">{td("noFiles")}</span> : null}
             {doc.files.map((f) => (
-              <a key={f.id} href={kkFileUrl(f.id)} className="flex items-center gap-2 text-body text-primary hover:underline">
+              <FileLink
+                key={f.id}
+                href={kkFileUrl(f.id)}
+                download={f.fileName}
+                className="flex items-center gap-2 text-body text-primary hover:underline"
+              >
                 <Download size={14} strokeWidth={1.5} aria-hidden />
                 <span className="truncate">{f.fileName}</span>
-              </a>
+              </FileLink>
             ))}
             {st !== "CANCELLED" && canAny(me.data, [KK_CREATE, KK_APPROVE]) ? (
               <>
@@ -434,13 +454,16 @@ function View({ doc }: { doc: KkDetail }) {
                 <span className="font-medium">
                   {l.lineNo}. {l.productName}
                 </span>
-                <span className="text-caption text-text-secondary">{td("left", { n: formatQuantity(l.remainingQty) })}</span>
+                <span className="text-caption text-text-secondary">
+                  {td("left", { n: formatQuantity(l.remainingQty, scaleOf(l.productId)) })}
+                </span>
               </span>
               <TextField
                 label={td("rQty")}
                 size="sm"
                 value={recv[l.id]?.qty ?? ""}
                 onChange={(v) => setRecv((r) => ({ ...r, [l.id]: { ...r[l.id], qty: v } }))}
+                inputMode={scaleOf(l.productId) > 0 ? "decimal" : "numeric"}
               />
               <TextField
                 label={td("rBatch")}
@@ -448,14 +471,16 @@ function View({ doc }: { doc: KkDetail }) {
                 value={recv[l.id]?.batch ?? ""}
                 onChange={(v) => setRecv((r) => ({ ...r, [l.id]: { ...r[l.id], batch: v } }))}
               />
-              <TextField
-                label={td("rExpiry")}
-                size="sm"
-                variant="date"
-                value={recv[l.id]?.expiry ?? ""}
-                placeholder={td("datePlaceholder")}
-                onChange={(v) => setRecv((r) => ({ ...r, [l.id]: { ...r[l.id], expiry: v } }))}
-              />
+              {expiryOn ? (
+                <TextField
+                  label={td("rExpiry")}
+                  size="sm"
+                  variant="date"
+                  value={recv[l.id]?.expiry ?? ""}
+                  placeholder={td("datePlaceholder")}
+                  onChange={(v) => setRecv((r) => ({ ...r, [l.id]: { ...r[l.id], expiry: v } }))}
+                />
+              ) : null}
             </div>
           ))}
         </div>

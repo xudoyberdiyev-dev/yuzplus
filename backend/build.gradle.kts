@@ -61,6 +61,9 @@ tasks.withType<JavaCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
     systemProperty("user.timezone", "Asia/Tashkent")
+    // 21.12: kontekstlar koʻpayib CI’da OutOfMemoryError (ApiDocsDisabledIT) — kesh chegarasi (LRU yopadi) va aniq heap
+    systemProperty("spring.test.context.cache.maxSize", "12")
+    maxHeapSize = "4g"
     // Testlarda xodim chegarasi oʻchiq (koʻp IT xodim yaratadi); chegara EmployeeLimitIT da alohida tekshiriladi
     systemProperty("yuzplus.employees.limit", "0")
     // SetupIT boʻsh bazani kutadi (kompaniya yoʻq) — @Order bilan birinchi ishlaydi; qolganlari topilish tartibida
@@ -68,5 +71,60 @@ tasks.withType<Test> {
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+// 26.12: CI’da testlar parallel job’larga boʻlinadi (-PshardCount=2 -PshardIndex=0|1) — 25 daqiqa chegarasi.
+// Har yuqori darajadagi klass (ichki/@Nested klasslari bilan) aniq bitta shard’ga tushadi: nom xeshi mod N.
+// OpenAPI tavsifini yozadigan IT doim 0-shard’da («OpenAPI frontend bilan mosmi» qadami shu job’da).
+// Taqsimot rejasi build/test-shard-plan.txt ga yoziladi — CI agregat job’i toʻliqlik/takrorlanmaslikni tekshiradi.
+val testShardCount = (findProperty("shardCount") as String?)?.toInt() ?: 1
+val testShardIndex = (findProperty("shardIndex") as String?)?.toInt() ?: 0
+require(testShardCount >= 1 && testShardIndex in 0 until testShardCount) {
+    "shardIndex $testShardIndex shardCount $testShardCount oraligʻida emas"
+}
+if (testShardCount > 1) {
+    tasks.named<Test>("test") {
+        val count = testShardCount
+        val index = testShardIndex
+        // Qoʻlda biriktirilgan klasslar (faqat count == 2 da): OpenAPI IT → 0; eng uzoq AvgSalesIT (~9 daq) → 1,
+        // uning oʻrniga 1-shard’ning uzoq Platform*IT lari → 0 (26.12 oʻlchovi: 18,2 / 7,6 daq edi).
+        val pinned = if (count == 2) {
+            mapOf(
+                "uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0,
+                "uz.yuzplus.reporting.avgsales.AvgSalesIT" to 1,
+                "uz.yuzplus.identity.company.PlatformBillingIT" to 0,
+                "uz.yuzplus.identity.company.PlatformSupportIT" to 0,
+                "uz.yuzplus.identity.company.PlatformMessageLogIT" to 0,
+            )
+        } else {
+            mapOf("uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0)
+        }
+        val shardOf = { className: String ->
+            pinned[className] ?: Math.floorMod(className.hashCode(), count)
+        }
+        val topLevel = { relativePath: String ->
+            relativePath.removeSuffix(".class").substringBefore('$').replace('/', '.')
+        }
+        inputs.property("shardCount", count)
+        inputs.property("shardIndex", index)
+        exclude(
+            Spec<FileTreeElement> { el ->
+                !el.isDirectory && el.name.endsWith(".class") && shardOf(topLevel(el.relativePath.pathString)) != index
+            },
+        )
+        val planFile = layout.buildDirectory.file("test-shard-plan.txt").get().asFile
+        val classDirs = testClassesDirs
+        doFirst {
+            val plan = sortedSetOf<String>()
+            classDirs.asFileTree.visit {
+                if (!isDirectory && name.endsWith(".class")) {
+                    val cls = topLevel(relativePath.pathString)
+                    plan.add("$cls ${shardOf(cls)}")
+                }
+            }
+            planFile.parentFile.mkdirs()
+            planFile.writeText(plan.joinToString("\n", postfix = "\n"))
+        }
     }
 }

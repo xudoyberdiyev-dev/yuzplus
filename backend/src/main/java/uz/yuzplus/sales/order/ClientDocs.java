@@ -29,9 +29,12 @@ import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.pdf.PrintSettings;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * FT6 (egasi 26.11.2026): mijoz hujjatlari toʻplami — hisob varaq-faktura, tijorat taklifi, spetsifikatsiya. Shablon — egasi namunasi
@@ -75,7 +78,7 @@ class ClientDocs {
     record Doc(long orderId, String orderNumber, String contractNumber, LocalDate contractDate, LocalDate docDate, Party seller, Party buyer,
             String director, String accountant, List<DocLine> lines, ClientDocMath.Totals totals, String words) {}
 
-    private record Head(long id, String number, long branchId, String status, LocalDate orderDate, long customerId, long warehouseId,
+    private record Head(long id, String number, long branchId, String status, LocalDate orderDate, long customerId, long createdBy, long warehouseId,
             Long saleId, LocalDate saleDate, Long contractId, String contractNumber, LocalDate contractDate) {}
 
     private static final String[] MONTHS = {"yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr",
@@ -93,10 +96,14 @@ class ClientDocs {
     private final PrintSettings printSettings;
     private final java.time.Clock clock;
     private final PdfRenderer pdfRenderer;
+    private final QtyScales qtyScales;
+    private final ClientZoneScope zoneScope;
 
     ClientDocs(JdbcClient jdbc, AuditLog audit, StockReservations reservations, PrintSettings printSettings, java.time.Clock clock,
-            PdfRenderer pdfRenderer) {
+            PdfRenderer pdfRenderer, QtyScales qtyScales, ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.pdfRenderer = pdfRenderer;
+        this.qtyScales = qtyScales;
         this.jdbc = jdbc;
         this.audit = audit;
         this.reservations = reservations;
@@ -108,7 +115,7 @@ class ClientDocs {
 
     private Head head(Actor actor, long id) {
         return jdbc.sql("""
-                SELECT o.id, o.number, o.branch_id, o.status, o.order_date, o.customer_id, o.warehouse_id, s.id AS sale_id, s.sale_date,
+                SELECT o.id, o.number, o.branch_id, o.status, o.order_date, o.customer_id, o.created_by, o.warehouse_id, s.id AS sale_id, s.sale_date,
                        k.id AS contract_id, k.number AS contract_number, k.signed_on AS contract_date
                 FROM sales_order o
                 LEFT JOIN sale s ON s.order_id = o.id AND s.status = 'POSTED'
@@ -117,11 +124,12 @@ class ClientDocs {
                 WHERE o.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getString("status"),
-                        rs.getObject("order_date", LocalDate.class), rs.getLong("customer_id"), rs.getLong("warehouse_id"),
+                        rs.getObject("order_date", LocalDate.class), rs.getLong("customer_id"), rs.getLong("created_by"), rs.getLong("warehouse_id"),
                         (Long) rs.getObject("sale_id"), rs.getObject("sale_date", LocalDate.class), (Long) rs.getObject("contract_id"),
                         rs.getString("contract_number"), rs.getObject("contract_date", LocalDate.class)))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdBy())) // OK2: buyurtma kartasi bilan bir xil koʻrinish
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -265,6 +273,7 @@ class ClientDocs {
         Map<Long, BigDecimal> saleVat = new HashMap<>();
         Map<Long, List<Part>> parts = parts(h, lines, saleVat);
         boolean byParts = h.saleId() != null || picked(h.id());
+        var scales = qtyScales.of(lines.stream().map(OrderLine::productId).toList());
         List<DocLine> out = new ArrayList<>();
         int no = 0;
         for (OrderLine l : lines) {
@@ -275,7 +284,7 @@ class ClientDocs {
             }
             BigDecimal cost = weighted(ps);
             BigDecimal rate = saleVat.getOrDefault(l.id(), l.vatRate());
-            ClientDocMath.Line calc = ClientDocMath.line(new ClientDocMath.In(qty, l.price(), rate, cost));
+            ClientDocMath.Line calc = ClientDocMath.line(new ClientDocMath.In(qty, l.price(), rate, cost, scales.scale(l.productId())));
             out.add(new DocLine(++no, l.name(), l.unit(), l.ikpu(), calc));
         }
         return out;
@@ -411,6 +420,7 @@ class ClientDocs {
                 case OFFER -> offer(wb, sheet, d);
                 case SPECIFICATION -> specification(wb, sheet, d);
             }
+            ExcelCells.protect(wb);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -477,10 +487,19 @@ class ClientDocs {
 
     /** Namunadagidek: «1 629 000,00» (minglar bo'sh joy bilan, vergul). */
     static String num(BigDecimal v) {
+        return num(v, 2);
+    }
+
+    /** KS5-5: miqdor — butun birlikda avvalgidek «12,00», kasr birlikda aniqligicha «1,250» (yaxlitlanmaydi). */
+    static String qtyNum(BigDecimal v) {
+        return num(v, Math.max(2, v.scale()));
+    }
+
+    static String num(BigDecimal v, int decimals) {
         if (v == null) {
             return "";
         }
-        String plain = v.setScale(2, RoundingMode.HALF_UP).abs().toPlainString();
+        String plain = v.setScale(decimals, RoundingMode.HALF_UP).abs().toPlainString();
         String intPart = plain.substring(0, plain.indexOf('.'));
         StringBuilder sb = new StringBuilder();
         int lead = intPart.length() % 3;
@@ -539,7 +558,7 @@ class ClientDocs {
             m.put("name", nz(l.name()));
             m.put("unit", nz(l.unit()));
             m.put("ikpu", nz(l.ikpu()));
-            m.put("qty", num(BigDecimal.valueOf(c.qty())));
+            m.put("qty", qtyNum(c.quantity()));
             m.put("base", num(c.base()));
             m.put("markup", num(c.markup()));
             m.put("sell", num(c.sell()));
@@ -676,7 +695,7 @@ class ClientDocs {
             number(sh, r, 0, l.no(), null);
             text(sh, r, 1, nz(l.name()));
             text(sh, r, 3, nz(l.unit()));
-            money(sh, r, 4, BigDecimal.valueOf(c.qty()), qtyStyle);
+            money(sh, r, 4, c.quantity(), qtyStyle);
             money(sh, r, 5, c.base(), money.get(5));
             money(sh, r, 6, c.markup(), money.get(6));
             money(sh, r, 7, c.sell(), money.get(7));

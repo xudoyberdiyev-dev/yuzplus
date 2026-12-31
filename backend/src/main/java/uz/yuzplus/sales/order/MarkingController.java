@@ -40,10 +40,12 @@ import uz.yuzplus.sales.order.MarkingModels.ScanRequest;
 import uz.yuzplus.sales.order.MarkingModels.ScanResult;
 import uz.yuzplus.sales.order.OrderModels.OrderReasonRequest;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Markirovkachi paneli (SPEC 5.4). Ruxsatlar (T12): skanerlash — marking.scan; kodlar jurnali — marking.view yoki orders.queue. */
 @RestController
@@ -211,6 +213,7 @@ class MarkingController {
      * skanerlangan, kripto-qismi bilan, GS — «&lt;GS&gt;») | «GTIN», mahsulot sarlavhasi bilan.
      * Yuklab olish qayd etiladi — shundan keyin yakunlash mumkin.
      */
+    @HeavyRequest
     @GetMapping("/orders/{id}/verify-export")
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Saplayn tekshiruvi uchun kodlar .xlsx")
@@ -249,6 +252,7 @@ class MarkingController {
         return marking.customerCodes(actor(), customerId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
     }
 
+    @HeavyRequest
     @PostMapping(path = "/orders/{id}/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Kodlarni Excel/CSV fayldan yuklash",
@@ -270,12 +274,13 @@ class MarkingController {
         for (int i = 0; i < out.size(); i++) {
             OrderMarking.ImportOutcome o = out.get(i);
             rows.add(new MarkImportRow(codes.get(i).row(), o.code(), o.ok(), o.productName(), o.errorCode(),
-                    o.ok() ? null : texts.getIn(locale, o.errorCode(), o.errorArgs())));
+                    o.ok() ? null : texts.getIn(locale, o.errorCode(), o.errorArgs()), o.warning()));
         }
         int ok = (int) out.stream().filter(OrderMarking.ImportOutcome::ok).count();
         return new MarkImportResult(apply, out.size(), ok, out.size() - ok, rows, apply ? marking.get(a, id) : null);
     }
 
+    @HeavyRequest
     @GetMapping("/import-template")
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Kodlar faylining namunasi (.xlsx)")
@@ -292,6 +297,7 @@ class MarkingController {
      * Kodlar .xlsx (SPEC 5.2 №7 «kodlar .xlsx»): jurnal filtrlari bilan, odatda bitta buyurtma (orderId) — mijozga / hisobotga.
      * O'z filiali; ko'pi bilan {@value #MAX_EXPORT_ROWS} qator.
      */
+    @HeavyRequest
     @GetMapping("/codes/export")
     @PreAuthorize("hasAuthority('marking.export')")
     @Operation(summary = "Kodlar .xlsx")
@@ -333,6 +339,7 @@ class MarkingController {
                 row.createCell(i++).setCellValue(m.scannedBy());
                 row.createCell(i++).setCellValue(TIME.format(m.scannedAt()));
                 row.createCell(i).setCellValue(nz(m.closeReason()));
+                ExcelCells.protect(row);
             }
             int[] widths = {16, 40, 60, 16, 20, 14, 7, 14, 24, 20, 30};
             for (int i = 0; i < titles.size(); i++) {

@@ -25,6 +25,7 @@ import {
   thread,
   type MessageItem,
 } from "../../lib/chat";
+import { SessionGoneError } from "../../lib/owned-list";
 import { MAX_VOICE_MS, formatDuration, pendingFor, voiceFile, type Outgoing } from "../../lib/chat-core";
 import { formatDate, formatTime } from "../../lib/format";
 import { getMe, getToken } from "../../lib/session";
@@ -34,6 +35,7 @@ import { color, font, radius, space, text } from "../../ui/theme";
 import { threadName } from "../(tabs)/chat";
 import { useTheme } from "../../ui/theme-context";
 import { ChatThreadV2 } from "../../ui/chat-thread-v2";
+import { useUnlocked } from "../../lib/lock";
 
 type Row = { kind: "msg"; m: MessageItem } | { kind: "out"; o: Outgoing };
 
@@ -78,11 +80,13 @@ function ChatThreadV1() {
     }, [reload]),
   );
 
+  const unlocked = useUnlocked();
   const lastId = data.data?.messages.at(-1)?.id;
   const unread = data.data?.thread.unread ?? 0;
   useEffect(() => {
-    if (lastId != null && unread > 0) void markRead(threadId, lastId).catch(() => undefined);
-  }, [threadId, lastId, unread]);
+    // Faqat ilova ochiq (PIN oʻtgan) boʻlsa: qulf ostida yuklangan suhbat «oʻqildi» boʻlib qolmasin
+    if (unlocked && lastId != null && unread > 0) void markRead(threadId, lastId).catch(() => undefined);
+  }, [unlocked, threadId, lastId, unread]);
 
   const rows = useMemo<Row[]>(() => {
     const msgs: Row[] = (data.data?.messages ?? []).map((m) => ({ kind: "msg", m }));
@@ -92,8 +96,12 @@ function ChatThreadV1() {
 
   async function send(text: string | null, file: Outgoing["file"]) {
     setError(null);
-    const rejected = await enqueue(threadId, text, file);
-    if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    try {
+      const rejected = await enqueue(threadId, text, file);
+      if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    } catch (e) {
+      setError(e instanceof SessionGoneError ? t("common.sessionGone") : t("chat.sendFailed"));
+    }
     void reload();
   }
 

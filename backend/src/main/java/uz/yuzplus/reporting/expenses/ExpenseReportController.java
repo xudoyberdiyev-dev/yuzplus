@@ -19,8 +19,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** Xarajatlar hisoboti (SPEC 8): reports.all / reports.view — filial doirasida. .xlsx eksport. */
 @RestController
@@ -53,6 +55,7 @@ class ExpenseReportController {
         return build(branchId, from, to, direction, groupBy);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/expenses/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Xarajatlar hisoboti .xlsx")
@@ -121,8 +124,9 @@ class ExpenseReportController {
         List<String> values = List.of(r.cash(), r.transfer(), r.online(), r.total());
         for (int i = 0; i < values.size(); i++) {
             Cell c = x.createCell(2 + i);
-            c.setCellValue(Money.of(values.get(i)).format());
+            c.setCellValue(Money.ofStored(values.get(i)).format());
             c.setCellStyle(money);
         }
+        ExcelCells.protect(x);
     }
 }

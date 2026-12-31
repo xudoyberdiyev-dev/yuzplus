@@ -3,16 +3,18 @@ package uz.yuzplus.catalog.product;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.Row;
@@ -31,7 +33,11 @@ import uz.yuzplus.catalog.product.ProductModels.ProductRow;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * Mahsulotlar .xlsx: eksport (jadval filtrlari bilan) va import (100+ shabloni bo'yicha; SmartUp ustunlari namunasi
@@ -56,12 +62,17 @@ class ProductExcel {
     private final Products products;
     private final JdbcClient jdbc;
     private final AuditLog audit;
+    private final Texts texts;
 
-    ProductExcel(Products products, JdbcClient jdbc, AuditLog audit) {
+    ProductExcel(Products products, JdbcClient jdbc, AuditLog audit, Texts texts) {
         this.products = products;
         this.jdbc = jdbc;
         this.audit = audit;
+        this.texts = texts;
     }
+
+    /** Bitta shtrix-kod uzunligi — mahsulot formasi / koʻchirish ustasidagi umumiy qoida ({@link ProductImport#barcodeOk}: 4–50). */
+    static final int MAX_BARCODE_LENGTH = 50;
 
     // ===== Eksport =====
 
@@ -116,10 +127,11 @@ class ProductExcel {
                 setInt(row.createCell(i++), p.minQty());
                 setInt(row.createCell(i++), p.maxQty());
                 row.createCell(i++).setCellValue(p.stock());
-                row.createCell(i++).setCellValue(p.price() == null ? "" : uz.yuzplus.shared.money.Money.of(p.price()).format());
+                row.createCell(i++).setCellValue(p.price() == null ? "" : uz.yuzplus.shared.money.Money.ofStored(p.price()).format());
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.location()).orElse(""));
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.note()).orElse(""));
                 row.createCell(i).setCellValue(p.active() ? "Faol" : "Nofaol");
+                ExcelCells.protect(row);
             }
             int[] widths = {12, 44, 30, 30, 30, 26, 14, 20, 14, 10, 8, 10, 16, 20, 14, 22, 11, 11, 9, 8, 8, 8, 10, 14, 30, 10};
             for (int i = 0; i < widths.length; i++) {
@@ -155,16 +167,59 @@ class ProductExcel {
 
     // ===== Import =====
 
-    @Transactional
-    ImportResult importFile(InputStream in, boolean apply) {
+    /** Bir vaqtda kompaniyaga bitta eski Excel importi (koʻrib chiqish yoki qoʻllash) — kalit: kompaniya sxemasi. */
+    private static final ConcurrentHashMap<String, AtomicBoolean> RUNNING = new ConcurrentHashMap<>();
+
+    /**
+     * Eski Excel importi: {@code task} faqat shu kompaniyada boshqa eski import ketmayotgan boʻlsa bajariladi, aks holda darhol 409
+     * {@code product.importInProgress}. Tranzaksiyadan OLDIN chaqiriladi — band soʻrov ulanish olmaydi va navbatda osilmaydi.
+     */
+    static <T> T exclusive(Supplier<T> task) {
+        AtomicBoolean busy = RUNNING.computeIfAbsent(TenantContext.effective().schema(), k -> new AtomicBoolean());
+        if (!busy.compareAndSet(false, true)) {
+            throw YuzplusException.conflict("product.importInProgress");
+        }
+        try {
+            return task.get();
+        } finally {
+            busy.set(false);
+        }
+    }
+
+    /**
+     * Faylni oʻqish va hajm tekshiruvi — tranzaksiyadan TASHQARIDA: fayl tahlili va {@link ExcelUploadGuard} navbati paytida bazaga
+     * ulanish ushlanmaydi. Natija {@link #importRows} ga beriladi.
+     */
+    static List<Map<String, String>> parse(InputStream in) {
         List<Map<String, String>> rows = read(in);
         if (rows.size() > MAX_IMPORT_ROWS) {
             throw YuzplusException.badRequest("import.tooManyRows", MAX_IMPORT_ROWS);
+        }
+        return rows;
+    }
+
+    /**
+     * Tayyor qatorlarni tekshirish ({@code apply=false}) yoki yozish ({@code apply=true}), bitta tranzaksiyada.
+     * <p>Qoʻllash: bitta eksklyuziv nomlar maydoni qulfi butun import uchun (har qatorga emas) — koʻchirish ustasi / katalog importi
+     * bilan bir xil tartib: shu qulf har qanday boshqa yozuvdan OLDIN. Koʻrib chiqish eksklyuziv qulf OLMAYDI (yakka yaratishni
+     * bloklamasin): har qator yakka yaratishdagidek umumiy qulf bilan yoziladi va oxirida bekor qilinadi.
+     */
+    @Transactional
+    ImportResult importRows(List<Map<String, String>> rows, boolean apply) {
+        if (apply) {
+            products.lockNamesForImport();
+        } else {
+            // Umumiy qulf bir marta, qatorlardan oldin: import qoʻllanayotgan boʻlsa ≤ 5 s da 409 (har qatorda kutib qolmaydi);
+            // keyingi qatorlarda shu tranzaksiyadagi qulf darhol oʻtadi
+            products.lockNameSpaceShared();
         }
         Map<String, Long> units = lookup("unit", true);
         Map<String, Long> manufacturers = lookup("manufacturer", false);
         Map<String, Long> categories = lookup("category", false);
         Map<String, Long> countries = lookup("country", true);
+        // Nofaol yozuv nomi bilan yangi yozuv yaratilmaydi (nom UNIQUE) — qator xatosi, koʻchirish ustasidagi bilan bir xil matn
+        Set<String> inactiveManufacturers = inactiveKeys("manufacturer");
+        Set<String> inactiveCategories = inactiveKeys("category");
         List<String> newManufacturers = new ArrayList<>();
         List<String> newCategories = new ArrayList<>();
         List<ImportRowError> errors = new ArrayList<>();
@@ -178,40 +233,49 @@ class ProductExcel {
                 String code = r.getOrDefault("Kod", "");
                 if (!code.isEmpty()) {
                     if (!code.matches("^[1-9][0-9]{7}$")) {
-                        throw new RowError("Kod 8 ta raqam boʻlishi kerak, boshida 0 boʻlmaydi: «" + code + "».");
+                        throw new RowError(text("product.import.codeFormat", code));
                     }
                     Integer prev = seenCodes.put(code, rowNo);
                     if (prev != null) {
-                        throw new RowError("Kod " + code + " fayl ichida takrorlangan (" + prev + "-qator).");
+                        throw new RowError(text("product.import.codeDuplicate", code, String.valueOf(prev)));
                     }
                     if (products.codeTaken(code)) {
-                        throw new RowError("Kod " + code + " band — bunday mahsulot allaqachon bor.");
+                        throw new RowError(text("product.import.codeTaken", code));
                     }
                 }
                 String name = r.getOrDefault("Nomi", "");
                 if (name.isEmpty()) {
-                    throw new RowError("Nomi kiritilmagan.");
+                    throw new RowError(text("product.import.nameRequired"));
                 }
                 Long unit = units.get(key(r.getOrDefault("Birlik", "")));
                 if (unit == null) {
-                    throw new RowError("Birlik topilmadi: «" + r.getOrDefault("Birlik", "") + "». Maʼlumotnomadagi nom yoki qisqa yozuvni yozing.");
+                    throw new RowError(text("product.import.unitNotFound", r.getOrDefault("Birlik", "")));
                 }
-                Long manufacturer = resolveOrCreate("manufacturer", r.get("Ishlab chiqaruvchi"), manufacturers, newManufacturers);
-                Long category = resolveOrCreate("category", r.get("Kategoriya"), categories, newCategories);
+                Long manufacturer = resolveOrCreate("manufacturer", r.get("Ishlab chiqaruvchi"), manufacturers, inactiveManufacturers,
+                        "migration.product.pMakerInactive", newManufacturers);
+                Long category = resolveOrCreate("category", r.get("Kategoriya"), categories, inactiveCategories,
+                        "migration.product.pCatInactive", newCategories);
                 Long country = null;
                 String countryName = r.getOrDefault("Davlat", "");
                 if (!countryName.isEmpty()) {
                     country = countries.get(key(countryName));
                     if (country == null) {
-                        throw new RowError("Davlat topilmadi: «" + countryName + "». Avval maʼlumotnomaga qoʻshing.");
+                        throw new RowError(text("product.import.countryNotFound", countryName));
                     }
                 }
                 List<String> barcodes = new ArrayList<>();
                 for (String b : r.getOrDefault("Shtrix-kod", "").split("[\\s,;]+")) {
                     if (!b.isBlank()) {
+                        // Chegaralar — qator xatosi (import yiqilmaydi); fayl ichidagi takror tekshiruvidan oldin
+                        if (barcodes.size() >= ProductImport.MAX_BARCODES_PER_ROW) {
+                            throw new RowError(text("product.import.barcodesTooMany", ProductImport.MAX_BARCODES_PER_ROW));
+                        }
+                        if (b.length() > MAX_BARCODE_LENGTH) {
+                            throw new RowError(text("product.import.barcodeTooLong", MAX_BARCODE_LENGTH));
+                        }
                         Integer prev = seenBarcodes.put(b, rowNo);
                         if (prev != null) {
-                            throw new RowError("Shtrix-kod " + b + " fayl ichida takrorlangan (" + prev + "-qator).");
+                            throw new RowError(text("product.import.barcodeDuplicate", b, String.valueOf(prev)));
                         }
                         barcodes.add(b);
                     }
@@ -223,12 +287,17 @@ class ProductExcel {
                         intOrNull(r.get("Min"), "Min"), intOrNull(r.get("Max"), "Max"), null, null, null, null, null, null, false,
                         products.defaultLocation(blank(r.get("Hudud"))), barcodes.isEmpty() ? "Excel import" : null, blank(r.get("MNN")));
                 checkFormats(req);
-                products.create(req, code.isEmpty() ? null : code);
+                if (apply) {
+                    products.createUnderImportLock(req, code.isEmpty() ? null : code);
+                } else {
+                    products.create(req, code.isEmpty() ? null : code);
+                }
                 created++;
             } catch (RowError e) {
                 errors.add(new ImportRowError(rowNo, e.getMessage()));
             } catch (YuzplusException e) {
-                errors.add(new ImportRowError(rowNo, e.code()));
+                // Server xatosi (masalan, dublikat nom) — kalit emas, foydalanuvchi tilidagi matn
+                errors.add(new ImportRowError(rowNo, text(e.code(), e.args())));
             }
             if (errors.size() >= 200) {
                 break;
@@ -245,13 +314,19 @@ class ProductExcel {
         return new ImportResult(applied, rows.size(), created, newManufacturers, newCategories, errors);
     }
 
+    /** Qator xatosi — soʻrov tilida. */
+    private String text(String key, Object... args) {
+        return texts.getIn(Texts.requestLocale(), key, args);
+    }
+
     private static final class RowError extends RuntimeException {
         RowError(String message) {
             super(message, null, false, false);
         }
     }
 
-    private Long resolveOrCreate(String table, String name, Map<String, Long> known, List<String> createdNames) {
+    private Long resolveOrCreate(String table, String name, Map<String, Long> known, Set<String> inactive, String inactiveKey,
+            List<String> createdNames) {
         if (name == null || name.isBlank()) {
             return null;
         }
@@ -259,10 +334,20 @@ class ProductExcel {
         if (id != null) {
             return id;
         }
+        if (inactive.contains(key(name))) {
+            throw new RowError(text(inactiveKey, name.strip()));
+        }
         long newId = jdbc.sql("INSERT INTO " + table + " (name) VALUES (:n) RETURNING id").param("n", name.strip()).query(Long.class).single();
         known.put(key(name), newId);
         createdNames.add(name.strip());
         return newId;
+    }
+
+    /** Nofaol yozuvlar nomi kaliti ({@link #key}) — import yangi yozuvni shu nom bilan yarata olmaydi (nom UNIQUE). */
+    java.util.Set<String> inactiveKeys(String table) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        jdbc.sql("SELECT name FROM " + table + " WHERE NOT active").query((rs, n) -> out.add(key(rs.getString("name")))).list();
+        return out;
     }
 
     /** Faol yozuvlar: nom (va qisqa nom) → id, katta-kichik harf farqsiz. */
@@ -278,28 +363,28 @@ class ProductExcel {
         return m;
     }
 
-    private static void checkFormats(ProductRequest r) {
+    private void checkFormats(ProductRequest r) {
         if (r.ikpu() != null && !r.ikpu().matches("^[0-9]{17}$")) {
-            throw new RowError("IKPU 17 ta raqam boʻlishi kerak.");
+            throw new RowError(text("product.import.ikpuFormat"));
         }
         if (!r.vatRate().matches("^\\d{1,3}(\\.\\d{1,2})?$")) {
-            throw new RowError("QQS stavkasi notoʻgʻri: «" + r.vatRate() + "».");
+            throw new RowError(text("product.import.vatInvalid", r.vatRate()));
         }
         for (String b : r.barcodes()) {
             if (!b.matches("^[0-9A-Za-z-]{4,50}$")) {
-                throw new RowError("Shtrix-kod notoʻgʻri: «" + b + "».");
+                throw new RowError(text("product.import.barcodeInvalid", b));
             }
         }
         if (r.name().length() > 300) {
-            throw new RowError("Nomi 300 belgidan uzun.");
+            throw new RowError(text("product.import.nameTooLong", "300"));
         }
         if (r.mnn() != null && r.mnn().length() > 300) {
-            throw new RowError("MNN 300 belgidan uzun.");
+            throw new RowError(text("product.import.mnnTooLong", "300"));
         }
     }
 
     private static List<Map<String, String>> read(InputStream in) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             Sheet sheet = wb.getSheetAt(0);
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
             Row header = sheet.getRow(sheet.getFirstRowNum());
@@ -346,13 +431,9 @@ class ProductExcel {
         }
     }
 
-    /** Raqamli kataklar (kod, shtrix-kod) «4.78E12» bo'lib qolmasin. */
+    /** Raqamli kataklar (kod, shtrix-kod) «4.78E12», foiz (QQS 12%) «0.12» bo'lib qolmasin — {@link ExcelText#cell}. */
     static String cellText(Cell c, DataFormatter fmt) {
-        if (c.getCellType() == CellType.NUMERIC) {
-            BigDecimal d = BigDecimal.valueOf(c.getNumericCellValue());
-            return d.stripTrailingZeros().toPlainString();
-        }
-        return fmt.formatCellValue(c).strip();
+        return ExcelText.cell(c, fmt);
     }
 
     private static CellStyle headerStyle(Workbook wb) {
@@ -382,12 +463,12 @@ class ProductExcel {
         return k.equals("ha") || k.equals("1") || k.equals("true") || k.equals("+") || k.equals("да");
     }
 
-    private static Integer intOrNull(String s, String column) {
+    private Integer intOrNull(String s, String column) {
         if (s == null || s.isBlank()) {
             return null;
         }
         if (!s.strip().matches("^\\d{1,7}$") || Integer.parseInt(s.strip()) < 1) {
-            throw new RowError(column + " — butun musbat son boʻlishi kerak: «" + s + "».");
+            throw new RowError(text("product.import.notPositiveInt", column, s));
         }
         return Integer.parseInt(s.strip());
     }

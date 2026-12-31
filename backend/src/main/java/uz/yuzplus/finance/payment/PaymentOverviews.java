@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 import uz.yuzplus.shared.security.CurrentActor;
 
 /**
@@ -63,15 +65,20 @@ class PaymentOverviews {
     private static final int LIMIT = 3000;
 
     private final JdbcClient jdbc;
+    private final ClientZoneScope zoneScope;
 
-    PaymentOverviews(JdbcClient jdbc) {
+    PaymentOverviews(JdbcClient jdbc, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
+        this.zoneScope = zoneScope;
     }
 
     @Transactional(readOnly = true)
     PaymentOverview overview(Actor actor, Long branchId, LocalDate from, LocalDate to) {
         Long scope = actor.allBranches() ? branchId : actor.branchId();
-        List<PaymentOverviewRow> rows = jdbc.sql("""
+        // OK2: zona-cheklangan operator — MT faqat oʻz zonasidagi mijozlar boʻyicha (YT oʻzgarmaydi)
+        Optional<Long> zoneOp = zoneScope.restrictedOperator();
+        String zone = zoneOp.isPresent() ? " AND " + ClientZoneScope.predicate("p.customer_id") : "";
+        var q = jdbc.sql("""
                 SELECT * FROM (
                     SELECT 'MT' AS kind, p.id, p.number, p.branch_id, br.code AS branch_code, p.payment_date, p.customer_id AS party_id,
                            c.name AS party, r.name AS party_sub, p.account_id, a.name AS account, a.kind AS account_kind, p.amount, p.advance,
@@ -79,7 +86,7 @@ class PaymentOverviews {
                     FROM customer_payment p JOIN counterparty c ON c.id = p.customer_id LEFT JOIN region r ON r.id = c.region_id
                     JOIN money_account a ON a.id = p.account_id JOIN branch br ON br.id = p.branch_id JOIN employee cb ON cb.id = p.created_by
                     WHERE (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)
-                      AND (CAST(:f AS DATE) IS NULL OR p.payment_date >= :f) AND (CAST(:t AS DATE) IS NULL OR p.payment_date <= :t)
+                      AND (CAST(:f AS DATE) IS NULL OR p.payment_date >= :f) AND (CAST(:t AS DATE) IS NULL OR p.payment_date <= :t) %s
                     UNION ALL
                     SELECT 'YT', p.id, p.number, p.branch_id, br.code, p.payment_date, p.supplier_id, s.name, s.tin, p.account_id, a.name, a.kind,
                            p.amount, p.advance, p.status, 'MANUAL', cb.full_name, p.created_at, p.pay_order_no, p.check_no
@@ -87,7 +94,11 @@ class PaymentOverviews {
                     JOIN money_account a ON a.id = p.account_id JOIN branch br ON br.id = p.branch_id JOIN employee cb ON cb.id = p.created_by
                     WHERE (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)
                       AND (CAST(:f AS DATE) IS NULL OR p.payment_date >= :f) AND (CAST(:t AS DATE) IS NULL OR p.payment_date <= :t)
-                ) x ORDER BY payment_date DESC, created_at DESC, id DESC LIMIT :lim""")
+                ) x ORDER BY payment_date DESC, created_at DESC, id DESC LIMIT :lim""".formatted(zone));
+        if (zoneOp.isPresent()) {
+            q = q.param(ClientZoneScope.PARAM, zoneOp.get());
+        }
+        List<PaymentOverviewRow> rows = q
                 .param("b", scope)
                 .param("f", from == null ? null : java.sql.Date.valueOf(from))
                 .param("t", to == null ? null : java.sql.Date.valueOf(to))

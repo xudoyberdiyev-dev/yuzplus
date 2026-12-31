@@ -17,7 +17,12 @@ public final class FsPricing {
     private FsPricing() {}
 
     public static Line line(BigDecimal unitCost, int qty, BigDecimal vatRate) {
-        Money net = new Money(unitCost).times(qty);
+        return line(unitCost, qty, 0, vatRate);
+    }
+
+    /** KS5: {@code qty} — bazadagi butun «kichik birlik», {@code qtyScale} — birlik aniqligi (baza = tannarx × qty / 10^scale). */
+    public static Line line(BigDecimal unitCost, long qty, int qtyScale, BigDecimal vatRate) {
+        Money net = new Money(unitCost).times(qty, qtyScale);
         Money vat = new Money(net.amount().multiply(vatRate).divide(BigDecimal.valueOf(100), Money.SCALE, RoundingMode.HALF_UP));
         return new Line(net, vat, net.plus(vat));
     }

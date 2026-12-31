@@ -4,14 +4,17 @@ import { CircleAlert, CircleCheck, Clock, Info, Lock, Phone, RotateCcw, User, Wi
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Icon, type LucideIcon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
 import { AuthInput, CapsWarning, useCapsLock } from "@/features/auth/auth-input";
 import { useLoginInfo } from "@/features/auth/login-layout";
 import { greetingKey, longDate } from "@/features/auth/login-greeting";
+import { afterLoginPath } from "@/features/auth/companies";
 import { safeNext, useLogin } from "@/features/auth/session";
 import { rememberTempPassword } from "@/features/auth/temp-password";
+import { MaintenanceNotice } from "@/features/maintenance/maintenance-notice";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 
@@ -85,11 +88,14 @@ export function LoginForm() {
   const caps = useCapsLock();
   const loginRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
+  /** Login maydoniga foydalanuvchi yozganmi (oʻchirib tashlagan boʻlsa ham) — eslab qolingan login faqat yozilmagan boʻlsa qoʻyiladi. */
+  const loginTouched = useRef(false);
   const reason = params.get("reason");
   const locale = useLocale();
   const info = useLoginInfo();
   const [help, setHelp] = useState<"forgot" | "cant" | null>(null);
-  const [remember, setRemember] = useState(true);
+  // Standart — oʻchiq (egasi 27.12.2026: umumiy kompyuterda oldingi xodim logini koʻrinmasin); saqlangan login boʻlsa — yoqilgan
+  const [remember, setRemember] = useState(false);
   const loggedOut = params.get("out") === "1";
   // Sana va salom faqat brauzerda (server vaqti bilan gidratsiya farqi boʻlmasin)
   const [now, setNow] = useState<Date | null>(null);
@@ -112,12 +118,26 @@ export function LoginForm() {
       setValues((v) => ({ login: v.login || typedLogin, password: v.password || typedPassword }));
     }
     const id = window.setTimeout(() => {
-      if (typedLogin) return;
+      // Avval eslab qolingan login bor — belgicha avvalgidek yoqilgan qoladi (aks holda keyingi kirishda u oʻchib ketardi)
+      if (readRemembered()) setRemember(true);
+      // Foydalanuvchi (yoki brauzer) shu orada login yozgan boʻlsa — eslab qolingan login uni almashtirmaydi va fokus koʻchmaydi
+      if (typedLogin || loginTouched.current) return;
+      const domLogin = loginRef.current?.value ?? "";
+      if (domLogin) {
+        // Hodisasiz tushgan qiymat (avtotoʻldirish) — holatga olinadi, eslab qolingan bilan almashtirilmaydi
+        setValues((v) => (v.login ? v : { ...v, login: domLogin }));
+        return;
+      }
+      // Foydalanuvchi Login maydoniga oʻzi kirgan (hali harf yozmagan) — eslab qolingan login qoʻyilmaydi va fokus
+      // Parolga koʻchirilmaydi: aks holda u yozayotgan login Parol maydoniga tushib ketadi (login — oldingi xodimniki)
+      const focused = document.activeElement;
+      if (focused === loginRef.current) return;
       const saved = readRemembered();
       if (saved) {
-        setValues((v) => (v.login ? v : { ...v, login: saved }));
-        passRef.current?.focus();
-      } else loginRef.current?.focus();
+        // Qiymat va fokus bitta vazifada (flushSync) — oraliqda yozilgan harf eslab qolingan login bilan aralashmaydi
+        flushSync(() => setValues((v) => (v.login ? v : { ...v, login: saved })));
+        if (focused !== passRef.current) passRef.current?.focus();
+      } else if (focused !== passRef.current) loginRef.current?.focus();
     }, 0);
     return () => window.clearTimeout(id);
   }, []);
@@ -135,7 +155,8 @@ export function LoginForm() {
       onSuccess: (me) => {
         writeRemembered(remember ? body.login : null);
         rememberTempPassword(me.mustChangePassword ? body.password : null);
-        router.replace(me.mustChangePassword ? "/password" : safeNext(params.get("next")));
+        // SA0-3: 2+ kompaniya — tanlash sahifasi
+        router.replace(afterLoginPath(me, safeNext(params.get("next"))));
       },
       onError: (err) => {
         if (!(err instanceof ApiError)) return;
@@ -166,6 +187,10 @@ export function LoginForm() {
   else if (reason === "session") alert = { kind: "info", text: t("session") };
   else if (loggedOut) alert = { kind: "success", text: t("loggedOut") };
 
+  // SA6-5: texnik ishlar — kirish formasi oʻrnida dizayn J sahifasi («Qayta urinish» — formaga qaytadi)
+  const maintenance = !busy && error instanceof ApiError ? error.maintenance : undefined;
+  if (maintenance) return <MaintenanceNotice info={maintenance} onRetry={() => login.reset()} />;
+
   return (
     <>
       <p className="min-h-[20px] text-body text-text-secondary">{now ? longDate(now, locale) : null}</p>
@@ -183,6 +208,7 @@ export function LoginForm() {
           inputRef={loginRef}
           value={values.login}
           onChange={(v) => {
+            loginTouched.current = true;
             setValues((s) => ({ ...s, login: v }));
             if (errors.login) setErrors((e) => ({ ...e, login: undefined }));
           }}

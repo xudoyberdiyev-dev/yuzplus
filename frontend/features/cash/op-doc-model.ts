@@ -24,9 +24,14 @@ export function opAccountKinds(kind: OpKind): AccKind[] {
   return kind === "ko" ? ["CASH"] : kind === "bo" ? ["BANK", "TERMINAL"] : ["CASH", "BANK", "TERMINAL"];
 }
 
-/** Kassadan limitdan katta chiqim — Filial rahbari tasdiqlaydi (backend bilan bir xil qoida). */
-export function needsApproval(kind: OpKind, dir: OpDir, amount: string): boolean {
-  return kind === "ko" && dir === "OUT" && amount !== "" && toCents(amount) > toCents(APPROVAL_LIMIT);
+/**
+ * Limitdan katta chiqim — Direktor tasdigʻiga tushadi (backend bilan bir xil qoida). «Yangi imkoniyatlar» yoqilganda (`allAccounts`,
+ * egasi 27.12.2026) — istalgan hisobdan chiqim (KO, BO) va hisoblar orasidagi koʻchirma (IO) ham; oʻchiq boʻlsa — faqat kassadan chiqim.
+ */
+export function needsApproval(kind: OpKind, dir: OpDir, amount: string, allAccounts = false, limit: string = APPROVAL_LIMIT): boolean {
+  if (amount === "" || toCents(amount) <= toCents(limit)) return false;
+  if (kind === "io") return allAccounts;
+  return dir === "OUT" && (kind === "ko" || allAccounts);
 }
 
 /** Amaldan keyingi qoldiq: kirim qoʻshiladi, chiqim ayiriladi. */

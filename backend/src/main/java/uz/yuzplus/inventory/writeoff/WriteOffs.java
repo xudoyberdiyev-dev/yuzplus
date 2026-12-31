@@ -260,14 +260,16 @@ class WriteOffs {
         List<Priced> priced = new ArrayList<>();
         Money total = Money.ZERO;
         for (LineQty l : req) {
-            record BatchRow(long productId, BigDecimal cost) {}
-            BatchRow b = jdbc.sql("SELECT product_id, cost FROM batch WHERE id = :b")
+            record BatchRow(long productId, BigDecimal cost, int scale) {}
+            BatchRow b = jdbc.sql("""
+                    SELECT b.product_id, b.cost, u.scale FROM batch b JOIN product p ON p.id = b.product_id JOIN unit u ON u.id = p.unit_id
+                    WHERE b.id = :b""")
                     .param("b", l.batchId())
-                    .query((rs, n) -> new BatchRow(rs.getLong("product_id"), rs.getBigDecimal("cost")))
+                    .query((rs, n) -> new BatchRow(rs.getLong("product_id"), rs.getBigDecimal("cost"), rs.getInt("scale")))
                     .optional()
                     .orElseThrow(() -> YuzplusException.badRequest("stock.batchUnknown"));
             Money cost = new Money(b.cost());
-            Money amount = cost.times(l.qty());
+            Money amount = cost.times(l.qty(), b.scale());
             priced.add(new Priced(l.batchId(), b.productId(), l.qty(), cost, amount));
             total = total.plus(amount);
         }

@@ -24,6 +24,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * Avansni hisobga olish — AH (SPEC 7): kontragentning taqsimlanmagan to'lovi (avans) eng eski qarzlariga yopiladi. Bitta
@@ -63,22 +64,26 @@ class AdvanceOffsets {
     private final DocumentSequenceService numbers;
     private final AuditLog audit;
     private final Clock clock;
+    private final ClientZoneScope zoneScope;
 
-    AdvanceOffsets(JdbcClient jdbc, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit, Clock clock) {
+    AdvanceOffsets(JdbcClient jdbc, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit, Clock clock, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
         this.parties = parties;
         this.numbers = numbers;
         this.audit = audit;
         this.clock = clock;
+        this.zoneScope = zoneScope;
     }
 
-    private void lockParty(Side side, long branchId, long counterpartyId) {
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:' || :s || ':' || :b || ':' || :c, 0))) x")
-                .param("s", side.name())
-                .param("b", branchId)
-                .param("c", counterpartyId)
-                .query(Integer.class)
-                .single();
+    /** OK2: zona cheklovi faqat mijoz tomoniga (YB — oʻzgarishsiz). */
+    private boolean zoneVisible(Side side, long counterpartyId) {
+        return side != Side.CUSTOMER || zoneScope.visible(counterpartyId);
+    }
+
+    private void checkZone(Side side, long counterpartyId) {
+        if (!zoneVisible(side, counterpartyId)) {
+            throw YuzplusException.notFound("error.notFound");
+        }
     }
 
     private List<Offsetter.Line> plan(Side side, long branchId, long counterpartyId, Money cap) {
@@ -101,6 +106,7 @@ class AdvanceOffsets {
     @Transactional(readOnly = true)
     OffsetPreview preview(Actor actor, Side side, long branchId, long counterpartyId) {
         checkBranch(actor, branchId);
+        checkZone(side, counterpartyId);
         Money advance = Money.ZERO;
         Money debt = Money.ZERO;
         for (PartyLedger.OpenDoc d : parties.openDocs(branchId, counterpartyId, side)) {
@@ -117,10 +123,11 @@ class AdvanceOffsets {
     @Transactional
     long create(Actor actor, Side side, OffsetRequest r) {
         checkBranch(actor, r.branchId());
+        checkZone(side, r.counterpartyId());
         Money cap = null;
         if (r.amount() != null && !r.amount().isBlank()) {
             try {
-                cap = Money.of(r.amount().strip());
+                cap = Money.parseInput(r.amount()).orElseThrow();
             } catch (RuntimeException e) {
                 throw YuzplusException.badRequest("payment.amountInvalid");
             }
@@ -128,14 +135,14 @@ class AdvanceOffsets {
                 throw YuzplusException.badRequest("payment.amountInvalid");
             }
         }
-        lockParty(side, r.branchId(), r.counterpartyId());
+        parties.lockParty(r.branchId(), r.counterpartyId(), side);
         List<Offsetter.Line> lines;
         if (r.allocations() != null && !r.allocations().isEmpty()) {
             Map<String, Money> wanted = new java.util.LinkedHashMap<>();
             for (Allocation al : r.allocations()) {
                 Money m;
                 try {
-                    m = Money.of(al.amount().strip());
+                    m = Money.parseInput(al.amount()).orElseThrow();
                 } catch (RuntimeException e) {
                     throw YuzplusException.badRequest("payment.amountInvalid");
                 }
@@ -216,13 +223,13 @@ class AdvanceOffsets {
                 .query((rs, n) -> new H(rs.getString("number"), rs.getLong("branch_id"), rs.getLong("counterparty_id"), Side.valueOf(rs.getString("side")),
                         rs.getString("status")))
                 .optional()
-                .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> actor.canAccessBranch(x.branchId()) && zoneVisible(x.side(), x.counterpartyId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if ("CANCELLED".equals(h.status())) {
             throw YuzplusException.conflict("payment.alreadyCancelled");
         }
         String why = reason.strip();
-        lockParty(h.side(), h.branchId(), h.counterpartyId());
+        parties.lockParty(h.branchId(), h.counterpartyId(), h.side());
         PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, id, h.number());
         record Back(String type, long docId, String number, Money amount) {}
         jdbc.sql("""
@@ -295,9 +302,13 @@ class AdvanceOffsets {
 
     @Transactional(readOnly = true)
     List<Offset> list(Actor actor, Side side, Long branchId) {
-        return jdbc.sql(SELECT + " WHERE o.side = :s AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b) ORDER BY o.offset_date DESC, o.id DESC LIMIT 300")
+        Long zoneOp = side == Side.CUSTOMER ? zoneScope.restrictedOperator().orElse(null) : null;
+        String zone = zoneOp == null ? "" : " AND " + ClientZoneScope.predicate("o.counterparty_id");
+        return jdbc.sql(SELECT + " WHERE o.side = :s AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)" + zone
+                        + " ORDER BY o.offset_date DESC, o.id DESC LIMIT 300")
                 .param("s", side.name())
                 .param("b", branchId)
+                .param(ClientZoneScope.PARAM, zoneOp)
                 .query((rs, n) -> actor.canAccessBranch(rs.getLong("branch_id")) ? row(rs) : null)
                 .list()
                 .stream()
@@ -312,7 +323,7 @@ class AdvanceOffsets {
                 .param("id", id)
                 .query((rs, n) -> row(rs))
                 .optional()
-                .filter(r -> actor.canAccessBranch(r.branchId()))
+                .filter(r -> actor.canAccessBranch(r.branchId()) && zoneVisible(r.side(), r.counterpartyId()))
                 .map(r -> r.with(lines(r.id())))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }

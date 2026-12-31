@@ -31,9 +31,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** OK3, OK5, OK6: savdo rejalari, operator KPI (oʻzi), Direktor — «Operatorlar KPI» va Excel. */
 @RestController
@@ -131,6 +133,7 @@ class OperatorKpiController {
         return kpi.kpi(id, from, to);
     }
 
+    @HeavyRequest
     @GetMapping("/api/kpi/operators/export")
     @PreAuthorize("hasAuthority('kpi.view')")
     @Operation(summary = "Operatorlar KPI .xlsx")
@@ -161,20 +164,21 @@ class OperatorKpiController {
                 row.createCell(0).setCellValue(r.operator());
                 row.createCell(1).setCellValue(String.join(", ", r.zones()));
                 if (r.plan() != null) {
-                    row.createCell(2).setCellValue(Money.of(r.plan()).format());
+                    row.createCell(2).setCellValue(Money.ofStored(r.plan()).format());
                 }
-                row.createCell(3).setCellValue(Money.of(r.sales()).format());
+                row.createCell(3).setCellValue(Money.ofStored(r.sales()).format());
                 row.createCell(4).setCellValue(r.percent());
-                row.createCell(5).setCellValue(Money.of(r.cash()).format());
-                row.createCell(6).setCellValue(Money.of(r.debt()).format());
-                row.createCell(7).setCellValue(Money.of(r.kpi()).format());
+                row.createCell(5).setCellValue(Money.ofStored(r.cash()).format());
+                row.createCell(6).setCellValue(Money.ofStored(r.debt()).format());
+                row.createCell(7).setCellValue(Money.ofStored(r.kpi()).format());
+                ExcelCells.protect(row);
             }
             Row total = sheet.createRow(n);
             total.createCell(0).setCellValue("Jami");
             total.getCell(0).setCellStyle(bold);
-            total.createCell(3).setCellValue(Money.of(v.totalSales()).format());
-            total.createCell(5).setCellValue(Money.of(v.totalCash()).format());
-            total.createCell(7).setCellValue(Money.of(v.totalKpi()).format());
+            total.createCell(3).setCellValue(Money.ofStored(v.totalSales()).format());
+            total.createCell(5).setCellValue(Money.ofStored(v.totalCash()).format());
+            total.createCell(7).setCellValue(Money.ofStored(v.totalKpi()).format());
             int[] widths = {32, 36, 18, 20, 14, 18, 18, 18};
             for (int i = 0; i < widths.length; i++) {
                 sheet.setColumnWidth(i, widths[i] * 256);

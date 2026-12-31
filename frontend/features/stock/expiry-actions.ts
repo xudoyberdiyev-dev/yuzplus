@@ -41,8 +41,19 @@ function qs(entries: [string, string | number | undefined | null][]): string {
   return p.toString();
 }
 
-/** Qator uchun koʻrinadigan amallar (ruxsat va partiya holatiga qarab) — tartib: QY, narx, karantin, HC. */
-export function expiryActions(r: ExpiryActionRow, perms: ExpiryActionPerms): { key: ExpiryActionKey; href: string }[] {
+/** TK-2: «Chegirmaga qoʻyish» — taklif qilinadigan chegirma, % (dizayn: −15%); foydalanuvchi narx sahifasida oʻzgartiradi. */
+export const FEFO_DISCOUNT_PCT = 15;
+
+/**
+ * Qator uchun koʻrinadigan amallar (ruxsat va partiya holatiga qarab) — tartib: QY, narx, karantin, HC.
+ * `batchDiscount` (TK-2, «Yangi imkoniyatlar»): kirimdan kelgan partiyaga narx — «Kirim boʻyicha» rejimida aynan shu partiya,
+ * joriy narxdan {@link FEFO_DISCOUNT_PCT}% past qilib oldindan toʻldiriladi (mavjud NO hujjati va tasdiq oqimi).
+ */
+export function expiryActions(
+  r: ExpiryActionRow,
+  perms: ExpiryActionPerms,
+  opts: { batchDiscount?: boolean } = {},
+): { key: ExpiryActionKey; href: string }[] {
   const free = freeQty(r);
   const qty = free > 0 ? free : undefined;
   const out: { key: ExpiryActionKey; href: string }[] = [];
@@ -61,7 +72,20 @@ export function expiryActions(r: ExpiryActionRow, perms: ExpiryActionPerms): { k
       ])}`,
     });
   // Muddati oʻtgan partiyani sotib boʻlmaydi — chegirma faqat hali yaroqlilarga
-  if (perms.price && r.daysLeft >= 0) out.push({ key: "price", href: `/prices/set?${qs([["q", r.productName]])}` });
+  if (perms.price && r.daysLeft >= 0)
+    out.push({
+      key: "price",
+      href:
+        opts.batchDiscount && r.receiptId
+          ? `/prices/set?${qs([
+              ["mode", "receipt"],
+              ["receipt", r.receiptId],
+              ["receiptNo", r.receiptNumber],
+              ["batch", r.batchId],
+              ["discount", FEFO_DISCOUNT_PCT],
+            ])}`
+          : `/prices/set?${qs([["q", r.productName]])}`,
+    });
   if (perms.zk && r.zoneType !== "QUARANTINE")
     out.push({
       key: "quarantine",
@@ -126,4 +150,20 @@ export function parseHcPreset(p: URLSearchParams) {
   const warehouseId = posInt(p.get("wh"));
   if (!warehouseId) return null;
   return { warehouseId, zoneId: posInt(p.get("zone")), lines: presetLine(p), reason: p.get("reason") };
+}
+
+/** TK-2: «Kirim boʻyicha» narx sahifasiga partiya chegirmasi (`receipt`, `batch`, `discount` 1–90 butun son). */
+export interface DiscountPreset {
+  receiptId: number;
+  receiptNo: string | null;
+  batchId: number;
+  pct: number;
+}
+
+export function parseDiscountPreset(p: URLSearchParams): DiscountPreset | null {
+  const receiptId = posInt(p.get("receipt"));
+  const batchId = posInt(p.get("batch"));
+  const pct = posInt(p.get("discount"));
+  if (!receiptId || !batchId || !pct || pct > 90) return null;
+  return { receiptId, receiptNo: p.get("receiptNo"), batchId, pct };
 }

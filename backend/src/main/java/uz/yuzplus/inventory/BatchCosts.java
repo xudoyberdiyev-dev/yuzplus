@@ -73,4 +73,21 @@ public class BatchCosts {
                 .list();
         return m;
     }
+
+    /** TK-9: partiya tannarxi va bonus belgisi (bonus partiya tannarxi 0 — tannarxdan past sotuv tekshirilmaydi). */
+    public record BatchCost(Money cost, boolean bonus) {}
+
+    /** TK-9: partiyalar tannarxi (id boʻyicha). Faqat server ichida — API javobiga qoʻyilmaydi. */
+    @Transactional(readOnly = true)
+    public Map<Long, BatchCost> costs(Collection<Long> batchIds) {
+        Map<Long, BatchCost> m = new HashMap<>();
+        if (batchIds.isEmpty()) {
+            return m;
+        }
+        jdbc.sql("SELECT id, cost, bonus FROM batch WHERE id IN (:ids)")
+                .param("ids", batchIds)
+                .query((rs, n) -> m.put(rs.getLong("id"), new BatchCost(new Money(rs.getBigDecimal("cost")), rs.getBoolean("bonus"))))
+                .list();
+        return m;
+    }
 }

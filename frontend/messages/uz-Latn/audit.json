@@ -22,7 +22,9 @@
       "login": "Tizimga kirdi",
       "loginFailed": "Notoʻgʻri parol bilan kirish urinishi",
       "loginBlocked": "Bloklangan hisob bilan kirish urinishi",
-      "passwordChanged": "Parolni almashtirdi"
+      "passwordChanged": "Parolni almashtirdi",
+      "companySwitch": "Kompaniyani almashtirdi",
+      "logout": "Tizimdan chiqdi"
     },
     "mobile": {
       "loginDenied": "Mobil ilovaga kirish rad etildi (haydovchi emas)",
@@ -58,6 +60,19 @@
     },
     "batch": {
       "edit": "Partiya maʼlumoti tahrirlandi"
+    },
+    "feedback": {
+      "problem": "Muammo xabari yuborildi",
+      "problemResult": "Muammo xabari natijasi (Telegram)"
+    },
+    "supportAccess": {
+      "grant": "Yordam xizmatiga kirish ruxsati berildi",
+      "revoke": "Yordam xizmatiga kirish ruxsati bekor qilindi",
+      "start": "Yordam xizmati kompaniya nomidan kirdi",
+      "end": "Yordam xizmati seansi tugadi",
+      "view": "Yordam xizmati boʻlimni koʻrdi",
+      "denied": "Yordam xizmatining oʻzgartirish urinishi rad etildi",
+      "export": "Yordam xizmati faylni yuklab oldi"
     }
   },
   "role": "Rol",

@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.finance.CustodyJournal;
 import uz.yuzplus.finance.CustomerPayments;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.notification.Notifications;
@@ -56,8 +57,13 @@ class TripPayments {
     private final CustomerPayments payments;
     private final Notifications notifications;
     private final AuditLog audit;
+    private final DebtConfirmations confirmations;
+    private final CustodyJournal custody;
 
-    TripPayments(JdbcClient jdbc, PartyLedger ledger, CustomerPayments payments, Notifications notifications, AuditLog audit) {
+    TripPayments(JdbcClient jdbc, PartyLedger ledger, CustomerPayments payments, Notifications notifications, AuditLog audit,
+            DebtConfirmations confirmations, CustodyJournal custody) {
+        this.confirmations = confirmations;
+        this.custody = custody;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.payments = payments;
@@ -66,17 +72,18 @@ class TripPayments {
     }
 
     private record StopInfo(long branchId, String tripNumber, long driverId, long customerId, String customer, String paymentType, String orderNumber,
-            long orderCreatedBy) {}
+            long orderCreatedBy, long orderId) {}
 
     private StopInfo info(long stopId) {
         return jdbc.sql("""
                 SELECT t.branch_id, t.number AS trip, t.driver_id, o.customer_id, c.name AS customer, o.payment_type, o.number AS order_number,
-                       o.created_by
+                       o.created_by, o.id AS order_id
                 FROM trip_stop s JOIN trip t ON t.id = s.trip_id JOIN sales_order o ON o.id = s.order_id JOIN counterparty c ON c.id = o.customer_id
                 WHERE s.id = :s""")
                 .param("s", stopId)
                 .query((rs, n) -> new StopInfo(rs.getLong("branch_id"), rs.getString("trip"), rs.getLong("driver_id"), rs.getLong("customer_id"),
-                        rs.getString("customer"), rs.getString("payment_type"), rs.getString("order_number"), rs.getLong("created_by")))
+                        rs.getString("customer"), rs.getString("payment_type"), rs.getString("order_number"), rs.getLong("created_by"),
+                        rs.getLong("order_id")))
                 .single();
     }
 
@@ -114,6 +121,7 @@ class TripPayments {
         }
         StopInfo s = info(stopId);
         Money debt = payable.minus(paid);
+        CustodyJournal.Ref ref = CustodyJournal.Ref.stop(tripId, stopId, s.orderId());
         // HD4: naqd buyurtma to'liq qarzga — faqat menejer ruxsati bilan
         if (paid.isZero() && payable.isPositive() && "CASH".equals(s.paymentType()) && !debtApproved(stopId)) {
             throw YuzplusException.conflict("trip.debtApprovalRequired");
@@ -125,6 +133,9 @@ class TripPayments {
                     .param("s", stopId).param("t", tripId).param("b", s.branchId()).param("c", s.customerId())
                     .param("a", o.amount()).param("m", method.name()).param("by", actor.employeeId())
                     .query(Long.class).single();
+            // V2-M4-2: online summa — kassir tasdigʻigacha «tasdiq kutmoqda» egasida
+            custody.move(actor, s.branchId(), CustodyJournal.Event.ONLINE_PENDING, CustodyJournal.Party.customer(s.customerId()),
+                    CustodyJournal.Party.online(id), o, ref, method.name());
             notifications.notify("payments.mt", s.branchId(), List.of(), notifications.message("trip.onlinePending", "trip.onlinePending",
                     "/cash/online", "trip.onlinePending:" + id, s.customer(), o.format(), method.name(), s.tripNumber()));
         }
@@ -132,6 +143,11 @@ class TripPayments {
             // Online summa tasdiqlanmaguncha qarzni kamaytirmaydi — limit faqat naqd bilan tekshiriladi
             checkLimit(s, c);
         }
+        // V2-M4-2: olingan naqd — kassaga topshirilguncha haydovchi javobgarligida
+        custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_COLLECTED, CustodyJournal.Party.customer(s.customerId()),
+                CustodyJournal.Party.driver(s.driverId()), c, ref, null);
+        // V2-M4-1: qarzga qolgan summa — mijoz tasdigʻi (imzo bor/yoʻq)
+        confirmations.record(s.branchId(), stopId, tripId, s.orderId(), s.customerId(), s.driverId(), debt);
         audit.record(AuditEntry.of("trip.payment", "trip", tripId).change(null, Map.of("stop", stopId, "cash", c.toString(), "online", o.toString(),
                 "method", method == null ? "-" : method.name(), "debt", debt.toString())));
         return new StopPay(c, o, debt);
@@ -351,6 +367,8 @@ class TripPayments {
                 "Online (" + l.method() + "): " + s.tripNumber() + " · " + s.orderNumber());
         jdbc.sql("UPDATE trip_online_payment SET status = 'CONFIRMED', payment_id = :p, decided_by = :by, decided_at = now() WHERE id = :id")
                 .param("p", p.id()).param("by", actor.employeeId()).param("id", id).update();
+        custody.move(actor, l.branchId(), CustodyJournal.Event.ONLINE_CONFIRMED, CustodyJournal.Party.online(id), CustodyJournal.Party.cashbox(accountId),
+                new Money(l.amount()), CustodyJournal.Ref.stop(l.tripId(), l.stopId(), s.orderId()), p.number());
         audit.record(AuditEntry.of("trip.onlineConfirmed", "trip", l.tripId())
                 .change(Map.of("online", id, "status", "PENDING"), Map.of("online", id, "status", "CONFIRMED", "payment", p.number())));
         return p.number();
@@ -366,6 +384,8 @@ class TripPayments {
         jdbc.sql("UPDATE trip_online_payment SET status = 'REJECTED', reason = :r, decided_by = :by, decided_at = now() WHERE id = :id")
                 .param("r", reason.strip()).param("by", actor.employeeId()).param("id", id).update();
         StopInfo s = info(l.stopId());
+        custody.move(actor, l.branchId(), CustodyJournal.Event.ONLINE_REJECTED, CustodyJournal.Party.online(id), CustodyJournal.Party.customer(l.customerId()),
+                new Money(l.amount()), CustodyJournal.Ref.stop(l.tripId(), l.stopId(), s.orderId()), reason.strip());
         Notifications.Message m = notifications.message("trip.onlineRejected", "trip.onlineRejected",
                 "/debts", "trip.onlineRejected:" + id, s.customer(), new Money(l.amount()).format(), reason.strip());
         // Haydovchi, buyurtma muallifi va menejer/Direktor: summa qarzga qaytdi (naqd buyurtmada ruxsatsiz qarz boʻlib qolishi mumkin)

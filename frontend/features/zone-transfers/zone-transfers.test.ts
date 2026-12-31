@@ -14,10 +14,12 @@ const row = (batchId: number, free: number): ZoneStockRow => ({
 });
 
 describe("zona koʻchirishi", () => {
-  it("karantindan sotuvga ochiq zonaga — tasdiq kerak", () => {
+  it("karantindan istalgan boshqa zonaga — tasdiq kerak", () => {
     expect(needsApproval("QUARANTINE", "MAIN")).toBe(true);
     expect(needsApproval("QUARANTINE", "SAFE")).toBe(true);
-    expect(needsApproval("QUARANTINE", "SHIPPING")).toBe(false);
+    expect(needsApproval("QUARANTINE", "SHIPPING")).toBe(true);
+    expect(needsApproval("QUARANTINE", "RECEIVING")).toBe(true);
+    expect(needsApproval("QUARANTINE", undefined)).toBe(false);
     expect(needsApproval("MAIN", "QUARANTINE")).toBe(false);
     expect(needsApproval(undefined, "MAIN")).toBe(false);
   });
@@ -28,5 +30,20 @@ describe("zona koʻchirishi", () => {
     expect(linesFrom(stock, { 2: "4" }).error).toEqual({ code: "overFree", product: "Paratsetamol", batch: "P-2", free: 3, got: 4 });
     expect(linesFrom(stock, { 1: "1,5" }).error).toMatchObject({ code: "notPositiveInt" });
     expect(linesFrom(stock, { 1: "0" }).error).toMatchObject({ code: "notPositiveInt" });
+  });
+
+  it("KS5: kasr birlik — «1,25» kichik birlikka, aniqlikdan koʻp xona va boʻshdan koʻp — xato", () => {
+    const kg = [row(1, 2500)];
+    const three = () => 3;
+    expect(linesFrom(kg, { 1: "1,25" }, three)).toEqual({ lines: [{ batchId: 1, qty: 1250 }], error: null });
+    expect(linesFrom(kg, { 1: "1.2505" }, three).error).toMatchObject({ code: "notPositiveInt" });
+    expect(linesFrom(kg, { 1: "2,6" }, three).error).toEqual({
+      code: "overFree",
+      product: "Paratsetamol",
+      batch: "P-1",
+      free: 2500,
+      got: 2600,
+      scale: 3,
+    });
   });
 });

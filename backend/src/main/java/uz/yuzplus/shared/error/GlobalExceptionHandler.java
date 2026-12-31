@@ -18,7 +18,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.ErrorResponse;
+import tools.jackson.databind.exc.InvalidFormatException;
+import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.SafePaths;
 
 /**
  * Barcha API xatolari RFC 9457 ProblemDetail ko'rinishida: {@code detail} — foydalanuvchi tilidagi matn
@@ -44,6 +47,7 @@ public class GlobalExceptionHandler {
         if (e.refType() != null) {
             pd.setProperty("ref", Map.of("type", e.refType(), "id", e.refId()));
         }
+        e.properties().forEach(pd::setProperty);
         return pd;
     }
 
@@ -65,13 +69,32 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail unreadable(HttpMessageNotReadableException e) {
-        return problem(HttpStatus.BAD_REQUEST, "error.request");
+        return problem(HttpStatus.BAD_REQUEST, fractionInWholeNumber(e) ? "error.request.wholeNumber" : "error.request");
+    }
+
+    /** Butun son (dona) maydoniga kasr son keldi — {@code spring.jackson.deserialization.accept-float-as-int: false}. */
+    static boolean fractionInWholeNumber(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof InvalidFormatException f && f.getValue() instanceof Number) {
+                Class<?> c = f.getTargetType();
+                if (c == int.class || c == Integer.class || c == long.class || c == Long.class || c == short.class || c == Short.class) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Yo'l yoki so'rov parametri noto'g'ri turda (masalan, mavjud bo'lmagan ma'lumotnoma turi). */
     @ExceptionHandler(org.springframework.beans.TypeMismatchException.class)
     ProblemDetail typeMismatch(org.springframework.beans.TypeMismatchException e) {
         return problem(HttpStatus.BAD_REQUEST, "error.request");
+    }
+
+    /** Kiritilgan summa bazadagi NUMERIC(18,2) ga sigʻmaydi (|summa| ≥ 10^16) — ushlanmagan joylar uchun umumiy javob. */
+    @ExceptionHandler(Money.OutOfRange.class)
+    ProblemDetail moneyOutOfRange(Money.OutOfRange e) {
+        return problem(HttpStatus.BAD_REQUEST, NUMBER_OUT_OF_RANGE);
     }
 
     /** Mijoz ulanishni uzdi (SSE varaq yopildi va h.k.) — javob yozib bo'lmaydi, xato emas. */
@@ -82,6 +105,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpected(Exception e, HttpServletRequest request) {
+        if (numericOverflow(e)) {
+            // Oxirgi himoya: tekshiruvdan oʻtib ketgan juda katta son bazada «numeric field overflow» berdi.
+            // Tranzaksiya allaqachon bekor qilingan — hujjat yaratilmagan; foydalanuvchiga 500 emas, tushunarli 400.
+            log.warn("Son bazadagi ustunga sigʻmadi: {} {} ({})", request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e.getClass().getName());
+            return problem(HttpStatus.BAD_REQUEST, NUMBER_TOO_LARGE);
+        }
         if (e instanceof ErrorResponse er) {
             // Spring MVC'ning standart xatolari: 404, 405, 415, noto'g'ri parametr.
             HttpStatus status = HttpStatus.resolve(er.getStatusCode().value());
@@ -90,7 +119,7 @@ public class GlobalExceptionHandler {
             }
         }
         log.error("Kutilmagan xato", e);
-        systemErrors.record(request.getMethod(), request.getRequestURI(), e);
+        systemErrors.record(request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "error.unexpected");
     }
 
@@ -98,6 +127,20 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, messages.getMessage(code, args, code, locale()));
         pd.setProperty("code", code);
         return pd;
+    }
+
+    static final String NUMBER_OUT_OF_RANGE = "error.numberOutOfRange";
+    /** Bazadagi istalgan son ustuniga sigʻmagan qiymat (pul boʻlishi shart emas — miqdor, foiz va h.k.). */
+    static final String NUMBER_TOO_LARGE = "error.numberTooLarge";
+
+    /** PostgreSQL SQLSTATE 22003 (numeric_value_out_of_range) sabablar zanjirining istalgan joyida. */
+    static boolean numericOverflow(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof java.sql.SQLException sql && "22003".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Locale locale() {

@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.sales.order.OrderModels.OrderStatus;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.settings.SettingKey;
@@ -88,8 +89,8 @@ class OrderMonitor {
                     }
                     OrderStatus st = OrderStatus.valueOf(rs.getString("status"));
                     Instant since = rs.getTimestamp("status_changed_at").toInstant();
-                    Integer pickMin = (Integer) rs.getObject("pick_minutes");
-                    Integer markMin = (Integer) rs.getObject("mark_minutes");
+                    Integer pickMin = Rows.intOrNull(rs, "pick_minutes");
+                    Integer markMin = Rows.intOrNull(rs, "mark_minutes");
                     Instant deadline = null;
                     String person = null;
                     if (st == OrderStatus.PICKING) {
@@ -103,7 +104,7 @@ class OrderMonitor {
                     boolean stale = Duration.between(since, now).toDays() >= lateDays;
                     return new MonitorCard(rs.getLong("id"), rs.getString("number"), rs.getString("customer"), st, rs.getInt("lines"),
                             rs.getLong("total_qty"), rs.getBoolean("marked"), pickMin != null, person, since, deadline, late, stale,
-                            new Money(rs.getBigDecimal("total")).toString(), (Integer) rs.getObject("places"), null);
+                            new Money(rs.getBigDecimal("total")).toString(), Rows.intOrNull(rs, "places"), null);
                 })
                 .list()
                 .stream()

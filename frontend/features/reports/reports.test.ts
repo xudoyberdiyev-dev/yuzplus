@@ -15,6 +15,11 @@ describe("hisobotlar", () => {
     expect(visibleReports(["reports.view"]).map((r) => r.key)).not.toContain("gross-profit");
     expect(visibleReports(["reports.view", "prices.cost"]).map((r) => r.key)).toContain("gross-profit");
     expect(visibleReports([])).toHaveLength(0);
+    // KS1/KS4: modul oʻchiq — tegishli hisobotlar yoʻq; modullar nomaʼlum boʻlsa — koʻrinadi
+    expect(visibleReports(["expiry.view"]).map((r) => r.key)).toContain("expiry");
+    expect(visibleReports(["expiry.view"], []).map((r) => r.key)).not.toContain("expiry");
+    expect(visibleReports(["expiry.view"], ["mod_batch_expiry"]).map((r) => r.key)).toContain("expiry");
+    expect(visibleReports(["reports.markers"], ["mod_batch_expiry"]).map((r) => r.key)).not.toContain("markers");
   });
 
   it("katalog guruhlari prototip tartibida, boʻsh guruh tashlanadi", () => {

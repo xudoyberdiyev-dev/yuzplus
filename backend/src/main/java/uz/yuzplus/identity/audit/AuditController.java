@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Audit jurnali (prototip AuditLog) — Direktor va Bosh administrator. Filial doirasi qo'llanadi.
@@ -127,6 +128,8 @@ class AuditController {
         Map<String, Object> p = new HashMap<>();
         p.put("all", actor.allBranches());
         p.put("scope", actor.branchId() == null ? -1L : actor.branchId());
+        p.put("support", uz.yuzplus.shared.audit.AuditLog.inSupportSession());
+        p.put("granter", uz.yuzplus.shared.audit.AuditLog.supportGranter().map(String::valueOf).orElse("-1"));
         List<String> w = new ArrayList<>();
         w.add("TRUE");
         if (f.employeeId() != null && !f.employeeId().isEmpty()) {
@@ -156,7 +159,7 @@ class AuditController {
         if (f.q() != null && !f.q().isBlank()) {
             w.add("""
                     (e.full_name ILIKE :q OR a.action ILIKE :q OR a.entity_id = :qe OR a.reason ILIKE :q
-                     OR CAST(a.new_value AS text) ILIKE :q OR CAST(a.old_value AS text) ILIKE :q)""");
+                     OR CAST({NV} AS text) ILIKE :q OR CAST({OV} AS text) ILIKE :q)""".replace("{NV}", NEW_VALUE).replace("{OV}", OLD_VALUE));
             p.put("q", "%" + f.q().strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             p.put("qe", f.q().strip());
         }
@@ -175,6 +178,21 @@ class AuditController {
             case CTRL -> "a.ctrl";
         };
     }
+
+    /** Ruxsat beruvchining xodim yozuvi ({@code :granter = -1} — nomaʼlum, hamma xodim yozuvlari). */
+    private static final String PERSONAL = "(a.entity_type = 'employee' AND (:granter = '-1' OR a.entity_id = :granter))";
+
+    /**
+     * SA5-2: yordam seansida ({@code :support}) kirish qurilmasi ({@code device}) yangi qiymatdan olib tashlanadi, IP manzil berilmaydi —
+     * xodimlarning (ruxsat beruvchining ham) shaxsiy maʼlumoti; ruxsat beruvchining xodim yozuvlaridan ({@link #PERSONAL}) telefon, email,
+     * tugʻilgan sana ham. Qidiruv ham shu qiymat boʻyicha.
+     */
+    private static final String NEW_VALUE = ("(CASE WHEN :support THEN a.new_value - CAST(CASE WHEN {P} THEN '{device,phone,email,birthDate}'"
+            + " ELSE '{device}' END AS text[]) ELSE a.new_value END)").replace("{P}", PERSONAL);
+
+    /** {@link #NEW_VALUE} kabi — eski qiymat (ruxsat beruvchining xodim yozuvlaridan telefon, email, tugʻilgan sana). */
+    private static final String OLD_VALUE = ("(CASE WHEN :support AND {P} THEN a.old_value - CAST('{phone,email,birthDate}' AS text[])"
+            + " ELSE a.old_value END)").replace("{P}", PERSONAL);
 
     private static final String FROM = " FROM " + BASE + " LEFT JOIN employee e ON e.id = a.employee_id"
             + " LEFT JOIN role r ON r.id = e.role_id LEFT JOIN branch b ON b.id = a.branch_id";
@@ -237,6 +255,7 @@ class AuditController {
         return new AuditPage(rows(actor, f, limit, offset), total, views);
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @Transactional(readOnly = true)
     @Operation(summary = "Excel eksport uchun yozuvlar (filtr boʻyicha, koʻpi bilan 5000 ta)")
@@ -281,8 +300,8 @@ class AuditController {
         List<AuditRow> items = jdbc.sql("""
                 SELECT a.id, a.occurred_at, a.employee_id, e.full_name AS employee_name, r.name AS role_name, a.branch_id,
                        b.code AS branch_code, b.name AS branch_name, a.action, a.category, a.ctrl, a.entity_type, a.entity_id,
-                       CAST(a.old_value AS text) AS old_value, CAST(a.new_value AS text) AS new_value, a.reason,
-                       host(a.ip_address) AS ip""" + FROM + s.where() + " ORDER BY a.occurred_at DESC, a.id DESC LIMIT :limit OFFSET :offset")
+                       CAST({OV} AS text) AS old_value, CAST({NV} AS text) AS new_value, a.reason,
+                       CASE WHEN :support THEN NULL ELSE host(a.ip_address) END AS ip""".replace("{NV}", NEW_VALUE).replace("{OV}", OLD_VALUE) + FROM + s.where() + " ORDER BY a.occurred_at DESC, a.id DESC LIMIT :limit OFFSET :offset")
                 .params(params)
                 .query((rs, n) -> new AuditRow(
                         rs.getLong("id"),

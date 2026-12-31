@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
+import { effectiveBatchKey } from "@/lib/batch-key";
 import type { components } from "@/lib/api/schema";
 
 export type OpeningSummary = components["schemas"]["OpeningSummary"];
@@ -48,9 +49,16 @@ export function useAllOpenings(branchId: number | null, enabled: boolean) {
   });
 }
 
+export const openingKey = (id: number | null) => ["openings", "one", id] as const;
+
+/** Bitta BQ hujjati — keshga tegmasdan (xato boʻlsa sahifa xato holatiga oʻtmaydi; chaqiruvchi oʻzi koʻrsatadi). */
+export function fetchOpening(id: number): Promise<OpeningDetail> {
+  return unwrap(api.GET("/api/opening-balances/{id}", { params: { path: { id } } }));
+}
+
 export function useOpening(id: number | null) {
   return useQuery({
-    queryKey: ["openings", "one", id],
+    queryKey: openingKey(id),
     queryFn: () => unwrap(api.GET("/api/opening-balances/{id}", { params: { path: { id: id ?? 0 } } })),
     enabled: id !== null,
   });
@@ -104,6 +112,8 @@ export async function uploadOpening(id: number, file: File, apply: boolean): Pro
 
 /** Muharrirdagi qator (qiymatlar foydalanuvchi kiritganidek — saqlashda tekshiriladi). */
 export interface DraftLine {
+  /** Serverdagi qator; yangi qoʻshilgan qatorda yoʻq. */
+  id?: number;
   productId: number;
   productCode: string;
   productName: string;
@@ -111,16 +121,23 @@ export interface DraftLine {
   batchNumber: string;
   producedOn: string;
   expiryDate: string;
-  cost: string;
+  /** null — tannarxni koʻrish ruxsati yoʻq: saqlashda yuborilmaydi, serverdagi tannarx oʻzgarmaydi. */
+  cost: string | null;
   bonus: boolean;
   qty: string;
 }
 
-/** Summa (tannarx × soni) — satr pul, float ishlatilmaydi: tiyinlarda BigInt. */
-export function lineTotal(cost: string, qty: number): bigint {
+/**
+ * Summa (tannarx × soni) — satr pul, float ishlatilmaydi: tiyinlarda BigInt.
+ * KS5: `qty` kichik birlikda — summa = tannarx × qty / 10^scale, HALF_UP tiyingacha (server `Money.times` bilan bir xil).
+ */
+export function lineTotal(cost: string, qty: number, scale = 0): bigint {
   const [whole, frac = ""] = cost.split(".");
   const tiyin = BigInt(whole || "0") * 100n + BigInt((frac + "00").slice(0, 2));
-  return tiyin * BigInt(qty);
+  const raw = tiyin * BigInt(qty);
+  if (scale === 0) return raw;
+  const div = 10n ** BigInt(scale);
+  return (raw * 2n + div) / (2n * div);
 }
 
 /** Tiyindan pul satriga: 143255250n → «1432552.50». */
@@ -129,9 +146,12 @@ export function tiyinToMoney(t: bigint): string {
   return `${s.slice(0, -2)}.${s.slice(-2)}`;
 }
 
-/** Bir hujjatda (mahsulot, partiya, zona, bonus) takrorlanmaydi — serverdagi qoida bilan bir xil. */
+/**
+ * Bir hujjatda (mahsulot, omborda yaratiladigan partiya, zona) takrorlanmaydi — server `OpeningBalances` bilan bir xil kalit:
+ * `BatchNumbers.effectiveKey` (koʻzga bir xil raqamlar — bitta; bonus «X» va «X-B» — bitta bonus partiya).
+ */
 export function duplicateKey(l: Pick<DraftLine, "productId" | "batchNumber" | "zoneId" | "bonus">): string {
-  return `${l.productId}|${l.batchNumber.trim().toUpperCase()}|${l.bonus}|${l.zoneId}`;
+  return `${l.productId}|${effectiveBatchKey(l.batchNumber, l.bonus)}|${l.zoneId}`;
 }
 
 /* ── V5-3 (K2): boshlangʻich qoldiqni yakunlash (filial boʻyicha) ── */

@@ -28,10 +28,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.SearchText;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Qoldiqlar va Muddat nazorati (SPEC 4). Filial doirasi serverda. Tannarx faqat {@code prices.cost} ruxsati borlarga yuboriladi
@@ -134,9 +136,9 @@ class StockController {
         record Agg(String g, long batches, long qty, java.math.BigDecimal value) {}
         Map<String, Agg> found = new HashMap<>();
         jdbc.sql("""
-                SELECT g, count(*) AS batches, sum(qty) AS qty, sum(qty * cost) AS value FROM (
+                SELECT g, count(*) AS batches, sum(qty) AS qty, sum(yuzplus_qty_amount(cost, qty, product_id)) AS value FROM (
                     SELECT CASE WHEN b.expiry_date < :today THEN 'EXPIRED' WHEN b.expiry_date <= :d30 THEN 'D30'
-                                WHEN b.expiry_date <= :d90 THEN 'D90' ELSE 'D180' END AS g, s.qty, b.cost
+                                WHEN b.expiry_date <= :d90 THEN 'D90' ELSE 'D180' END AS g, s.qty, b.cost, s.product_id
                     FROM stock_balance s JOIN batch b ON b.id = s.batch_id""" + where + ") x GROUP BY g")
                 .params(params)
                 .query(Agg.class)
@@ -151,6 +153,7 @@ class StockController {
                 .toList();
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('stock.view', 'expiry.view')")
     @Transactional(readOnly = true)
@@ -169,6 +172,11 @@ class StockController {
         StockPage data = query(branchId, warehouseId, q, sellableOnly, expiringWithinDays, minDaysLeft, orderBy(sort, desc, expiringWithinDays != null), 0,
                 MAX_EXPORT_ROWS, auth);
         boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
+        // KS5: kasr birlikli mahsulotlar aniqligi (odatda boʻsh)
+        java.util.Map<Long, Integer> scales = new java.util.HashMap<>();
+        jdbc.sql("SELECT p.id, u.scale FROM product p JOIN unit u ON u.id = p.unit_id WHERE u.scale > 0")
+                .query((rs, n) -> scales.put(rs.getLong(1), (int) rs.getShort(2)))
+                .list();
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition",
                 "attachment; filename=\"" + (expiringWithinDays != null ? "muddat-nazorati.xlsx" : "qoldiqlar.xlsx") + "\"");
@@ -209,17 +217,19 @@ class StockController {
                 row.createCell(i++).setCellValue(s.warehouse());
                 row.createCell(i++).setCellValue(s.zone());
                 row.createCell(i++).setCellValue(s.sellable() ? "ha" : "yoʻq");
-                row.createCell(i++).setCellValue(s.qty());
+                row.createCell(i++).setCellValue(scales.containsKey(s.productId())
+                        ? java.math.BigDecimal.valueOf(s.qty(), scales.get(s.productId())).doubleValue() : s.qty()); // KS5: kg «1,5»
                 if (showCost && s.cost() != null) {
                     // Pul matn sifatida (1.250.000,00): float/double ishlatilmaydi (CLAUDE.md), hisob BigDecimal da.
-                    Money cost = Money.of(s.cost());
+                    Money cost = Money.ofStored(s.cost());
                     Cell c1 = row.createCell(i++);
                     c1.setCellValue(cost.format());
                     c1.setCellStyle(money);
                     Cell c2 = row.createCell(i);
-                    c2.setCellValue(cost.times(s.qty()).format());
+                    c2.setCellValue(s.costSum() == null ? cost.times(s.qty()).format() : Money.ofStored(s.costSum()).format());
                     c2.setCellStyle(money);
                 }
+                ExcelCells.protect(row);
             }
             int[] widths = {11, 45, 24, 16, 8, 12, 10, 20, 16, 12, 10, 16, 18};
             for (int i = 0; i < titles.size(); i++) {
@@ -303,7 +313,8 @@ class StockController {
                        w.id AS warehouse_id, w.name AS warehouse, z.id AS zone_id, z.name AS zone, z.type, z.sellable, s.qty, b.cost, b.bonus,
                        b.produced_on, b.source_type, rc.id AS receipt_id, rc.number AS receipt_number, rc.receipt_date, rc.supplier,
                        coalesce((SELECT sum(sr.qty) FROM stock_reservation sr
-                                 WHERE sr.zone_id = s.zone_id AND sr.batch_id = s.batch_id AND sr.status = 'ACTIVE'), 0) AS reserved
+                                 WHERE sr.zone_id = s.zone_id AND sr.batch_id = s.batch_id AND sr.status = 'ACTIVE'), 0) AS reserved,
+                       coalesce((SELECT u.scale FROM unit u WHERE u.id = p.unit_id), 0) AS qty_scale
                 """ + from + where + " ORDER BY " + orderBy
                         + ", s.zone_id, s.batch_id LIMIT :l OFFSET :o")
                 .params(params)
@@ -320,7 +331,8 @@ class StockController {
                             rs.getObject("receipt_id", Long.class), rs.getString("receipt_number"),
                             rs.getDate("receipt_date") == null ? null : rs.getDate("receipt_date").toLocalDate(), rs.getString("supplier"),
                             rs.getString("source_type"),
-                            showCost ? new Money(rs.getBigDecimal("cost").multiply(java.math.BigDecimal.valueOf(rs.getInt("qty")))).toString() : null);
+                            // KS5: tannarx × miqdor / 10^aniqlik, HALF_UP
+                            showCost ? new Money(rs.getBigDecimal("cost")).times(rs.getLong("qty"), rs.getInt("qty_scale")).toString() : null);
                 })
                 .list();
         return new StockPage(items, totals.total(), safePage, safeSize, totals.totalQty());

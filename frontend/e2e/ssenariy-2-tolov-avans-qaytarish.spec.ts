@@ -1,4 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { RUN_DAY } from "./run-day";
+import { loginAs } from "./login";
 
 /**
  * Sinovchi xodim — 2-ssenariy: qisman toʻlov, avans, qaytarish.
@@ -72,15 +74,6 @@ function today(): string {
 function field(page: Page | Locator, label: string) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
 }
 
 async function choose(page: Page, label: string, option: RegExp) {
@@ -276,7 +269,7 @@ async function payMt(page: Page, typed: string, expectValue: string, debtLine?: 
 // =====================================================================================================================
 
 test("Tayyorlov (CEO): mahsulot, narx «25 000,35», mijoz, kirim 20 dona; API — kassa", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   await page.goto("/products");
   await page.getByRole("button", { name: "Mahsulot qoʻshish" }).first().click();
@@ -361,7 +354,7 @@ test("Buyurtma-1 (4 dona, 100 001,40) yetkaziladi — toʻliq qarz", async () =>
 });
 
 test("MT-1: 0 summa xatosi; 60 % «60 000,84» — «Tasdiqlash» ikki marta, bitta toʻlov; qolgan qarz 40 000,56", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   // Ataylab: 0 — UI rad etadi
   await page.goto("/payments/mt/new");
   await toshkent(page);
@@ -400,7 +393,7 @@ test("Ataylab (API): 0 summa va manfiy summa — MT yaratilmaydi", async () => {
 });
 
 test("MT-2: ortiqcha «50000.5» — qarz yopiladi, avans 9 999,94", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await payMt(page, "50000.5", money(MT2));
   const a = await ceo();
   const pays = await livePayments(a);
@@ -425,7 +418,7 @@ test("Buyurtma-2 (2 dona, 50 000,70) yetkaziladi → AH: avans hisobga olinadi (
   // Qarz hisoboti (Aging, SPEC 5.5) avansni ochiq qarzdan FIFO ayiradi: qolgan avans = max(0, avans − qarz) = 0 (sof qarz — yuqorida)
   expect(cents(drow?.buckets.advance), "qarz hisoboti: avans qarzdan ayrilgan").toBe(0n);
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto(`/debts/advance/new?side=CUSTOMER&party=${customer}&branch=${branch}`);
   await expect(page.getByText(money(ADV)).first()).toBeVisible();
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).first().dblclick();
@@ -470,7 +463,7 @@ test("Qaytarish: sotilgandan koʻp (UI va API) rad etiladi; 1 dona QM → keeper
   await op.dispose();
 
   // UI: avval 3 (koʻp) — yuborilmaydi, keyin 1
-  await loginHome(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   await page.goto("/customer-returns/new");
   const main = page.getByRole("main");
   await main.getByRole("combobox", { name: "Mijoz", exact: true }).click();
@@ -496,7 +489,7 @@ test("Qaytarish: sotilgandan koʻp (UI va API) rad etiladi; 1 dona QM → keeper
   await main.getByRole("button", { name: "Qabul qilishga yuborish" }).click();
   await expect(page.getByText("Hujjat ombor mudiriga yuborildi").first()).toBeVisible();
 
-  await loginHome(page, "keeper.1", PASSWORD);
+  await loginAs(page, "keeper.1", PASSWORD);
   await page.goto("/customer-returns");
   await page.getByRole("row", { name: /QM-/ }).filter({ hasText: "Qabul kutilmoqda" }).filter({ hasText: CUSTOMER }).first().click();
   await expect(page).toHaveURL(/\/customer-returns\/\d+$/);
@@ -557,7 +550,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
     creditTotal: string;
     lines: { docType: string; debit: string; credit: string }[];
   };
-  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${d}&to=${d}`);
+  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${RUN_DAY}&to=${d}`);
   const sum = (types: string[], k: "debit" | "credit") =>
     act.lines.filter((l) => types.includes(l.docType)).reduce((s, l) => s + cents(l[k]), 0n);
   const debit = act.lines.reduce((s, l) => s + cents(l.debit), 0n);
@@ -581,7 +574,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
 
   // 5) Kassa = tushum − chiqim
   type Statement = { opening: string; income: string; expense: string; closing: string; moves: { amount: string }[] };
-  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${d}&to=${d}`);
+  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${RUN_DAY}&to=${d}`);
   expect(cents(st.income), "kassa tushumi = MT-1 + MT-2").toBe(MT1 + MT2);
   expect(cents(st.expense)).toBe(0n);
   expect(
@@ -592,7 +585,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
 
   // 6) Savdo hisoboti
   type Row = { name: string; sales: string; returns: string; net: string };
-  const srow = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${d}&to=${d}&groupBy=CUSTOMER`)).rows.find(
+  const srow = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`)).rows.find(
     (r) => r.name === CUSTOMER,
   );
   expect(srow, "savdo hisobotida mijoz bor").toBeTruthy();
@@ -602,13 +595,13 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
   await a.dispose();
 
   // 7) UI: qarz hisobotida shu raqam
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/debts/customers");
   await expect(page.getByRole("row").filter({ hasText: CUSTOMER }).first()).toContainText(money(DEBT));
 });
 
 test("Ataylab: summa maydoni — «1 250,50», «1250.5», «1250,5», «1 250.50», U+00A0, chetdagi boʻsh joy → 1 250,50", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/payments/mt/new");
   await toshkent(page);
   await searchPick(page, "Mijoz", "Ssenariy-2", new RegExp(CUSTOMER));
@@ -620,9 +613,8 @@ test("Ataylab: summa maydoni — «1 250,50», «1250.5», «1250,5», «1 250.5
   }
 });
 
-// Tuzatilgan (sinovchi topgan, 24.12.2026): «Oʻzi olib ketadi» buyurtmasi topshirilgach «Yoʻlda» (IN_TRANSIT) da qolib,
-// QM (`CustomerReturns.sales`: o.status = 'DELIVERED') ga chiqmas edi. Endi topshirish darhol «Yetkazildi» qiladi.
-test("«Oʻzi olib ketadi»: mijoz olib ketgan sotuv qaytarishga ochiq boʻlishi kerak", async () => {
+// 24.12.2026 sinovchi topgan xato B oqimda tuzatildi (723d0588): mijoz olib ketgan sotuv qaytarishga ochiq.
+test("«Oʻzi olib ketadi»: mijoz olib ketgan sotuv qaytarishga ochiq", async () => {
   const o = await deliverOrder(1, true);
   const op = await as("operator.1", OPERATOR_PASSWORD);
   const c = await ceo();

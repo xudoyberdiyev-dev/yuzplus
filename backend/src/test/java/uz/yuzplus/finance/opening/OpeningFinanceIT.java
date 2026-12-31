@@ -13,7 +13,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -170,6 +169,13 @@ class OpeningFinanceIT {
                 .andExpect(jsonPath("$[?(@.branchId == " + b + ")].employees").value(org.hamcrest.Matchers.hasItem(1)));
         assertThat(jdbc.sql("SELECT due_date FROM party_ledger WHERE counterparty_id = :c AND doc_type = 'BQ'").param("c", c1)
                 .query(java.sql.Date.class).single().toLocalDate()).isEqualTo(today().plusDays(10));
+        // Oʻtkazilgan qarz BQ bekor qilinmaydi (teskari qarz yozuvi yoʻq — jurnal va akt sverka oʻzgarmaydi)
+        send(post("/api/opening-finance/" + id + "/cancel"), dir, "{\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.notDraft"));
+        assertThat(ledger(c1, b, "CUSTOMER")).isEqualByComparingTo("1000.50");
+        assertThat(jdbc.sql("SELECT count(*) FROM party_ledger WHERE doc_type = 'BQ' AND doc_id = :d").param("d", id).query(Long.class).single())
+                .isEqualTo(2L);
 
         // O'tkazilgan hujjat o'zgarmaydi; ikkinchi BQ shu filial va turga o'tkazilmaydi
         send(put("/api/opening-finance/" + id), dir, doc("CUSTOMER_DEBT", b, lines)).andExpect(status().isConflict());
@@ -189,6 +195,183 @@ class OpeningFinanceIT {
         mvc.perform(get("/api/opening-finance").param("branchId", String.valueOf(b)).cookie(dir.cookie()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3));
+    }
+
+    /**
+     * 14-ssenariy xatosi: qarz BQ jurnalga kesish sanasi bilan yoziladi (kassa BQ kabi), o'tkazilgan kun bilan emas. Akt sverka:
+     * kesish oyida — BQ aylanmada, yakun = BQ; keyingi davrda — ochilish saldosi = BQ, aylanma bo'sh. Avans (manfiy) ham shunday.
+     */
+    @Test
+    void debtOpeningUsesCutoffDateInReconAct() throws Exception {
+        long b = branch();
+        long c1 = party(false);
+        long c2 = party(false);
+        long sup = party(true);
+        Session dir = loginAs("DIRECTOR", b);
+        LocalDate cutoff = today().withDayOfMonth(1).minusDays(1); // o'tgan oyning oxirgi kuni (masalan 31.12)
+        LocalDate monthStart = cutoff.withDayOfMonth(1);
+        String head = "\",\"branchId\":" + b + ",\"cutoffDate\":\"" + cutoff + "\",\"lines\":[";
+        long cd = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"CUSTOMER_DEBT" + head
+                        + "{\"counterpartyId\":" + c1 + ",\"amount\":\"1000.50\",\"dueDate\":\"" + today().plusDays(5) + "\"},"
+                        + "{\"counterpartyId\":" + c2 + ",\"amount\":\"-200\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + cd + "/post"), dir, "{}").andExpect(status().isOk());
+        long sd = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"SUPPLIER_DEBT" + head
+                        + "{\"counterpartyId\":" + sup + ",\"amount\":\"300\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + sd + "/post"), dir, "{}").andExpect(status().isOk());
+
+        // Jurnal sanasi (Toshkent) — kesish sanasi, uchala yozuvda
+        assertThat(jdbc.sql("""
+                SELECT DISTINCT (occurred_at AT TIME ZONE 'Asia/Tashkent')::date FROM party_ledger
+                WHERE branch_id = :b AND doc_type = 'BQ'""").param("b", b).query(java.sql.Date.class).list())
+                .extracting(java.sql.Date::toLocalDate).containsExactly(cutoff);
+
+        // Kesish oyi: ochilish 0, BQ aylanmada, yakun = BQ
+        act("customers", c1, b, monthStart, cutoff, dir).andExpect(jsonPath("$.opening").value("0.00"))
+                .andExpect(jsonPath("$.debitTotal").value("1000.50"))
+                .andExpect(jsonPath("$.closing").value("1000.50"))
+                .andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.lines[0].date").value(cutoff.toString()))
+                .andExpect(jsonPath("$.lines[0].docType").value("BQ"));
+        act("customers", c2, b, monthStart, cutoff, dir).andExpect(jsonPath("$.opening").value("0.00"))
+                .andExpect(jsonPath("$.creditTotal").value("200.00"))
+                .andExpect(jsonPath("$.closing").value("-200.00"));
+        act("suppliers", sup, b, monthStart, cutoff, dir).andExpect(jsonPath("$.opening").value("0.00"))
+                .andExpect(jsonPath("$.closing").value("300.00"))
+                .andExpect(jsonPath("$.lines.length()").value(1));
+
+        // Keyingi davr (kesishdan keyingi kun — bugun): BQ ochilish saldosida, aylanmada emas
+        LocalDate after = cutoff.plusDays(1);
+        act("customers", c1, b, after, today(), dir).andExpect(jsonPath("$.opening").value("1000.50"))
+                .andExpect(jsonPath("$.debitTotal").value("0.00"))
+                .andExpect(jsonPath("$.closing").value("1000.50"))
+                .andExpect(jsonPath("$.lines.length()").value(0));
+        act("customers", c2, b, after, today(), dir).andExpect(jsonPath("$.opening").value("-200.00"))
+                .andExpect(jsonPath("$.creditTotal").value("0.00"))
+                .andExpect(jsonPath("$.lines.length()").value(0));
+        act("suppliers", sup, b, after, today(), dir).andExpect(jsonPath("$.opening").value("300.00"))
+                .andExpect(jsonPath("$.lines.length()").value(0));
+
+        // Kesishdan oldingi davr: BQ hali yo'q
+        act("customers", c1, b, monthStart.minusMonths(1), monthStart.minusDays(1), dir).andExpect(jsonPath("$.closing").value("0.00"));
+        // Muddat o'zgarmaydi (kesish sanasi faqat yozilgan sanaga ta'sir qiladi)
+        assertThat(jdbc.sql("SELECT due_date FROM party_ledger WHERE counterparty_id = :c AND doc_type = 'BQ'").param("c", c1)
+                .query(java.sql.Date.class).single().toLocalDate()).isEqualTo(today().plusDays(5));
+    }
+
+    /** Davr himoyasi (1): kesish sanasigacha (shu kun ham) BQ bo'lmagan qarz yozuvi bor kontragentga qarz BQ o'tkazilmaydi. */
+    @Test
+    void debtOpeningRejectedWhenDocsBeforeCutoff() throws Exception {
+        long b = branch();
+        long c1 = party(false);
+        long c2 = party(false);
+        long sup = party(true);
+        Session dir = loginAs("DIRECTOR", b);
+        LocalDate cutoff = today().minusDays(10);
+        // c1: kesish kunining o'zida sotuv; c2: kesishdan keyin (ruxsat); sup: YB tomonida emas, mijoz tomonida yozuv — e'tiborsiz
+        ledgerRow(b, c1, "CUSTOMER", cutoff, "SV");
+        ledgerRow(b, c2, "CUSTOMER", cutoff.plusDays(1), "SV");
+        ledgerRow(b, sup, "CUSTOMER", cutoff.minusDays(3), "SV");
+        String head = "\",\"branchId\":" + b + ",\"cutoffDate\":\"" + cutoff + "\",\"lines\":[";
+        long bad = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"CUSTOMER_DEBT" + head
+                        + "{\"counterpartyId\":" + c2 + ",\"amount\":\"50\"},{\"counterpartyId\":" + c1 + ",\"amount\":\"100\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + bad + "/post"), dir, "{}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.fin.docsBeforeCutoff"));
+        assertThat(ledger(c1, b, "CUSTOMER")).isZero();
+        assertThat(ledger(c2, b, "CUSTOMER")).isZero();
+        mvc.perform(get("/api/opening-finance/" + bad).cookie(dir.cookie())).andExpect(jsonPath("$.status").value("DRAFT"));
+        send(post("/api/opening-finance/" + bad + "/cancel"), dir, "{\"reason\":\"Sana\"}").andExpect(status().isOk());
+
+        // Faqat c2 (yozuvi kesishdan keyin) — o'tadi; YB BQ: mijoz tomonidagi yozuv YB tomonini to'smaydi
+        long ok = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"CUSTOMER_DEBT" + head + "{\"counterpartyId\":" + c2 + ",\"amount\":\"50\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + ok + "/post"), dir, "{}").andExpect(status().isOk());
+        assertThat(ledger(c2, b, "CUSTOMER")).isEqualByComparingTo("50.00");
+        long s = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"SUPPLIER_DEBT" + head + "{\"counterpartyId\":" + sup + ",\"amount\":\"70\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + s + "/post"), dir, "{}").andExpect(status().isOk());
+    }
+
+    /** Davr himoyasi (2): yuborilgan/imzolangan/farqli akt sverka davri kesish sanasini qamrasa — o'tkazilmaydi; MADE — to'smaydi. */
+    @Test
+    void debtOpeningRejectedWhenReconActClosed() throws Exception {
+        long b = branch();
+        long c1 = party(false);
+        long c2 = party(false);
+        long c3 = party(false);
+        Session dir = loginAs("DIRECTOR", b);
+        LocalDate cutoff = today().minusDays(10);
+        recon(b, c1, "SIGNED", cutoff.minusDays(20), cutoff, dir.id());          // period_to = cutoff — to'sadi
+        recon(b, c2, "SENT", cutoff.minusDays(20), cutoff.minusDays(1), dir.id()); // kesishdan oldin tugagan — to'smaydi
+        recon(b, c3, "MADE", cutoff.minusDays(5), cutoff.plusDays(5), dir.id());   // qoralama akt — to'smaydi
+        String head = "\",\"branchId\":" + b + ",\"cutoffDate\":\"" + cutoff + "\",\"lines\":[";
+        long bad = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"CUSTOMER_DEBT" + head
+                        + "{\"counterpartyId\":" + c1 + ",\"amount\":\"100\"},{\"counterpartyId\":" + c2 + ",\"amount\":\"100\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + bad + "/post"), dir, "{}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.fin.reconClosed"));
+        assertThat(ledger(c1, b, "CUSTOMER")).isZero();
+        assertThat(ledger(c2, b, "CUSTOMER")).isZero();
+        send(post("/api/opening-finance/" + bad + "/cancel"), dir, "{\"reason\":\"Akt\"}").andExpect(status().isOk());
+        long ok = id(send(post("/api/opening-finance"), dir, "{\"kind\":\"CUSTOMER_DEBT" + head
+                        + "{\"counterpartyId\":" + c2 + ",\"amount\":\"100\"},{\"counterpartyId\":" + c3 + ",\"amount\":\"-40\"}]}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/opening-finance/" + ok + "/post"), dir, "{}").andExpect(status().isOk());
+        assertThat(ledger(c3, b, "CUSTOMER")).isEqualByComparingTo("-40.00");
+    }
+
+    /** Davr himoyasi (3): sanali jurnal yozuvi kelajak kunga yozilmaydi. */
+    @Test
+    void recordOnRejectsFutureDate() {
+        long b = branch();
+        long c = party(false);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> partyLedger.recordOn(today().plusDays(1),
+                        new uz.yuzplus.finance.PartyLedger.DocRef("BQ", 1L, "BQ-SINOV"), b, c, uz.yuzplus.finance.PartyLedger.Side.CUSTOMER,
+                        new uz.yuzplus.shared.money.Money(new java.math.BigDecimal("5")), null, null))
+                .isInstanceOf(uz.yuzplus.shared.error.YuzplusException.class);
+        assertThat(ledger(c, b, "CUSTOMER")).isZero();
+    }
+
+    @Autowired
+    uz.yuzplus.finance.PartyLedger partyLedger;
+
+    private void ledgerRow(long branch, long party, String side, LocalDate day, String docType) {
+        jdbc.sql("""
+                INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number)
+                VALUES (CAST(:d AS DATE) + TIME '12:00' AT TIME ZONE 'Asia/Tashkent', :b, :c, :s, 10, :t, :i, :n)""")
+                .param("d", java.sql.Date.valueOf(day))
+                .param("b", branch)
+                .param("c", party)
+                .param("s", side)
+                .param("t", docType)
+                .param("i", ThreadLocalRandom.current().nextLong(1, 1_000_000_000L))
+                .param("n", docType + "-SINOV-" + UUID.randomUUID().toString().substring(0, 6))
+                .update();
+    }
+
+    private void recon(long branch, long party, String status, LocalDate from, LocalDate to, long employee) {
+        jdbc.sql("""
+                INSERT INTO reconciliation_act (number, side, counterparty_id, branch_id, period_from, period_to, closing, status, created_by)
+                VALUES (:n, 'CUSTOMER', :c, :b, :f, :t, 0, :st, :e)""")
+                .param("n", "AS-SINOV-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("c", party)
+                .param("b", branch)
+                .param("f", java.sql.Date.valueOf(from))
+                .param("t", java.sql.Date.valueOf(to))
+                .param("st", status)
+                .param("e", employee)
+                .update();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions act(String side, long party, long branch, LocalDate from, LocalDate to, Session s)
+            throws Exception {
+        return mvc.perform(get("/api/debts/" + side + "/" + party + "/act").param("branchId", String.valueOf(branch))
+                        .param("from", from.toString()).param("to", to.toString()).cookie(s.cookie()))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -235,7 +418,7 @@ class OpeningFinanceIT {
         Session dir = loginAs("DIRECTOR", b);
         long a = id(send(post("/api/opening-finance"), dir, doc("MONEY", b, "{\"accountId\":" + cash + ",\"amount\":\"100\"}")).andReturn());
         long c = id(send(post("/api/opening-finance"), dir, doc("MONEY", b, "{\"accountId\":" + cash + ",\"amount\":\"200\"}")).andReturn());
-        var pool = Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         try {
             Callable<Integer> pa = () -> send(post("/api/opening-finance/" + a + "/post"), dir, "{}").andReturn().getResponse().getStatus();
             Callable<Integer> pc = () -> send(post("/api/opening-finance/" + c + "/post"), dir, "{}").andReturn().getResponse().getStatus();

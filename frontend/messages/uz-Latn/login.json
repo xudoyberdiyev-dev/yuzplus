@@ -123,5 +123,11 @@
     "t2": "Parol 5 marta xato terilsa, kirish 15 daqiqaga bloklanadi.",
     "t3": "Uzoq vaqt faollik boʻlmasa, tizim sizni avtomatik chiqaradi.",
     "t4": "Umumiy kompyuterda «Loginni eslab qolish» belgisini oling — parol hech qachon saqlanmaydi."
+  },
+  "company": {
+    "title": "Kompaniyani tanlang",
+    "subtitle": "Siz bir nechta kompaniyada ishlaysiz. Qaysi biriga kirasiz?",
+    "current": "Joriy",
+    "failed": "Kompaniya almashtirilmadi. Qayta urinib koʻring."
   }
 }

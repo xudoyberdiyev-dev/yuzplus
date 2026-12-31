@@ -19,11 +19,13 @@ import { useBranchList, useWarehouses, zoneLabel } from "@/features/organization
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime, formatQuantity, hasExpiry, parseQuantity, qtyText } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { TRANSFER_RECEIVE, useReceiveWarehouseTransfer, useWarehouseTransfer, type WarehouseTransferDetail } from "./api";
 import { okSteps } from "./doc-model";
 import { RECEIVE_REASONS, receivePlan, type ReceiveReason, type ReceiveRow, type RowError } from "./receive-model";
 import { WarehouseTransferStatusBadge } from "./warehouse-transfers-page";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -41,12 +43,17 @@ export function WarehouseTransferReceivePage({ id }: { id: number }) {
         <Skeleton className="h-64 w-full" />
       </div>
     );
-  return <Receive doc={doc.data} />;
+  return (
+    <QtyScaleGate>
+      <Receive doc={doc.data} />
+    </QtyScaleGate>
+  );
 }
 
 function Receive({ doc }: { doc: WarehouseTransferDetail }) {
   const t = useTranslations("warehouseTransfers.doc");
   const tr = useTranslations("warehouseTransfers.rcv");
+  const { of: scaleOf } = useQtyScale();
   const router = useRouter();
   const branches = useBranchList();
   const warehouses = useWarehouses("all");
@@ -66,11 +73,15 @@ function Receive({ doc }: { doc: WarehouseTransferDetail }) {
       const r = rows[l.id] ?? {};
       return [
         l.id,
-        { recv: r.recv ?? String(l.qty), reason: r.reason ?? null, zoneId: r.zoneId !== undefined ? r.zoneId : (defZone?.id ?? null) },
+        {
+          recv: r.recv ?? qtyText(l.qty, scaleOf(l.productId)),
+          reason: r.reason ?? null,
+          zoneId: r.zoneId !== undefined ? r.zoneId : (defZone?.id ?? null),
+        },
       ];
     }),
   );
-  const plan = receivePlan(doc.lines, full);
+  const plan = receivePlan(doc.lines, full, scaleOf);
   const hasErrors = Object.keys(plan.errors).length > 0;
   const setRow = (id: number, v: Partial<ReceiveRow>) => setRows((s) => ({ ...s, [id]: { ...s[id], ...v } }));
   const zoneName = (id: number | null) => zones.find((z) => z.id === id)?.name ?? "";
@@ -78,7 +89,7 @@ function Receive({ doc }: { doc: WarehouseTransferDetail }) {
     e.kind === "num"
       ? tr("eNum")
       : e.kind === "over"
-        ? tr("eOver", { n: formatQuantity(e.sent) })
+        ? tr("eOver", { n: formatQuantity(e.sent, e.scale ?? 0) })
         : e.kind === "reason"
           ? tr("eReason")
           : tr("eZone");
@@ -182,7 +193,8 @@ function Receive({ doc }: { doc: WarehouseTransferDetail }) {
               {doc.lines.map((l) => {
                 const r = full[l.id];
                 const errs = tried ? (plan.errors[l.id] ?? []) : [];
-                const n = /^\d+$/.test(r.recv.trim()) ? Number(r.recv.trim()) : NaN;
+                const sc = scaleOf(l.productId);
+                const n = parseQuantity(r.recv.trim(), sc) ?? NaN;
                 const d = Number.isNaN(n) ? 0 : l.qty - n;
                 const qtyErr = errs.find((e) => e.kind === "num" || e.kind === "over");
                 const reasonErr = errs.find((e) => e.kind === "reason");
@@ -192,10 +204,11 @@ function Receive({ doc }: { doc: WarehouseTransferDetail }) {
                     <td className="px-4 py-3">
                       <p className="font-medium text-text-primary">{l.productName}</p>
                       <p className="font-mono text-caption text-text-secondary">
-                        {l.batchNumber} · {day(l.expiryDate)}
+                        {l.batchNumber}
+                        {hasExpiry(l.expiryDate) ? ` · ${day(l.expiryDate)}` : ""}
                       </p>
                     </td>
-                    <td className="px-2 py-3 text-right tabular-nums">{formatQuantity(l.qty)}</td>
+                    <td className="px-2 py-3 text-right tabular-nums">{formatQuantity(l.qty, sc)}</td>
                     <td className="px-2 py-2">
                       <div className="ml-auto w-32">
                         <TextField
@@ -203,13 +216,13 @@ function Receive({ doc }: { doc: WarehouseTransferDetail }) {
                           className="[&>label]:sr-only"
                           value={r.recv}
                           onChange={(v) => setRow(l.id, { recv: v })}
-                          inputMode="numeric"
+                          inputMode={sc > 0 ? "decimal" : "numeric"}
                           error={qtyErr ? errText(qtyErr) : undefined}
                         />
                       </div>
                     </td>
                     <td className={cn("px-2 py-3 text-right tabular-nums", d > 0 ? "font-semibold text-danger" : "text-text-secondary")}>
-                      {d > 0 ? `−${formatQuantity(d)}` : "0"}
+                      {d > 0 ? `−${formatQuantity(d, sc)}` : "0"}
                     </td>
                     <td className="px-2 py-2">
                       {d > 0 ? (
@@ -228,7 +241,7 @@ function Receive({ doc }: { doc: WarehouseTransferDetail }) {
                           {r.reason === "DAMAGED" ? (
                             <span className="inline-flex items-center gap-1 text-caption text-warning">
                               <ShieldAlert size={14} strokeWidth={1.5} aria-hidden />
-                              {tr("dmg", { q: formatQuantity(d) })}
+                              {tr("dmg", { q: formatQuantity(d, sc) })}
                             </span>
                           ) : null}
                         </div>

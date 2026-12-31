@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * BQ1 (egasi 21.11.2026): Boshlangʻich qoldiq → «SmartUp dan koʻchirish» → shablon (4 varaq) → tekshirish. Shablondagi namuna
@@ -8,17 +9,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const CEO_LOGIN = process.env.E2E_CEO_LOGIN ?? "ceo";
 const CEO_PASSWORD = "Yangi-CEO-parol-2026";
 
-function field(page: Page | Locator, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
 test("BQ1: SmartUp faylini tekshirish — shablon va xatolar", async ({ page }) => {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   const template = await page.request.get("/api/opening-import/template");
   expect(template.ok()).toBe(true);

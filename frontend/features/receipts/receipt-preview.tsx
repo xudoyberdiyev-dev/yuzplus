@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { ErrorState } from "@/components/ui/system-states";
 import { Spinner } from "@/components/ui/spinner";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, hasExpiry } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useReceipt } from "./api";
 import { ReceiptStatusBadge, day } from "./receipts-page";
 
@@ -19,6 +20,7 @@ const PREVIEW_LINES = 8;
  */
 export function ReceiptPreview({ id, onClose, onOpen }: { id: number; onClose: () => void; onOpen: (id: number) => void }) {
   const t = useTranslations("receipts");
+  const { of: scaleOf } = useQtyScale();
   const r = useReceipt(id);
   const d = r.data;
   return (
@@ -73,11 +75,11 @@ export function ReceiptPreview({ id, onClose, onOpen }: { id: number; onClose: (
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{l.productName}</span>
                     <span className="text-caption text-text-secondary tabular-nums">
-                      {[l.batchNumber, l.expiryDate ? day(l.expiryDate) : null, l.zone].filter(Boolean).join(" · ")}
+                      {[l.batchNumber, hasExpiry(l.expiryDate) ? day(l.expiryDate) : null, l.zone].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
-                    {formatQuantity(l.qty)}
+                    {formatQuantity(l.qty, scaleOf(l.productId))}
                     {d.pricesVisible && l.price ? (
                       <span className="block text-caption text-text-secondary">{formatMoney(l.price)}</span>
                     ) : null}

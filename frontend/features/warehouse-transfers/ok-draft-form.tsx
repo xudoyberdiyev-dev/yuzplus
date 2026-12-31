@@ -14,11 +14,13 @@ import { describeError } from "@/features/setup/form-error";
 import { KIND_PAGE } from "@/features/transfers/model";
 import { linesFrom, type ZoneStockRow } from "@/features/zone-transfers/api";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
-import { formatDate, formatQuantity } from "@/lib/format";
+import { formatDate, formatQuantity, qtyText } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBuyerWarehouses, useCreateBranchSale, useSellerZoneStock, useUpdateBranchSale } from "@/features/branch-sales/api";
 import { useCreateWarehouseTransfer, useSourceZoneStock, useUpdateWarehouseTransfer } from "./api";
 import { draftKey, draftOf, fefo, type DraftDoc, type OkDraft } from "./doc-model";
 import { InfoRow, SideCard, ZoneCell } from "./transfer-doc-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -53,6 +55,7 @@ export function OkDraftForm({
   /** OK — filial ichida; FS — boshqa filial ombori (xaridor), hisob-faktura joʻnatishda. */
   kind?: "OK" | "FS";
 }) {
+  const expiryOn = useExpiryShown();
   const fs = kind === "FS";
   const tb = useTranslations("branchSales");
   const t = useTranslations("warehouseTransfers.edit");
@@ -60,6 +63,7 @@ export function OkDraftForm({
   const td = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tk = useTranslations("transfers.kind");
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const lineError = useLineErrorText();
   const router = useRouter();
   const warehouses = useWarehouses();
@@ -74,7 +78,7 @@ export function OkDraftForm({
   const [toId, setToId] = useState<string | null>(doc ? String(doc.toWarehouse.id) : null);
   const [note, setNote] = useState(doc?.note ?? "");
   const [qty, setQty] = useState<Record<number, string>>(() =>
-    Object.fromEntries((doc?.lines ?? []).map((l) => [l.batchId, String(l.qty)])),
+    Object.fromEntries((doc?.lines ?? []).map((l) => [l.batchId, qtyText(l.qty, scaleOf(l.productId))])),
   );
   const [savedKey, setSavedKey] = useState<string | null>(doc ? draftKey(draftOf(doc)) : null);
   const [save, setSave] = useState<SaveState["save"]>(doc ? "saved" : "idle");
@@ -90,11 +94,12 @@ export function OkDraftForm({
   const targets: { id: number; name: string; branchId: number }[] = fs
     ? (buyers.data ?? []).map((w) => ({ id: w.id, name: w.name, branchId: w.branch.id }))
     : active.filter((w) => warehouse && w.id !== warehouse.id && w.branchId === warehouse.branchId);
-  const zones = warehouse?.zones ?? [];
+  // Karantindan OK/FS yoʻq — server rad etadi (XH 27.12); karantindan chiqarish — ZK tasdiq bilan
+  const zones = (warehouse?.zones ?? []).filter((z) => z.type !== "QUARANTINE");
   const from = zones.find((z) => String(z.id) === fromId);
   const to = targets.find((w) => String(w.id) === toId);
   const rows = useMemo(() => fefo(stock.data ?? []), [stock.data]);
-  const picked = linesFrom(rows, qty);
+  const picked = linesFrom(rows, qty, scaleOf);
   const branchName = (id?: number) =>
     branches.data?.find((b) => b.id === id)?.name ?? buyers.data?.find((w) => w.branch.id === id)?.branch.name ?? "";
   const place = (w?: { name: string; branchId: number }) => (w ? [branchName(w.branchId), w.name].filter(Boolean).join(" · ") : "—");
@@ -134,7 +139,8 @@ export function OkDraftForm({
   }, [key, dirty, busy]);
 
   const hint = !from || !toId ? tf("pickZones") : picked.error ? lineError(picked.error) : picked.lines.length === 0 ? tf("noLines") : null;
-  const total = picked.lines.reduce((s, l) => s + l.qty, 0);
+  // KS5-5: jami birlik boʻyicha — partiya → mahsulot (aniqlik va birlik nomi)
+  const pickedQty = picked.lines.map((l) => ({ productId: rows.find((r) => r.batchId === l.batchId)?.productId ?? 0, qty: l.qty }));
 
   const columns: TableColumn<ZoneStockRow>[] = [
     {
@@ -149,7 +155,7 @@ export function OkDraftForm({
       ),
     },
     { key: "batchNumber", title: td("cBatch"), mono: true },
-    { key: "expiryDate", title: td("cExpiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: td("cExpiry"), render: (r) => day(r.expiryDate) },
     { key: "fromZone", title: td("cFromZone"), render: () => (from ? <ZoneCell name={from.name} /> : "—") },
     {
       key: "free",
@@ -157,8 +163,12 @@ export function OkDraftForm({
       align: "right",
       render: (r) => (
         <span className="flex flex-col items-end tabular-nums">
-          {formatQuantity(r.free)}
-          {r.reserved ? <span className="text-caption text-text-secondary">{t("reserved", { q: formatQuantity(r.reserved) })}</span> : null}
+          {formatQuantity(r.free, scaleOf(r.productId))}
+          {r.reserved ? (
+            <span className="text-caption text-text-secondary">
+              {t("reserved", { q: formatQuantity(r.reserved, scaleOf(r.productId)) })}
+            </span>
+          ) : null}
         </span>
       ),
     },
@@ -173,9 +183,9 @@ export function OkDraftForm({
             className="[&>label]:sr-only"
             value={qty[r.batchId] ?? ""}
             onChange={(v) => setQty((q) => ({ ...q, [r.batchId]: v }))}
-            placeholder={r.free > 0 ? `≤ ${r.free}` : "0"}
+            placeholder={r.free > 0 ? `≤ ${formatQuantity(r.free, scaleOf(r.productId))}` : "0"}
             disabled={r.free === 0 && !qty[r.batchId]}
-            inputMode="numeric"
+            inputMode={scaleOf(r.productId) > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),
@@ -272,7 +282,7 @@ export function OkDraftForm({
       </div>
       <aside className="flex min-w-0 flex-col gap-3">
         <SideCard label={td("sLines")} value={formatQuantity(picked.lines.length)} />
-        <SideCard label={td("sQty")} value={formatQuantity(total)} />
+        <SideCard label={td("sQty", { frac: fracOf(pickedQty, scaleOf) })} value={qtyTotals(pickedQty, scaleOf, unitOf)} />
         <SideCard
           label={td("sSender")}
           value="—"

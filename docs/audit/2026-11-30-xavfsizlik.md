@@ -123,6 +123,8 @@ HAJM: 2–3 soat (workflow), zaxira — I1 bilan birga 0,5 kun.
 
 ✅ 15.12: `pnpm audit --prod` — 0; toʻliq auditdagi `cross-spawn` (faqat eslint, Windows) — `overrides: cross-spawn ^7.1.2` bilan 0. Mobil `npm audit --omit=dev` — 6 oʻrta (yigʻish vositalari, ish vaqtiga taʼsiri yoʻq). Dependabot va CI `pnpm audit --prod --audit-level high` — XV-6 da bor. ℹ️ Backend CVE solishtirish — tarmoq yopiq, Dependabot orqali.
 
+🔁 21.12 (XH-1) qayta tekshiruv: `pnpm audit --prod` — 0. Toʻliq auditda 1 kritik — `vite` 8.3.5 (GHSA-p4f5-76q4-ffq7, dev server tarmoqqa ochilganda fayl oʻqish) faqat `vitest`/`@vitejs/plugin-react` orqali; dev server tarmoqqa ochilmaydi, productionga kirmaydi. Override lock faylini platformaga bogʻliq oʻzgartirgani uchun qilinmadi — Dependabot yangilaydi. XV-7…XV-21 yopilgan (15.12); qolganlari — ongli qaror: XV-15 umumiy `statement_timeout` standart oʻchiq (serverda qiymat beriladi), XV-16 nonce-CSP Next 16 PPR bilan mos emas, XV-20 shifrlangan tashqi repo2 — productionda I1 bilan yoqiladi.
+
 ---
 
 ## Yaxshi tomonlar (qisqa)

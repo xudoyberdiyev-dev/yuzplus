@@ -16,6 +16,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import uz.yuzplus.purchasing.receipt.ReceiptModels.ReceiptStatus;
 import uz.yuzplus.purchasing.receipt.ReceiptModels.ReceiptSummary;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 
 /**
@@ -67,12 +68,13 @@ final class ReceiptExcel {
                 x.createCell(col++).setCellValue(r.lines());
                 x.createCell(col++).setCellValue(r.totalQty());
                 if (prices) {
-                    x.createCell(col++).setCellValue(r.amount() == null ? "" : Money.of(r.amount()).format());
+                    x.createCell(col++).setCellValue(r.amount() == null ? "" : Money.ofStored(r.amount()).format());
                 }
                 x.createCell(col++).setCellValue(day(r.dueDate()));
                 x.createCell(col++).setCellValue(r.prepaid() ? "Ha" : "");
                 x.createCell(col++).setCellValue(r.createdBy());
                 x.createCell(col).setCellValue(TIME.format(r.createdAt()));
+                ExcelCells.protect(x);
             }
             sheet.setColumnWidth(0, 18 * 256);
             sheet.setColumnWidth(2, 36 * 256);

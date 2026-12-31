@@ -36,6 +36,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -69,7 +70,7 @@ class BranchSales {
     }
 
     private record ZoneInfo(long id, String name, boolean active, long warehouseId, boolean warehouseActive, long branchId,
-            String branchCode) {}
+            String branchCode, boolean quarantine) {}
 
     private record Head(long id, String number, long sellerBranchId, String sellerCode, long buyerBranchId, long fromZoneId,
             long toWarehouseId, Status status) {}
@@ -157,7 +158,7 @@ class BranchSales {
                 .param("id", id)
                 .query((rs, n) -> new BranchSaleLine(rs.getLong("id"), rs.getInt("line_no"), rs.getLong("batch_id"),
                         rs.getString("batch_number"), rs.getDate("expiry_date").toLocalDate(), rs.getLong("product_id"), rs.getString("code"),
-                        rs.getString("name"), rs.getInt("qty"), (Integer) rs.getObject("received_qty"),
+                        rs.getString("name"), rs.getInt("qty"), Rows.intOrNull(rs, "received_qty"),
                         canSeeCost ? money(rs.getBigDecimal("unit_cost")) : null, canSeeCost ? money(rs.getBigDecimal("amount")) : null,
                         rate(rs.getBigDecimal("vat_rate")), canSeeCost ? money(rs.getBigDecimal("vat_amount")) : null))
                 .list();
@@ -278,6 +279,10 @@ class BranchSales {
         if (to.branchId() == from.branchId()) {
             throw YuzplusException.badRequest("transfer.fs.sameBranch");
         }
+        // Karantindagi tovar sotilmaydi — boshqa filialga ham (XH, 27.12)
+        if (from.quarantine()) {
+            throw YuzplusException.badRequest("transfer.fs.fromQuarantine");
+        }
         if (!from.warehouseActive() || !to.active()) {
             throw YuzplusException.badRequest("transfer.ok.warehouseInactive");
         }
@@ -316,18 +321,24 @@ class BranchSales {
             throw YuzplusException.notFound("error.notFound");
         }
         require(h, Status.DRAFT);
+        // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
+        if (zone(h.fromZoneId()).quarantine()) {
+            throw YuzplusException.badRequest("transfer.fs.fromQuarantine");
+        }
         List<LineRow> lines = lines(id);
         checkFree(h.fromZoneId(), lines, true);
         List<Move> moves = new ArrayList<>();
         Money total = Money.ZERO;
         Money vatTotal = Money.ZERO;
         for (LineRow l : lines) {
-            record Price(BigDecimal cost, BigDecimal vatRate) {}
-            Price p = jdbc.sql("SELECT b.cost, p.vat_rate FROM batch b JOIN product p ON p.id = b.product_id WHERE b.id = :b")
+            record Price(BigDecimal cost, BigDecimal vatRate, int scale) {}
+            Price p = jdbc.sql("""
+                    SELECT b.cost, p.vat_rate, u.scale FROM batch b JOIN product p ON p.id = b.product_id JOIN unit u ON u.id = p.unit_id
+                    WHERE b.id = :b""")
                     .param("b", l.batchId())
-                    .query((rs, n) -> new Price(rs.getBigDecimal("cost"), rs.getBigDecimal("vat_rate")))
+                    .query((rs, n) -> new Price(rs.getBigDecimal("cost"), rs.getBigDecimal("vat_rate"), rs.getInt("scale")))
                     .single();
-            FsPricing.Line priced = FsPricing.line(p.cost(), l.qty(), p.vatRate());
+            FsPricing.Line priced = FsPricing.line(p.cost(), l.qty(), p.scale(), p.vatRate());
             Money amount = priced.gross();
             Money vat = priced.vat();
             jdbc.sql("""
@@ -522,11 +533,12 @@ class BranchSales {
 
     private ZoneInfo zone(long zoneId) {
         return jdbc.sql("""
-                SELECT z.id, z.name, z.active, w.id AS warehouse_id, w.active AS warehouse_active, b.id AS branch_id, b.code AS branch_code
+                SELECT z.id, z.name, z.active, z.type = 'QUARANTINE' AS quarantine, w.id AS warehouse_id, w.active AS warehouse_active,
+                       b.id AS branch_id, b.code AS branch_code
                 FROM zone z JOIN warehouse w ON w.id = z.warehouse_id JOIN branch b ON b.id = w.branch_id WHERE z.id = :z""")
                 .param("z", zoneId)
                 .query((rs, n) -> new ZoneInfo(rs.getLong("id"), rs.getString("name"), rs.getBoolean("active"), rs.getLong("warehouse_id"),
-                        rs.getBoolean("warehouse_active"), rs.getLong("branch_id"), rs.getString("branch_code")))
+                        rs.getBoolean("warehouse_active"), rs.getLong("branch_id"), rs.getString("branch_code"), rs.getBoolean("quarantine")))
                 .optional()
                 .orElseThrow(() -> YuzplusException.badRequest("stock.zoneUnknown"));
     }

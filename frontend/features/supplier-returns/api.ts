@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { checkQty, type LineError } from "@/features/zone-transfers/api";
+import { checkQty, type LineError, type ScaleOf } from "@/features/zone-transfers/api";
 
 export type SupplierReturnSummary = components["schemas"]["SupplierReturnSummary"];
 export type SupplierReturnDetail = components["schemas"]["SupplierReturnDetail"];
@@ -33,12 +33,13 @@ export function zonesOf(stock: ReturnStockRow[]): ReturnStockRow["zone"][] {
 export function returnLinesFrom(
   rows: ReturnStockRow[],
   qty: Record<number, string>,
+  scaleOf: ScaleOf = () => 0,
 ): { lines: SupplierReturnRequest["lines"]; error: LineError | null } {
   const lines: SupplierReturnRequest["lines"] = [];
   for (const row of rows) {
     const raw = (qty[row.batchId] ?? "").trim();
     if (raw === "") continue;
-    const n = checkQty(row, raw);
+    const n = checkQty(row, raw, scaleOf(row.productId));
     if (typeof n !== "number") return { lines: [], error: n };
     lines.push({ batchId: row.batchId, qty: n });
   }

@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -398,7 +397,7 @@ class ZoneTransferIT {
                 .query(Long.class)
                 .single();
         var a = new uz.yuzplus.shared.security.Actor(actor, p.branchId(), false);
-        ExecutorService pool = Executors.newFixedThreadPool(8);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(8);
         List<Future<Boolean>> results = new ArrayList<>();
         for (int i = 0; i < 16; i++) {
             boolean forward = i % 2 == 0;
@@ -433,5 +432,21 @@ class ZoneTransferIT {
                 .query(Long.class)
                 .single();
         assertThat(journal).isEqualTo(bal(p.main(), b));
+    }
+
+    @Test
+    void quarantineToNonSellableZoneAlsoNeedsApproval() throws Exception {
+        // XH 27.12: karantin → Qabul/Joʻnatish → Asosiy ikki qadami tasdiqni chetlab oʻtmasin
+        Place p = place();
+        long b = stocked(p.quarantine(), "ZK karantin qabulga", 4);
+        long receiving = jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'RECEIVING'").param("w", p.warehouseId())
+                .query(Long.class).single();
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        send(post("/api/zone-transfers"), keeper, doc(p.quarantine(), receiving, b, 4))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.needsApproval").value(true));
+        assertThat(bal(p.quarantine(), b)).isEqualTo(4);
+        assertThat(bal(receiving, b)).isZero();
     }
 }

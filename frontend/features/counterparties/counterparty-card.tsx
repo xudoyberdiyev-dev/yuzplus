@@ -22,7 +22,14 @@ import { api, unwrap } from "@/lib/api/client";
 import { useMe } from "@/features/auth/session";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
+import { Modal } from "@/components/ui/modal";
+import { TextField } from "@/components/ui/text-field";
+import { Select } from "@/components/ui/select";
+import { useEmployeeOptions } from "@/features/products/api";
+import { mapHref, parseCoords } from "./point-model";
+import { NO_MANAGER } from "./overview-model";
+import { useFeature } from "@/features/auth/use-feature";
 
 import {
   canBlockCard,
@@ -30,6 +37,8 @@ import {
   formatIsoDate,
   useActivateCounterparty,
   useBlockCounterparty,
+  useSetCounterpartyPoint,
+  useSetCounterpartyManager,
   useCounterparty,
   useCounterpartySummary,
   type CounterpartyDetail,
@@ -153,6 +162,7 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
   const tl = useTranslations("counterparties.overview");
   const td = useTranslations("counterparties.docs");
   const me = useMe();
+  const v2 = useFeature("new_features");
   const customers = role === "CUSTOMER";
   const canEdit = canEditCard(me.data?.permissions, c.customer, c.supplier);
   const canBlock = canBlockCard(me.data?.permissions, c.customer, c.supplier);
@@ -313,6 +323,15 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
                 [t("tin"), fmtTin(c.tin), true],
                 [t("kind"), c.kind ? tl(`kind.${c.kind}`) : null],
                 [t("region"), c.region?.name],
+                // HT-1/HT-3 («Yangi imkoniyatlar» kaliti): tuman va xaritadagi nuqta
+                ...(v2 && c.customer
+                  ? ([
+                      [t("district"), c.district?.name],
+                      [t("point"), <PointValue key="point" c={c} canEdit={canEdit} />],
+                      // V2-M2: masʼul menejer
+                      [t("manager"), <ManagerValue key="manager" c={c} canEdit={can(me.data, "clients.create")} />],
+                    ] as [string, ReactNode, boolean?][])
+                  : []),
                 [t("address"), c.address],
                 [t("phone"), c.phone, true],
                 [t("email"), c.email],
@@ -514,5 +533,145 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** V2-M2: masʼul menejer — istalgan faol xodim; tahrirlash huquqi boʻlsa almashtirish yoki olib tashlash. */
+function ManagerValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean }) {
+  const t = useTranslations("counterparties.card");
+  const save = useSetCounterpartyManager();
+  const [open, setOpen] = useState(false);
+  // Tahrir huquqi boʻlmasa xodimlar roʻyxati soʻralmaydi
+  const employees = useEmployeeOptions(canEdit && open);
+  const [value, setValue] = useState<string | null>(null);
+  const current = c.manager ? String(c.manager.id) : NO_MANAGER;
+  const people = (employees.data ?? []).map((e) => ({ value: String(e.id), label: e.fullName, sub: e.roleName }));
+  // Joriy masʼul faol xodimlar roʻyxatida boʻlmasa (bloklangan) — tanlovda «(nofaol)» belgisi bilan koʻrinadi
+  const inactive =
+    c.manager && employees.data && !people.some((p) => p.value === current)
+      ? [{ value: current, label: t("managerInactive", { name: c.manager.name }) }]
+      : [];
+  const options = [{ value: NO_MANAGER, label: t("managerNone") }, ...inactive, ...people];
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {c.manager ? <span>{c.manager.name}</span> : <span className="text-text-secondary">{t("managerNone")}</span>}
+      {canEdit ? (
+        <button
+          type="button"
+          className="text-link hover:underline"
+          onClick={() => {
+            setValue(current);
+            setOpen(true);
+          }}
+        >
+          {c.manager ? t("managerChange") : t("managerSet")}
+        </button>
+      ) : null}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("managerTitle")}
+        size="md"
+        primaryAction={{
+          label: t("managerSave"),
+          loading: save.isPending,
+          disabled: (value ?? NO_MANAGER) === current,
+          onClick: () =>
+            save.mutate(
+              { id: c.id, employeeId: value && value !== NO_MANAGER ? Number(value) : null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  toast({ tone: "success", title: t("managerSaved") });
+                },
+                onError: (e) => toast({ tone: "danger", title: t("managerFailed"), description: e.message || undefined }),
+              },
+            ),
+        }}
+      >
+        {/* Ochiladigan roʻyxat (qidiruv + 18rem) oyna ichida kesilmasin — joy oldindan ajratiladi */}
+        <div className="min-h-96">
+          <Select
+            label={t("manager")}
+            searchable
+            value={value}
+            onChange={setValue}
+            options={options}
+            loading={employees.isPending}
+            hint={t("managerHint")}
+          />
+        </div>
+      </Modal>
+    </span>
+  );
+}
+
+/** HT-1/HT-3: xaritadagi nuqta — manba va sana, xaritada ochish; tahrirlash huquqi boʻlsa qoʻlda belgilash. */
+function PointValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean }) {
+  const t = useTranslations("counterparties.card");
+  const save = useSetCounterpartyPoint();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const parsed = parseCoords(text);
+  const p = c.point;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {p ? (
+        <a href={mapHref(p.lat, p.lng)} target="_blank" rel="noreferrer" className="text-link hover:underline">
+          {t("pointValue", {
+            lat: p.lat,
+            lng: p.lng,
+            source: t(`pointSource.${p.source as "DRIVER" | "AGENT" | "MANUAL"}`),
+            date: formatDate(new Date(p.at)),
+          })}
+        </a>
+      ) : (
+        <span className="text-text-secondary">{t("pointEmpty")}</span>
+      )}
+      {canEdit ? (
+        <button
+          type="button"
+          className="text-link hover:underline"
+          onClick={() => {
+            setText(p ? `${p.lat}, ${p.lng}` : "");
+            setOpen(true);
+          }}
+        >
+          {t("pointSet")}
+        </button>
+      ) : null}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("pointTitle")}
+        size="sm"
+        primaryAction={{
+          label: t("pointSave"),
+          loading: save.isPending,
+          disabled: !parsed,
+          onClick: () => {
+            if (!parsed) return;
+            save.mutate(
+              { id: c.id, ...parsed },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  toast({ tone: "success", title: t("pointSaved") });
+                },
+                onError: () => toast({ tone: "danger", title: t("pointFailed") }),
+              },
+            );
+          },
+        }}
+      >
+        <TextField
+          label={t("pointField")}
+          value={text}
+          onChange={setText}
+          hint={t("pointHint")}
+          error={text.trim() && !parsed ? t("pointInvalid") : undefined}
+        />
+      </Modal>
+    </span>
   );
 }

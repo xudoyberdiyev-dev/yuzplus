@@ -349,6 +349,36 @@ class ReceiptIT {
     }
 
     @Test
+    void batchExpiryModuleOffAllowsReceiptWithoutExpiry() throws Exception {
+        // KS4: muddat majburiy; «Partiya va muddat» moduli oʻchiq — muddatsiz partiya (9999-12-31), qoldiq va qarz odatdagidek
+        Place p = place();
+        long sup = supplier(p.branchId(), null);
+        long a = product("KS4 muddatsiz", false);
+        Cookie admin = loginAs("ADMIN", null);
+        String noExpiry = line(a, "B-0", p.main(), 4, 0, "1000").replace("\"expiryDate\":\"2028-06-30\",", "");
+        send(post("/api/receipts"), admin, doc(p, sup, false, noExpiry))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("receipt.expiryRequired"));
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_batch_expiry'").update();
+        try {
+            MvcResult created = send(post("/api/receipts"), admin, doc(p, sup, false, noExpiry)).andExpect(status().isCreated()).andReturn();
+            long doc = id(created);
+            send(post("/api/receipts/" + doc + "/accept"), admin,
+                    "{\"lines\":[{\"lineId\":" + lineIds(created).getFirst() + ",\"receivedQty\":4,\"damagedQty\":0}]}")
+                    .andExpect(status().isOk());
+            send(post("/api/receipts/" + doc + "/post"), admin, "{}").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.debtAmount").value("4000.00"));
+            assertThat(stock(p.main(), a)).isEqualTo(4);
+            assertThat(jdbc.sql("SELECT expiry_date FROM batch WHERE product_id = :p").param("p", a).query(LocalDate.class).single())
+                    .isEqualTo(LocalDate.of(9999, 12, 31));
+            // Boshqa testlarning eslatmalariga (muddati oʻtgan qarz, bonus) aralashmasin — kirim bekor qilinadi
+            send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"KS4 sinovi tugadi\"}").andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
+        }
+    }
+
+    @Test
     void cancelPostedReversesStockAndDebt() throws Exception {
         Place p = place();
         long sup = supplier(p.branchId(), null);
@@ -371,6 +401,93 @@ class ReceiptIT {
         assertThat(debt(p.branchId(), sup)).isEqualTo("0.00");
         assertThat(jdbc.sql("SELECT count(*) FROM party_ledger WHERE doc_type = 'KR' AND doc_id = :d").param("d", doc).query(Long.class).single())
                 .isEqualTo(2);
+    }
+
+    /**
+     * KS5-3: kasr miqdor — bazada butun «kichik birlik»da (1,250 kg = 1250, birlik aniqligi 3). Qator summasi
+     * = narx × miqdor / 10^aniqlik, HALF_UP tiyingacha (har qator alohida); butun birlik (dona) — oʻzgarishsiz.
+     * Hujjat summasi, roʻyxat (SQL), qabul, shikast, qarz — hammasi bir xil qoida bilan.
+     */
+    @Test
+    void fractionalQtyAmountsUseUnitScale() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), null);
+        long kg = jdbc.sql("INSERT INTO unit (name, short_name, scale) VALUES (:n, 'kg', 3) RETURNING id")
+                .param("n", "Kilogramm KS5 " + UUID.randomUUID().toString().substring(0, 6))
+                .query(Long.class)
+                .single();
+        long sugar = jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n)) RETURNING id")
+                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("n", "Shakar KS5 " + UUID.randomUUID().toString().substring(0, 6))
+                .param("u", kg)
+                .query(Long.class)
+                .single();
+        long piece = product("KS5 dona", false);
+        Cookie admin = loginAs("ADMIN", null);
+        // 1,250 kg × 10 000,55 = 12 500,6875 → 12 500,69; 3 dona × 1 000 = 3 000 → jami 15 500,69
+        MvcResult created = send(post("/api/receipts"), admin,
+                doc(p, sup, false, line(sugar, "KS5-S", p.main(), 1250, 0, "10000.55"), line(piece, "KS5-D", p.main(), 3, 0, "1000")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value("15500.69"))
+                .andReturn();
+        long doc = id(created);
+        String krNo = jdbc.sql("SELECT number FROM receipt WHERE id = :d").param("d", doc).query(String.class).single();
+        mvc.perform(get("/api/receipts").param("q", krNo).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].amount").value("15500.69"));
+        // Qabul: 1,200 kg yaxshi + 0,013 kg shikast = 1,213 kg → 12 130,67 (12 130,6671…); shikast 130,01 (130,00715)
+        List<Integer> ids = lineIds(created);
+        send(post("/api/receipts/" + doc + "/accept"), admin, "{\"lines\":[{\"lineId\":" + ids.get(0)
+                + ",\"receivedQty\":1200,\"damagedQty\":13,\"diffReason\":\"DAMAGED\"},{\"lineId\":" + ids.get(1) + ",\"receivedQty\":3,\"damagedQty\":0}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualAmount").value("15130.67"));
+        send(post("/api/receipts/" + doc + "/post"), admin, "{\"resolution\":\"ACTUAL\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.debtAmount").value("15130.67"))
+                .andExpect(jsonPath("$.damagedAmount").value("130.01"));
+        assertThat(debt(p.branchId(), sup)).isEqualTo("15130.67");
+        assertThat(stock(p.main(), sugar)).isEqualTo(1200);
+        assertThat(stock(p.quarantine(), sugar)).isEqualTo(13);
+        try {
+            stockValueUsesUnitScale(admin, p, sugar);
+        } finally {
+            // Ochiq qarz boshqa testlardagi muddat eslatmalariga aralashmasin (tekshiruv yiqilsa ham)
+            send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"KS5 sinov\"}").andExpect(status().isOk());
+        }
+        assertThat(debt(p.branchId(), sup)).isEqualTo("0.00");
+        // SQL funksiyasi Java bilan bir xil: butun birlikda price × qty, kasrda HALF_UP 2 xona
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(10000.55, 1250, :p)::text").param("p", sugar).query(String.class).single())
+                .isEqualTo("12500.69");
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(0.01, 499, :p)::text").param("p", sugar).query(String.class).single())
+                .isEqualTo("0.00");
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(0.01, 500, :p)::text").param("p", sugar).query(String.class).single())
+                .isEqualTo("0.01");
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(1000.00, 3, :p)::text").param("p", piece).query(String.class).single())
+                .isEqualTo("3000.00");
+        for (int i = 0; i < 50; i++) {
+            long q = ThreadLocalRandom.current().nextLong(1, 5_000_000);
+            String price = ThreadLocalRandom.current().nextInt(1, 9_999_999) + "." + String.format("%02d", ThreadLocalRandom.current().nextInt(100));
+            String sql = jdbc.sql("SELECT yuzplus_qty_amount(CAST(:pr AS numeric), :q, :p)::text")
+                    .param("pr", price).param("q", q).param("p", sugar).query(String.class).single();
+            assertThat(sql).isEqualTo(uz.yuzplus.shared.money.Money.of(price).times(q, 3).amount().toPlainString());
+        }
+    }
+
+    /** KS5-5: qoldiq qiymati (qoldiqlar ekrani) — har qator tannarx × miqdor / 10^aniqlik, HALF_UP. */
+    private void stockValueUsesUnitScale(Cookie admin, Place p, long sugar) throws Exception {
+        String cost = jdbc.sql("SELECT cost::text FROM batch WHERE product_id = :p").param("p", sugar).query(String.class).single();
+        String sugarCode = jdbc.sql("SELECT code FROM product WHERE id = :p").param("p", sugar).query(String.class).single();
+        uz.yuzplus.shared.money.Money value = uz.yuzplus.shared.money.Money.of(cost).times(1200, 3)
+                .plus(uz.yuzplus.shared.money.Money.of(cost).times(13, 3));
+        mvc.perform(get("/api/stock/products").param("q", sugarCode).param("branchId", String.valueOf(p.branchId())).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].total").value(1213))
+                .andExpect(jsonPath("$.items[0].costSum").value(value.toString()));
+        // Partiya qatorlari (asosiy 1,200 kg + karantin 0,013 kg) — har biri aniqlik bilan
+        mvc.perform(get("/api/stock/batches").param("q", sugarCode).param("branchId", String.valueOf(p.branchId())).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.qty == 1200)].costSum").value(contains(uz.yuzplus.shared.money.Money.of(cost).times(1200, 3).toString())))
+                .andExpect(jsonPath("$.items[?(@.qty == 13)].costSum").value(contains(uz.yuzplus.shared.money.Money.of(cost).times(13, 3).toString())));
     }
 
     @Test
@@ -813,7 +930,7 @@ class ReceiptIT {
 
         // Parallel: bir xil yangi faktura bilan 4 ta soʻrov — faqat bittasi oʻtadi
         String inv3 = inv + "P";
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
         try {
             List<java.util.concurrent.Future<Integer>> fs = new java.util.ArrayList<>();
             for (int i = 0; i < 4; i++) {
@@ -832,5 +949,80 @@ class ReceiptIT {
         // Mavjud takrorlar roʻyxati (faqat koʻrish) — hozir takror yoʻq (biri bekor qilingan)
         mvc.perform(get("/api/receipts/duplicate-invoices").cookie(manager)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.invoice == '" + inv + "')]").isEmpty());
+    }
+
+    /** Bir kirimda bir partiya faqat yozilishi bilan farq qilib ikki qatorda (kirill, boʻsh joy, tire, bonus «-B») — rad; raqam tozalanib saqlanadi. */
+    @Test
+    void sameBatchInDifferentSpellingIsRejectedWithinReceipt() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long a = product("KR kalit", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        for (String[] x : new String[][] {{"AB-12", "\\u0430\\u0432\\u201312"}, {"AB-12", "AB - 12"}, {"AB-12", "ab-12\\u200B"}, {"\\u00DF1", "\\u00DF 1"}}) {
+            send(post("/api/receipts"), purchaser, doc(p, sup, false, line(a, x[0], p.main(), 1, 0, "100"), line(a, x[1], p.main(), 1, 0, "100")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("receipt.duplicateBatch"));
+        }
+        // «X» ning bonusi «X-B» partiyasini yaratadi — yonidagi «x-b» qatori bilan bitta nom
+        send(post("/api/receipts"), purchaser, doc(p, sup, false, line(a, "S-1", p.main(), 1, 2, "100"), line(a, "s-1-\\u0432", p.main(), 1, 0, "100")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("receipt.duplicateBatch"));
+        // Koʻrinmas belgilardan iborat yoki boshqaruv / yoʻnalish belgili raqam — tushunarli xato
+        for (String bad : List.of("\\u200B", "\\u200B\\u00A0", "AB\\u202E12", "AB\\u001D12", "AB\\u000012")) {
+            send(post("/api/receipts"), purchaser, doc(p, sup, false, line(a, bad, p.main(), 1, 0, "100")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("receipt.batchInvalid"));
+        }
+        long id = id(send(post("/api/receipts"), purchaser, doc(p, sup, false,
+                        line(a, " \\u0430\\u0432\\u2013 7\\u200B ", p.main(), 1, 0, "100"), line(a, "\\u2116  5*", p.main(), 1, 0, "100")))
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(jdbc.sql("SELECT batch_number FROM receipt_line WHERE receipt_id = :r ORDER BY line_no").param("r", id).query(String.class).list())
+                .containsExactly("\u0430\u0432- 7", "\u2116 5*");
+        // Avvalgi qoida bilan saqlangan qoralama (kalitdosh ikki qator) — qabulda ham oʻtmaydi, qoldiq tegilmaydi
+        jdbc.sql("UPDATE receipt_line SET batch_number = 'AB-7' WHERE receipt_id = :r AND line_no = 2").param("r", id).update();
+        MvcResult d = mvc.perform(get("/api/receipts/" + id).cookie(purchaser)).andReturn();
+        send(post("/api/receipts/" + id + "/accept"), loginAs("WAREHOUSE_MANAGER", p.branchId()), accept(lineIds(d)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("receipt.duplicateBatch"));
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a).query(Long.class).single()).isZero();
+        assertThat(stock(p.receiving(), a)).isZero();
+    }
+
+    /**
+     * Omborda bor partiya boshqa yozuvda qayta kirim qilinsa: oʻxshash kirim ogohlantirishi (izoh majburiy), izoh bilan — oʻz tannarxi
+     * bilan alohida partiya yozuvi (eskisi oʻzgarmaydi), kaliti bir xil; qoldiq = jurnal, partiya boʻyicha ham.
+     */
+    @Test
+    void existingBatchInDifferentSpellingOpensOwnBatchAndJournalMatches() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long a = product("KR qayta partiya", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        for (String[] x : new String[][] {{"AB-9", "5", "100"}, {"\\u0430\\u0432\\u2014 9", "3", "120"}}) {
+            String body = doc(p, sup, false, line(a, x[0], p.main(), Integer.parseInt(x[1]), 1, x[2]));
+            if (!x[0].equals("AB-9")) {
+                send(post("/api/receipts"), purchaser, body.replace(",\"duplicateReason\":\"IT sinov\"", ""))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("receipt.possibleDuplicate"));
+            }
+            MvcResult r = send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andReturn();
+            String accept = "{\"lines\":[{\"lineId\":" + lineIds(r).getFirst() + ",\"receivedQty\":" + x[1] + ",\"damagedQty\":0}]}";
+            send(post("/api/receipts/" + id(r) + "/accept"), keeper, accept).andExpect(status().isOk());
+            send(post("/api/receipts/" + id(r) + "/post"), manager, "{}").andExpect(status().isOk());
+        }
+        assertThat(jdbc.sql("SELECT number || '|' || number_key || '|' || cost FROM batch WHERE product_id = :p ORDER BY id").param("p", a)
+                .query(String.class).list()).containsExactly("AB-9|AB-9|100.00", "AB-9-B|AB-9-B|0.00",
+                "\u0430\u0432- 9|AB-9|120.00", "\u0430\u0432- 9-B|AB-9-B|0.00");
+        assertThat(stock(p.main(), a)).isEqualTo(10);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM (SELECT zone_id, batch_id, sum(qty) AS q FROM stock_move WHERE product_id = :p GROUP BY zone_id, batch_id) m
+                FULL JOIN (SELECT zone_id, batch_id, qty FROM stock_balance WHERE product_id = :p) s USING (zone_id, batch_id)
+                WHERE coalesce(m.q, 0) <> coalesce(s.qty, 0)""").param("p", a).query(Long.class).single()).isZero();
+    }
+
+    private static String accept(List<Integer> lines) {
+        return "{\"lines\":[" + String.join(",", lines.stream().map(l -> "{\"lineId\":" + l + ",\"receivedQty\":1,\"damagedQty\":0}").toList()) + "]}";
     }
 }

@@ -127,4 +127,45 @@ class CompanyIT {
             jdbc.sql("UPDATE company SET support_phone = NULL, support_hours = NULL").update();
         }
     }
+
+    /** SA2-2: tarif limitlari — 1-kompaniya cheklovsiz; ombor limiti yozilsa, filial/foydalanuvchi limiti tarifdan, oshsa ogohlantirish. */
+    @Test
+    void tariffLimitsWarnWhenExceeded() throws Exception {
+        jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
+        Cookie director = loginAs("DIRECTOR");
+        Cookie picker = loginAs("PICKER");
+        mvc.perform(get("/api/company/limits").cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/company/limits").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tariff").isEmpty())
+                .andExpect(jsonPath("$.branches.max").isEmpty())
+                .andExpect(jsonPath("$.exceeded").value(false));
+        long tariffId = jdbc.sql("SELECT tariff_id FROM platform.company WHERE id = 1").query(Long.class).single();
+        try {
+            jdbc.sql("UPDATE company SET max_warehouses = 1000").update();
+            jdbc.sql("UPDATE platform.company SET tariff_id = (SELECT id FROM platform.tariff WHERE code = 'START') WHERE id = 1").update();
+            int maxUsers = jdbc.sql("SELECT max_users FROM platform.tariff WHERE code = 'START'").query(Integer.class).single();
+            int maxBranches = jdbc.sql("SELECT max_branches FROM platform.tariff WHERE code = 'START'").query(Integer.class).single();
+            // foydalanuvchi limitidan oshirish (ogohlantirish — yaratish taqiqlanmaydi)
+            long users = jdbc.sql("SELECT count(*) FROM employee WHERE status = 'ACTIVE'").query(Long.class).single();
+            for (long i = users; i <= maxUsers; i++) {
+                loginAs("PICKER");
+            }
+            users = jdbc.sql("SELECT count(*) FROM employee WHERE status = 'ACTIVE'").query(Long.class).single();
+            long branches = jdbc.sql("SELECT count(*) FROM branch WHERE active").query(Long.class).single();
+            mvc.perform(get("/api/company/limits").cookie(director))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.tariff").value("START"))
+                    .andExpect(jsonPath("$.users.used").value((int) users))
+                    .andExpect(jsonPath("$.users.max").value(maxUsers))
+                    .andExpect(jsonPath("$.users.over").value(true))
+                    .andExpect(jsonPath("$.branches.max").value(maxBranches))
+                    .andExpect(jsonPath("$.branches.over").value(branches > maxBranches))
+                    .andExpect(jsonPath("$.warehouses.max").value(1000))
+                    .andExpect(jsonPath("$.exceeded").value(true));
+        } finally {
+            jdbc.sql("UPDATE company SET max_warehouses = NULL").update();
+            jdbc.sql("UPDATE platform.company SET tariff_id = :t WHERE id = 1").param("t", tariffId).update();
+        }
+    }
 }

@@ -20,10 +20,13 @@ import { Badge } from "@/components/ui/badge";
 import { Drawer } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
 import { ErrorState } from "@/components/ui/system-states";
+import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 type BatchCard = components["schemas"]["BatchCard"];
 
@@ -159,6 +162,11 @@ function ActionLink({ href, icon: I, label }: { href: string; icon: LucideIcon; 
 
 function BatchBody({ b }: { b: BatchCard }) {
   const t = useTranslations("stock");
+  const me = useMe();
+  // KS5-5: kasr birlik aniqligi bilan («1,250»)
+  const scale = useQtyScale().of(b.productId);
+  // KS4: modul oʻchiq — muddat bloki va qatori koʻrsatilmaydi
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const [now] = useState(() => Date.now());
   const left = daysLeft(b.expiryDate, now);
   const life = lifeUsed(b.producedOn, b.expiryDate, now);
@@ -169,15 +177,15 @@ function BatchBody({ b }: { b: BatchCard }) {
     { key: "reserved" as const, qty: b.reserved, color: "bg-border" },
     { key: "closed" as const, qty: b.closed, color: "bg-warning-bg" },
   ].filter((s) => s.qty > 0);
-  const split = `${t("ov.bp.total")} ${formatQuantity(b.qty)} = ${segs
-    .map((s) => `${t(`ov.bp.${s.key}`)} ${formatQuantity(s.qty)}`)
+  const split = `${t("ov.bp.total")} ${formatQuantity(b.qty, scale)} = ${segs
+    .map((s) => `${t(`ov.bp.${s.key}`)} ${formatQuantity(s.qty, scale)}`)
     .join(" + ")}`;
   const info: [string, string, boolean?][] = [
     [t("ov.bp.branch"), b.branch],
     [t("ov.bp.wh"), b.warehouse],
     [t("ov.bp.zone"), b.zone],
     [t("ov.bp.mfg"), b.producedOn ? day(b.producedOn) : "—"],
-    [t("ov.bp.exp"), day(b.expiryDate)],
+    ...(expiryOn ? ([[t("ov.bp.exp"), day(b.expiryDate)]] as [string, string][]) : []),
     ...(b.cost != null ? ([[t("ov.bp.cost"), `${formatMoney(b.cost)} ${t("ov.k.som")}`]] as [string, string][]) : []),
     [t("ov.bp.doc"), b.receiptNumber ?? t("ov.opening"), true],
     [t("ov.bp.supplier"), b.supplier ?? "—"],
@@ -186,22 +194,24 @@ function BatchBody({ b }: { b: BatchCard }) {
   ];
   return (
     <div className="flex flex-col gap-5 text-[13px]">
-      <section className="flex flex-col gap-2.5">
-        <span className="text-caption font-medium text-text-secondary">{t("ov.bp.expiry")}</span>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-[24px] leading-[30px] font-semibold tracking-tight">{day(b.expiryDate)}</span>
-          <Badge tone={expTone}>{left < 0 ? t("ov.bp.expired") : t("ov.daysLeft", { days: left })}</Badge>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-background">
-          <div className={cn("h-full rounded-full", lifeColor)} style={{ width: `${life}%` }} />
-        </div>
-        <div className="flex justify-between text-caption text-text-secondary">
-          <span>
-            {t("ov.bp.mfg")}: {b.producedOn ? day(b.producedOn) : "—"}
-          </span>
-          <span>{t("ov.bp.lifeUsed", { n: life })}</span>
-        </div>
-      </section>
+      {expiryOn ? (
+        <section className="flex flex-col gap-2.5">
+          <span className="text-caption font-medium text-text-secondary">{t("ov.bp.expiry")}</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-[24px] leading-[30px] font-semibold tracking-tight">{day(b.expiryDate)}</span>
+            <Badge tone={expTone}>{left < 0 ? t("ov.bp.expired") : t("ov.daysLeft", { days: left })}</Badge>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-background">
+            <div className={cn("h-full rounded-full", lifeColor)} style={{ width: `${life}%` }} />
+          </div>
+          <div className="flex justify-between text-caption text-text-secondary">
+            <span>
+              {t("ov.bp.mfg")}: {b.producedOn ? day(b.producedOn) : "—"}
+            </span>
+            <span>{t("ov.bp.lifeUsed", { n: life })}</span>
+          </div>
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-2.5">
         <span className="text-caption font-medium text-text-secondary">{t("ov.bp.split")}</span>
@@ -215,7 +225,7 @@ function BatchBody({ b }: { b: BatchCard }) {
           {segs.map((s) => (
             <span key={s.key} className="flex items-center gap-1.5">
               <span className={cn("size-2 rounded-sm", s.color)} />
-              {t(`ov.bp.${s.key}`)}: {formatQuantity(s.qty)}
+              {t(`ov.bp.${s.key}`)}: {formatQuantity(s.qty, scale)}
             </span>
           ))}
         </div>
@@ -266,9 +276,9 @@ function BatchBody({ b }: { b: BatchCard }) {
               </span>
               <span className={cn("tabular text-right font-medium", m.qty > 0 ? "text-success" : "text-warning")}>
                 {m.qty > 0 ? "+" : "−"}
-                {formatQuantity(Math.abs(m.qty))}
+                {formatQuantity(Math.abs(m.qty), scale)}
               </span>
-              <span className="tabular text-right text-text-secondary">{formatQuantity(m.balance)}</span>
+              <span className="tabular text-right text-text-secondary">{formatQuantity(m.balance, scale)}</span>
             </div>
           );
         })}

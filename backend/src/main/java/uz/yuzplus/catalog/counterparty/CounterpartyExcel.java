@@ -15,6 +15,7 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.springframework.stereotype.Component;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.CounterpartyPage;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.CounterpartyRow;
+import uz.yuzplus.shared.excel.ExcelCells;
 
 /** Kontragentlar ro'yxati .xlsx (SPEC 4 «Jadvallar standarti»): jadvaldagi filtr va saralash bilan, oxirida jami qatori. */
 @Component
@@ -63,6 +64,7 @@ class CounterpartyExcel {
                 }
                 row.createCell(i++).setCellValue(cp.licenseValidUntil() == null ? "" : cp.licenseValidUntil().format(DAY));
                 row.createCell(i).setCellValue(status(cp));
+                ExcelCells.protect(row);
             }
             Row total = sheet.createRow(r);
             Cell t = total.createCell(0);

@@ -31,7 +31,7 @@
     "post": "Oʻtkazish",
     "draftSaved": "Qoralama saqlandi",
     "posted": "Qoldiq omborga kirdi",
-    "postedDescription": "{number} · {qty} dona",
+    "postedDescription": "{number} · {qty}{frac, select, yes {} other { dona}}",
     "cancelledReason": "Bekor qilindi: {reason}",
     "postedTitle": "Qoldiq omborga kirgan",
     "postedHint": "Hujjat oʻzgartirilmaydi. Xato boʻlsa, Direktor bekor qiladi (tovar sotilmagan boʻlsa) yoki inventarizatsiya bilan tuzatiladi.",
@@ -58,7 +58,7 @@
     "expiredCount": "{count} ta qatorda yaroqlilik muddati oʻtgan",
     "expiredHint": "Bunday tovar sotilmaydi. Uni Karantin zonasiga kiriting.",
     "lines": "Qatorlar · {count}",
-    "linesQty": "{qty} dona",
+    "linesQty": "{qty}{frac, select, yes {} other { dona}}",
     "linesSum": "{sum} soʻm",
     "importExcel": "Excelʼdan yuklash",
     "importAfterSave": "Excelʼdan yuklash qoralama saqlangandan keyin ochiladi.",
@@ -104,7 +104,10 @@
     "errorsTitle": "{count} ta qatorda xato — hech narsa oʻzgarmadi",
     "errorsHint": "Xatolarni faylda tuzatib, qayta tekshiring.",
     "row": "{row}-qator",
-    "ok": "Fayl toʻgʻri: {count} ta qator yuklashga tayyor"
+    "ok": "Fayl toʻgʻri: {count} ta qator yuklashga tayyor",
+    "reloadFailed": "Fayl yuklandi, lekin hujjat yangilanmadi",
+    "reloadFailedHint": "Qatorlar serverda saqlandi. «Qayta yangilash»ni bosing — yangi qatorlar koʻrinmaguncha oʻtkazmang.",
+    "reloadRetry": "Qayta yangilash"
   },
   "subtitle": "SMARTUP dan koʻchirish. Import faqat qoralama yaratadi — qoldiq, qarz va kassa hujjat tasdiqlanganda oʻzgaradi.",
   "newDoc": "Yangi hujjat",
@@ -186,7 +189,8 @@
     "postedNote": "Oʻtkazilgan — qarz yoki kassa jurnaliga yozilgan, oʻzgartirib boʻlmaydi. Farqni oddiy hujjat bilan tuzating.",
     "needLine": "Kamida bitta qatorni toʻldiring: {what} va summa.",
     "badAmount": "{n}-qatorda summa notoʻgʻri. Masalan: 1250000,50",
-    "pickBranch": "Avval yuqoridagi filial tanlovidan filialni tanlang."
+    "pickBranch": "Avval yuqoridagi filial tanlovidan filialni tanlang.",
+    "postFailed": "Hujjat oʻtkazilmadi — qoralama saqlangan. Sababni tuzatib, «Oʻtkazish»ni qayta bosing."
   },
   "doc": {
     "info": "Hujjat maʼlumotlari",

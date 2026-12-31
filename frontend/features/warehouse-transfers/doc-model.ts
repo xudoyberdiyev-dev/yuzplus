@@ -68,7 +68,7 @@ export interface DraftDoc {
   fromZone: { id: number };
   toWarehouse: { id: number };
   note?: string | null;
-  lines: { batchId: number; qty: number }[];
+  lines: { batchId: number; productId: number; qty: number }[];
   createdAt: string;
   createdBy: string;
 }

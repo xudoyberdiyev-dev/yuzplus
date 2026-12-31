@@ -341,4 +341,102 @@ class SalesReportIT {
                 .param("s", sale).param("l", orderLine).param("p", product).param("b", batch).param("q", qty).param("pr", price).param("a", amount)
                 .update();
     }
+
+    private long employee(long branchId, String name) {
+        return jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
+                SELECT :login, :n, id, :b, 'x', false FROM role WHERE code = 'OPERATOR' RETURNING id""")
+                .param("login", "mg" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", name)
+                .param("b", branchId)
+                .query(Long.class)
+                .single();
+    }
+
+    /** V2-M2: «Menejer» guruhi va filtri — buyurtmaga yaratilgan paytda yozilgan masʼul; kalit oʻchiq boʻlsa eʼtiborsiz. */
+    @Test
+    void managerGroupAndFilter() throws Exception {
+        long b = branch();
+        long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b).query(Long.class).single();
+        Session op = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
+        Session op2 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        long m1 = employee(b, "Aa Menejer " + UUID.randomUUID().toString().substring(0, 4));
+        long m2 = employee(b, "Bb Menejer " + UUID.randomUUID().toString().substring(0, 4));
+        long c1 = customer();
+        long c2 = customer();
+        long c3 = customer();
+        jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m1).param("c", c1).update();
+        jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m2).param("c", c3).update();
+        long o1 = order(b, w, c1, op.id(), "DELIVERED", "1000000.00", "CASH");
+        sale(o1, b, w, c1, op.id(), "1000000.00");
+        long o2 = order(b, w, c2, op.id(), "DELIVERED", "300000.00", "CASH");
+        sale(o2, b, w, c2, op.id(), "300000.00");
+        long o3 = order(b, w, c3, op2.id(), "DELIVERED", "500000.00", "CASH");
+        sale(o3, b, w, c3, op2.id(), "500000.00");
+        // Keyin mijozda masʼul almashsa — eski buyurtma eski masʼulda qoladi
+        jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m2).param("c", c1).update();
+        String t = today().toString();
+
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            mvc.perform(get("/api/reports/sales").param("branchId", "" + b).param("from", t).param("groupBy", "MANAGER").cookie(director))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.groupBy").value("MANAGER"))
+                    .andExpect(jsonPath("$.rows.length()").value(3))
+                    .andExpect(jsonPath("$.rows[0].key").value(String.valueOf(m1)))
+                    .andExpect(jsonPath("$.rows[0].net").value("1000000.00"))
+                    .andExpect(jsonPath("$.rows[1].key").value(String.valueOf(m2)))
+                    .andExpect(jsonPath("$.rows[1].net").value("500000.00"))
+                    .andExpect(jsonPath("$.rows[2].key").value(""))
+                    .andExpect(jsonPath("$.rows[2].net").value("300000.00"))
+                    .andExpect(jsonPath("$.total.net").value("1800000.00"))
+                    .andExpect(jsonPath("$.managers.length()").value(2))
+                    .andExpect(jsonPath("$.managers[0].id").value(m1))
+                    .andExpect(jsonPath("$.managers[1].id").value(m2));
+            // Filtr: bitta menejer / masʼuli yoʻq; jami ham filtrdan keyin
+            mvc.perform(get("/api/reports/sales").param("branchId", "" + b).param("from", t).param("managerId", "" + m2).cookie(director))
+                    .andExpect(jsonPath("$.managerId").value(m2))
+                    .andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].key").value(String.valueOf(c3)))
+                    .andExpect(jsonPath("$.total.net").value("500000.00"))
+                    .andExpect(jsonPath("$.managers.length()").value(2));
+            mvc.perform(get("/api/reports/sales").param("branchId", "" + b).param("from", t).param("noManager", "true").cookie(director))
+                    .andExpect(jsonPath("$.noManager").value(true))
+                    .andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].key").value(String.valueOf(c2)))
+                    .andExpect(jsonPath("$.total.net").value("300000.00"));
+            // Guruh 2 = Menejer
+            mvc.perform(get("/api/reports/sales").param("branchId", "" + b).param("from", t).param("groupBy", "OPERATOR").param("groupBy2", "MANAGER")
+                            .cookie(director))
+                    .andExpect(jsonPath("$.rows[0].key").value(String.valueOf(op.id())))
+                    .andExpect(jsonPath("$.rows[0].children.length()").value(2));
+            // reports.own: faqat oʻz buyurtmalari va ularning menejerlari (boshqa operator buyurtmasi menejeri koʻrinmaydi)
+            mvc.perform(get("/api/reports/sales").param("from", t).param("groupBy", "MANAGER").cookie(op2.cookie()))
+                    .andExpect(jsonPath("$.mineOnly").value(true))
+                    .andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].key").value(String.valueOf(m2)))
+                    .andExpect(jsonPath("$.managers.length()").value(1))
+                    .andExpect(jsonPath("$.managers[0].id").value(m2));
+            // Eksport: filtr bilan
+            mvc.perform(get("/api/reports/sales/export").param("branchId", "" + b).param("from", t).param("groupBy", "MANAGER")
+                            .param("managerId", "" + m1).cookie(director))
+                    .andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+
+        // Kalit oʻchiq: guruh «Mijoz» ga qaytadi, filtr eʼtiborsiz, menejerlar roʻyxati yoʻq
+        mvc.perform(get("/api/reports/sales").param("branchId", "" + b).param("from", t).param("groupBy", "MANAGER").param("managerId", "" + m1)
+                        .cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.groupBy").value("CUSTOMER"))
+                .andExpect(jsonPath("$.rows.length()").value(3))
+                .andExpect(jsonPath("$.total.net").value("1800000.00"))
+                .andExpect(jsonPath("$.managerId").doesNotExist())
+                .andExpect(jsonPath("$.managers").doesNotExist());
+        mvc.perform(get("/api/reports/sales").param("branchId", "" + b).param("from", t).param("noManager", "true").cookie(director))
+                .andExpect(jsonPath("$.noManager").value(false))
+                .andExpect(jsonPath("$.total.net").value("1800000.00"));
+    }
 }

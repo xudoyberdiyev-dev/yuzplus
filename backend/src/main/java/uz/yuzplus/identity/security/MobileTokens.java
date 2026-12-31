@@ -38,8 +38,10 @@ public class MobileTokens {
     private final JdbcClient jdbc;
     private final AuditLog audit;
     private final PasswordPolicy passwords;
+    private final uz.yuzplus.shared.feature.Features features;
 
-    MobileTokens(AuthService auth, JdbcClient jdbc, AuditLog audit, PasswordPolicy passwords) {
+    MobileTokens(AuthService auth, JdbcClient jdbc, AuditLog audit, PasswordPolicy passwords, uz.yuzplus.shared.feature.Features features) {
+        this.features = features;
         this.passwords = passwords;
         this.auth = auth;
         this.jdbc = jdbc;
@@ -58,6 +60,8 @@ public class MobileTokens {
             audit.record(AuditEntry.of("mobile.loginDenied", "employee", p.id()).change(null, Map.of("role", p.roleCode())), p.toActor());
             throw YuzplusException.forbidden("mobile.driverOnly");
         }
+        // KS1-2: «Haydovchi ilovasi» moduli — faqat parol tekshiruvidan keyin (javoblar parolsiz bir xil boʻlsin)
+        features.require(uz.yuzplus.shared.feature.CompanyModule.DRIVER_APP);
         if (p.mustChangePassword()) {
             throw YuzplusException.forbidden("mobile.passwordChangeRequired");
         }
@@ -76,11 +80,12 @@ public class MobileTokens {
             audit.record(AuditEntry.of("mobile.loginDenied", "employee", p.id()).change(null, Map.of("role", p.roleCode())), p.toActor());
             throw YuzplusException.forbidden("mobile.driverOnly");
         }
+        features.require(uz.yuzplus.shared.feature.CompanyModule.DRIVER_APP);
         // Yangi parol xatolari shu yerda — {@link AuthService#changePassword} ichidagi xato umumiy tranzaksiyani «rollback-only» qilmasin
         if (currentPassword.equals(newPassword)) {
             throw YuzplusException.badRequest("auth.passwordSame");
         }
-        passwords.check(newPassword);
+        passwords.check(newPassword, p.login());
         auth.changePassword(p.id(), currentPassword, newPassword);
         return issue(auth.reload(p.id()), device);
     }
@@ -142,6 +147,8 @@ public class MobileTokens {
     /** Ilovadan chiqish — shu qurilma tokeni bekor qilinadi. */
     @Transactional
     public void logout(String token, YuzplusPrincipal principal) {
+        // bir xodimning chiqishlari ketma-ket: ikki qurilmadan bir vaqtda chiqilsa ham oxirgisi push'ni oʻchiradi
+        jdbc.sql("SELECT 1 FROM employee WHERE id = :e FOR UPDATE").param("e", principal.id()).query(Integer.class).optional();
         int n = jdbc.sql("""
                 UPDATE mobile_device_token SET revoked_at = now(), revoke_reason = 'LOGOUT'
                 WHERE token_hash = :h AND employee_id = :e AND revoked_at IS NULL""")
@@ -150,6 +157,16 @@ public class MobileTokens {
                 .update();
         if (n > 0) {
             audit.record(AuditEntry.of("mobile.logout", "employee", principal.id()), principal.toActor());
+            // boshqa faol (bekor qilinmagan va eskirmagan — authenticate bilan bir xil) qurilma seansi qolmasa — push ham oʻchiriladi
+            jdbc.sql("""
+                    UPDATE device_token SET active = false WHERE employee_id = :e AND active
+                       AND NOT EXISTS (SELECT 1 FROM mobile_device_token WHERE employee_id = :e AND revoked_at IS NULL
+                                       AND last_used_at > now() - CAST(:idle || ' days' AS interval)
+                                       AND created_at > now() - CAST(:max || ' days' AS interval))""")
+                    .param("e", principal.id())
+                    .param("idle", IDLE_DAYS)
+                    .param("max", MAX_DAYS)
+                    .update();
         }
     }
 

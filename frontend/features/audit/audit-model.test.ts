@@ -40,6 +40,17 @@ describe("audit model", () => {
       '"10.11.2026 05:00";"Ali ""A""";"";"Barcha filiallar";"Bekor qildi";"BY-TSH-000005";"Mijoz rad etdi";""',
     ]);
   });
+
+  it("CSV: formula kabi boshlanadigan katak matn sifatida qoladi", () => {
+    const csv = auditCsv([row({ employeeName: "=HYPERLINK(1)", reason: " +7", ip: "@x" })], {
+      head: ["-Vaqt"],
+      time: () => "\t1",
+      cat: () => "Bekor qildi",
+      object: () => "",
+      allBranches: "Barcha filiallar",
+    });
+    expect(csv.split("\n")).toEqual([`"'-Vaqt"`, `"'\t1";"'=HYPERLINK(1)";"";"Barcha filiallar";"Bekor qildi";"";"' +7";"'@x"`]);
+  });
 });
 
 describe("auditDevice", () => {

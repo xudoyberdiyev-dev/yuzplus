@@ -21,6 +21,7 @@ import { searchSuppliers, useReceipts } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   QY_APPROVE,
@@ -37,6 +38,8 @@ import {
   type SupplierReturnReason,
 } from "./api";
 import { SupplierReturnStatusBadge } from "./supplier-returns-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 const zoneLabel = (z: { name: string; type: string }) => {
@@ -93,9 +96,11 @@ export function SupplierReturnDrawer(props: {
 }
 
 function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("supplierReturns");
   const me = useMe();
   const approve = useApproveSupplierReturn();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const reject = useRejectSupplierReturn();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -116,8 +121,8 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
       ),
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
-    { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty, scaleOf(l.productId)) },
     ...(withAmount
       ? [
           {
@@ -147,11 +152,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
       status={<SupplierReturnStatusBadge status={doc.status} />}
       actions={
         <>
-          <Button
-            variant="tertiary"
-            icon={Printer}
-            onClick={() => window.open(`/api/supplier-returns/${doc.id}/pdf`, "_blank", "noopener")}
-          >
+          <Button variant="tertiary" icon={Printer} onClick={() => void openFile(`/api/supplier-returns/${doc.id}/pdf`)}>
             {t("view.print")}
           </Button>
           {canDecide ? (
@@ -230,7 +231,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
         </dl>
         <Table caption={t("view.linesCaption")} density="compact" columns={columns} rows={doc.lines} rowKey={(l) => String(l.id)} />
         <p className="text-right text-caption text-text-secondary">
-          {t("view.total", { qty: formatQuantity(doc.totalQty) })}
+          {t("view.total", { qty: qtyTotals(doc.lines, scaleOf, unitOf), frac: fracOf(doc.lines, scaleOf) })}
           {doc.totalAmount != null ? ` · ${t("view.totalAmount", { amount: formatMoney(doc.totalAmount) })}` : ""}
         </p>
       </div>
@@ -268,8 +269,10 @@ export function CreateForm({
   /** Toʻliq sahifa (prototip `StockDocs`, kind = qy, yangi hujjat). */
   page?: boolean;
 }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("supplierReturns");
   const lineError = useLineErrorText();
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const selectedBranch = useBranchStore((s) => s.branchId);
   const create = useCreateSupplierReturn();
@@ -299,7 +302,7 @@ export function CreateForm({
   const zones = zonesOf(all);
   const zone = zones.find((z) => String(z.id) === zoneId) ?? (zones.length === 1 ? zones[0] : undefined);
   const rows = zone ? all.filter((r) => r.zone.id === zone.id) : [];
-  const picked = returnLinesFrom(rows, qty);
+  const picked = returnLinesFrom(rows, qty, scaleOf);
   const withPrice = rows.some((r) => r.price != null);
 
   const columns: TableColumn<ReturnStockRow>[] = [
@@ -315,7 +318,7 @@ export function CreateForm({
       ),
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (r) => day(r.expiryDate) },
     ...(withPrice
       ? [
           {
@@ -332,9 +335,11 @@ export function CreateForm({
       align: "right",
       render: (r) => (
         <span className="flex flex-col items-end">
-          {formatQuantity(r.free)}
+          {formatQuantity(r.free, scaleOf(r.productId))}
           {r.reserved ? (
-            <span className="text-caption text-text-secondary">{t("reservedQty", { qty: formatQuantity(r.reserved) })}</span>
+            <span className="text-caption text-text-secondary">
+              {t("reservedQty", { qty: formatQuantity(r.reserved, scaleOf(r.productId)) })}
+            </span>
           ) : null}
         </span>
       ),
@@ -350,9 +355,9 @@ export function CreateForm({
             className="[&>label]:sr-only"
             value={qty[r.batchId] ?? ""}
             onChange={(v) => (setQty((q) => ({ ...q, [r.batchId]: v })), setError(null))}
-            placeholder={r.free > 0 ? `≤ ${r.free}` : "0"}
+            placeholder={r.free > 0 ? `≤ ${formatQuantity(r.free, scaleOf(r.productId))}` : "0"}
             disabled={r.free === 0}
-            inputMode="numeric"
+            inputMode={scaleOf(r.productId) > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),

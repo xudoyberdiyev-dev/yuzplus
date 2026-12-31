@@ -20,9 +20,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.identity.role.Roles;
+import uz.yuzplus.identity.security.AuthService;
 import uz.yuzplus.identity.security.MobileTokens;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
-import uz.yuzplus.shared.feature.Features;
+import uz.yuzplus.shared.tenant.PlatformDirectory;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * Haydovchi mobil ilovasi kirishi (M2): login + parol bir marta → qurilma tokeni (keyin ilovada PIN).
@@ -53,10 +55,13 @@ class MobileAuthController {
     private final MobileTokens tokens;
     private final Roles roles;
 
-    private final Features features;
+    private final PlatformDirectory directory;
 
-    MobileAuthController(MobileTokens tokens, Roles roles, Features features) {
-        this.features = features;
+    private final MeFactory meFactory;
+
+    MobileAuthController(MobileTokens tokens, Roles roles, PlatformDirectory directory, MeFactory meFactory) {
+        this.meFactory = meFactory;
+        this.directory = directory;
         this.tokens = tokens;
         this.roles = roles;
     }
@@ -64,19 +69,26 @@ class MobileAuthController {
     @PostMapping("/login")
     @Operation(summary = "Mobil ilovaga kirish (faqat haydovchi)")
     MobileLoginResponse login(@Valid @RequestBody MobileLoginRequest body, HttpServletRequest request) {
-        var issued = tokens.login(body.login(), body.password(), body.device());
-        var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
-        noSession(request);
-        return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys()));
+        // SA0-3: login → kompaniya; token shu kompaniyada yaratiladi (yoʻnaltirish — V159 trigger)
+        return TenantContext.callAs(directory.forLogin(AuthService.normalizeLogin(body.login())), () -> {
+            // KS1-2: «Haydovchi ilovasi» moduli oʻchiq kompaniyaga ilovadan kirib boʻlmaydi — tekshiruv parol tekshiruvidan keyin
+            // (MobileTokens ichida)
+            var issued = tokens.login(body.login(), body.password(), body.device());
+            var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
+            noSession(request);
+            return new MobileLoginResponse(issued.token(), meFactory.of(p));
+        });
     }
 
     @PostMapping("/password")
     @Operation(summary = "Vaqtinchalik parol bilan kirib, yangi parol oʻrnatish va token olish (faqat haydovchi)")
     MobileLoginResponse password(@Valid @RequestBody MobilePasswordRequest body, HttpServletRequest request) {
-        var issued = tokens.loginWithNewPassword(body.login(), body.currentPassword(), body.newPassword(), body.device());
-        var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
-        noSession(request);
-        return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys()));
+        return TenantContext.callAs(directory.forLogin(AuthService.normalizeLogin(body.login())), () -> {
+            var issued = tokens.loginWithNewPassword(body.login(), body.currentPassword(), body.newPassword(), body.device());
+            var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
+            noSession(request);
+            return new MobileLoginResponse(issued.token(), meFactory.of(p));
+        });
     }
 
     /** Mobil ilova cookie ishlatmaydi — tasodifan yaratilgan sessiya saqlanmasin. */

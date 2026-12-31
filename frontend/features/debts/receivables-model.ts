@@ -9,6 +9,8 @@ export type DebtStatus = "ok" | "overdue" | "limit" | "adv";
 export interface DebtLike {
   buckets: Record<AgeKey | "debt" | "advance" | "overdue", string>;
   creditLimit?: string | null;
+  /** Serverdan: limit − sof qarz − joʻnatilmagan ochiq buyurtmalar (buyurtma kredit nazorati qoidasi); manfiy — oshgan. */
+  limitLeft?: string | null;
 }
 
 export const toTiyin = (s: string): number => {
@@ -29,8 +31,13 @@ export function sumOf<T>(rows: T[], f: (r: T) => string): string {
 
 const pos = (s: string) => toTiyin(s) > 0;
 
+const hasLeft = (r: DebtLike): r is DebtLike & { limitLeft: string } => r.limitLeft !== null && r.limitLeft !== undefined;
+
+/** Limit oshganmi: server `limitLeft` boʻlsa — u manfiy (ochiq buyurtmalar ham kiradi), yoʻqsa — qarz > limit. */
 export function overLimit(r: DebtLike): boolean {
-  return !!r.creditLimit && toTiyin(r.creditLimit) > 0 && toTiyin(r.buckets.debt) > toTiyin(r.creditLimit);
+  if (!r.creditLimit || toTiyin(r.creditLimit) <= 0) return false;
+  if (hasLeft(r)) return toTiyin(r.limitLeft) < 0;
+  return toTiyin(r.buckets.debt) > toTiyin(r.creditLimit);
 }
 
 export function statusOf(r: DebtLike): DebtStatus {
@@ -40,10 +47,15 @@ export function statusOf(r: DebtLike): DebtStatus {
   return "ok";
 }
 
-/** Limitdan foydalanish, % (bir xona aniqlik); limit yoʻq — null. */
+/**
+ * Limitdan foydalanish, % (bir xona aniqlik, ≥ 0); limit yoʻq — null. `limitLeft` boʻlsa — (limit − limitLeft) / limit.
+ * Avans ochiq buyurtmalardan katta boʻlsa server `limitLeft` > limit qaytaradi — foydalanish 0% deb olinadi.
+ */
 export function usedPct(r: DebtLike): number | null {
   if (!r.creditLimit || toTiyin(r.creditLimit) <= 0) return null;
-  return Math.round((toTiyin(r.buckets.debt) / toTiyin(r.creditLimit)) * 1000) / 10;
+  const lim = toTiyin(r.creditLimit);
+  const used = Math.max(0, hasLeft(r) ? lim - toTiyin(r.limitLeft) : toTiyin(r.buckets.debt));
+  return Math.round((used / lim) * 1000) / 10;
 }
 
 export function inTab(r: DebtLike, tab: DebtTab): boolean {
@@ -98,9 +110,12 @@ export function cardTotals(docs: CardDoc[]): { total: string; returned: string; 
   };
 }
 
-/** Limitdan boʻsh qism yoki oshgan summa (limit yoʻq — 0). */
+/**
+ * Limitdan boʻsh qism yoki oshgan summa (limit yoʻq — 0). Qiymat serverdan (`limitLeft`) — buyurtma kredit nazorati bilan bir xil
+ * (ochiq buyurtmalar ham kiradi, egasi 27.12); klientda qayta hisoblanmaydi.
+ */
 export function limitLeft(r: DebtLike): { over: boolean; value: string } {
-  if (!r.creditLimit) return { over: false, value: "0.00" };
-  const left = toTiyin(r.creditLimit) - toTiyin(r.buckets.debt);
+  if (!r.creditLimit || r.limitLeft === null || r.limitLeft === undefined) return { over: false, value: "0.00" };
+  const left = toTiyin(r.limitLeft);
   return { over: left < 0, value: fromTiyin(Math.abs(left)) };
 }

@@ -141,22 +141,22 @@ class ProfitLossReport {
         BigDecimal spread = PnlMath.spread(history);
         BigDecimal factor = PnlMath.monthFactor(cur, elapsed, weights);
 
-        Money sales = PnlMath.scale(Money.of(now.sales()), factor);
-        Money returns = PnlMath.scale(Money.of(now.returns()), factor);
-        Money cost = PnlMath.scale(Money.of(now.cost()), factor);
+        Money sales = PnlMath.scale(Money.ofStored(now.sales()), factor);
+        Money returns = PnlMath.scale(Money.ofStored(now.returns()), factor);
+        Money cost = PnlMath.scale(Money.ofStored(now.cost()), factor);
         Money gross = sales.minus(returns).minus(cost);
         // Doimiy xarajatlar (maosh, ijara, boshqa) — hozirgacha va oxirgi 3 oy o'rtachasining kattasi; yetkazish — savdo hajmiga mutanosib
-        Money salary = fixedExpense(Money.of(now.salary()), cur, expenses, ExpenseGroup.SALARY);
-        Money rent = fixedExpense(Money.of(now.rent()), cur, expenses, ExpenseGroup.RENT);
-        Money other = fixedExpense(Money.of(now.other()), cur, expenses, ExpenseGroup.OTHER);
-        Money delivery = PnlMath.scale(Money.of(now.delivery()), factor);
+        Money salary = fixedExpense(Money.ofStored(now.salary()), cur, expenses, ExpenseGroup.SALARY);
+        Money rent = fixedExpense(Money.ofStored(now.rent()), cur, expenses, ExpenseGroup.RENT);
+        Money other = fixedExpense(Money.ofStored(now.other()), cur, expenses, ExpenseGroup.OTHER);
+        Money delivery = PnlMath.scale(Money.ofStored(now.delivery()), factor);
         Money exp = salary.plus(rent).plus(other).plus(delivery);
         BigDecimal lowF = BigDecimal.ONE.subtract(spread);
         BigDecimal highF = BigDecimal.ONE.add(spread);
         PnlRange grossR = range(gross, lowF, highF);
         Money netMid = gross.minus(exp);
-        Money netA = Money.of(grossR.low()).minus(exp);
-        Money netB = Money.of(grossR.high()).minus(exp);
+        Money netA = Money.ofStored(grossR.low()).minus(exp);
+        Money netB = Money.ofStored(grossR.high()).minus(exp);
         PnlRange netR = new PnlRange(min(netA, netB).toString(), netMid.toString(), max(netA, netB).toString());
         PnlForecast forecast = new PnlForecast(range(sales, lowF, highF), range(returns, lowF, highF), range(cost, lowF, highF), grossR,
                 PnlMath.per100(gross, sales), point(salary), point(delivery), point(rent), point(other), point(exp), netR, elapsed,
@@ -168,7 +168,7 @@ class ProfitLossReport {
 
     private static List<PnlInsight> insights(PnlMonth now, PnlMonth prev, PnlForecast f) {
         List<PnlInsight> out = new ArrayList<>();
-        if (Money.of(now.sales()).isZero() && Money.of(prev.sales()).isZero()) {
+        if (Money.ofStored(now.sales()).isZero() && Money.ofStored(prev.sales()).isZero()) {
             return out;
         }
         if (now.grossPer100() != null && prev.grossPer100() != null) {
@@ -187,7 +187,7 @@ class ProfitLossReport {
         pairs.put(ExpenseGroup.OTHER, new String[] {f.other().mid(), prev.other()});
         String bestStr = null;
         for (var e : pairs.entrySet()) {
-            String p = PnlMath.pct(Money.of(e.getValue()[0]), Money.of(e.getValue()[1]));
+            String p = PnlMath.pct(Money.ofStored(e.getValue()[0]), Money.ofStored(e.getValue()[1]));
             if (p != null && new BigDecimal(p).compareTo(bestPct) >= 0) {
                 best = e.getKey();
                 bestPct = new BigDecimal(p);
@@ -197,7 +197,7 @@ class ProfitLossReport {
         if (best != null) {
             out.add(new PnlInsight(InsightKind.EXPENSE_UP, best, null, null, bestStr));
         }
-        out.add(new PnlInsight(InsightKind.NET_FORECAST, null, f.net().low(), f.net().high(), PnlMath.pct(Money.of(f.net().mid()), Money.of(prev.net()))));
+        out.add(new PnlInsight(InsightKind.NET_FORECAST, null, f.net().low(), f.net().high(), PnlMath.pct(Money.ofStored(f.net().mid()), Money.ofStored(prev.net()))));
         return out;
     }
 
@@ -294,7 +294,7 @@ class ProfitLossReport {
                         m(rs.getBigDecimal("amount")))
                 .list();
         jdbc.sql("""
-                SELECT to_char(s.sale_date, 'YYYY-MM') AS m, sum(sl.amount - sl.vat_amount - sl.cost * sl.qty) AS amount
+                SELECT to_char(s.sale_date, 'YYYY-MM') AS m, sum(sl.amount - sl.vat_amount - yuzplus_qty_amount(sl.cost, sl.qty, sl.product_id)) AS amount
                 FROM sale_line sl JOIN sale s ON s.id = sl.sale_id JOIN batch bt ON bt.id = sl.batch_id
                 WHERE bt.bonus AND s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b)
                 GROUP BY 1""")
@@ -311,13 +311,13 @@ class ProfitLossReport {
         jdbc.sql("""
                 WITH x AS (
                     SELECT s.sale_date AS d, s.total - s.vat_total AS sales, 0 AS returns,
-                           CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(sl.cost * sl.qty * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
+                           CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(sl.cost, sl.qty, sl.product_id) * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
                                                          WHERE sl.sale_id = s.id) ELSE s.cost_total END AS cost
                     FROM sale s JOIN branch br ON br.id = s.branch_id
                     WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b)
                     UNION ALL
                     SELECT r.return_date, 0, r.total - r.vat_total,
-                           -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(rl.cost * rl.qty * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
+                           -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(rl.cost, rl.qty, rl.product_id) * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
                                                           WHERE rl.return_id = r.id) ELSE r.cost_total END)
                     FROM sales_return r JOIN branch br ON br.id = r.branch_id
                     WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b)

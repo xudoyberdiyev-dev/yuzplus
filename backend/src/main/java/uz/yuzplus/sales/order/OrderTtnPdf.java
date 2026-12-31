@@ -12,6 +12,7 @@ import uz.yuzplus.sales.order.OrderModels.OrderDetail;
 import uz.yuzplus.sales.order.OrderModels.OrderLine;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.pdf.PdfDocument;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.pdf.PdfFormat;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.security.Actor;
@@ -27,11 +28,13 @@ class OrderTtnPdf {
     private final Orders orders;
     private final PdfRenderer pdf;
     private final JdbcClient jdbc;
+    private final QtyScales qtyScales;
 
-    OrderTtnPdf(Orders orders, PdfRenderer pdf, JdbcClient jdbc) {
+    OrderTtnPdf(Orders orders, PdfRenderer pdf, JdbcClient jdbc, QtyScales qtyScales) {
         this.orders = orders;
         this.pdf = pdf;
         this.jdbc = jdbc;
+        this.qtyScales = qtyScales;
     }
 
     record Trip(String number, java.time.LocalDate date, String plate, String model, String driver, String driverPhone) {}
@@ -85,7 +88,6 @@ class OrderTtnPdf {
         Map<String, Object> seller = jdbc.sql("SELECT legal_name, tin, address, phone FROM branch WHERE id = :b")
                 .param("b", o.branchId()).query().singleRow();
         Optional<Trip> t = trip(orderId);
-        long qty = o.lines().stream().mapToLong(OrderLine::qty).sum();
         boolean pickup = o.deliveryType() == OrderModels.DeliveryType.PICKUP;
         Map<String, Object> v = new HashMap<>();
         v.put("number", number);
@@ -105,8 +107,9 @@ class OrderTtnPdf {
         v.put("driver", t.map(x -> x.driver() + (x.driverPhone() == null ? "" : " · " + x.driverPhone())).orElse(PdfFormat.DASH));
         v.put("places", o.places() == null ? PdfFormat.DASH : PdfFormat.qty(o.places()));
         Map<Long, String> sold = OrderWaybillPdf.soldBatches(jdbc, orderId);
-        v.put("lines", o.lines().stream().map(l -> OrderWaybillPdf.row(l, sold)).toList());
-        v.put("totalQty", PdfFormat.qty(qty));
+        QtyScales.Scales sc = qtyScales.of(o.lines().stream().map(OrderLine::productId).toList());
+        v.put("lines", o.lines().stream().map(l -> OrderWaybillPdf.row(l, sold, sc.scale(l.productId()))).toList());
+        v.put("totalQty", OrderWaybillPdf.totalQty(qtyScales, o.lines()));
         v.put("total", PdfFormat.money(o.total()));
         v.put("vat", PdfFormat.money(o.vatTotal()));
         return v;

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
@@ -15,7 +15,14 @@ export async function refreshMoney(qc: ReturnType<typeof useQueryClient>) {
 }
 
 /** Sabab bilan amal (rad etish, bekor qilish). */
-export function ReasonDialog(props: { title: string; action: string; onSubmit: (reason: string) => Promise<void>; onClose: () => void }) {
+export function ReasonDialog(props: {
+  title: string;
+  action: string;
+  onSubmit: (reason: string) => Promise<void>;
+  onClose: () => void;
+  /** Nima ustida amal bajarilayotgani (masalan, kod va mahsulot) — sabab maydonidan oldin. */
+  subject?: ReactNode;
+}) {
   const tc = useTranslations("cash");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -46,6 +53,7 @@ export function ReasonDialog(props: { title: string; action: string; onSubmit: (
       primaryAction={{ label: props.action, onClick: () => void submit(), loading: pending }}
     >
       <div className="flex flex-col gap-4">
+        {props.subject ? <div className="text-body">{props.subject}</div> : null}
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
         {local ? <Alert tone="warning" title={local} /> : null}
         <TextField label={tc("reason")} value={reason} onChange={setReason} maxLength={300} required autoFocus />

@@ -29,6 +29,15 @@ export function FeaturesSection({ canEdit }: { canEdit: boolean }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: () => unwrap(api.GET("/api/settings/features")) });
   const [pending, setPending] = useState<{ key: string; enabled: boolean } | null>(null);
+  // «AI yordamchi» — oʻz matni (umumiy matn «yangi boʻlimlar» haqida, bu kalitga mos emas)
+  const copy = (v: { key: string; enabled: boolean }) =>
+    v.key === "ai_assistant"
+      ? v.enabled
+        ? { title: t("feat.ai_assistant.onTitle"), text: t("feat.ai_assistant.onText"), done: t("feat.ai_assistant.onDone") }
+        : { title: t("feat.ai_assistant.offTitle"), text: t("feat.ai_assistant.offText"), done: t("feat.ai_assistant.offDone") }
+      : v.enabled
+        ? { title: t("feat.onTitle"), text: t("feat.onText"), done: t("feat.onDone") }
+        : { title: t("feat.offTitle"), text: t("feat.offText"), done: t("feat.offDone") };
 
   const save = useMutation({
     mutationFn: async (v: { key: string; enabled: boolean }) => {
@@ -40,7 +49,7 @@ export function FeaturesSection({ canEdit }: { canEdit: boolean }) {
       resetShell();
       void qc.invalidateQueries({ queryKey: ME_QUERY_KEY });
       setPending(null);
-      toast({ tone: "success", title: v.enabled ? t("feat.onDone") : t("feat.offDone") });
+      toast({ tone: "success", title: copy(v).done });
     },
     onError: (e) => toast({ tone: "danger", title: t("saveFailed"), description: describeError(e).message ?? undefined }),
   });
@@ -90,7 +99,7 @@ export function FeaturesSection({ canEdit }: { canEdit: boolean }) {
       <Modal
         open={pending !== null}
         onClose={() => setPending(null)}
-        title={pending?.enabled ? t("feat.onTitle") : t("feat.offTitle")}
+        title={pending ? copy(pending).title : ""}
         primaryAction={{
           label: pending?.enabled ? t("feat.onAction") : t("feat.offAction"),
           loading: save.isPending,
@@ -98,7 +107,7 @@ export function FeaturesSection({ canEdit }: { canEdit: boolean }) {
         }}
         secondaryAction={{ label: t("cancel"), onClick: () => setPending(null) }}
       >
-        <p className="text-body text-text-secondary">{pending?.enabled ? t("feat.onText") : t("feat.offText")}</p>
+        <p className="text-body text-text-secondary">{pending ? copy(pending).text : null}</p>
         <Consequences items={[t("feat.audit")]} />
       </Modal>
     </>

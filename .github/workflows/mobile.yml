@@ -5,6 +5,8 @@ on:
     paths: ["mobile/**", "frontend/i18n/**", "frontend/lib/api/openapi.json", ".github/workflows/mobile.yml"]
   pull_request:
     paths: ["mobile/**", "frontend/lib/api/openapi.json"]
+  # qoʻlda (ish branch’larida tekshirish uchun)
+  workflow_dispatch:
 # XV-6: GITHUB_TOKEN — minimal huquq
 permissions:
   contents: read

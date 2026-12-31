@@ -20,7 +20,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -216,6 +215,33 @@ class ExpectedReceiptIT {
         send(post("/api/expected-receipts/" + id + "/cancel"), keeper, "{\"reason\":\"Kelmaydi\"}").andExpect(status().isOk());
         reminders.run(today().plusDays(7));
         assertThat(kkTitles(id, p.branchId())).hasSize(2);
+    }
+
+    /** Bitta hujjatga fayllar soni cheklangan — bir vaqtda yuklashda ham; mazmuni boshqa fayl rad etiladi. */
+    @Test
+    void fileCountIsLimitedAlsoInParallel() throws Exception {
+        Place p = place();
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long id = id(send(post("/api/expected-receipts"), manager,
+                doc(p, supplier(p.branchId(), 10), "PREPAID", null, ln(product("KK Fayl", false), 10, "100.00")))
+                .andExpect(status().isCreated()).andReturn());
+        String url = "/api/expected-receipts/" + id + "/files";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url)
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "f.jpg", "image/jpeg", new byte[] {1, 2, 3, 4}))
+                        .with(csrf()).cookie(manager))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("kk.fileType"));
+        jdbc.sql("""
+                INSERT INTO expected_receipt_file (expected_receipt_id, file_name, content_type, size_bytes, data, created_by)
+                SELECT h.id, 'f' || n || '.pdf', 'application/pdf', 4, '\\x25504446'::bytea, h.created_by
+                FROM expected_receipt h, generate_series(1, 18) n WHERE h.id = :k""")
+                .param("k", id).update();
+        assertThat(uz.yuzplus.TestUploads.parallel(mvc, url, manager, 6)).containsExactly(200, 200, 409, 409, 409, 409);
+        assertThat(jdbc.sql("SELECT count(*) FROM expected_receipt_file WHERE expected_receipt_id = :k").param("k", id).query(Integer.class).single())
+                .isEqualTo(20);
+        mvc.perform(uz.yuzplus.TestUploads.pdf(url, manager))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("kk.fileLimit"));
     }
 
     @Test
@@ -453,7 +479,7 @@ class ExpectedReceiptIT {
                 .query(Long.class)
                 .single();
         Actor a = new Actor(approver, p.branchId(), false);
-        ExecutorService pool = Executors.newFixedThreadPool(5);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(5);
         List<Future<Boolean>> results = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             Callable<Boolean> job = () -> {

@@ -17,7 +17,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.RepeatedTest;
@@ -419,7 +418,7 @@ class WriteOffIT {
                 .query(Long.class)
                 .single();
         var a = new uz.yuzplus.shared.security.Actor(actor, p.branchId(), false);
-        ExecutorService pool = Executors.newFixedThreadPool(4);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
         List<Future<Boolean>> results = new ArrayList<>();
         List<String> errors = java.util.Collections.synchronizedList(new ArrayList<>());
         for (int i = 0; i < 10; i++) {

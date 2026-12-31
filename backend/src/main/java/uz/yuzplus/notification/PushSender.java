@@ -17,6 +17,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * HD1: Expo push (mobil ilova). Bildirishnoma yozilgan tranzaksiya commit bo'lgach, fon oqimida xodimning faol qurilma tokenlariga
@@ -49,15 +51,19 @@ public class PushSender {
         sender.shutdownNow();
     }
 
-    /** Joriy tranzaksiya commit bo'lgach yuboradi (tranzaksiya bo'lmasa — darhol). */
+    /**
+     * Joriy tranzaksiya commit bo'lgach yuboradi (tranzaksiya bo'lmasa — darhol). Fon oqimi chaqiruvchining kompaniyasi
+     * kontekstida ishlaydi (tokenlar va «DeviceNotRegistered» — o'sha kompaniya sxemasida).
+     */
     void afterCommit(Collection<Long> employees, String title, String body, String link) {
         if (!enabled || employees.isEmpty()) {
             return;
         }
         List<Long> ids = List.copyOf(employees);
+        Tenant tenant = TenantContext.effective();
         Runnable job = () -> {
             try {
-                sender.execute(() -> send(ids, title, body, link));
+                sender.execute(() -> TenantContext.runAs(tenant, () -> send(ids, title, body, link)));
             } catch (RuntimeException e) {
                 log.debug("Push navbatga qo'yilmadi", e);
             }
@@ -74,12 +80,22 @@ public class PushSender {
         }
     }
 
+    /** Faol qurilma tokenlari — faqat faol (bloklanmagan) xodimlarniki. */
+    List<String> tokens(Collection<Long> employees) {
+        if (employees.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT d.token FROM device_token d JOIN employee e ON e.id = d.employee_id AND e.status = 'ACTIVE'
+                WHERE d.active AND d.employee_id IN (:ids) ORDER BY d.id""")
+                .param("ids", employees)
+                .query(String.class)
+                .list();
+    }
+
     private void send(List<Long> employees, String title, String body, String link) {
         try {
-            List<String> tokens = jdbc.sql("SELECT token FROM device_token WHERE active AND employee_id IN (:ids) ORDER BY id")
-                    .param("ids", employees)
-                    .query(String.class)
-                    .list();
+            List<String> tokens = tokens(employees);
             if (tokens.isEmpty()) {
                 return;
             }

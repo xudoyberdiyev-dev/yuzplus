@@ -19,7 +19,9 @@ import { useWarehouses, useWarehouseOptions } from "@/features/organization/api"
 import { searchProducts } from "@/features/prices/api";
 import { searchSuppliers } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, parseQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
 import {
   KK_CREATE,
   KK_PAYMENTS,
@@ -60,12 +62,17 @@ export function KkFormPage({ id }: { id: number | null }) {
   if (me.data && !can(me.data, KK_CREATE)) return <ForbiddenState description={t("forbidden")} />;
   if (id !== null && doc.error) return <ErrorState error={doc.error} onRetry={() => doc.refetch()} />;
   if (id !== null && !doc.data) return <Skeleton className="h-64 w-full" />;
-  return <Form doc={doc.data ?? null} />;
+  return (
+    <QtyScaleGate className="h-64 w-full">
+      <Form doc={doc.data ?? null} />
+    </QtyScaleGate>
+  );
 }
 
 function Form({ doc }: { doc: KkDetail | null }) {
   const t = useTranslations("expectedReceipts");
   const tf = useTranslations("expectedReceipts.form");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const router = useRouter();
   const warehouses = useWarehouses();
@@ -122,13 +129,14 @@ function Form({ doc }: { doc: KkDetail | null }) {
   const options = useWarehouseOptions(
     (warehouses.data ?? []).filter((w) => w.active && (me.data?.allBranches || w.branchId === me.data?.branchId)),
   );
-  const total = kkTotal(lines.map((l) => ({ qty: l.qty, price: l.price.replace(",", ".") })));
+  const total = kkTotal(lines.map((l) => ({ qty: l.qty, price: l.price.replace(",", "."), scale: scaleOf(l.productId) })));
 
   const addLine = () => {
-    const qty = Number(adding.qty);
     const meta = seen.current.get(adding.product);
     if (!adding.product || !meta) return setError(tf("errProduct"));
-    if (!Number.isInteger(qty) || qty <= 0) return setError(tf("errQty"));
+    // KS5-4: kasr birlikda «1,25» → kichik birlik
+    const qty = parseQuantity(adding.qty, scaleOf(Number(adding.product)));
+    if (qty === null || qty <= 0) return setError(tf("errQty"));
     if (prices && adding.price.trim() !== "" && !MONEY_RE.test(adding.price.trim())) return setError(tf("errPrice"));
     if (adding.expiry.trim() !== "" && !parseUzDate(adding.expiry)) return setError(tf("errDate"));
     setError(null);
@@ -203,7 +211,7 @@ function Form({ doc }: { doc: KkDetail | null }) {
         </span>
       ),
     },
-    { key: "qty", title: t("col.qty"), align: "right", render: (l) => formatQuantity(l.qty) },
+    { key: "qty", title: t("col.qty"), align: "right", render: (l) => formatQuantity(l.qty, scaleOf(l.productId)) },
     ...(prices
       ? [
           {
@@ -318,7 +326,12 @@ function Form({ doc }: { doc: KkDetail | null }) {
             options={[]}
             className="md:col-span-2"
           />
-          <TextField label={tf("qty")} value={adding.qty} onChange={(v) => setAdding((a) => ({ ...a, qty: v }))} inputMode="numeric" />
+          <TextField
+            label={tf("qty")}
+            value={adding.qty}
+            onChange={(v) => setAdding((a) => ({ ...a, qty: v }))}
+            inputMode={adding.product && scaleOf(Number(adding.product)) > 0 ? "decimal" : "numeric"}
+          />
           {prices ? (
             <TextField label={tf("price")} variant="amount" value={adding.price} onChange={(v) => setAdding((a) => ({ ...a, price: v }))} />
           ) : null}

@@ -20,6 +20,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * Akt sverka hujjati (prototip Reconciliation): AS-… raqamli, holatlar Tuzildi → Yuborildi → Imzolandi yoki Farq bor (kontragent
@@ -38,10 +39,16 @@ class ReconActs {
 
     record ReconDetail(ReconRow head, String ourName, String ourTin, Debts.Act act) {}
 
+    record ReconBatchRequest(long branchId, @NotNull @Schema(description = "Oy: YYYY-MM", example = "2026-11") String month) {}
+
+    record ReconBatchResult(@Schema(description = "Tuzilgan aktlar soni") int created,
+            @Schema(description = "Shu davrga akt allaqachon bor — oʻtkazib yuborildi") int skipped, List<String> numbers) {}
+
     record ReconCreateRequest(@NotNull Side side, long counterpartyId, long branchId, @NotNull LocalDate from, @NotNull LocalDate to) {}
 
     record ReconStatusRequest(@NotNull Status status, @Schema(nullable = true) String theirBalance,
-            @Schema(nullable = true) @Size(max = 500) String note) {}
+            @Schema(nullable = true) @Size(max = 500) String note,
+            @Schema(nullable = true, description = "Farq dalili (hujjat, xat, qoʻngʻiroq) — ochiq ishga yoziladi") @Size(max = 500) String evidence) {}
 
     private static final String SELECT = """
             SELECT a.id, a.number, a.side, a.counterparty_id, c.name AS cname, c.tin, a.branch_id, b.name AS bname, a.period_from,
@@ -54,12 +61,16 @@ class ReconActs {
     private final Debts debts;
     private final DocumentSequenceService numbers;
     private final AuditLog audit;
+    private final ReconCases cases;
+    private final ClientZoneScope zoneScope;
 
-    ReconActs(JdbcClient jdbc, Debts debts, DocumentSequenceService numbers, AuditLog audit) {
+    ReconActs(JdbcClient jdbc, Debts debts, DocumentSequenceService numbers, AuditLog audit, ReconCases cases, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
         this.debts = debts;
         this.numbers = numbers;
         this.audit = audit;
+        this.cases = cases;
+        this.zoneScope = zoneScope;
     }
 
     @Transactional(readOnly = true)
@@ -71,8 +82,13 @@ class ReconActs {
         if (scope == null && !actor.allBranches()) {
             return new ReconList(List.of());
         }
-        return new ReconList(jdbc.sql(SELECT + " WHERE (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b) ORDER BY a.created_at DESC, a.id DESC LIMIT 1000")
+        // OK2: zona cheklovi faqat mijoz aktlariga (YB aktlari — oʻzgarishsiz)
+        Long zoneOp = zoneScope.restrictedOperator().orElse(null);
+        String zone = zoneOp == null ? "" : " AND (a.side <> 'CUSTOMER' OR " + ClientZoneScope.predicate("a.counterparty_id") + ")";
+        return new ReconList(jdbc.sql(SELECT + " WHERE (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)" + zone
+                        + " ORDER BY a.created_at DESC, a.id DESC LIMIT 1000")
                 .param("b", scope)
+                .param(ClientZoneScope.PARAM, zoneOp)
                 .query((rs, n) -> row(rs))
                 .list());
     }
@@ -88,6 +104,60 @@ class ReconActs {
         return new ReconDetail(head, our.name(), our.tin(), debts.act(actor, head.side(), head.branchId(), head.counterpartyId(), head.from(), head.to()));
     }
 
+    /**
+     * V2-M4-6 (2-qism): oylik akt toʻplami — filialda shu oyda harakati boʻlgan yoki oy oxirida qoldigʻi noldan farqli har mijozga
+     * akt (davr: oyning 1-kunidan oxirigacha). Shu davrga akti bor mijoz oʻtkazib yuboriladi (qayta bosish xavfsiz). Bitta tranzaksiya.
+     */
+    @Transactional
+    ReconBatchResult batch(Actor actor, ReconBatchRequest r) {
+        if (!actor.canAccessBranch(r.branchId())) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        java.time.YearMonth ym;
+        try {
+            ym = java.time.YearMonth.parse(r.month() == null ? "" : r.month().strip());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw YuzplusException.badRequest("recon.monthInvalid");
+        }
+        LocalDate from = ym.atDay(1);
+        LocalDate to = ym.atEndOfMonth();
+        if (from.isAfter(LocalDate.now(java.time.ZoneId.of("Asia/Tashkent")))) {
+            throw YuzplusException.badRequest("recon.monthInvalid");
+        }
+        record Cand(long id, boolean exists) {}
+        // OK2: toʻplamga faqat operator koʻradigan (oʻz zonasidagi) mijozlar kiradi
+        Long zoneOp = zoneScope.restrictedOperator().orElse(null);
+        List<Cand> cands = jdbc.sql("""
+                SELECT p.counterparty_id AS id,
+                       EXISTS (SELECT 1 FROM reconciliation_act a WHERE a.side = 'CUSTOMER' AND a.counterparty_id = p.counterparty_id
+                               AND a.branch_id = :b AND a.period_from = :f AND a.period_to = :t) AS ex
+                FROM party_ledger p JOIN counterparty c ON c.id = p.counterparty_id AND c.is_customer
+                WHERE p.side = 'CUSTOMER' AND p.branch_id = :b AND (p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date <= :t
+                  %s
+                GROUP BY p.counterparty_id
+                HAVING sum(p.amount) <> 0 OR bool_or((p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date >= :f)
+                ORDER BY p.counterparty_id
+                LIMIT 1000""".formatted(zoneOp == null ? "" : "AND " + ClientZoneScope.predicate("p.counterparty_id")))
+                .param("b", r.branchId())
+                .param(ClientZoneScope.PARAM, zoneOp)
+                .param("f", Date.valueOf(from))
+                .param("t", Date.valueOf(to))
+                .query((rs, n) -> new Cand(rs.getLong("id"), rs.getBoolean("ex")))
+                .list();
+        List<String> made = new java.util.ArrayList<>();
+        int skipped = 0;
+        for (Cand c : cands) {
+            if (c.exists()) {
+                skipped++;
+                continue;
+            }
+            // Nomzodlar yuqorida filial va zona boʻyicha tanlangan — har biriga qayta soʻrov shart emas
+            long id = insertAct(actor, new ReconCreateRequest(Side.CUSTOMER, c.id(), r.branchId(), from, to));
+            made.add(jdbc.sql("SELECT number FROM reconciliation_act WHERE id = :i").param("i", id).query(String.class).single());
+        }
+        return new ReconBatchResult(made.size(), skipped, made);
+    }
+
     @Transactional
     long create(Actor actor, ReconCreateRequest r) {
         if (!actor.canAccessBranch(r.branchId())) {
@@ -100,6 +170,14 @@ class ReconActs {
         if (!partyOk) {
             throw YuzplusException.badRequest("recon.partyRequired");
         }
+        if (r.side() == Side.CUSTOMER) {
+            zoneScope.requireVisible(r.counterpartyId()); // OK2
+        }
+        return insertAct(actor, r);
+    }
+
+    /** Tekshiruvlardan (filial, kontragent, zona) keyin — akt yozuvi. */
+    private long insertAct(Actor actor, ReconCreateRequest r) {
         Debts.Act act = debts.act(actor, r.side(), r.branchId(), r.counterpartyId(), r.from(), r.to());
         String code = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", r.branchId()).query(String.class).single();
         String number = numbers.next(DocumentPrefix.AS, code).toString();
@@ -161,6 +239,13 @@ class ReconActs {
                 .param("by", actor.employeeId())
                 .param("i", id)
                 .update();
+        // V2-M4-6: mijoz eʼtirozi → ochiq ish; imzolansa — ish avtomatik yopiladi
+        if (head.side() == Side.CUSTOMER && r.status() == Status.DIFF) {
+            cases.onDiff(actor, id, head.branchId(), head.counterpartyId(), new BigDecimal(head.closing()), theirs.amount(), note,
+                    r.evidence() == null || r.evidence().isBlank() ? null : r.evidence().strip());
+        } else if (r.status() == Status.SIGNED) {
+            cases.onSigned(actor, id);
+        }
         audit.record(AuditEntry.of("recon.status", "reconciliation_act", id)
                 .change(Map.of("status", from.name()), theirs == null ? Map.of("status", r.status().name())
                         : Map.of("status", r.status().name(), "theirBalance", theirs.toString(), "note", note)), actor);
@@ -169,8 +254,8 @@ class ReconActs {
     private ReconRow find(Actor actor, long id) {
         ReconRow head = jdbc.sql(SELECT + " WHERE a.id = :i").param("i", id).query((rs, n) -> row(rs)).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
-        if (!actor.canAccessBranch(head.branchId())) {
-            throw YuzplusException.notFound("error.notFound");
+        if (!actor.canAccessBranch(head.branchId()) || head.side() == Side.CUSTOMER && !zoneScope.visible(head.counterpartyId())) {
+            throw YuzplusException.notFound("error.notFound"); // OK2: begona zona mijozi akti ham koʻrinmaydi
         }
         return head;
     }

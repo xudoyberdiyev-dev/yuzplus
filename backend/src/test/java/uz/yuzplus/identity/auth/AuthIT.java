@@ -96,7 +96,7 @@ class AuthIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Sinov Xodim"));
 
-        Integer sessions = jdbc.sql("SELECT count(*) FROM spring_session")
+        Integer sessions = jdbc.sql("SELECT count(*) FROM platform.spring_session")
                 .query(Integer.class)
                 .single();
         assertThat(sessions).isPositive();
@@ -172,11 +172,11 @@ class AuthIT {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("auth.locked"));
         // Muddati o'tgach — kirish mumkin, hisoblagich tozalanadi
-        jdbc.sql("UPDATE login_throttle SET locked_until = now() - interval '1 minute' WHERE login = :l")
+        jdbc.sql("UPDATE platform.login_throttle SET locked_until = now() - interval '1 minute' WHERE login = :l")
                 .param("l", uz.yuzplus.identity.security.ThrottleKeys.of("employee-login", login)).update();
         mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json(login, PASSWORD)))
                 .andExpect(status().isOk());
-        Long rows = jdbc.sql("SELECT count(*) FROM login_throttle WHERE login = :l")
+        Long rows = jdbc.sql("SELECT count(*) FROM platform.login_throttle WHERE login = :l")
                 .param("l", uz.yuzplus.identity.security.ThrottleKeys.of("employee-login", login)).query(Long.class).single();
         assertThat(rows).isZero();
     }
@@ -308,12 +308,16 @@ class AuthIT {
                     .andExpect(jsonPath("$.errors.newPassword").value("Parolda kamida bitta harf va bitta raqam boʻlishi kerak. Ularni qoʻshing."));
         }
 
-        mvc.perform(post("/api/auth/password")
+        MvcResult changed = mvc.perform(post("/api/auth/password")
                         .with(csrf())
                         .cookie(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026\"}"))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent())
+                .andReturn();
+        // parol almashgach seans identifikatori yangilanadi: eskisi ishlamaydi
+        mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isUnauthorized());
+        session = sessionCookie(changed);
 
         mvc.perform(get("/api/auth/me").cookie(session))
                 .andExpect(status().isOk())
@@ -330,10 +334,12 @@ class AuthIT {
         String login = newEmployee("ACTIVE", false);
         Cookie first = login(login);
         Cookie second = login(login);
-        mvc.perform(post("/api/auth/password").with(csrf()).cookie(first).contentType(MediaType.APPLICATION_JSON)
+        Cookie renewed = sessionCookie(mvc.perform(post("/api/auth/password").with(csrf()).cookie(first).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2027\"}"))
-                .andExpect(status().isNoContent());
-        mvc.perform(get("/api/auth/me").cookie(first)).andExpect(status().isOk());
+                .andExpect(status().isNoContent())
+                .andReturn());
+        mvc.perform(get("/api/auth/me").cookie(renewed)).andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").cookie(first)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/me").cookie(second)).andExpect(status().isUnauthorized());
     }
 

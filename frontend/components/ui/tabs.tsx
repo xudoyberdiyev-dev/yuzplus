@@ -13,6 +13,8 @@ export interface TabItem {
   /** Qizil hisoblagich (masalan, kechikkanlar) — 0 boʻlsa koʻrinmaydi. */
   alert?: number;
   icon?: LucideIcon;
+  /** Tab nomidan keyingi holat ikonkasi (masalan, kanal yoqilgan/oʻchirilgan); `label` — ekran oʻquvchi uchun. */
+  status?: { icon: LucideIcon; tone: "success" | "neutral"; label: string };
   disabled?: boolean;
 }
 
@@ -119,6 +121,12 @@ export function Tabs({ items, value, onChange, ...aria }: TabsProps) {
               ) : (
                 t.label
               )}
+              {t.status ? (
+                <span className={cn("inline-flex", t.status.tone === "success" ? "text-success" : "text-text-secondary")}>
+                  <Icon icon={t.status.icon} size="sm" />
+                  <span className="sr-only">{t.status.label}</span>
+                </span>
+              ) : null}
               {t.count !== undefined ? (
                 <span
                   className={cn(

@@ -12,6 +12,7 @@
   "expectedReceipts": "Кутилаётган кирим",
   "stock": "Қолдиқлар",
   "expiry": "Муддат назорати",
+  "certificates": "Сертификатлар",
   "transfers": "Кўчириш",
   "inventory-counts": "Инвентаризация",
   "returns": "Қайтариш ва ҳисобдан чиқариш",
@@ -43,5 +44,13 @@
   "boxLabels": "Қути этикеткалари",
   "kpi": "Операторлар КПИ",
   "directorAnalytics": "Директор аналитикаси",
-  "avgSales": "Ўртача сотув"
+  "avgSales": "Ўртача сотув",
+  "monitoring": "Кузатув",
+  "cashBank": "Касса ва банк",
+  "debts": "Қарзлар",
+  "staffRoles": "Ходимлар ва роллар",
+  "lapsed": "Қўнғироқ рўйхати",
+  "temperature": "Ҳарорат журнали",
+  "accounting": "Бухгалтерия",
+  "assets": "Инвентар"
 }

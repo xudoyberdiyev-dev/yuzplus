@@ -172,7 +172,7 @@ class SettingsIT {
                 .andReturn();
         assertThat(r.getResponse().getHeaders("Set-Cookie")).anyMatch(h -> h.startsWith("YUZPLUS_SESSION="));
         // Spring Session JDBC: oxirgi yaratilgan sessiya — shu kirish
-        assertThat(jdbc.sql("SELECT max_inactive_interval FROM spring_session ORDER BY creation_time DESC LIMIT 1").query(Integer.class).single())
+        assertThat(jdbc.sql("SELECT max_inactive_interval FROM platform.spring_session ORDER BY creation_time DESC LIMIT 1").query(Integer.class).single())
                 .isEqualTo(settings.intValue(SettingKey.sessionMin) * 60);
     }
 

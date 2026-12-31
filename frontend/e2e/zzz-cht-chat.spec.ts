@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * CHT (egasi 11.12.2026): buyurtma kartasida «Izohlar» — @belgilash bilan izoh → belgilangan xodimga bildirishnoma;
@@ -8,23 +9,9 @@ const CEO_LOGIN = process.env.E2E_CEO_LOGIN ?? "ceo";
 const CEO_PASSWORD = "Yangi-CEO-parol-2026";
 const PICKER_PASSWORD = "Rol-parol-2026";
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("CHT: buyurtma izohi + @belgilash → bildirishnoma; javob va qidiruv", async ({ page }) => {
   const word = `sitramon${Date.now() % 100000}`;
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const res = await page.request.get("/api/orders?size=5");
   expect(res.ok()).toBeTruthy();
   const items = ((await res.json()) as { items: { id: number; number: string }[] }).items;
@@ -66,7 +53,7 @@ test("CHT: buyurtma izohi + @belgilash → bildirishnoma; javob va qidiruv", asy
   await expect(page.getByTestId("message-list").getByText(word).first()).toBeVisible();
 
   // 4) Belgilangan xodim — bildirishnoma
-  await login(page, "picker.1", PICKER_PASSWORD);
+  await loginAs(page, "picker.1", PICKER_PASSWORD);
   await page.getByRole("button", { name: /^Bildirishnomalar/ }).click();
   await expect(page.getByText(/sizni belgiladi/).first()).toBeVisible();
 });

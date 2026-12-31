@@ -86,6 +86,12 @@ class BatchEditIT {
         return b;
     }
 
+    private void stockIn(long branch, long batch, int qty) {
+        Warehouses.Warehouse w = tx.execute(s -> warehouses.create(branch, "B1 ombor " + UUID.randomUUID().toString().substring(0, 4), null, Set.of()));
+        long zone = w.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id();
+        tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 1, "BQ-B1T-000002"), List.of(Move.in(zone, batch, qty))));
+    }
+
     private Cookie loginAs(String role, Long branchId) throws Exception {
         String login = "be" + UUID.randomUUID().toString().substring(0, 8);
         jdbc.sql("""
@@ -107,7 +113,7 @@ class BatchEditIT {
 
     private static String body(long branch, String number, String produced, String expiry, String reason) {
         return "{\"branchId\":" + branch + ",\"number\":\"" + number + "\",\"producedOn\":" + (produced == null ? "null" : "\"" + produced + "\"")
-                + ",\"expiryDate\":\"" + expiry + "\",\"reason\":\"" + reason + "\"}";
+                + ",\"expiryDate\":" + (expiry == null ? "null" : "\"" + expiry + "\"") + ",\"reason\":\"" + reason + "\"}";
     }
 
     @Test
@@ -158,6 +164,52 @@ class BatchEditIT {
                 .andExpect(jsonPath("$.code").value("batchEdit.nothingChanged"));
     }
 
+    /** Raqam kirim / BQ dagidek tozalanadi; faqat koʻrinmas belgilar yoki yoʻnalish belgisi — tushunarli xato, partiya oʻzgarmaydi. */
+    @Test
+    void numberIsCleanedAndInvisibleOnlyRejected() throws Exception {
+        long br = branch();
+        long batch = stocked(br, "B1 Sinov raqam tozalash");
+        String oldNumber = jdbc.sql("SELECT number FROM batch WHERE id = :b").param("b", batch).query(String.class).single();
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", br);
+        for (String bad : List.of("\\u200B\\u2060", "AB\\u202E12")) {
+            mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(br, bad, null, "2029-02-01", "Sinov")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("batchEdit.numberInvalid"))
+                    .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("64")));
+        }
+        assertThat(jdbc.sql("SELECT number FROM batch WHERE id = :b").param("b", batch).query(String.class).single()).isEqualTo(oldNumber);
+        mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(br, "\\u00A0Ab\\u200B\\u20111\\u00A0\\u00A02 ", null, "2029-02-01", "Sinov")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.number").value("Ab-1 2"));
+        assertThat(jdbc.sql("SELECT number || '|' || number_key FROM batch WHERE id = :b").param("b", batch).query(String.class).single())
+                .isEqualTo("Ab-1 2|AB-12");
+    }
+
+    @Test
+    void expiryOptionalOnlyWhenModuleOff() throws Exception {
+        long br = branch();
+        long batch = stocked(br, "KS4 Sinov muddatsiz tahrir");
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", br);
+        // modul yoqiq — muddat majburiy
+        mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(br, "KS4-1", null, null, "Raqam boshqacha")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("batchEdit.expiryRequired"));
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_batch_expiry'").update();
+        try {
+            // modul oʻchiq — muddat boʻsh kelsa avvalgisi saqlanadi (maʼlumot oʻchmaydi)
+            mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(br, "KS4-1", null, null, "Raqam boshqacha")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.number").value("KS4-1"))
+                    .andExpect(jsonPath("$.expiryDate").value("2028-06-01"));
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
+        }
+    }
+
     @Test
     void permissionsBranchScopeAndDatabaseGuard() throws Exception {
         long br = branch();
@@ -182,5 +234,45 @@ class BatchEditIT {
             jdbc.sql("UPDATE batch SET cost = 1 WHERE id = :b").param("b", batch).update();
         })).hasMessageContaining("batch");
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM batch WHERE id = :b").param("b", batch).update()).hasMessageContaining("batch");
+    }
+
+    @Test
+    void sharedBatchEditableOnlyWithAllBranchesAndHistoryByBranch() throws Exception {
+        long br = branch();
+        long other = branch();
+        long batch = stocked(br, "B1 Sinov umumiy partiya");
+        stockIn(other, batch, 3);
+        String oldNumber = jdbc.sql("SELECT number FROM batch WHERE id = :b").param("b", batch).query(String.class).single();
+        // Filial xodimi: partiya boshqa filialda ham qoldiqda — 409, oʻzgarmaydi
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", br);
+        mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(br, "SH-1", null, "2029-03-01", "Qadoqdagi raqam")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("batchEdit.otherBranches"));
+        assertThat(jdbc.sql("SELECT number FROM batch WHERE id = :b").param("b", batch).query(String.class).single()).isEqualTo(oldNumber);
+        // Direktor (barcha filiallar) — tahrirlaydi
+        Cookie director = loginAs("DIRECTOR", br);
+        mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(br, "SH-1", null, "2029-03-01", "Qadoqdagi raqam")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.number").value("SH-1"));
+        // Tarix: filial xodimi faqat oʻz filialidagi tahrirlarni koʻradi; Direktor — hammasini
+        Cookie wmOther = loginAs("WAREHOUSE_MANAGER", other);
+        mvc.perform(get("/api/stock/batch-edit/" + batch + "/history").param("branchId", String.valueOf(other)).cookie(wmOther))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/stock/batch-edit/" + batch + "/history").param("branchId", String.valueOf(br)).cookie(wm))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/stock/batch-edit/" + batch + "/history").param("branchId", String.valueOf(other)).cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        // Roʻyxatdagi tahrirlar soni ham shu shartda
+        mvc.perform(get("/api/stock/batch-edit").param("branchId", String.valueOf(other)).cookie(wmOther))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.batchId == " + batch + ")].edits").value(0));
+        mvc.perform(get("/api/stock/batch-edit").param("branchId", String.valueOf(br)).cookie(wm))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.batchId == " + batch + ")].edits").value(1));
     }
 }

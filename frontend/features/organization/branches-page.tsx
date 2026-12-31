@@ -29,6 +29,7 @@ import {
   type Branch,
 } from "./api";
 import { DeactivateDialog } from "./deactivate-dialog";
+import { TariffLimitNotice } from "./tariff-limits";
 
 /** XB6: filial yozish ruxsati (nav «Filiallar» — branches.view). */
 export const BRANCHES_EDIT = "branches.edit";
@@ -131,6 +132,7 @@ export function BranchesPage() {
           </Button>
         ) : null}
       </div>
+      <TariffLimitNotice kind="branches" className="mb-4" />
       {branches.error ? (
         <ErrorState onRetry={() => branches.refetch()} />
       ) : (

@@ -2,10 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
+import { syncBrowserCompanyScope } from "@/lib/company-scope";
 import { fromShell, resetShell } from "@/lib/api/shell";
+import { clearMaintenance } from "@/lib/api/query-client";
 import { useBranchStore } from "@/lib/stores/branch";
 import { CSRF_COOKIE, CSRF_HEADER, readCookie } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
+import type { MutationHandlers } from "@/lib/api/mutation-handlers";
 
 export type Me = components["schemas"]["MeResponse"];
 
@@ -33,7 +36,11 @@ export function useScopeBranchId(): number | null {
 export function useMe() {
   return useQuery({
     queryKey: ME_QUERY_KEY,
-    queryFn: () => fromShell("me", () => unwrap(api.GET("/api/auth/me"))),
+    queryFn: async () => {
+      const me = await fromShell("me", () => unwrap(api.GET("/api/auth/me")));
+      syncBrowserCompanyScope(me.company?.id); // SA0-3: boshqa kompaniyaning qoralamalari ochilmasin
+      return me;
+    },
     staleTime: 5 * 60_000,
   });
 }
@@ -46,22 +53,35 @@ export function useLogin() {
       return unwrap(api.POST("/api/auth/login", { body }));
     },
     onSuccess: (me) => {
+      syncBrowserCompanyScope(me.company?.id);
       resetShell();
+      clearMaintenance(qc);
       qc.setQueryData(ME_QUERY_KEY, me);
     },
   });
 }
 
-export function useChangePassword() {
+export type ChangePasswordBody = { currentPassword: string; newPassword: string };
+
+/**
+ * Natija — mutatsiya darajasida (`handlers`): `mutate(…, { onSuccess })` dagi chaqiruv callback’lari keyingi `mutate`, `reset()`
+ * yoki oyna yopilganda yoʻqoladi (ikki marta bosish — parol almashadi, xabar chiqmaydi; sinovchi, 29.12).
+ */
+export function useChangePassword(handlers: MutationHandlers<ChangePasswordBody> = {}) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { currentPassword: string; newPassword: string }) => {
+    mutationFn: async (body: ChangePasswordBody) => {
       await ensureCsrf();
       await unwrap(api.POST("/api/auth/password", { body }));
     },
+    // Parol (oʻzgaruvchilar) mutatsiya keshida qolmasin: tugashi bilan oʻchiriladi.
+    gcTime: 0,
+    onError: handlers.onError,
+    onSettled: handlers.onSettled,
     // Keshni darhol yangilaymiz: aks holda AuthGate eski `mustChangePassword` ni koʻrib, /password ga qaytaradi.
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
       qc.setQueryData<Me>(ME_QUERY_KEY, (me) => (me ? { ...me, mustChangePassword: false } : me));
+      handlers.onSuccess?.(data, variables);
       return qc.invalidateQueries({ queryKey: ME_QUERY_KEY });
     },
   });

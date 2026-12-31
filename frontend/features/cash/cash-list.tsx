@@ -35,6 +35,7 @@ import {
   type ExpenseDecision,
   type ShortReason,
 } from "./list-model";
+import { FileLink } from "@/components/ui/file-link";
 
 const BADGE = {
   closed: { tone: "success", icon: LockKeyhole, key: "cClosed" },
@@ -234,9 +235,9 @@ export function ExpenseLabel({ x }: { x: TripExpense }) {
       <span>· {t(`source.${x.source}`)}</span>
       {x.note ? <span className="min-w-0 truncate">· {x.note}</span> : null}
       {x.photos > 0 ? (
-        <a href={expensePhotoUrl(x.id)} target="_blank" rel="noreferrer" className="text-primary underline">
+        <FileLink href={expensePhotoUrl(x.id)} className="text-primary underline">
           {t("receipt")}
-        </a>
+        </FileLink>
       ) : x.kind === "FUEL" ? (
         <span className="text-danger">· {t("noReceipt")}</span>
       ) : null}

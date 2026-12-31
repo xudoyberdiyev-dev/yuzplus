@@ -3,9 +3,14 @@ name: CI
 on:
   push:
     branches: [main, develop]
-    paths-ignore: ["status/**", "reports/**", "PLAN.md"]
+    # XH-7: CI daqiqalarini tejash — hujjat/hisobot/dizayn va mobil (oʻz workflow’i bor) oʻzgarishlari CI ni ishga tushirmaydi
+    paths-ignore: ["status/**", "reports/**", "PLAN.md", "docs/**", "design/**", "mobile/**", "**/*.md"]
   pull_request:
   workflow_dispatch:
+  # XH-7: E2E har kecha develop’da (23:30 Toshkent — tungi oynadan oldin natija tayyor). Schedule main’da ishga
+  # tushadi, shuning uchun e2e develop’ni checkout qiladi; backend/frontend joblari kechasi ishlamaydi.
+  schedule:
+    - cron: "30 18 * * *"
 
 # XV-6: GITHUB_TOKEN — minimal huquq
 permissions:
@@ -16,10 +21,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend (Java 25, Gradle)
+  backend-test:
+    # 26.12: bitta job 25 daqiqa chegarasiga urilardi — testlar 2 ta parallel shard’ga boʻlingan
+    # (build.gradle.kts: -PshardCount/-PshardIndex, klass nomi xeshi). Har shard toʻliq `build` (kompilyatsiya
+    # -Werror, bootJar) va oʻz testlarini bajaradi; OpenAPI tavsifi (OpenApiSpecExportIT) doim 0-shard’da.
+    name: Backend testlar (${{ matrix.shard }}/2)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     defaults:
       run:
         working-directory: backend
@@ -31,9 +44,19 @@ jobs:
           java-version: "25"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Build va testlar (Testcontainers + PostgreSQL 18)
-        run: ./gradlew --no-daemon build
+        run: ./gradlew --no-daemon build -PshardCount=2 -PshardIndex=${{ matrix.shard }}
+      - name: Test soni
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/ci-test-shards.py summary . ${{ matrix.shard }} build/shard-summary
+      - name: Shard natijasi (artifact)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-shard-${{ matrix.shard }}
+          path: backend/build/shard-summary
+          if-no-files-found: ignore
       - name: OpenAPI tavsifi (artifact)
-        if: always()
+        if: ${{ always() && matrix.shard == 0 }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openapi
@@ -56,11 +79,35 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: backend-test-reports
+          name: backend-test-reports-${{ matrix.shard }}
           path: backend/build/reports/tests
+
+  backend:
+    # Agregat: eski check nomi («Backend (Java 25, Gradle)») saqlanadi; ikkala shard yashil boʻlishi va
+    # har test klassi aynan bir marta (oʻz shard’ida) bajarilgani tekshiriladi.
+    name: Backend (Java 25, Gradle)
+    if: ${{ always() && github.event_name != 'schedule' }}
+    needs: backend-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Shard’lar natijasi
+        run: |
+          echo "backend-test: ${{ needs.backend-test.result }}"
+          test "${{ needs.backend-test.result }}" = "success"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: backend-shard-*
+          path: shards
+      - name: Har test aynan bir marta
+        run: python3 scripts/ci-test-shards.py verify shards
 
   frontend:
     name: Frontend (Next.js)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -86,10 +133,24 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  e2e:
-    name: E2E (Playwright, backend + frontend)
+  e2e-group:
+    # 26.12: bitta job 25 daqiqa chegarasiga yaqinlashdi (230+ test) — ikki parallel guruh (playwright.config.ts → E2E_GROUP):
+    # «zanjir» — first-run + roles-chain + ssenariy-* + zv-role-sweep; «boshqa» — first-run + roles-chain + ssenariy-15 + qolganlari.
+    # «pul» — first-run + ssenariy-8 (Pul nazorati fon tekshiruvini ≤ 15 daqiqa kutadi; zanjir 25 daqiqadan oshmasin).
+    # «toza» — 17-ssenariy «Toza kompaniya»: 2.01 dagi top-toza start yoʻli — qatʼiy rejim + kompaniya baza rollari yoqilgan BOʻSH baza,
+    # 1-kompaniya texnik (xodimsiz); bootstrap «ceo» — faqat platforma egasi (aʼzoliksiz, parol platforma siyosatidan oʻtadi),
+    # u yangi kompaniya ochadi; first-run ishlamaydi. 17c (3-qism: koʻchirish, kalit, sertifikat, fayllar, chat, Telegram, haydovchi
+    # ilovasi, platforma paroli) — shu kompaniyada 17 dan keyin (`"e2e/ssenariy-17(-|c-)"` ikkalasini tanlaydi; holat e2e/toza.ts).
+    # Har guruh oʻz toza bazasida (alohida runner). Playwright --shard ishlatilmaydi: fayllar bir-biriga bogʻliq (first-run → …).
+    name: E2E (${{ matrix.group }})
+    # XH-7: E2E faqat PR, qoʻlda va kechasi (develop) — har push’da emas
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ matrix.group == 'pul' && 30 || 25 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [zanjir, boshqa, pul, toza]
     services:
       postgres:
         image: postgres:18-alpine
@@ -102,13 +163,21 @@ jobs:
           --health-cmd "pg_isready -U yuzplus" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       YUZPLUS_BOOTSTRAP_LOGIN: ceo
-      YUZPLUS_BOOTSTRAP_PASSWORD: Boshlangich-parol-2026
+      YUZPLUS_BOOTSTRAP_PASSWORD: ${{ matrix.group == 'toza' && 'Toza-Platforma-Egasi-2026' || 'Boshlangich-parol-2026' }}
       YUZPLUS_COOKIE_SECURE: "false"
       BACKEND_URL: http://localhost:8080
       E2E_CEO_LOGIN: ceo
       E2E_CEO_PASSWORD: Boshlangich-parol-2026
+      # «toza»: strict + rollar + super admin (boshqa guruhlarda — odatdagidek oʻchiq)
+      YUZPLUS_TENANT_STRICT: ${{ matrix.group == 'toza' }}
+      YUZPLUS_TENANT_DB_ROLES: ${{ matrix.group == 'toza' }}
+      YUZPLUS_PLATFORM_OWNER_LOGIN: ${{ matrix.group == 'toza' && 'ceo' || '' }}
+      E2E_TOZA: ${{ matrix.group == 'toza' && '1' || '' }}
+      E2E_PLATFORM_PASSWORD: ${{ matrix.group == 'toza' && 'Toza-Platforma-Egasi-2026' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -119,6 +188,9 @@ jobs:
         run: ./gradlew --no-daemon bootJar -x test
       - name: Backendni ishga tushirish
         working-directory: backend
+        env:
+          # «toza»: super admin 2FA sirlarini shifrlash kaliti — shu run uchun vaqtinchalik, sir emas (bazasi bilan birga yoʻqoladi)
+          YUZPLUS_PLATFORM_SECRET_KEY: ${{ matrix.group == 'toza' && format('e2e-toza-{0}-{1}', github.run_id, github.run_attempt) || '' }}
         run: |
           nohup java -jar $(ls build/libs/*.jar | grep -v plain | head -1) > ../backend.log 2>&1 &
           for i in $(seq 1 60); do
@@ -156,7 +228,9 @@ jobs:
         run: timeout 240 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
       - name: E2E testlar
         working-directory: frontend
-        run: pnpm e2e
+        env:
+          E2E_GROUP: ${{ matrix.group != 'toza' && matrix.group || '' }}
+        run: pnpm e2e ${{ matrix.group == 'toza' && '"e2e/ssenariy-17(-|c-)"' || '' }}
       - name: Loglar
         if: failure()
         run: |
@@ -167,7 +241,48 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.group }}
           path: |
             frontend/playwright-report
             frontend/test-results
+
+  sa0-tozalash:
+    # TOP-TOZA START zaxira yoʻli: scripts/sa0/tozalash.sql mashqi PostgreSQL 18 da (soxta baza). Yangi migratsiya jadvali
+    # tozalash.sql roʻyxatiga yozilmasa — shu job qizil (skript «roʻyxatda yoʻq jadval» deb toʻxtaydi).
+    name: SA0 tozalash mashqi (PostgreSQL 18)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 27.12 relizi ref’i
+        run: git fetch --no-tags --depth=1 origin +refs/heads/reliz/2026-12-27:refs/remotes/origin/reliz/2026-12-27
+      - name: PostgreSQL 18 (unix soket)
+        run: |
+          mkdir -p /tmp/pgsock && chmod 777 /tmp/pgsock
+          docker run -d --name pg -e POSTGRES_HOST_AUTH_METHOD=trust -v /tmp/pgsock:/var/run/postgresql postgres:18 > /dev/null
+          for i in $(seq 1 60); do
+            [ "$(docker logs pg 2>&1 | grep -c 'ready to accept connections')" -ge 2 ] && psql -h /tmp/pgsock -U postgres -Atc 'SELECT version()' && exit 0
+            sleep 1
+          done
+          docker logs pg | tail -20
+          exit 1
+      - name: Mashq
+        env:
+          PGHOST: /tmp/pgsock
+          PGPORT: "5432"
+          PGUSER: postgres
+        run: scripts/sa0/tozalash-mashq.sh origin/reliz/2026-12-27
+
+  e2e:
+    # Agregat: eski check nomi («E2E (Playwright, backend + frontend)») saqlanadi — ikkala guruh yashil boʻlishi shart
+    name: E2E (Playwright, backend + frontend)
+    if: ${{ always() && github.event_name != 'push' }}
+    needs: e2e-group
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Guruhlar natijasi
+        run: |
+          echo "e2e-group: ${{ needs.e2e-group.result }}"
+          test "${{ needs.e2e-group.result }}" = "success"

@@ -273,4 +273,146 @@ class ReturnsReportIT {
         mvc.perform(get("/api/reports/returns/export").param("branchId", "" + b).param("from", t).param("groupBy", "CUSTOMER").cookie(director))
                 .andExpect(status().isOk());
     }
+
+    private long employee(long branchId, String name) {
+        return jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
+                SELECT :login, :n, id, :b, 'x', false FROM role WHERE code = 'OPERATOR' RETURNING id""")
+                .param("login", "mg" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", name)
+                .param("b", branchId)
+                .query(Long.class)
+                .single();
+    }
+
+    private void setManager(long customer, Long manager) {
+        jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", manager).param("c", customer).update();
+    }
+
+    private static java.util.List<String> firstColumn(MvcResult res) throws Exception {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new java.io.ByteArrayInputStream(res.getResponse().getContentAsByteArray()))) {
+            for (org.apache.poi.ss.usermodel.Row row : wb.getSheetAt(0)) {
+                org.apache.poi.ss.usermodel.Cell c = row.getCell(0);
+                out.add(c == null ? "" : c.getStringCellValue());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * V2-M2: «Menejer» guruhi va filtri — qaytarilgan buyurtmaga yaratilgan paytda yozilgan masʼul (keyin mijozda almashsa ham); ulush —
+     * shu menejer sotuviga nisbatan; filial devori (boshqa filial menejeri roʻyxatda yoʻq, filtr boshqa filial qaytarishini ochmaydi);
+     * Excel'da masʼuli yoʻq qator — foydalanuvchi tilida; kalit oʻchiq boʻlsa eʼtiborsiz.
+     */
+    @Test
+    void managerGroupFilterAndExport() throws Exception {
+        long b = branch();
+        long other = branch();
+        long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b).query(Long.class).single();
+        long w2 = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", other).query(Long.class).single();
+        long pa = product("Paracetamol", null, null);
+        long ba = batch(pa, "8000.00");
+        Session op1 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
+        Session op2 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
+        Session opOther = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), other);
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        Cookie branchManager = loginAs("BRANCH_MANAGER", b).cookie();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        long m1 = employee(b, "Aa Menejer " + UUID.randomUUID().toString().substring(0, 4));
+        long m2 = employee(b, "Bb Menejer " + UUID.randomUUID().toString().substring(0, 4));
+        long m3 = employee(other, "Cc Menejer " + UUID.randomUUID().toString().substring(0, 4));
+        long c1 = customer();
+        long c2 = customer();
+        long c3 = customer();
+        setManager(c1, m1);
+        setManager(c3, m3);
+
+        // c1 (m1, op1): sotuv 100 000, QM 20 000; c2 (masʼuli yoʻq, op2): sotuv 50 000, QM 10 000; boshqa filial c3 (m3): QM 30 000
+        long[] s1 = sale(b, w, c1, op1.id(), "POSTED", new L(pa, ba, 10, "10000.00", "100000.00", "10714.29", "8000.00"));
+        returned(s1, 0, b, w, c1, op1.id(), "Muddati yaqin", new L(pa, ba, 2, "10000.00", "20000.00", "2142.86", "8000.00"));
+        long[] s2 = sale(b, w, c2, op2.id(), "POSTED", new L(pa, ba, 5, "10000.00", "50000.00", "5357.14", "8000.00"));
+        returned(s2, 0, b, w, c2, op2.id(), "Mijoz rad etdi", new L(pa, ba, 1, "10000.00", "10000.00", "1071.43", "8000.00"));
+        long[] s3 = sale(other, w2, c3, opOther.id(), "POSTED", new L(pa, ba, 10, "10000.00", "100000.00", "10714.29", "8000.00"));
+        returned(s3, 0, other, w2, c3, opOther.id(), "Muddati yaqin", new L(pa, ba, 3, "10000.00", "30000.00", "3214.29", "8000.00"));
+        // Keyin mijozda masʼul almashsa — eski buyurtma (va uning qaytarishi) eski masʼulda qoladi
+        setManager(c1, m2);
+        String t = today().toString();
+
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            mvc.perform(get("/api/reports/returns").param("managerId", "" + m1).cookie(cashier)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/reports/returns").param("branchId", "" + b).param("from", t).param("groupBy", "MANAGER").cookie(director))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.groupBy").value("MANAGER"))
+                    .andExpect(jsonPath("$.rows.length()").value(2))
+                    .andExpect(jsonPath("$.rows[0].key").value(String.valueOf(m1)))
+                    .andExpect(jsonPath("$.rows[0].amount").value("20000.00"))
+                    .andExpect(jsonPath("$.rows[0].sales").value("100000.00"))
+                    .andExpect(jsonPath("$.rows[0].rate").value("20.0"))
+                    .andExpect(jsonPath("$.rows[1].key").value(""))
+                    .andExpect(jsonPath("$.rows[1].name").value(""))
+                    .andExpect(jsonPath("$.rows[1].amount").value("10000.00"))
+                    .andExpect(jsonPath("$.rows[1].sales").value("50000.00"))
+                    .andExpect(jsonPath("$.total.amount").value("30000.00"))
+                    // Filial devori: boshqa filial menejeri (m3) roʻyxatda yoʻq; mijozdagi yangi masʼul (m2) ham yoʻq
+                    .andExpect(jsonPath("$.managers.length()").value(1))
+                    .andExpect(jsonPath("$.managers[0].id").value(m1));
+            // Filtr: bitta menejer / masʼuli yoʻq — hujjatlar, summa va ulush uchun sotuv ham filtrdan keyin
+            mvc.perform(get("/api/reports/returns").param("branchId", "" + b).param("from", t).param("managerId", "" + m1).cookie(director))
+                    .andExpect(jsonPath("$.managerId").value(m1))
+                    .andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.total.documents").value(1))
+                    .andExpect(jsonPath("$.total.amount").value("20000.00"))
+                    .andExpect(jsonPath("$.total.sales").value("100000.00"))
+                    .andExpect(jsonPath("$.total.rate").value("20.0"))
+                    .andExpect(jsonPath("$.managers.length()").value(1));
+            mvc.perform(get("/api/reports/returns").param("branchId", "" + b).param("from", t).param("noManager", "true").cookie(director))
+                    .andExpect(jsonPath("$.noManager").value(true))
+                    .andExpect(jsonPath("$.total.documents").value(1))
+                    .andExpect(jsonPath("$.total.amount").value("10000.00"));
+            // Filtr filial devorini ochmaydi: boshqa filial menejeri boʻyicha — boʻsh; boshqa filial — yopiq
+            mvc.perform(get("/api/reports/returns").param("from", t).param("managerId", "" + m3).cookie(branchManager))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.branchId").value(b))
+                    .andExpect(jsonPath("$.rows.length()").value(0))
+                    .andExpect(jsonPath("$.total.documents").value(0));
+            mvc.perform(get("/api/reports/returns").param("branchId", "" + other).param("managerId", "" + m3).cookie(branchManager))
+                    .andExpect(status().isNotFound());
+            // reports.own: faqat oʻz buyurtmalari va ularning menejerlari
+            mvc.perform(get("/api/reports/returns").param("from", t).param("groupBy", "MANAGER").cookie(op2.cookie()))
+                    .andExpect(jsonPath("$.mineOnly").value(true))
+                    .andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].key").value(""))
+                    .andExpect(jsonPath("$.managers.length()").value(0));
+            // Excel: masʼuli yoʻq qator va sarlavha — foydalanuvchi tilida (standart — oʻzbek lotin; ru cookie — rus)
+            java.util.List<String> uz = firstColumn(mvc.perform(get("/api/reports/returns/export").param("branchId", "" + b).param("from", t)
+                            .param("groupBy", "MANAGER").cookie(director))
+                    .andExpect(status().isOk()).andReturn());
+            org.assertj.core.api.Assertions.assertThat(uz).contains("Menejer", "Masʼuli yoʻq");
+            java.util.List<String> ru = firstColumn(mvc.perform(get("/api/reports/returns/export").param("branchId", "" + b).param("from", t)
+                            .param("groupBy", "MANAGER").param("noManager", "true").cookie(director).cookie(new Cookie("YUZPLUS_LOCALE", "ru")))
+                    .andExpect(status().isOk()).andReturn());
+            org.assertj.core.api.Assertions.assertThat(ru).contains("Менеджер", "Без ответственного");
+            org.assertj.core.api.Assertions.assertThat(ru.get(0)).endsWith(" · Менеджер: Без ответственного");
+            // Savdo hisoboti Excel'ida ham: «Menejer» guruhida masʼuli yoʻq qator matni
+            java.util.List<String> sales = firstColumn(mvc.perform(get("/api/reports/sales/export").param("branchId", "" + b).param("from", t)
+                            .param("groupBy", "MANAGER").cookie(director))
+                    .andExpect(status().isOk()).andReturn());
+            org.assertj.core.api.Assertions.assertThat(sales).contains("Masʼuli yoʻq");
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+
+        // Kalit oʻchiq: guruh «Sabab» ga qaytadi, filtr eʼtiborsiz, menejerlar roʻyxati yoʻq
+        mvc.perform(get("/api/reports/returns").param("branchId", "" + b).param("from", t).param("groupBy", "MANAGER").param("managerId", "" + m1)
+                        .cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.groupBy").value("REASON"))
+                .andExpect(jsonPath("$.total.amount").value("30000.00"))
+                .andExpect(jsonPath("$.managerId").doesNotExist())
+                .andExpect(jsonPath("$.noManager").value(false))
+                .andExpect(jsonPath("$.managers").doesNotExist());
+    }
 }

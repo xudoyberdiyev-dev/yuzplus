@@ -196,6 +196,7 @@ class NotificationStreamIT {
         listener.dispatch("orders");
         listener.dispatch("orders:abc");
         listener.dispatch("Bad Topic:1");
+        listener.dispatch("c_9999|orders:1"); // SA0-4: nomaʼlum kompaniya — eʼtiborsiz
     }
 
     @Test

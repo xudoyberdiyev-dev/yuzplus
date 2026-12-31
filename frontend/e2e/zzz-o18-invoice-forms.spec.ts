@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * O18 (egasi 17.11.2026): 5 xil faktura — buyurtma kartochkasida «Chop etish» → «Faktura: …» → oldindan koʻrish oynasi:
@@ -9,22 +10,8 @@ test.describe.configure({ mode: "serial" });
 
 const OPERATOR_PASSWORD = "Operator-parol-2026";
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("Operator: faktura oynasi — tuzatish, Excel, asl holatiga", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   const res = await page.request.get("/api/orders?statuses=CHECKING,DOCUMENTING,LOADING,IN_TRANSIT,DELIVERED&size=50");
   expect(res.ok()).toBeTruthy();
   const items = ((await res.json()) as { items: { id: number; number: string }[] }).items;
@@ -52,9 +39,10 @@ test("Operator: faktura oynasi — tuzatish, Excel, asl holatiga", async ({ page
   await dialog.getByRole("tab", { name: "Фактура для склада №2" }).click();
   await expect(dialog.getByLabel("Махсулот номи — 1")).toHaveValue("E2E tuzatilgan nom");
 
-  const popup = page.context().waitForEvent("page");
+  // Fayl toʻgʻridan-toʻgʻri yuklanadi (boʻsh oyna ochilmaydi), nomi — server bergani
+  const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Excel yuklab olish" }).click();
-  await popup;
+  expect((await download).suggestedFilename()).toMatch(/^faktura-warehouse2-.*\.xlsx$/);
   const xlsx = await page.request.get(`/api/orders/${id}/invoice-forms/WAREHOUSE2/xlsx`);
   expect(xlsx.ok()).toBeTruthy();
   expect(xlsx.headers()["content-disposition"]).toMatch(/faktura-warehouse2-.*\.xlsx/);

@@ -6,7 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * Urinishlar cheklovi kalitlari ({@code login_throttle}): har tur oʻz nom maydonida — {@code <tur>:<xesh>}, xesh
+ * Urinishlar cheklovi kalitlari ({@code platform.login_throttle}): har tur oʻz nom maydonida — {@code <tur>:<xesh>}, xesh
  * qismlar uzunligi bilan hisoblanadi. Foydalanuvchi kiritgan matn hech qachon boshqa tur (yoki boshqa qismlar) kalitiga teng chiqmaydi.
  */
 public final class ThrottleKeys {

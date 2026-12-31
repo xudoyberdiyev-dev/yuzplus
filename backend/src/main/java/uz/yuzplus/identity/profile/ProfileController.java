@@ -111,7 +111,13 @@ public class ProfileController {
     @Transactional(readOnly = true)
     @Operation(summary = "O'z profilim")
     public Profile get() {
-        return load(me());
+        Profile p = load(me());
+        if (!uz.yuzplus.shared.audit.AuditLog.hidesPersonalOf(p.id())) {
+            return p;
+        }
+        // SA5-2: yordam seansida ruxsat bergan xodimning shaxsiy maʼlumotlari berilmaydi
+        return new Profile(p.id(), p.login(), p.fullName(), p.lastName(), p.firstName(), p.middleName(), null, null, null, p.position(),
+                p.roleCode(), p.roleName(), p.branchName(), p.pinSet(), null, null, null, p.theme(), p.favorites());
     }
 
     @PutMapping
@@ -122,8 +128,9 @@ public class ProfileController {
                     + "Joriy sessiya yangi login va ism bilan darhol yangilanadi.")
     Profile update(@Valid @RequestBody UpdateProfileRequest r, HttpServletRequest request, HttpServletResponse response) {
         long id = me();
+        var session = request.getSession(false);
         var saved = employees.updateSelf(id, new Employees.SelfChange(r.login(), r.lastName(), r.firstName(), r.middleName(),
-                r.phone(), r.email(), r.position(), r.birthDate()));
+                r.phone(), r.email(), r.position(), r.birthDate()), session == null ? null : session.getId());
         // Topbar/sidebar dagi ism va sessiya logini darhol yangilansin (qayta kirish shart emas)
         var current = SecurityContextHolder.getContext().getAuthentication();
         if (current != null && current.getPrincipal() instanceof YuzplusPrincipal p) {

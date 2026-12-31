@@ -84,7 +84,7 @@ class OrderInvoiceFormPdf {
             for (OrderInvoiceForms.PrintColumn col : columns) {
                 String v = switch (col.key()) {
                     case "no" -> String.valueOf(pl.no());
-                    case "qty" -> PdfFormat.qty(x.qty());
+                    case "qty" -> PdfFormat.qty(x.qty(), OrderInvoiceForms.scaleOf(x));
                     case "price" -> x.price() == null ? "" : PdfFormat.money(x.price());
                     case "total" -> x.total() == null ? "" : PdfFormat.money(x.total());
                     default -> OrderInvoiceForms.cellText(x, col.key());
@@ -106,11 +106,11 @@ class OrderInvoiceFormPdf {
         return m;
     }
 
-    private static List<Map<String, Object>> totalCells(List<OrderInvoiceForms.PrintColumn> columns, String title, int qtyCol, long qty, int sumCol,
+    private static List<Map<String, Object>> totalCells(List<OrderInvoiceForms.PrintColumn> columns, String title, int qtyCol, List<PdfFormat.Qty> qty, int sumCol,
             BigDecimal sum) {
         List<Map<String, Object>> cells = new ArrayList<>();
         for (int i = 0; i < columns.size(); i++) {
-            String v = i == 0 ? title : i == qtyCol ? PdfFormat.qty(qty)
+            String v = i == 0 ? title : i == qtyCol ? PdfFormat.qtyTotal(qty)
                     : i == sumCol ? PdfFormat.money(sum.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()) : "";
             cells.add(cell(v, right(columns.get(i).key()), "", 1));
         }

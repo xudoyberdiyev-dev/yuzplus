@@ -14,6 +14,9 @@ import { LOCALE_NAMES, LOCALES, writeLocaleCookie, type Locale } from "@/i18n/co
 import { useSidebarStore } from "@/lib/stores/sidebar";
 import { BrandSquare } from "./brand-logo";
 import { LANG_CODE } from "./language-chip";
+import { useFeature } from "@/features/auth/use-feature";
+import { navPermissions } from "@/features/support-access/support-session";
+import { useSupportActive } from "@/features/support-access/support-session-banner";
 import { isNavActive, navigationFor, type NavItem } from "./nav";
 import { toggleFavorite, useProfile, useToggleFavorite } from "@/features/profile/api";
 
@@ -58,7 +61,9 @@ export function SidebarContent({ variant, onNavigate }: { variant: "rail" | "she
   const selectedBranch = useBranchStore((s) => s.branchId);
   const { badges, company, logo } = useNavBadges(me.data ? (me.data.allBranches ? (selectedBranch ?? null) : null) : undefined);
   const rail = variant === "rail";
-  const groups = navigationFor(me.data?.permissions, me.data?.role.home ?? "");
+  const v2 = useFeature("new_features");
+  const support = useSupportActive() === true;
+  const groups = navigationFor(navPermissions(me.data?.permissions, support), me.data?.role.home ?? "", v2, me.data?.modules);
   const profile = useProfile();
   const toggleFav = useToggleFavorite();
   const favEnabled = Boolean(profile.data);

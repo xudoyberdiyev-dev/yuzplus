@@ -22,4 +22,16 @@ describe("partialTotals", () => {
     expect(partialTotals(lines, { 1: "5", 2: "2" }, "29691.34").all).toBe(true);
     expect(partialTotals([{ id: 1, qty: 1, price: "0.50" }], { 1: "1" }, "0.50").net).toBe("0.00");
   });
+
+  it("KS5: kasr birlik — «1,25» kg kichik birlikda, summa qator boʻyicha HALF_UP", () => {
+    // 2,500 kg × 1 000,05 soʻm; 1,255 kg qaytdi → 1 255,06275 → 1 255,06
+    const kg = [{ id: 1, qty: 2500, price: "1000.05", productId: 7 }];
+    const r = partialTotals(kg, { 1: "1,255" }, "2500.13", (p) => (p === 7 ? 3 : 0));
+    expect(r.returned).toBe("1255.06");
+    expect(r.units).toBe(1255);
+    expect(r.invalid).toBe(false);
+    // aniqlikdan koʻp xona yoki dona mahsulotda vergul — xato
+    expect(partialTotals(kg, { 1: "1,2555" }, "2500.13", () => 3).invalid).toBe(true);
+    expect(partialTotals(kg, { 1: "1,5" }, "2500.13").invalid).toBe(true);
+  });
 });

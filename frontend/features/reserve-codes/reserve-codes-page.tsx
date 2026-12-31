@@ -49,6 +49,7 @@ import {
   type GroupKey,
   type Selection,
 } from "./selection";
+import { FileLink } from "@/components/ui/file-link";
 
 const TONE: Record<ReserveStatus, "info" | "success" | "neutral"> = { IN_RESERVE: "info", USED: "success", WRITTEN_OFF: "neutral" };
 const ICON = { IN_RESERVE: Archive, USED: CircleCheck, WRITTEN_OFF: CircleSlash } as const;
@@ -210,14 +211,14 @@ export function ReserveCodesPage() {
           <h1 className="text-page-title">{t("title")}</h1>
           <p className="text-caption text-text-secondary">{t("subtitle")}</p>
         </div>
-        <a
+        <FileLink
           href={reserveExportUrl(f)}
           download
           className="inline-flex h-control-md shrink-0 items-center gap-2 rounded-control border border-border bg-surface px-4 font-medium hover:bg-background"
         >
           <FileDown size={16} strokeWidth={1.5} aria-hidden />
           {t("excel")}
-        </a>
+        </FileLink>
       </div>
       <Tabs
         aria-label={t("tabsAria")}

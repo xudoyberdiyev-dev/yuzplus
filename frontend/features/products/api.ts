@@ -42,8 +42,8 @@ export function useLocationWarehouses(enabled: boolean) {
   });
 }
 
-export function useEmployeeOptions() {
-  return useQuery({ queryKey: ["employee-lookup"], queryFn: () => unwrap(api.GET("/api/employee-lookup")) });
+export function useEmployeeOptions(enabled = true) {
+  return useQuery({ queryKey: ["employee-lookup"], queryFn: () => unwrap(api.GET("/api/employee-lookup")), enabled });
 }
 
 function useProductMutation<T>(fn: (v: T) => Promise<ProductDetail>) {

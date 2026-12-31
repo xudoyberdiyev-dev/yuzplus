@@ -45,6 +45,6 @@ public class DirectorHomeKpis {
     /** Oy boshidan bugungacha mijozlardan tushgan pul — DH6 bilan bir manba. */
     @Transactional(readOnly = true)
     public Money collectedThisMonth(Actor actor, Long branchId) {
-        return Money.of(summary.summary(actor, branchId).collected());
+        return Money.ofStored(summary.summary(actor, branchId).collected());
     }
 }

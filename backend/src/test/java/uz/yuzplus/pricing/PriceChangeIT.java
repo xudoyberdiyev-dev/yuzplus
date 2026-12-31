@@ -468,6 +468,20 @@ class PriceChangeIT {
                     .andExpect(jsonPath("$[0].basePrice").value("12000.00"))
                     .andExpect(jsonPath("$[0].newPrice").value("13200.00"));
         }
+        // XH 27.12: prices.create bor, prices.cost yoʻq rol — kirim narxidan ustama rad (0% → aynan tannarx chiqardi); asos narxdan — mumkin
+        String code = "NOCOST" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        long role = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :c, false, 'own') RETURNING id").param("c", code)
+                .query(Long.class).single();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'prices.create')").param("r", role).update();
+        Cookie noCost = loginAs(code, branch);
+        for (String kind : new String[] {"AVG_RECEIPT", "LAST_RECEIPT"}) {
+            mvc.perform(json(post("/api/price-changes/markup"), noCost, "{\"branchId\":" + branch + ",\"productIds\":[" + p
+                            + "],\"priceTypeId\":" + base + ",\"base\":\"" + kind + "\",\"percent\":0}"))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(json(post("/api/price-changes/markup"), noCost, "{\"branchId\":" + branch + ",\"productIds\":[" + p
+                        + "],\"priceTypeId\":" + base + ",\"base\":\"BASE_PRICE\",\"percent\":10}"))
+                .andExpect(status().isOk());
         // Tannarxga teng — darhol kuchga kiradi
         long ok = id(mvc.perform(json(post("/api/price-changes"), purchaser, body.replace("PRICE", "12000"))).andReturn());
         mvc.perform(post("/api/price-changes/" + ok + "/submit").with(csrf()).cookie(purchaser)).andExpect(jsonPath("$.status").value("APPROVED"));

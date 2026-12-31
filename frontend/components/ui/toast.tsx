@@ -15,6 +15,8 @@ export interface ToastOptions {
   action?: { label: string; onClick: () => void };
   /** ms. Standart 5000; xatolar oʻzi yoʻqolmaydi. */
   duration?: number;
+  /** Holat ikonkasi oʻrniga aniqroq Lucide ikonka (rang — holatniki), masalan texnik ishlar uchun `Wrench`. */
+  icon?: LucideIcon;
 }
 
 export interface ToastItem extends ToastOptions {
@@ -96,7 +98,7 @@ function ToastCard({ item }: { item: ToastItem }) {
       onMouseLeave={pauseOnHover ? start : undefined}
       className="pointer-events-auto flex items-start gap-3 rounded-card border border-border bg-surface py-3 pr-3 pl-4 shadow-overlay"
     >
-      <Icon icon={t.icon} size="md" className={t.className} />
+      <Icon icon={item.icon ?? t.icon} size="md" className={t.className} />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{item.title}</p>
         {item.description ? <p className="mt-0.5 text-table text-text-secondary">{item.description}</p> : null}
@@ -132,7 +134,10 @@ function ToastCard({ item }: { item: ToastItem }) {
 export function Toaster() {
   const list = useSyncExternalStore(toastStore.subscribe, toastStore.getSnapshot, toastStore.getServerSnapshot);
   return (
-    <div className="pointer-events-none fixed top-[calc(var(--spacing-topbar)+16px)] right-4 z-50 flex w-toast max-w-[calc(100vw-32px)] flex-col gap-2">
+    <div
+      data-screenshot-exclude=""
+      className="pointer-events-none fixed top-[calc(var(--spacing-topbar)+16px)] right-4 z-50 flex w-toast max-w-[calc(100vw-32px)] flex-col gap-2"
+    >
       {list.map((item) => (
         <ToastCard key={item.id} item={item} />
       ))}

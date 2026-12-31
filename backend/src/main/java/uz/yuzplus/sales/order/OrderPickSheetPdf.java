@@ -20,6 +20,7 @@ import uz.yuzplus.sales.order.OrderModels.OrderLine;
 import uz.yuzplus.sales.order.OrderModels.ReservedBatch;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.pdf.PdfDocument;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.pdf.PdfFormat;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.security.Actor;
@@ -34,17 +35,19 @@ class OrderPickSheetPdf {
     static final int MAX_ORDERS = 20;
 
     /** Jamlangan qator. */
-    record Row(String zone, String location, String productCode, String productName, String batch, LocalDate expiryDate, int qty,
+    record Row(long productId, String zone, String location, String productCode, String productName, String batch, LocalDate expiryDate, int qty,
             Map<String, Integer> orders) {}
 
     private final Orders orders;
     private final PdfRenderer pdf;
     private final JdbcClient jdbc;
+    private final QtyScales qtyScales;
 
-    OrderPickSheetPdf(Orders orders, PdfRenderer pdf, JdbcClient jdbc) {
+    OrderPickSheetPdf(Orders orders, PdfRenderer pdf, JdbcClient jdbc, QtyScales qtyScales) {
         this.orders = orders;
         this.pdf = pdf;
         this.jdbc = jdbc;
+        this.qtyScales = qtyScales;
     }
 
     @Transactional(readOnly = true)
@@ -59,17 +62,26 @@ class OrderPickSheetPdf {
         List<Row> rows = build(list);
         String printedBy = jdbc.sql("SELECT full_name FROM employee WHERE id = :e").param("e", actor.employeeId())
                 .query(String.class).optional().orElse(PdfFormat.DASH);
-        long totalQty = rows.stream().mapToLong(Row::qty).sum();
+        List<Long> productIds = rows.stream().map(Row::productId).distinct().toList();
+        QtyScales.Scales sc = qtyScales.of(productIds);
+        // KS5: kasr birlik boʻlmasa — avvalgidek «N dona»; boʻlsa — birlik boʻyicha («12 dona · 3,500 kg»)
+        Map<Long, String> units = sc.byProduct().isEmpty() ? Map.of() : qtyScales.unitNames(productIds);
+        String totalQty;
+        if (sc.byProduct().isEmpty()) {
+            totalQty = PdfFormat.qty(rows.stream().mapToLong(Row::qty).sum()) + " dona";
+        } else {
+            totalQty = PdfFormat.qtyTotal(rows.stream().map(r -> new PdfFormat.Qty(r.qty(), sc.scale(r.productId()), units.get(r.productId())))
+                    .toList());
+        }
 
         Map<String, Object> vars = new HashMap<>();
         vars.put("warehouses", list.stream().map(OrderDetail::warehouse).collect(Collectors.toCollection(LinkedHashSet::new)).stream()
                 .collect(Collectors.joining(", ")));
         vars.put("printedAt", PdfFormat.dateTime(Instant.now()));
         vars.put("printedBy", printedBy);
-        vars.put("counts", PdfFormat.qty(list.size()) + " buyurtma · " + PdfFormat.qty(rows.size()) + " qator · " + PdfFormat.qty(totalQty)
-                + " dona");
-        vars.put("orders", list.stream().map(OrderPickSheetPdf::orderRow).toList());
-        vars.put("rows", rows.stream().map(OrderPickSheetPdf::asMap).toList());
+        vars.put("counts", PdfFormat.qty(list.size()) + " buyurtma · " + PdfFormat.qty(rows.size()) + " qator · " + totalQty);
+        vars.put("orders", list.stream().map(o -> orderRow(o, sc, units)).toList());
+        vars.put("rows", rows.stream().map(r -> asMap(r, sc.scale(r.productId()))).toList());
         vars.put("unallocated", rows.stream().anyMatch(r -> r.zone().isEmpty()));
         String name = list.size() == 1 ? "Terish-" + list.getFirst().number() : "Terish-varagi";
         return new PdfDocument(name, pdf.render("pick-sheet", vars));
@@ -88,7 +100,7 @@ class OrderPickSheetPdf {
                     Row prev = map.get(key);
                     Map<String, Integer> refs = prev == null ? new LinkedHashMap<>() : prev.orders();
                     refs.merge(o.number(), r.qty(), Integer::sum);
-                    map.put(key, new Row(zone, location, l.productCode(), l.productName(), batch, r.expiryDate(),
+                    map.put(key, new Row(l.productId(), zone, location, l.productCode(), l.productName(), batch, r.expiryDate(),
                             (prev == null ? 0 : prev.qty()) + r.qty(), refs));
                 }
             }
@@ -106,17 +118,17 @@ class OrderPickSheetPdf {
         return rows;
     }
 
-    private static Map<String, Object> orderRow(OrderDetail o) {
+    private static Map<String, Object> orderRow(OrderDetail o, QtyScales.Scales sc, Map<Long, String> units) {
         Map<String, Object> m = new HashMap<>();
         m.put("number", o.number());
         m.put("customer", o.customer());
         m.put("lines", PdfFormat.qty(o.lines().size()));
-        m.put("qty", PdfFormat.qty(o.lines().stream().mapToLong(OrderLine::qty).sum()));
+        m.put("qty", PdfFormat.qtyTotal(o.lines().stream().map(l -> new PdfFormat.Qty(l.qty(), sc.scale(l.productId()), units.get(l.productId()))).toList()));
         m.put("note", o.lines().stream().anyMatch(OrderLine::marked) ? "Markirovka" : "");
         return m;
     }
 
-    private static Map<String, Object> asMap(Row r) {
+    private static Map<String, Object> asMap(Row r, int scale) {
         Map<String, Object> m = new HashMap<>();
         m.put("zone", r.zone().isEmpty() ? PdfFormat.DASH : r.zone());
         m.put("location", r.location().isEmpty() ? PdfFormat.DASH : r.location());
@@ -124,9 +136,9 @@ class OrderPickSheetPdf {
         m.put("name", r.productName());
         m.put("batch", r.batch().isEmpty() ? PdfFormat.DASH : r.batch());
         m.put("expiry", PdfFormat.date(r.expiryDate()));
-        m.put("qty", PdfFormat.qty(r.qty()));
+        m.put("qty", PdfFormat.qty(r.qty(), scale));
         m.put("orders", r.orders().entrySet().stream()
-                .map(e -> tail(e.getKey()) + " — " + PdfFormat.qty(e.getValue()))
+                .map(e -> tail(e.getKey()) + " — " + PdfFormat.qty(e.getValue(), scale))
                 .collect(Collectors.joining("; ")));
         return m;
     }

@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -209,8 +208,12 @@ class OperatorKpiIT {
         String plan = "{\"operatorId\":" + op1.id() + ",\"periodKind\":\"MONTH\",\"dateFrom\":\"" + monthStart + "\",\"dateTo\":\"" + monthEnd
                 + "\",\"planAmount\":\"100000000\",\"kpiPct\":\"7,5\"%s}";
         send(post("/api/sales-plans"), director.cookie(), plan.formatted("")).andExpect(status().isBadRequest());
+        // NUMERIC(18,2) ga sigʻmaydigan reja summasi — 500 emas, 400 (shakl tekshiruvi, servisda Money.parseInput ham)
+        send(post("/api/sales-plans"), director.cookie(),
+                plan.replace("\"100000000\"", "\"99999999999999999999.99\"").formatted(",\"overPct\":\"10\""))
+                .andExpect(status().isBadRequest());
         send(post("/api/sales-plans"), op1.cookie(), plan.formatted(",\"overPct\":\"10\"")).andExpect(status().isForbidden());
-        ExecutorService pool = Executors.newFixedThreadPool(2);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
         try {
             List<Future<Integer>> fs = new ArrayList<>();
             for (int i = 0; i < 2; i++) {

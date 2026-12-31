@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.RepeatedTest;
@@ -503,7 +502,7 @@ class InventoryCountIT {
                 .single();
         var who = new uz.yuzplus.shared.security.Actor(actor, p.branchId(), false);
         long id = counts.create(who, new InventoryCountModels.InventoryCountRequest(p.warehouseId(), null, null, null, null, null, null, null, false, "K", null));
-        ExecutorService pool = Executors.newFixedThreadPool(3);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(3);
         List<Future<Boolean>> results = new ArrayList<>();
         for (int i = 0; i < 12; i++) {
             int n = i;

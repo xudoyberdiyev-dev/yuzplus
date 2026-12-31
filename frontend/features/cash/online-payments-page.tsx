@@ -21,6 +21,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
+import { FileLink } from "@/components/ui/file-link";
 
 type Online = components["schemas"]["OnlinePayment"];
 
@@ -60,15 +61,10 @@ export function OnlinePaymentsPage() {
       title: t("cReceipt"),
       render: (r) =>
         r.receipt ? (
-          <a
-            href={`/api/trips/online/${r.id}/receipt`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-link"
-          >
+          <FileLink href={`/api/trips/online/${r.id}/receipt`} className="inline-flex items-center gap-1 text-link">
             <ImageIcon size={16} strokeWidth={1.5} aria-hidden />
             {t("receiptOpen")}
-          </a>
+          </FileLink>
         ) : (
           <span className="text-text-secondary">—</span>
         ),

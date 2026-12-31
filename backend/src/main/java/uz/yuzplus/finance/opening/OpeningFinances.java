@@ -32,7 +32,7 @@ import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
 
 /**
- * BQ — pul turlari. Qoralama hech narsaga ta'sir qilmaydi; o'tkazish bitta tranzaksiyada: qarz — {@link PartyLedger} (doc_type BQ,
+ * BQ — pul turlari. Qoralama hech narsaga ta'sir qilmaydi; o'tkazish bitta tranzaksiyada: qarz — {@link PartyLedger} (doc_type BQ, kesish sanasi bilan,
  * muddat bilan; musbat — qarz, manfiy — avans), pul — {@link MoneyLedger} (kesish sanasi bilan). Har (filial, tur) uchun bitta
  * o'tkazilgan BQ (bazada UNIQUE). O'tkazilgan hujjat o'zgarmaydi; qoralamani bekor qilish mumkin.
  */
@@ -97,7 +97,7 @@ class OpeningFinances {
                         (Long) rs.getObject("account_id"), rs.getString("name"), rs.getString("tin"),
                         new Money(rs.getBigDecimal("amount")).toString(), date(rs.getDate("due_date")), rs.getString("doc_ref")))
                 .list();
-        Money total = lines.stream().map(l -> Money.of(l.amount())).reduce(Money.ZERO, Money::plus);
+        Money total = lines.stream().map(l -> Money.ofStored(l.amount())).reduce(Money.ZERO, Money::plus);
         return jdbc.sql("""
                 SELECT o.*, b.name AS branch, ec.full_name AS created_name, ep.full_name AS posted_name, ex.full_name AS cancelled_name
                 FROM opening_finance o
@@ -167,7 +167,7 @@ class OpeningFinances {
         Head h = lock(id, actor);
         requireDraft(h);
         // Bir filial va tur uchun parallel o'tkazishlar navbatga turadi — ikkinchisi birinchisining natijasini ko'radi
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:k, CAST(:b AS INTEGER))) x")
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(CAST(:k AS INTEGER) # CAST(yuzplus_lock_salt() % 2147483647 AS INTEGER), CAST(:b AS INTEGER))) x")
                 .param("k", ("opening_finance:" + h.kind().name()).hashCode())
                 .param("b", h.branchId())
                 .query(Integer.class)
@@ -180,8 +180,9 @@ class OpeningFinances {
         if (posted) {
             throw YuzplusException.conflict("opening.fin.alreadyPosted");
         }
+        // Pul: hisoblar id tartibida qulflanadi (koʻchirish — Transfers.move bilan bir xil tartib); qarzda account_id yoʻq — hujjat tartibi
         record L(Long counterpartyId, Long accountId, Money amount, LocalDate due, String docRef) {}
-        List<L> lines = jdbc.sql("SELECT counterparty_id, account_id, amount, due_date, doc_ref FROM opening_finance_line WHERE opening_id = :id ORDER BY line_no")
+        List<L> lines = jdbc.sql("SELECT counterparty_id, account_id, amount, due_date, doc_ref FROM opening_finance_line WHERE opening_id = :id ORDER BY account_id, line_no")
                 .param("id", id)
                 .query((rs, n) -> new L((Long) rs.getObject("counterparty_id"), (Long) rs.getObject("account_id"),
                         new Money(rs.getBigDecimal("amount")), date(rs.getDate("due_date")), rs.getString("doc_ref")))
@@ -189,13 +190,18 @@ class OpeningFinances {
         if (lines.isEmpty()) {
             throw YuzplusException.badRequest("opening.fin.noLines");
         }
+        if (h.kind() != Kind.MONEY) {
+            parties.lockForOpening(h.branchId(), h.kind() == Kind.CUSTOMER_DEBT ? PartyLedger.Side.CUSTOMER : PartyLedger.Side.SUPPLIER);
+            guardPeriod(h, lines.stream().map(L::counterpartyId).distinct().toList());
+        }
         String note = "Boshlang'ich qoldiq " + h.number();
         for (L l : lines) {
             if (h.kind() == Kind.MONEY) {
                 money.post(l.accountId(), h.cutoffDate(), l.amount(), new MoneyLedger.DocRef(DOC_TYPE, id, h.number()), note);
             } else {
                 PartyLedger.Side side = h.kind() == Kind.CUSTOMER_DEBT ? PartyLedger.Side.CUSTOMER : PartyLedger.Side.SUPPLIER;
-                parties.record(new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), l.counterpartyId(), side, l.amount(),
+                // Kesish sanasi bilan (kassa BQ kabi) — akt sverka/qarz hisobotlarida BQ kesish kunida, keyingi davrda ochilish saldosi
+                parties.recordOn(h.cutoffDate(), new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), l.counterpartyId(), side, l.amount(),
                         l.amount().isPositive() ? l.due() : null, l.docRef() == null ? note : note + " · " + l.docRef());
             }
         }
@@ -249,6 +255,48 @@ class OpeningFinances {
         if (h.status() != Status.DRAFT) {
             throw YuzplusException.conflict("opening.notDraft");
         }
+    }
+
+    private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    /**
+     * Qarz BQ davr himoyasi: kesish sanasigacha (shu kun ham) BQ bo'lmagan qarz yozuvi bor kontragentga — ikki marta hisoblanadi;
+     * yuborilgan/imzolangan/farqli akt sverka davri kesish sanasini qamrasa — yopilgan davrga orqaga yozilmaydi. Ikkalasi ham 409.
+     * Faqat {@link PartyLedger#lockForOpening} ostida chaqiriladi — tekshiruv bilan yozuv orasida shu tomonga boshqa hujjat yozilmaydi.
+     */
+    private void guardPeriod(Head h, List<Long> parties) {
+        String side = h.kind() == Kind.CUSTOMER_DEBT ? "CUSTOMER" : "SUPPLIER";
+        record Hit(String name, LocalDate date) {}
+        jdbc.sql("""
+                SELECT c.name, min((p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date) AS d
+                FROM party_ledger p JOIN counterparty c ON c.id = p.counterparty_id
+                WHERE p.branch_id = :b AND p.side = :s AND p.counterparty_id IN (:ids) AND p.doc_type <> :bq
+                  AND (p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date <= :cut
+                GROUP BY c.id, c.name ORDER BY d, c.name LIMIT 1""")
+                .param("b", h.branchId())
+                .param("s", side)
+                .param("ids", parties)
+                .param("bq", DOC_TYPE)
+                .param("cut", Date.valueOf(h.cutoffDate()))
+                .query((rs, n) -> new Hit(rs.getString("name"), rs.getDate("d").toLocalDate()))
+                .optional()
+                .ifPresent(x -> {
+                    throw YuzplusException.conflict("opening.fin.docsBeforeCutoff", x.name(), x.date().format(DAY), h.cutoffDate().format(DAY));
+                });
+        jdbc.sql("""
+                SELECT c.name, a.number, a.period_to FROM reconciliation_act a JOIN counterparty c ON c.id = a.counterparty_id
+                WHERE a.branch_id = :b AND a.side = :s AND a.counterparty_id IN (:ids) AND a.status IN ('SENT', 'SIGNED', 'DIFF')
+                  AND a.period_to >= :cut
+                ORDER BY a.period_to DESC, a.id LIMIT 1""")
+                .param("b", h.branchId())
+                .param("s", side)
+                .param("ids", parties)
+                .param("cut", Date.valueOf(h.cutoffDate()))
+                .query((rs, n) -> new Hit(rs.getString("name") + " · " + rs.getString("number"), rs.getDate("period_to").toLocalDate()))
+                .optional()
+                .ifPresent(x -> {
+                    throw YuzplusException.conflict("opening.fin.reconClosed", x.name(), x.date().format(DAY));
+                });
     }
 
     private void checkCutoff(LocalDate cutoff) {

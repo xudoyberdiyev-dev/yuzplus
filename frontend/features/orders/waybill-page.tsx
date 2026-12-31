@@ -6,17 +6,19 @@ import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/u
 import { PAYMENT_TYPES } from "@/features/counterparties/api";
 import { useBranchList } from "@/features/organization/api";
 import { ApiError } from "@/lib/api/client";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, hasExpiry } from "@/lib/format";
 import { useOrder } from "./api";
 import { day } from "./orders-page";
 import { parseIds } from "./pick-sheet";
 import { PrintShell as Shell, Signatures } from "./print-shell";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 /**
  * Nakladnoy (/print/waybill?id=<buyurtma>): sotuvchi (filial rekvizitlari), xaridor, partiya va muddat bilan qatorlar,
  * narx QQS bilan. Brauzerda chop etiladi; server PDF (OpenHTMLtoPDF) — keyingi bosqichda bir xil shakl bilan.
  */
 export function WaybillPage() {
+  const { of: scaleOf } = useQtyScale();
   const params = useSearchParams();
   const id = parseIds(params.get("id"))[0] ?? null;
   const order = useOrder(id);
@@ -125,10 +127,15 @@ export function WaybillPage() {
               </td>
               <td className="py-1.5 pr-2 text-caption">
                 {l.reserved.length > 0
-                  ? l.reserved.map((r) => `${r.batch} · ${day(r.expiryDate)} — ${formatQuantity(r.qty)}`).join("; ")
+                  ? l.reserved
+                      .map(
+                        (r) =>
+                          `${r.batch}${hasExpiry(r.expiryDate) ? ` · ${day(r.expiryDate)}` : ""} — ${formatQuantity(r.qty, scaleOf(l.productId))}`,
+                      )
+                      .join("; ")
                   : "—"}
               </td>
-              <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{formatQuantity(l.qty)}</td>
+              <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</td>
               {withPrice ? (
                 <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{l.price ? formatMoney(l.price) : "—"}</td>
               ) : null}

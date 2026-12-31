@@ -52,6 +52,61 @@ class SetupChecklistController {
         return new SetupChecklist(items, (int) (done * 100 / items.size()));
     }
 
+    /** UI-2 «Ishga tushirish» roʻyxati qadamlari (tartib — ishga tushirish tartibi). */
+    enum LaunchStep { COMPANY, BRANCHES, WAREHOUSES, EMPLOYEES, PRODUCTS, OPENING_STOCK, CUSTOMERS, RESERVE_CODES }
+
+    record LaunchItem(
+            LaunchStep step,
+            boolean done,
+            @Schema(description = "Hozirgi soni (kompaniya — 0/1; mijozlar — mijozlar soni)") long count,
+            @Schema(description = "Faqat CUSTOMERS: oʻtkazilgan eski qarz hujjatlari (boshlangʻich qarz + koʻchish)") long extra,
+            @Schema(description = "Ixtiyoriy qadam — yakunlanish foiziga kirmaydi") boolean optional,
+            String link) {}
+
+    record LaunchChecklist(List<LaunchItem> items, int donePercent, @Schema(description = "Barcha majburiy qadamlar bajarilgan") boolean complete) {}
+
+    /**
+     * UI-2 (egasi 16.12.2026; «Yangi imkoniyatlar» kaliti): Sozlamalar → «Ishga tushirish» — 8 qadam, holat avtomatik.
+     * Faqat sonlar (pul/tannarx yoʻq); qadamlardan birini koʻra oladigan har bir rol uchun.
+     */
+    @GetMapping("/launch")
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyAuthority('settings.view', 'company.view', 'branches.view', 'warehouses.view', 'staff.view', "
+            + "'opening.list', 'opening.view', 'zcodes.view', 'migration.run')")
+    @Operation(summary = "Ishga tushirish roʻyxati: kompaniya → filiallar → omborlar → xodimlar → mahsulotlar → boshlangʻich qoldiq → mijozlar va eski qarz → zaxira kodlar")
+    LaunchChecklist launch() {
+        long oldDebt = count("""
+                SELECT (SELECT count(*) FROM opening_finance WHERE kind = 'CUSTOMER_DEBT' AND status = 'POSTED')
+                     + (SELECT count(*) FROM migration_run WHERE status IN ('APPLIED', 'POSTED'))""");
+        List<LaunchItem> items = List.of(
+                launchItem(LaunchStep.COMPANY, "SELECT count(*) FROM company WHERE setup_completed_at IS NOT NULL", 1, false, "/company"),
+                launchItem(LaunchStep.BRANCHES, "SELECT count(*) FROM branch WHERE active", 1, false, "/settings/branches"),
+                launchItem(LaunchStep.WAREHOUSES, "SELECT count(*) FROM warehouse WHERE active", 1, false, "/settings/warehouses"),
+                launchItem(LaunchStep.EMPLOYEES, "SELECT count(*) FROM employee WHERE status = 'ACTIVE'", 2, false, "/settings/employees"),
+                launchItem(LaunchStep.PRODUCTS, "SELECT count(*) FROM product", 1, false, "/products"),
+                launchItem(LaunchStep.OPENING_STOCK, """
+                        SELECT (SELECT count(*) FROM opening_balance WHERE status = 'POSTED')
+                             + (SELECT count(*) FROM stock_balance WHERE qty > 0)""", 1, false, "/opening"),
+                withExtra(launchItem(LaunchStep.CUSTOMERS, "SELECT count(*) FROM counterparty WHERE is_customer", 1, false, "/customers"), oldDebt),
+                launchItem(LaunchStep.RESERVE_CODES, "SELECT count(*) FROM reserve_code", 1, true, "/reserve-codes"));
+        List<LaunchItem> required = items.stream().filter(i -> !i.optional()).toList();
+        long done = required.stream().filter(LaunchItem::done).count();
+        return new LaunchChecklist(items, (int) (done * 100 / required.size()), done == required.size());
+    }
+
+    private LaunchItem launchItem(LaunchStep step, String sql, long need, boolean optional, String link) {
+        long n = count(sql);
+        return new LaunchItem(step, n >= need, n, 0, optional, link);
+    }
+
+    private static LaunchItem withExtra(LaunchItem i, long extra) {
+        return new LaunchItem(i.step(), i.done(), i.count(), extra, i.optional(), i.link());
+    }
+
+    private long count(String sql) {
+        return jdbc.sql(sql).query(Long.class).single();
+    }
+
     private ChecklistItem item(Step step, String sql, long need, String link) {
         long count = jdbc.sql(sql).query(Long.class).single();
         return new ChecklistItem(step, count >= need, count, link);

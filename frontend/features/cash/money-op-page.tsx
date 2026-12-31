@@ -28,6 +28,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { ensureCsrf, useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { formatIsoDate, parseUzDate, todayTashkent } from "@/features/counterparties/api";
 import { useExpenseItems } from "@/features/dictionaries/api";
 import { useAccounts, type MoneyAccount } from "@/features/payments/api";
@@ -36,7 +37,8 @@ import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { APPROVAL_LIMIT, CASH_IO, CASH_SUPERVISE, usableAccount } from "./api";
+import { useThresholds } from "@/features/settings/thresholds";
+import { CASH_IO, CASH_SUPERVISE, usableAccount } from "./api";
 import { sumMoney } from "./list-model";
 import {
   balanceAfter,
@@ -69,6 +71,7 @@ export function MoneyOpPage() {
 }
 
 function MoneyOpForm({ onDone }: { onDone: () => void }) {
+  const thresholds = useThresholds();
   const params = useSearchParams();
   const kind = parseKind(params.get("kind"));
   const t = useTranslations("cash.doc");
@@ -77,6 +80,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const qc = useQueryClient();
   const me = useMe();
+  const allAccountsApproval = useFeature("new_features");
   const selectedBranch = useBranchStore((s) => s.branchId);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : (me.data?.branchId ?? null);
   const allowed = can(me.data, "cash.view") && (kind !== "io" || can(me.data, CASH_IO));
@@ -128,7 +132,10 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
     today,
     sourceBalance,
   });
-  const approval = needsApproval(kind, dir, amount);
+  // Chegara Sozlamalardan (egasi qarori 27.12: chegara summasi Sozlamalarda) — server bilan bir xil
+  const limit = thresholds.cashApproveLimit;
+  const approval = needsApproval(kind, dir, amount, allAccountsApproval, limit);
+  const ruleKey = allAccountsApproval ? "ruleAll" : "rule";
   const fieldErr = (f: OpField) => {
     if (!tried) return undefined;
     const e = check.errors.find((x) => x.field === f);
@@ -159,7 +166,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
         );
         toast({
           tone: "success",
-          title: tc("io.saved"),
+          title: r.status === "PENDING" ? tc("io.sentForApproval") : tc("io.saved"),
           description: tc("io.savedDescription", { number: r.number, from: r.fromAccount, to: r.toAccount, amount: formatMoney(r.amount) }),
         });
       } else if (acct && item && dateIso) {
@@ -230,7 +237,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
           </Badge>
         }
       />
-      {approval ? <Alert tone="info" icon={Info} title={t("rule", { s: formatMoney(APPROVAL_LIMIT) })} /> : null}
+      {approval ? <Alert tone="info" icon={Info} title={t(ruleKey, { s: formatMoney(limit) })} /> : null}
       {check.short && sourceBalance != null ? <Alert tone="warning" title={t("short", { s: formatMoney(sourceBalance) })} /> : null}
       {err.message ? <Alert tone="danger" title={err.message} /> : null}
       {branchId != null && noAccounts ? <Alert tone="warning" title={t("noAccounts")} /> : null}
@@ -400,8 +407,8 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
                 {t("totalNote", { s: formatMoney(sumMoney(all.map((a) => a.balance))) })}
               </span>
             ) : null}
-            {kind === "ko" ? (
-              <span className="text-caption text-text-secondary">{t("rule", { s: formatMoney(APPROVAL_LIMIT) })}</span>
+            {kind === "ko" || allAccountsApproval ? (
+              <span className="text-caption text-text-secondary">{t(ruleKey, { s: formatMoney(limit) })}</span>
             ) : null}
           </aside>
         </div>

@@ -20,11 +20,18 @@ import { firstName, Progress, TripList } from "../../ui/trip-parts";
 import { color, font, radius, space, text } from "../../ui/theme";
 import { useTheme } from "../../ui/theme-context";
 import { TripTabV2 } from "../../ui/home-v2";
+import { OrphansBanner } from "../../ui/orphans-banner";
 
 /** «Reys» bo'limi: HV-3 — «Yangi imkoniyatlar» yoqilgan boʻlsa v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function TripTab() {
   const { newUi } = useTheme();
-  return newUi ? <TripTabV2 /> : <TripTabV1 />;
+  // Kirgandan keyin egasiz yozuvlar boʻlsa — «Men yaratganman — yuborish» / «Oʻchirish» (pastda, menyu ustida)
+  return (
+    <View style={{ flex: 1 }}>
+      {newUi ? <TripTabV2 /> : <TripTabV1 />}
+      <OrphansBanner />
+    </View>
+  );
 }
 
 /** Eski «Reys»: faol reys yo'q → bosh sahifa; yuklash → /load; yo'lda → keyingi manzil. */

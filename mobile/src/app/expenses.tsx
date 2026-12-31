@@ -11,6 +11,7 @@ import { ApiError } from "../lib/api";
 import { formatTiyin, toTiyin } from "../lib/format";
 import { advanceLeft, checkDraft, defaultSource, EXPENSE_KINDS, EXPENSE_SOURCES, type ExpenseDraft, type ExpenseKind } from "../lib/expense-core";
 import { enqueue, flush, isNetworkError } from "../lib/queue";
+import { SessionGoneError } from "../lib/owned-list";
 import { cashDigits, digitsToTiyin, groupDigits, tiyinToApi } from "../lib/stop-view";
 import { tripMoney, type TripMoney } from "../lib/trips";
 import { useAsync } from "../lib/use-async";
@@ -112,7 +113,7 @@ function ExpensesV1() {
       setForm(null);
       await money.reload();
     } catch (e) {
-      if (!isNetworkError(e)) setError(e instanceof ApiError ? (e.problem.detail ?? t("common.loadError")) : t("common.loadError"));
+      if (!isNetworkError(e)) setError(e instanceof SessionGoneError ? t("common.sessionGone") : e instanceof ApiError ? (e.problem.detail ?? t("common.loadError")) : t("common.loadError"));
     } finally {
       setBusy(false);
     }

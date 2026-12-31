@@ -34,6 +34,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
@@ -57,10 +58,12 @@ class SupplierReturns {
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
     private final Notifications notifications;
+    private final QtyScales qtyScales;
 
     SupplierReturns(JdbcClient jdbc, StockLedger ledger, PartyLedger parties, SupplierBonuses bonuses, AuditLog audit,
-            DocumentSequenceService numbers, Notifications notifications) {
+            DocumentSequenceService numbers, Notifications notifications, QtyScales qtyScales) {
         this.jdbc = jdbc;
+        this.qtyScales = qtyScales;
         this.ledger = ledger;
         this.parties = parties;
         this.bonuses = bonuses;
@@ -248,7 +251,7 @@ class SupplierReturns {
                     .optional()
                     .orElseThrow(() -> YuzplusException.badRequest("qy.batchNotInReceipt", receipt.number()));
             Money price = src.bonus() || src.price() == null ? Money.ZERO : new Money(src.price());
-            Money amount = price.times(l.qty());
+            Money amount = price.times(l.qty(), qtyScales.of(src.productId()));
             priced.add(new Priced(src.id(), l.batchId(), src.productId(), src.bonus(), l.qty(), price, amount));
             total = total.plus(amount);
         }

@@ -21,7 +21,8 @@ import { useLineErrorText } from "@/features/zone-transfers/line-error";
 import { useReceiveErrorText } from "@/features/warehouse-transfers/receive-error";
 import { receiveLinesFrom, TRANSFER_CANCEL, TRANSFER_RECEIVE, TRANSFER_SEND } from "@/features/warehouse-transfers/api";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
-import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, formatQuantity, qtyText } from "@/lib/format";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   useBranchSale,
   useBuyerWarehouses,
@@ -34,6 +35,8 @@ import {
   type BranchSaleLine,
 } from "./api";
 import { BranchSaleShortagePanel } from "./shortage-panel";
+import { useExpiryShown } from "@/features/auth/use-feature";
+import { openFile } from "@/lib/files";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -58,9 +61,11 @@ export function BranchSaleDrawer(props: { id: number | null; onClose: () => void
 }
 
 function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("branchSales");
   const tw = useTranslations("warehouseTransfers");
   const fail = (e: unknown) => toast({ tone: "danger", title: tw("failed"), description: describeError(e).message ?? tw("retryHint") });
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const send = useSendBranchSale();
   const cancel = useCancelBranchSale();
@@ -76,8 +81,8 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
     { key: "productCode", title: tw("col.code"), mono: true },
     { key: "productName", title: tw("col.product"), wrap: true },
     { key: "batchNumber", title: tw("col.batch"), mono: true },
-    { key: "expiryDate", title: tw("col.expiry"), render: (l) => day(l.expiryDate) },
-    { key: "qty", title: tw("col.sent"), align: "right", render: (l) => formatQuantity(l.qty) },
+    { key: "expiryDate", hidden: !expiryOn, title: tw("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "qty", title: tw("col.sent"), align: "right", render: (l) => formatQuantity(l.qty, scaleOf(l.productId)) },
     ...(received
       ? [
           {
@@ -86,7 +91,11 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
             align: "right" as const,
             render: (l: BranchSaleLine) => {
               const got = l.receivedQty ?? 0;
-              return got < l.qty ? <span className="text-danger">{formatQuantity(got)}</span> : formatQuantity(got);
+              return got < l.qty ? (
+                <span className="text-danger">{formatQuantity(got, scaleOf(l.productId))}</span>
+              ) : (
+                formatQuantity(got, scaleOf(l.productId))
+              );
             },
           },
         ]
@@ -119,7 +128,7 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
       status={<WarehouseTransferStatusBadge status={doc.status} />}
       actions={
         <>
-          <Button variant="tertiary" icon={Printer} onClick={() => window.open(`/api/branch-sales/${doc.id}/pdf`, "_blank", "noopener")}>
+          <Button variant="tertiary" icon={Printer} onClick={() => void openFile(`/api/branch-sales/${doc.id}/pdf`)}>
             {t("view.print")}
           </Button>
           {canSend || canCancel || canReceive ? (
@@ -220,7 +229,9 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
           ) : null}
         </dl>
         <Table caption={tw("view.linesCaption")} density="compact" columns={columns} rows={doc.lines} rowKey={(l) => String(l.id)} />
-        <p className="text-right text-caption text-text-secondary">{tw("view.total", { qty: formatQuantity(doc.totalQty) })}</p>
+        <p className="text-right text-caption text-text-secondary">
+          {tw("view.total", { qty: qtyTotals(doc.lines, scaleOf, unitOf), frac: fracOf(doc.lines, scaleOf) })}
+        </p>
       </div>
       <Modal
         open={cancelling}
@@ -247,6 +258,7 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
 export function BranchSaleReceiveModal({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) {
   const t = useTranslations("warehouseTransfers");
   const receiveError = useReceiveErrorText();
+  const { of: scaleOf } = useQtyScale();
   const warehouses = useWarehouses("all");
   const receive = useReceiveBranchSale();
   const zones = warehouses.data?.find((w) => w.id === doc.toWarehouse.id)?.zones ?? [];
@@ -256,7 +268,7 @@ export function BranchSaleReceiveModal({ doc, onClose }: { doc: BranchSaleDetail
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const zone = zoneId ?? (defaultZone ? String(defaultZone.id) : null);
-  const picked = receiveLinesFrom(doc.lines, got);
+  const picked = receiveLinesFrom(doc.lines, got, scaleOf);
 
   const submit = () => {
     if (!zone) return setError(t("receive.pickZone"));
@@ -305,7 +317,7 @@ export function BranchSaleReceiveModal({ doc, onClose }: { doc: BranchSaleDetail
             <li key={l.id} className="flex items-center justify-between gap-4">
               <span className="text-body">
                 {l.productName} · <span className="font-mono">{l.batchNumber}</span> —{" "}
-                {t("receive.sentQty", { qty: formatQuantity(l.qty) })}
+                {t("receive.sentQty", { qty: formatQuantity(l.qty, scaleOf(l.productId)) })}
               </span>
               <div className="w-28 shrink-0">
                 <TextField
@@ -313,8 +325,8 @@ export function BranchSaleReceiveModal({ doc, onClose }: { doc: BranchSaleDetail
                   className="[&>label]:sr-only"
                   value={got[l.id] ?? ""}
                   onChange={(v) => (setGot((g) => ({ ...g, [l.id]: v })), setError(null))}
-                  placeholder={String(l.qty)}
-                  inputMode="numeric"
+                  placeholder={qtyText(l.qty, scaleOf(l.productId))}
+                  inputMode={scaleOf(l.productId) > 0 ? "decimal" : "numeric"}
                 />
               </div>
             </li>
@@ -332,9 +344,11 @@ export function BranchSaleReceiveModal({ doc, onClose }: { doc: BranchSaleDetail
 }
 
 function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("branchSales");
   const tw = useTranslations("warehouseTransfers");
   const lineError = useLineErrorText();
+  const { of: scaleOf } = useQtyScale();
   const warehouses = useWarehouses();
   const create = useCreateBranchSale();
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
@@ -350,17 +364,23 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (i
   const warehouse = active.find((w) => String(w.id) === warehouseId);
   const buyers = useBuyerWarehouses(warehouse ? warehouse.branchId : null);
   const targets = buyers.data ?? [];
-  const zones = warehouse?.zones ?? [];
+  // Karantindan OK/FS yoʻq — server rad etadi (XH 27.12); karantindan chiqarish — ZK tasdiq bilan
+  const zones = (warehouse?.zones ?? []).filter((z) => z.type !== "QUARANTINE");
   const from = zones.find((z) => String(z.id) === fromId);
   const rows = stock.data ?? [];
-  const picked = linesFrom(rows, qty);
+  const picked = linesFrom(rows, qty, scaleOf);
 
   const columns: TableColumn<ZoneStockRow>[] = [
     { key: "productName", title: tw("col.product"), wrap: true },
     { key: "batchNumber", title: tw("col.batch"), mono: true },
-    { key: "expiryDate", title: tw("col.expiry"), render: (r) => day(r.expiryDate) },
-    { key: "qty", title: tw("col.stock"), align: "right", render: (r) => formatQuantity(r.qty) },
-    { key: "reserved", title: tw("col.reserved"), align: "right", render: (r) => (r.reserved ? formatQuantity(r.reserved) : "—") },
+    { key: "expiryDate", hidden: !expiryOn, title: tw("col.expiry"), render: (r) => day(r.expiryDate) },
+    { key: "qty", title: tw("col.stock"), align: "right", render: (r) => formatQuantity(r.qty, scaleOf(r.productId)) },
+    {
+      key: "reserved",
+      title: tw("col.reserved"),
+      align: "right",
+      render: (r) => (r.reserved ? formatQuantity(r.reserved, scaleOf(r.productId)) : "—"),
+    },
     {
       key: "move",
       title: tw("col.send"),
@@ -372,9 +392,9 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (i
             className="[&>label]:sr-only"
             value={qty[r.batchId] ?? ""}
             onChange={(v) => (setQty((q) => ({ ...q, [r.batchId]: v })), setError(null))}
-            placeholder={r.free > 0 ? `≤ ${r.free}` : "0"}
+            placeholder={r.free > 0 ? `≤ ${formatQuantity(r.free, scaleOf(r.productId))}` : "0"}
             disabled={r.free === 0}
-            inputMode="numeric"
+            inputMode={scaleOf(r.productId) > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),

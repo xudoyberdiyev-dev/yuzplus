@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -165,6 +164,25 @@ class BranchSaleIT {
                 .param("c", creditor)
                 .query(BigDecimal.class)
                 .single();
+    }
+
+    /** Dona maydoniga kasr son (1.5 / 2.0) — jimgina kesilmaydi: 400, hujjat yaratilmaydi, qoldiq oʻzgarmaydi. */
+    @Test
+    void fractionalQtyIsRejectedNotTruncated() throws Exception {
+        Place seller = place();
+        Place buyer = place();
+        long b = stocked(seller.main(), "FS kasr", 10);
+        Cookie manager = loginAs("BRANCH_MANAGER", seller.branchId());
+        for (String qty : List.of("1.5", "2.0", "1e0")) {
+            String body = "{\"fromZoneId\":" + seller.main() + ",\"toWarehouseId\":" + buyer.warehouseId() + ",\"lines\":[{\"batchId\":" + b
+                    + ",\"qty\":" + qty + "}]}";
+            send(post("/api/branch-sales"), manager, body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("error.request.wholeNumber"));
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM branch_sale_line WHERE batch_id = :b").param("b", b).query(Long.class).single()).isZero();
+        assertThat(bal(seller.main(), b)).isEqualTo(10);
+        send(post("/api/branch-sales"), manager, doc(seller.main(), buyer.warehouseId(), b, 2)).andExpect(status().isCreated());
     }
 
     @Test
@@ -481,7 +499,7 @@ class BranchSaleIT {
             ids.add(sales.create(a, new BranchSaleModels.BranchSaleRequest(seller.main(), buyer.warehouseId(), null,
                     List.of(new BranchSaleModels.BranchSaleLineRequest(b, 3)))));
         }
-        ExecutorService pool = Executors.newFixedThreadPool(8);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(8);
         List<Future<Boolean>> results = new ArrayList<>();
         for (long id : ids) {
             results.add(pool.submit(() -> {
@@ -506,5 +524,21 @@ class BranchSaleIT {
         assertThat(ok).isEqualTo(6);
         assertThat(bal(seller.main(), b)).isEqualTo(2);
         assertThat(debt(buyer.branchId(), seller.branchId())).isEqualByComparingTo("20160.00");
+    }
+
+    @Test
+    void quarantineSourceIsRejected() throws Exception {
+        // XH 27.12: karantindagi tovar boshqa filialga sotilmaydi
+        Place seller = place();
+        Place buyer = place();
+        long quar = jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'QUARANTINE'").param("w", seller.warehouseId())
+                .query(Long.class).single();
+        long b = stocked(quar, "FS karantindan", 5);
+        Cookie manager = loginAs("BRANCH_MANAGER", seller.branchId());
+        send(post("/api/branch-sales"), manager, doc(quar, buyer.warehouseId(), b, 5))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("transfer.fs.fromQuarantine"));
+        assertThat(jdbc.sql("SELECT count(*) FROM branch_sale_line WHERE batch_id = :b").param("b", b).query(Long.class).single()).isZero();
+        assertThat(bal(quar, b)).isEqualTo(5);
     }
 }

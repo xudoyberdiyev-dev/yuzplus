@@ -102,7 +102,7 @@ class BankReconciliations {
         Accounts.Account acc = bank(actor, accountId);
         LocalDate d = date == null ? ops.today() : date;
         List<Move> moves = unmatched(accountId, d);
-        Money total = moves.stream().map(m -> Money.of(m.amount())).reduce(Money.ZERO, Money::plus);
+        Money total = moves.stream().map(m -> Money.ofStored(m.amount())).reduce(Money.ZERO, Money::plus);
         Optional<Last> l = last(accountId);
         return new ReconPreview(accountId, acc.name(), d, balanceThrough(accountId, d).toString(), l.map(Last::date).orElse(null),
                 l.map(x -> x.bankBalance().toString()).orElse(null), moves, total.toString());
@@ -121,15 +121,7 @@ class BankReconciliations {
         if (l.isPresent() && !d.isAfter(l.get().date())) {
             throw YuzplusException.conflict("bankRecon.dateNotAfterLast", l.get().date().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")));
         }
-        Money bankBalance;
-        try {
-            bankBalance = Money.of(r.bankBalance().strip());
-        } catch (RuntimeException e) {
-            throw YuzplusException.badRequest("bankRecon.balanceInvalid");
-        }
-        if (bankBalance.isNegative()) {
-            throw YuzplusException.badRequest("bankRecon.balanceInvalid");
-        }
+        Money bankBalance = CashOps.parseNonNegative(r.bankBalance(), "bankRecon.balanceInvalid");
         Set<Long> open = new HashSet<>(unmatched(acc.id(), d).stream().map(Move::id).toList());
         List<Long> ids = r.moveIds() == null ? List.of() : r.moveIds().stream().distinct().toList();
         if (!open.containsAll(ids)) {

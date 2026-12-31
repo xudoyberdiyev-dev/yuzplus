@@ -33,11 +33,20 @@ final class OpeningModels {
             @NotNull(message = "{validation.required}") Long zoneId,
             @NotBlank(message = "{validation.required}") @Size(max = 60) String batchNumber,
             @Schema(nullable = true) LocalDate producedOn,
-            @NotNull(message = "{validation.required}") LocalDate expiryDate,
-            @NotBlank(message = "{validation.required}") @Pattern(regexp = "^\\d{1,16}(\\.\\d{1,2})?$", message = "{validation.money}")
+            @Schema(nullable = true, description = "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)")
+                    LocalDate expiryDate,
+            @Schema(nullable = true, description = "Majburiy (bonusdan tashqari). prices.cost ruxsati yoʻq xodim qoralamaning mavjud qatorini "
+                    + "tannarxsiz yuborsa — saqlangan tannarx oʻzgarmaydi")
+                    @Pattern(regexp = "^\\d{1,16}(\\.\\d{1,2})?$", message = "{validation.money}")
                     String cost,
             boolean bonus,
-            @NotNull(message = "{validation.required}") @Min(1) @Max(MAX_QTY) Integer qty) {}
+            @NotNull(message = "{validation.required}") @Min(1) @Max(MAX_QTY) Integer qty,
+            @Schema(nullable = true, description = "Tahrirda: qoralamadagi mavjud qator (OpeningLine.id); yangi qatorda yuborilmaydi") Long id) {
+
+        OpeningLineRequest withCost(String value) {
+            return new OpeningLineRequest(productId, zoneId, batchNumber, producedOn, expiryDate, value, bonus, qty, id);
+        }
+    }
 
     record OpeningRequest(
             @NotNull(message = "{validation.required}") Long branchId,

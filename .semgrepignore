@@ -1,0 +1,12 @@
+# XH-2: Semgrep tekshirmaydigan joylar — yasalgan fayllar, bogʻliqliklar, dizayn prototipi, hujjatlar
+node_modules/
+.next/
+build/
+dist/
+frontend/lib/api/schema.ts
+frontend/lib/api/openapi.json
+mobile/src/lib/api-schema.ts
+design/
+docs/
+reports/
+**/*.min.js

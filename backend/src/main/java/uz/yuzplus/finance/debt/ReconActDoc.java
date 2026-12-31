@@ -198,8 +198,8 @@ class ReconActDoc {
         Money ourDebitTotal = Money.ZERO;
         Money ourCreditTotal = Money.ZERO;
         for (Debts.ActLine l : a.lines()) {
-            Money up = Money.of(l.debit());
-            Money down = Money.of(l.credit());
+            Money up = Money.ofStored(l.debit());
+            Money down = Money.ofStored(l.credit());
             // Mijoz: qarz oshdi — bizning Дебет; yetkazib beruvchi: bizning qarzimiz oshdi — bizning Кредит
             Money ourDebit = customer ? up : down;
             Money ourCredit = customer ? down : up;
@@ -209,8 +209,8 @@ class ReconActDoc {
             rows.add(new Row(DMY.format(l.date()), docText(lang, side, l), "UZS", money(lang, amount), cell(lang, ourDebit), cell(lang, ourCredit),
                     cell(lang, ourCredit), cell(lang, ourDebit)));
         }
-        Money opening = Money.of(a.opening());
-        Money closing = Money.of(a.closing());
+        Money opening = Money.ofStored(a.opening());
+        Money closing = Money.ofStored(a.closing());
         Row openingRow = saldo(lang, "opening", customer, opening);
         Row closingRow = saldo(lang, "closing", customer, closing);
         Row turnover = new Row("", tr(lang, "turnover"), "", "", cell(lang, ourDebitTotal), cell(lang, ourCreditTotal), cell(lang, ourCreditTotal),
@@ -258,18 +258,18 @@ class ReconActDoc {
             return null;
         }
         List<BonusRow> rows = new ArrayList<>();
-        rows.add(new BonusRow("SUM", "", tr(lang, "bonusOpening"), signed(lang, Money.of(b.opening()))));
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusOpening"), signed(lang, Money.ofStored(b.opening()))));
         rows.add(new BonusRow("SECTION", "", tr(lang, "bonusAccruals"), ""));
         for (Debts.ActBonusLine x : b.accruals()) {
             String doc = x.receiptNumber() == null ? tr(lang, "BNS", x.docNumber(), DMY.format(x.date()))
                     : tr(lang, "BNS_KR", x.docNumber(), DMY.format(x.date()), x.receiptNumber(),
                             DMY.format(x.receiptDate() == null ? x.date() : x.receiptDate()));
-            rows.add(new BonusRow("LINE", DMY.format(x.date()), doc, signed(lang, Money.of(x.amount()))));
+            rows.add(new BonusRow("LINE", DMY.format(x.date()), doc, signed(lang, Money.ofStored(x.amount()))));
         }
         if (b.accruals().isEmpty()) {
             rows.add(new BonusRow("NONE", "", tr(lang, "bonusNone"), ""));
         }
-        rows.add(new BonusRow("SUM", "", tr(lang, "bonusAccruedTotal"), signed(lang, Money.of(b.accrued()))));
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusAccruedTotal"), signed(lang, Money.ofStored(b.accrued()))));
         rows.add(new BonusRow("SECTION", "", tr(lang, "bonusUses"), ""));
         for (Debts.ActBonusLine x : b.uses()) {
             String d = DMY.format(x.date());
@@ -279,13 +279,13 @@ class ReconActDoc {
                 default -> tr(lang, "OTHER", x.docNumber(), d);
             };
             // Olingan tovar musbat koʻrsatiladi (balansdan ayrilgan summa); bekor qilish/qaytarish — manfiy
-            rows.add(new BonusRow("LINE", d, doc, signed(lang, Money.ZERO.minus(Money.of(x.amount())))));
+            rows.add(new BonusRow("LINE", d, doc, signed(lang, Money.ZERO.minus(Money.ofStored(x.amount())))));
         }
         if (b.uses().isEmpty()) {
             rows.add(new BonusRow("NONE", "", tr(lang, "bonusNone"), ""));
         }
-        rows.add(new BonusRow("SUM", "", tr(lang, "bonusUsedTotal"), signed(lang, Money.of(b.used()))));
-        rows.add(new BonusRow("SUM", "", tr(lang, "bonusClosing"), signed(lang, Money.of(b.closing()))));
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusUsedTotal"), signed(lang, Money.ofStored(b.used()))));
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusClosing"), signed(lang, Money.ofStored(b.closing()))));
         return new Bonus(tr(lang, "bonusTitle"), tr(lang, "colDate"), tr(lang, "colDoc"), tr(lang, "colSum"), List.copyOf(rows));
     }
 

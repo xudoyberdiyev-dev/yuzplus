@@ -123,6 +123,22 @@ class OrderDispatchService implements OrderDispatch {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockCredit(java.util.Collection<Long> orderIds) {
+        if (orderIds.isEmpty()) {
+            return;
+        }
+        record P(long branchId, long customerId) {}
+        List<P> pairs = jdbc.sql("SELECT DISTINCT branch_id, customer_id FROM sales_order WHERE id IN (:ids) ORDER BY branch_id, customer_id")
+                .param("ids", orderIds)
+                .query((rs, n) -> new P(rs.getLong("branch_id"), rs.getLong("customer_id")))
+                .list();
+        for (P p : pairs) {
+            Orders.lockCredit(jdbc, p.branchId(), p.customerId());
+        }
+    }
+
+    @Override
     public boolean isPickup(long orderId) {
         return jdbc.sql("SELECT delivery_type = 'PICKUP' FROM sales_order WHERE id = :id").param("id", orderId).query(Boolean.class).optional()
                 .orElse(false);

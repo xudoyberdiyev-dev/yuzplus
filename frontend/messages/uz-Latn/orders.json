@@ -510,7 +510,9 @@
     "offlineQueuedHint": "Navbatda {n} ta kod. Ulanish tiklangach avtomatik yuboriladi.",
     "nextHint": "Navbat qatʼiy: eng eski boshlanmagan buyurtma (shoshilinchlar va sizga berilganlar oldinda) sizga beriladi.",
     "busyFirst": "Avval joriy markirovkani yakunlang.",
-    "taken": "{number} sizga berildi — skanerlashni boshlang"
+    "taken": "{number} sizga berildi — skanerlashni boshlang",
+    "notInRegistry": "Kod kirimda roʻyxatga olinmagan — qadoq qayerdan kelganini tekshiring. Buyurtma toʻxtamaydi.",
+    "registryMismatch": "Kod boshqa filialda yoki allaqachon chiqib ketgan deb roʻyxatda — qadoqni tekshiring. Buyurtma toʻxtamaydi."
   },
   "monitor": {
     "forbidden": "Monitor Ombor mudiri, Filial rahbari va Direktor uchun.",
@@ -610,9 +612,9 @@
     "partialDoneHint": "Qaytgan tovar: {amount} soʻm",
     "partialTitle": "Qisman yetkazish · {customer}",
     "markPartial": "Qisman yetkazildi deb belgilash",
-    "partialIntro": "Mijoz olmagan miqdorni kiriting. Qaytgan qism asl sotuv narxida qaytarish (QM) boʻlib yoziladi, mijoz qarzi kamayadi, tovar omborga qaytadi (Karantin).",
+    "partialIntro": "Mijoz olmagan miqdorni kiriting. Qaytgan qism asl sotuv narxida qaytarish boʻlib yoziladi, mijoz qarzi kamayadi, tovar omborga qaytadi (Karantin).",
     "batch": "Partiya",
-    "qtyPrice": "{qty} dona × {price} soʻm",
+    "qtyPrice": "{qty}{frac, select, yes {} other { dona}} × {price} soʻm",
     "marked": " · markirovkali",
     "returnedField": "Qaytdi",
     "maxQty": "{qty} dan koʻp emas",
@@ -818,7 +820,9 @@
     "fCustomer": "Mijoz",
     "fPriceType": "Narx turi",
     "fDebt": "Qarz",
-    "fLimit": "Limit (qolgan)",
+    "fLimit": "Limit",
+    "fLimitFree": "{limit} · boʻsh {left}",
+    "fLimitOver": "{limit} · limitdan {over} oshgan",
     "fWarehouse": "Ombor",
     "fPay": "Toʻlov turi",
     "fDate": "Yetkazish sanasi",
@@ -831,18 +835,21 @@
     "flag": {
       "MARKED": "Markirovkali",
       "CONTROLLED": "Nazoratdagi",
-      "PRESCRIPTION": "Retseptli"
+      "PRESCRIPTION": "Retseptli",
+      "NEAR_EXPIRY": "Muddati yaqin"
     },
-    "clearFilters": "Filtrlarni tozalash"
+    "clearFilters": "Filtrlarni tozalash",
+    "nearBadge": "Muddati yaqin · {qty} dona"
   },
   "returns": {
     "accepted": "Qaytgan tovar Karantinga qabul qilindi",
-    "short": "Kam keldi: {count} ta — muammo yozildi",
+    "short": "Kam keldi: {count}{frac, select, yes {} other { ta}} — muammo yozildi",
     "emptyTitle": "Qaytayotgan tovar yoʻq",
     "emptyHint": "Haydovchi «Yetkazilmadi» belgilasa, tovar shu yerda kutadi.",
-    "meta": "{product} · {batch} · kutilmoqda {qty} ta · {date}",
+    "meta": "{product} · {batch} · kutilmoqda {qty}{frac, select, yes {} other { ta}} · {date}",
     "received": "Keldi",
-    "accept": "Qabul qilish"
+    "accept": "Qabul qilish",
+    "badQty": "Kelgan miqdor notoʻgʻri — raqam kiriting (kasr birlikda, masalan, 1,25)"
   },
   "signature": {
     "title": "Mijoz imzosi: {customer}",
@@ -922,7 +929,8 @@
     "probTitle": "Muammolar",
     "probSub": "{errors} ta xato · {warnings} ta ogohlantirish",
     "probOk": "Muammo yoʻq",
-    "linesPh": "Mahsulot"
+    "linesPh": "Mahsulot",
+    "fefoNear": "Muddati {days} kun qoldi: {series} ({date}). Avval shu seriyani soting — {qty} dona bor."
   },
   "card": {
     "steps": "Buyurtma bosqichlari",
@@ -1440,5 +1448,48 @@
     "assignMarkerTitle": "Markirovkachiga navbatsiz berish",
     "assignMarkerHint": "Tanlangan markirovkachi «Keyingisini olish»ni bosganda bu buyurtma birinchi chiqadi. Sabab jurnalga yoziladi.",
     "marker": "Markirovkachi"
+  },
+  "belowCost": {
+    "title": "Sotuv narxi tannarxdan past",
+    "hint": "Bir yoki bir nechta qator narxi tannarxdan past. Buyurtma Direktor yoki Bosh admin tasdigʻiga ketadi — sababni tanlang.",
+    "reason": "Sabab",
+    "reasons": {
+      "NEAR_EXPIRY": "Muddati yaqin",
+      "PROMO": "Aksiya",
+      "REGULAR": "Doimiy mijoz",
+      "OTHER": "Boshqa"
+    },
+    "reasonRequired": "Sabab tanlanmagan. Roʻyxatdan bittasini tanlang.",
+    "note": "Izoh",
+    "noteRequired": "Izoh yozilmagan. «Boshqa» uchun sababni qisqa yozing.",
+    "send": "Tasdiqlashga yuborish"
+  },
+  "handover": {
+    "title": "Mijozga topshirish",
+    "meta": "{q} dona",
+    "photos": "Topshirish rasmi",
+    "photosHint": "Kamida 1 ta rasm: dori va olib ketayotgan odam koʻrinsin.",
+    "photoRequired": "Topshirish rasmi yoʻq — kamida 1 ta rasm oling.",
+    "addPhoto": "Rasm olish",
+    "morePhoto": "Yana rasm olish",
+    "removePhoto": "{n}-rasmni olib tashlash",
+    "photoAlt": "Topshirish rasmi {n}",
+    "receiver": "Kim olib ketdi",
+    "receiverRequired": "Olib ketayotgan odamning ismini yozing.",
+    "phone": "Telefoni (ixtiyoriy)",
+    "sign": "Imzo olish (ixtiyoriy)",
+    "signAgain": "Imzoni qayta olish",
+    "signed": "Imzo olindi",
+    "submit": "Topshirish",
+    "proofTitle": "Topshirish isboti",
+    "proofError": "Topshirish isboti yuklanmadi. Qayta urinib koʻring.",
+    "method": "Usul",
+    "methodPickup": "Oʻzi olib ketdi",
+    "handedBy": "Topshirgan xodim",
+    "phoneLabel": "Telefoni",
+    "at": "Vaqti",
+    "sale": "Sotuv",
+    "total": "Summa",
+    "signature": "Mijoz imzosi"
   }
 }

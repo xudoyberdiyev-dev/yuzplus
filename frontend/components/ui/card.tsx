@@ -9,15 +9,17 @@ export interface CardProps {
   className?: string;
   /** Tana ichki chetisiz (jadval kartaga toʻliq joylashganda). */
   flush?: boolean;
+  /** Tor ekranda `actions` sarlavha ostiga oʻtadi (uzun izoh sarlavha bilan ustma-ust chiqmasin). */
+  wrapActions?: boolean;
 }
 
 /** Karta: `surface`, 1px `border`, `radius-card`. Soya yoʻq. */
-export function Card({ title, actions, children, className, flush }: CardProps) {
+export function Card({ title, actions, children, className, flush, wrapActions }: CardProps) {
   return (
     <section className={cn("rounded-card border border-border bg-surface", className)}>
       {title || actions ? (
-        <header className="flex items-center gap-3 border-b border-border px-5 py-4">
-          {title ? <h2 className="min-w-0 flex-1 text-subtitle">{title}</h2> : null}
+        <header className={cn("flex items-center gap-3 border-b border-border px-5 py-4", wrapActions && "flex-wrap gap-y-1")}>
+          {title ? <h2 className={cn("min-w-0 text-subtitle", wrapActions ? "flex-[1_1_auto]" : "flex-1")}>{title}</h2> : null}
           {actions}
         </header>
       ) : null}

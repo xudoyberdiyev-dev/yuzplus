@@ -46,6 +46,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.pdf.PdfFormat;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Kontragentlar (Ma'lumotnomalar → Mijozlar / Yetkazib beruvchilar). Ruxsat kartadagi rol bo'yicha (1.3):
@@ -114,7 +115,7 @@ class CounterpartyController {
     }
 
     private CounterpartyDetail detail(long id) {
-        zoneScope.requireVisible(id); // OK2: operator — faqat oʻz zonalari mijozlari
+        zoneScope.requireCounterpartyVisible(id); // OK2: mijoz — oʻz zonasidan, sof taʼminotchi — suppliers.view bilan
         return counterparties.find(id, actor()).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -131,9 +132,11 @@ class CounterpartyController {
             @RequestParam(defaultValue = "false") boolean desc,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size,
+            @Parameter(description = "V2-M2: masʼul xodim boʻyicha") @RequestParam(required = false) Long managerId,
+            @Parameter(description = "V2-M2: «Masʼuli yoʻq»") @RequestParam(defaultValue = "false") boolean noManager,
             Authentication auth) {
         return counterparties.search(q, scope(auth, role), status, regionId, sort(sort, sortByTin), desc, Math.max(page, 0),
-                Math.clamp(size, 1, 200), zoneScope.restrictedOperator().orElse(null));
+                Math.clamp(size, 1, 200), zoneScope.restrictedOperator().orElse(null), managerId, noManager);
     }
 
     /** P1: mijozlar — clients.view, YB — suppliers.view; ALL faqat ruxsat etilgan tomonga toraytiriladi. */
@@ -167,7 +170,8 @@ class CounterpartyController {
         if (!has(auth, customers ? "clients.view" : "suppliers.view")) {
             throw YuzplusException.forbidden("auth.forbidden");
         }
-        return overview.overview(actor(), customers, branchId, has(auth, customers ? "clients.contact" : "suppliers.contact"));
+        return overview.overview(actor(), customers, branchId, has(auth, customers ? "clients.contact" : "suppliers.contact"),
+                zoneScope.restrictedOperator().orElse(null)); // OK2
     }
 
     @GetMapping("/{id}/summary")
@@ -180,6 +184,9 @@ class CounterpartyController {
             throw YuzplusException.forbidden("auth.forbidden");
         }
         detail(id);
+        if (customers) {
+            zoneScope.requireVisible(id); // OK2: mijoz paneli (qarz, toʻlov) — faqat oʻz zonasi mijozi
+        }
         return overview.summary(actor(), id, customers);
     }
 
@@ -205,6 +212,9 @@ class CounterpartyController {
         }
         require(auth, need);
         detail(id);
+        if (customers) {
+            zoneScope.requireVisible(id); // OK2: mijoz hujjatlari (MT ham) — faqat oʻz zonasi mijozi
+        }
         return documents.list(actor(), id, customers, section);
     }
 
@@ -232,6 +242,9 @@ class CounterpartyController {
             Authentication auth) {
         require(auth, role != Role.SUPPLIER ? "clients.view" : "suppliers.view");
         detail(id);
+        if (role != Role.SUPPLIER) {
+            zoneScope.requireVisible(id); // OK2: mijoz konteksti — qatʼiy
+        }
         return documents.history(actor(), id);
     }
 
@@ -258,6 +271,7 @@ class CounterpartyController {
         return new PriceTypeAttachResult(counterparties.attachPriceType(r));
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('clients.view', 'suppliers.view')")
     @Operation(summary = "Excel'ga eksport (.xlsx)",
@@ -318,6 +332,7 @@ class CounterpartyController {
         requireEdit(auth, role == Role.CUSTOMER, role == Role.SUPPLIER);
     }
 
+    @HeavyRequest
     @PostMapping(path = "/import/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyAuthority('clients.create', 'suppliers.create')")
     @Operation(summary = "Import ustasi: faylni o'qish",
@@ -328,6 +343,7 @@ class CounterpartyController {
         }
     }
 
+    @HeavyRequest
     @PostMapping("/import/check")
     @PreAuthorize("hasAnyAuthority('clients.create', 'suppliers.create')")
     @Operation(summary = "Import ustasi: qatorlarni tekshirish yoki yaratish",
@@ -379,6 +395,19 @@ class CounterpartyController {
         CounterpartyDetail current = detail(id);
         requireEdit(auth, current.customer() || r.customer(), current.supplier() || r.supplier());
         counterparties.update(id, r);
+        return detail(id);
+    }
+
+    @PutMapping("/{id}/point")
+    @PreAuthorize("hasAuthority('clients.create')")
+    @Operation(summary = "HT-1: mijozning xaritadagi nuqtasini qoʻlda belgilash")
+    CounterpartyDetail setPoint(@PathVariable long id, @Valid @RequestBody CounterpartyModels.PointRequest r, Authentication auth) {
+        CounterpartyDetail current = detail(id);
+        if (!current.customer()) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        requireEdit(auth, true, false);
+        counterparties.setPoint(id, r.lat(), r.lng());
         return detail(id);
     }
 

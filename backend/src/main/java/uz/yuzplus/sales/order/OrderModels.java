@@ -79,7 +79,8 @@ final class OrderModels {
             String overdue,
             int overdueDays,
             @Schema(nullable = true) String creditLimit,
-            @Schema(nullable = true) String limitLeft,
+            @Schema(nullable = true, description = "Qolgan limit = limit − qarz − boshqa joʻnatilmagan ochiq buyurtmalar; manfiy — limitdan oshgan")
+            String limitLeft,
             @Schema(nullable = true) Integer paymentDays,
             @Schema(nullable = true) Integer minShelfLifeDays,
             boolean blocked,
@@ -109,13 +110,21 @@ final class OrderModels {
             @Schema(description = "FEFO zahira (Navbatda va keyin)") List<ReservedBatch> reserved,
             @Schema(nullable = true, description = "Yig'ilgan (yig'ishga qaytarilgani ayirilgan); yig'ish boshlanmagan — null") Integer picked,
             @Schema(nullable = true, description = "Jo'natilgan (o'tkazilgan sotuv bo'yicha); sotuv yo'q — null") Integer shipped,
-            @Schema(nullable = true, description = "Mahsulotning buyurtma omboridagi joyi (O13)") String location) {
+            @Schema(nullable = true, description = "Mahsulotning buyurtma omboridagi joyi (O13)") String location,
+            @Schema(nullable = true, description = "TK-2: loyihada — FEFO boʻyicha birinchi sotiladigan seriya") FefoHint fefo) {
 
         OrderLine withReserved(List<ReservedBatch> r) {
             return new OrderLine(id, lineNo, productId, productCode, productName, manufacturer, qty, price, currentPrice, discountPct, listPrice, amount, vatAmount, priceType,
-                    available, nearestExpiry, minQty, maxQty, controlled, marked, r, picked, shipped, location);
+                    available, nearestExpiry, minQty, maxQty, controlled, marked, r, picked, shipped, location, fefo);
         }
     }
+
+    /**
+     * TK-2 «Muddati yaqinini avval soting»: FEFO boʻyicha birinchi seriya. {@code near} — muddati «Muddat nazorati» chegarasidan
+     * ({@code expiryWarnDays}) kam qolgan: buyurtmada «avval shu seriyani soting» ogohlantirishi.
+     */
+    record FefoHint(String series, LocalDate expiryDate, @Schema(description = "Yaroqlilik muddatigacha qolgan kun") int daysLeft,
+            @Schema(description = "Shu seriyaning boʻsh qoldigʻi (zahiradan tashqari)") int qty, boolean near) {}
 
     record ReservedBatch(String batch, LocalDate expiryDate, String zone, int qty) {}
 
@@ -253,18 +262,20 @@ final class OrderModels {
             @Schema(nullable = true) Integer minQty,
             @Schema(nullable = true) Integer maxQty,
             boolean controlled,
-            boolean marked) {}
+            boolean marked,
+            @Schema(nullable = true, description = "TK-2: FEFO boʻyicha birinchi sotiladigan seriya") FefoHint fefo) {}
 
     /** Katalog filtri varianti (prototip `ProductPicker`: Ishlab chiqaruvchi / Kategoriya / Davlat) — qidiruv natijasidagi soni bilan. */
     record CatalogFacet(long id, String name, long count) {}
 
     /** «Belgilar» filtri: markirovkali / nazoratdagi / retseptli mahsulotlar soni. */
-    record CatalogFlagCounts(long marked, long controlled, long prescription) {}
+    record CatalogFlagCounts(long marked, long controlled, long prescription,
+            @Schema(description = "TK-2: muddati yaqin (expiryWarnDays) qoldigʻi bor") long nearExpiry) {}
 
     record CatalogFacets(List<CatalogFacet> manufacturers, List<CatalogFacet> categories, List<CatalogFacet> countries, CatalogFlagCounts flags) {}
 
     /** «Belgilar» filtri qiymatlari (bir nechtasi — «yoki»). */
-    enum CatalogFlag { MARKED, CONTROLLED, PRESCRIPTION }
+    enum CatalogFlag { MARKED, CONTROLLED, PRESCRIPTION, NEAR_EXPIRY }
 
     /**
      * Katalog filtrlari (bo'sh ro'yxat — filtr yo'q). productIds — faqat shu mahsulotlar (U11: tanlangan/qoʻshilgan
@@ -380,7 +391,8 @@ final class OrderModels {
             @Schema(nullable = true, description = "MXIK (IKPU) kodi") String ikpu,
             @Schema(nullable = true, description = "Oʻlchov birligi") String unit,
             @Schema(nullable = true, description = "Oʻlchov birligi kodi") String unitCode,
-            @Schema(description = "Shu qator (partiya) markirovka kodlari soni") int markCount) {}
+            @Schema(description = "Shu qator (partiya) markirovka kodlari soni") int markCount,
+            @Schema(description = "KS5: miqdor aniqligi (birlik scale, 0..3) — qty kichik birlikda (haqiqiy × 10^scale)") int qtyScale) {}
 
     /** V1T-2(c): qoralama maslahati natijasi. */
     enum AdviceOutcome { READY, APPROVAL, BLOCKED }
@@ -388,7 +400,16 @@ final class OrderModels {
     record SubmitAdvice(AdviceOutcome outcome, @Schema(nullable = true) ApprovalLevel level,
             @Schema(nullable = true, description = "Kim tasdiqlaydi: «Filial rahbari» / «Direktor»") String approver,
             @Schema(description = "Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …)") List<String> reasons,
-            @Schema(description = "Yuborishni toʻxtatuvchi xatolar") List<String> errors, String total) {}
+            @Schema(description = "Yuborishni toʻxtatuvchi xatolar") List<String> errors, String total,
+            @Schema(description = "TK-9: sotuv narxi partiya tannarxidan past qator bor — yuborishda sabab tanlanadi (tannarx qiymati berilmaydi)")
+            boolean belowCost) {}
+
+    /** TK-9: tannarxdan past sotuv sababi — muddati yaqin, aksiya, doimiy mijoz, boshqa (izoh majburiy). */
+    enum BelowCostReason { NEAR_EXPIRY, PROMO, REGULAR, OTHER }
+
+    /** Yuborish (ixtiyoriy tana): tannarxdan past qator boʻlsa — sabab majburiy, «Boshqa» boʻlsa — izoh ham. */
+    record SubmitRequest(@Schema(nullable = true) BelowCostReason belowCostReason,
+            @Schema(nullable = true) @Size(max = 300) String belowCostNote) {}
 
     record CheckRequest(
             @NotNull(message = "{validation.required}") @Size(min = 1, max = MAX_LINES) List<Long> checkedLines,

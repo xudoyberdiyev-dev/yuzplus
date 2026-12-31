@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import uz.yuzplus.shared.tenant.TenantRoles;
 
 /** Kirish uchun xodim hisoblari (identity moduli ichki). */
 @Repository
@@ -29,8 +30,10 @@ class EmployeeAccounts {
     }
 
     private final JdbcClient jdbc;
+    private final TenantRoles roles;
 
-    EmployeeAccounts(JdbcClient jdbc) {
+    EmployeeAccounts(JdbcClient jdbc, TenantRoles roles) {
+        this.roles = roles;
         this.jdbc = jdbc;
     }
 
@@ -63,6 +66,26 @@ class EmployeeAccounts {
                 .list();
     }
 
+    /**
+     * XH-3: shu qurilmadan (User-Agent, versiya raqamlarisiz — brauzer yangilanishi «yangi qurilma» boʻlmasin) oxirgi 180 kunda
+     * kirilmaganmi. Oldin umuman kirmagan boʻlsa (birinchi kirish) — {@code false}.
+     */
+    boolean isNewDevice(long id, String device) {
+        if (device == null || device.isBlank()) {
+            return false;
+        }
+        return jdbc.sql("""
+                SELECT count(*) > 0 AND count(*) FILTER (WHERE regexp_replace(coalesce(new_value->>'device', ''), '[0-9._]+', '', 'g')
+                                                            = regexp_replace(:d, '[0-9._]+', '', 'g')) = 0
+                FROM audit_log
+                WHERE entity_type = 'employee' AND entity_id = :id AND action = 'auth.login'
+                  AND occurred_at > now() - interval '180 days'""")
+                .param("id", String.valueOf(id))
+                .param("d", device)
+                .query(Boolean.class)
+                .single();
+    }
+
     void recordSuccessfulLogin(long id, Instant at) {
         jdbc.sql("UPDATE employee SET failed_login_count = 0, last_login_at = :at WHERE id = :id")
                 .param("at", java.sql.Timestamp.from(at))
@@ -88,17 +111,29 @@ class EmployeeAccounts {
 
     /** Parol almashganda: joriy seansdan ({@code keepSessionId}) boshqa barcha seanslar, mobil tokenlar va Telegram bogʻlanishi bekor qilinadi. */
     void endOtherSessions(long id, String login, String keepSessionId) {
-        jdbc.sql("DELETE FROM spring_session WHERE principal_name = :l AND (CAST(:keep AS text) IS NULL OR session_id <> :keep)")
+        // parol hisobda — barcha kompaniyadagi seanslar (platforma darajasida, kompaniya rolisiz)
+        roles.platform(() -> jdbc.sql(
+                        "DELETE FROM platform.spring_session WHERE principal_name = :l AND (CAST(:keep AS text) IS NULL OR session_id <> :keep)")
                 .param("l", login)
                 .param("keep", keepSessionId)
-                .update();
+                .update());
         jdbc.sql("""
                 UPDATE mobile_device_token SET revoked_at = now(), revoke_reason = 'REPLACED'
                 WHERE employee_id = :id AND revoked_at IS NULL""")
                 .param("id", id)
                 .update();
+        jdbc.sql("UPDATE device_token SET active = false WHERE employee_id = :id AND active").param("id", id).update();
         jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", id).update();
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", id).update();
+        // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham (xodimning oʻzi: platforma darajasida)
+        Optional<Long> account = jdbc.sql("SELECT account_id FROM employee WHERE id = :id AND account_id IS NOT NULL")
+                .param("id", id)
+                .query(Long.class)
+                .optional();
+        account.ifPresent(a -> roles.platform(() -> jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'REPLACED')")
+                .param("a", a)
+                .query(Integer.class)
+                .single()));
     }
 
     long count() {

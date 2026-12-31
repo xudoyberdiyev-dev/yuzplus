@@ -16,6 +16,7 @@ import uz.yuzplus.sales.order.OrderModels.InvoiceDoc;
 import uz.yuzplus.sales.order.OrderModels.InvoiceLine;
 import uz.yuzplus.sales.order.OrderModels.InvoiceParty;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
@@ -64,8 +65,8 @@ class OrderInvoiceExcel {
                 text(row, i++, l.unit(), null);
                 text(row, i++, l.unitCode(), null);
                 text(row, i++, l.batch(), null);
-                text(row, i++, l.expiryDate() == null ? null : DATE.format(l.expiryDate()), null);
-                row.createCell(i++).setCellValue(l.qty());
+                text(row, i++, l.expiryDate() == null || uz.yuzplus.shared.feature.Expiry.isNone(l.expiryDate()) ? null : DATE.format(l.expiryDate()), null);
+                row.createCell(i++).setCellValue(java.math.BigDecimal.valueOf(l.qty(), l.qtyScale()).doubleValue());
                 num(row, i++, l.price(), null);
                 num(row, i++, l.netAmount(), null);
                 text(row, i++, l.vatRate(), null);
@@ -75,7 +76,11 @@ class OrderInvoiceExcel {
             }
             Row tot = sh.createRow(r++);
             text(tot, 1, "Jami", bold);
-            tot.createCell(7).setCellValue(d.lines().stream().mapToLong(InvoiceLine::qty).sum());
+            if (d.lines().stream().mapToInt(InvoiceLine::qtyScale).distinct().count() <= 1) {
+                // KS5: turli aniqlikdagi (dona + kg) miqdorlar qoʻshilmaydi
+                int sc = d.lines().isEmpty() ? 0 : d.lines().getFirst().qtyScale();
+                tot.createCell(7).setCellValue(java.math.BigDecimal.valueOf(d.lines().stream().mapToLong(InvoiceLine::qty).sum(), sc).doubleValue());
+            }
             num(tot, 9, d.netTotal(), null);
             num(tot, 11, d.vatTotal(), null);
             num(tot, 12, d.total(), null);
@@ -84,6 +89,7 @@ class OrderInvoiceExcel {
             for (int i = 0; i < TITLES.size(); i++) {
                 sh.setColumnWidth(i, i == 1 ? 40 * 256 : 16 * 256);
             }
+            ExcelCells.protect(wb);
             wb.write(out);
         }
         return d.invoiceNumber();
@@ -113,6 +119,6 @@ class OrderInvoiceExcel {
 
     /** Pul — boshqa eksportlar kabi formatlangan matn ({@code 1.250.000,00}); float/double ishlatilmaydi. */
     private static void num(Row row, int i, String v, CellStyle style) {
-        text(row, i, v == null ? "" : Money.of(v).format(), style);
+        text(row, i, v == null ? "" : Money.ofStored(v).format(), style);
     }
 }

@@ -71,7 +71,7 @@
     "note": "Комментарий",
     "postedBy": "Утвердил",
     "linesCaption": "Возвращённые партии",
-    "total": "Итого: {qty} шт.",
+    "total": "Итого: {qty}{frac, select, yes {} other { шт.}}",
     "totalAmount": "{amount} сум (по цене прихода)",
     "rejectTitle": "Отклонить возврат",
     "rejectReason": "Причина",
@@ -125,7 +125,7 @@
     "sPosted": "Подтвердил",
     "sRejected": "Отклонил",
     "dApproveT": "Подтвердить {n}?",
-    "dApprove": "Из зоны «{zone}» поставщику возвращается {n} строк, {q} шт.",
+    "dApprove": "Из зоны «{zone}» поставщику возвращается {n} строк, {q}{frac, select, yes {} other { шт.}}",
     "dApproveDebt": "Долг перед «{s}» уменьшится на {amount}.",
     "dApproveBonus": "{amount} списывается с бонусного баланса.",
     "crumbNew": "Новый"
