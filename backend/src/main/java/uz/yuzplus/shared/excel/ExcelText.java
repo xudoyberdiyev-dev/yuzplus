@@ -3,6 +3,7 @@ package uz.yuzplus.shared.excel;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
+import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -86,6 +87,50 @@ public final class ExcelText {
             return java.util.Optional.empty();
         }
         return java.util.Optional.of("0".repeat(format.length() - plain.length()) + plain);
+    }
+
+    /**
+     * Import katagidagi summa matni → son (barcha importlar uchun bitta tahlilchi: boshlangʻich qoldiq/qarz fayli va kontragent
+     * kredit limiti). Minglar ajratkichi — har qanday boʻsh joy (oddiy, U+00A0, U+202F) yoki {@code '}; oxiridagi «soʻm» tashlanadi;
+     * nuqta va vergul ikkalasi boʻlsa — oxirgisi kasr («1.250.000,50», «1,250,000.50»); bittasi boʻlsa — «1.250.000» / «1,250»
+     * koʻrinishi minglar, aks holda kasr («12,5»); {@code (5)} va {@code -5} — manfiy. Notoʻgʻri yoki 16 xonadan katta — {@code null}.
+     * Faqat {@link BigDecimal} (float yoʻq), kasr xonalari yaxlitlanmaydi — chegarani chaqiruvchi tekshiradi.
+     */
+    public static BigDecimal number(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String t = raw.replaceAll("[\\s\\p{Z}'\\uFEFF]", "").replaceAll("(?i)(soʻm|so'm|som|сум|сўм|uzs)$", "");
+        boolean negative = false;
+        if (t.startsWith("(") && t.endsWith(")")) {
+            negative = true;
+            t = t.substring(1, t.length() - 1);
+        }
+        if (t.startsWith("-") || t.startsWith("−")) {
+            negative = !negative;
+            t = t.substring(1);
+        }
+        if (t.isEmpty()) {
+            return null;
+        }
+        int comma = t.lastIndexOf(',');
+        int dot = t.lastIndexOf('.');
+        if (comma >= 0 && dot >= 0) {
+            t = comma > dot ? t.replace(".", "").replace(",", ".") : t.replace(",", "");
+        } else if (comma >= 0 || dot >= 0) {
+            char sep = comma >= 0 ? ',' : '.';
+            String q = Pattern.quote(String.valueOf(sep));
+            if (t.matches("^\\d{1,3}(" + q + "\\d{3})+$")) {
+                t = t.replace(String.valueOf(sep), "");
+            } else {
+                t = t.replace(',', '.');
+            }
+        }
+        if (!t.matches("^\\d{1,16}(\\.\\d+)?$")) {
+            return null;
+        }
+        BigDecimal n = new BigDecimal(t);
+        return negative ? n.negate() : n;
     }
 
     /** Chetdagi boʻsh joylar — oddiy, uzilmaydigan (U+00A0, U+202F) va BOM. */

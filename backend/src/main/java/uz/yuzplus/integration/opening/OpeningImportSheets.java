@@ -631,39 +631,7 @@ final class OpeningImportSheets {
     }
 
     private static BigDecimal number(String raw) {
-        // Minglar ajratkichi — har qanday boʻsh joy: oddiy, uzilmaydigan (U+00A0 — 100+ va ruscha Excel), tor (U+202F)
-        String t = raw.replaceAll("[\\s\\p{Z}']", "").replaceAll("(?i)(soʻm|so'm|som|сум|сўм|uzs)$", "");
-        boolean negative = false;
-        if (t.startsWith("(") && t.endsWith(")")) {
-            negative = true;
-            t = t.substring(1, t.length() - 1);
-        }
-        if (t.startsWith("-") || t.startsWith("−")) {
-            negative = !negative;
-            t = t.substring(1);
-        }
-        if (t.isEmpty()) {
-            return null;
-        }
-        int comma = t.lastIndexOf(',');
-        int dot = t.lastIndexOf('.');
-        if (comma >= 0 && dot >= 0) {
-            // Oxirgi ajratkich — kasr
-            t = comma > dot ? t.replace(".", "").replace(",", ".") : t.replace(",", "");
-        } else if (comma >= 0 || dot >= 0) {
-            char sep = comma >= 0 ? ',' : '.';
-            String q = Pattern.quote(String.valueOf(sep));
-            if (t.matches("^\\d{1,3}(" + q + "\\d{3})+$")) {
-                t = t.replace(String.valueOf(sep), "");
-            } else {
-                t = t.replace(',', '.');
-            }
-        }
-        if (!t.matches("^\\d{1,16}(\\.\\d+)?$")) {
-            return null;
-        }
-        BigDecimal n = new BigDecimal(t);
-        return negative ? n.negate() : n;
+        return ExcelText.number(raw);
     }
 
     static boolean yes(String s) {
