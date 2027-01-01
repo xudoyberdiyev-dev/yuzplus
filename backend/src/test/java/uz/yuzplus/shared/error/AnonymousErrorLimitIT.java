@@ -193,25 +193,55 @@ class AnonymousErrorLimitIT {
     void mobileTokenErrorGoesToCompanyJournal() throws Exception {
         String loginName = "xj" + uz.yuzplus.UniqueCodes.hex(8);
         String password = "Boshlangich-123";
-        TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("""
-                INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password)
-                SELECT :login, 'Sinov Haydovchi', id, :hash, 'ACTIVE', false FROM role WHERE code = 'DRIVER'""")
-                .param("login", loginName)
-                .param("hash", encoder.encode(password))
-                .update());
-        String json = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/mobile/auth/login")
-                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\"login\":\"" + loginName + "\",\"password\":\"" + password + "\",\"device\":\"Sinov telefon\"}"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-        String token = com.jayway.jsonpath.JsonPath.read(json, "$.token");
-        for (int i = 0; i < 2; i++) {
-            mvc.perform(get(PREFIX + "10").header("Authorization", "Bearer " + token)).andExpect(status().isInternalServerError());
+        try {
+            TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("""
+                    INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password)
+                    SELECT :login, 'Sinov Haydovchi', id, :hash, 'ACTIVE', false FROM role WHERE code = 'DRIVER'""")
+                    .param("login", loginName)
+                    .param("hash", encoder.encode(password))
+                    .update());
+            String json = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/mobile/auth/login")
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content("{\"login\":\"" + loginName + "\",\"password\":\"" + password + "\",\"device\":\"Sinov telefon\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            String token = com.jayway.jsonpath.JsonPath.read(json, "$.token");
+            for (int i = 0; i < 2; i++) {
+                mvc.perform(get(PREFIX + "10").header("Authorization", "Bearer " + token)).andExpect(status().isInternalServerError());
+            }
+            assertThat(companyOneRows()).as("mobil token xatosi — kompaniya jurnalida").isEqualTo(2);
+            assertThat(rows("true")).as("platforma jurnaliga tushmaydi").isZero();
+        } finally {
+            deleteTestEmployee(loginName);
         }
-        assertThat(companyOneRows()).as("mobil token xatosi — kompaniya jurnalida").isEqualTo(2);
-        assertThat(rows("true")).as("platforma jurnaliga tushmaydi").isZero();
+    }
+
+    /** Sinov xodimi va uning izlari (mobil token, qurilma, platforma yoʻnaltirishi, hisob) — FK tartibida oʻchiriladi; audit qoladi. */
+    private void deleteTestEmployee(String loginName) {
+        List<Long[]> emp = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT id, account_id FROM employee WHERE login = :l")
+                .param("l", loginName)
+                .query((rs, n) -> new Long[] {rs.getLong(1), rs.getObject(2) == null ? null : rs.getLong(2)})
+                .list());
+        for (Long[] e : emp) {
+            List<String> hashes = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql(
+                            "SELECT token_hash FROM mobile_device_token WHERE employee_id = :e").param("e", e[0]).query(String.class).list());
+            TenantContext.runAs(Tenant.DEFAULT, () -> {
+                jdbc.sql("DELETE FROM mobile_device_token WHERE employee_id = :e").param("e", e[0]).update();
+                jdbc.sql("DELETE FROM device_token WHERE employee_id = :e").param("e", e[0]).update();
+                jdbc.sql("DELETE FROM employee WHERE id = :e").param("e", e[0]).update();
+            });
+            TenantContext.runPlatform(() -> {
+                for (String h : hashes) {
+                    jdbc.sql("DELETE FROM platform.device_route WHERE token_hash = :h").param("h", h).update();
+                }
+                if (e[1] != null) {
+                    jdbc.sql("DELETE FROM platform.membership WHERE account_id = :a").param("a", e[1]).update();
+                    jdbc.sql("DELETE FROM platform.account WHERE id = :a").param("a", e[1]).update();
+                }
+            });
+        }
     }
 
     private static Cookie sessionCookie(MvcResult r) {
