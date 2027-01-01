@@ -214,7 +214,10 @@ class AccountingSummaryIT {
         salesReturn(b, wz[0], cust, who.id(), s1, o1, d, "112000.00");
         // Fakturalar: shu oyda 1 yuborilgan + 1 kutilayotgan (hozir — muddati oʻtmagan), oldingi oyda 1 kutilayotgan (eski), bekor qilingan buyurtmaniki — koʻrinmaydi
         invoiceTask(b, o1, at(d, 10), who.id());
-        invoiceTask(b, o2, Timestamp.from(java.time.Instant.now().minusSeconds(60)), null);
+        // «Hozir»dan 1 daqiqa oldin, lekin oy boshidan erta emas: oy 1-kuni 00:00:00–00:00:59 Toshkentda ham shu oyga tushsin
+        java.time.Instant monthStart = d.atStartOfDay(TASHKENT).toInstant();
+        java.time.Instant recent = java.time.Instant.now().minusSeconds(60);
+        invoiceTask(b, o2, Timestamp.from(recent.isBefore(monthStart) ? monthStart : recent), null);
         // Oldingi oy oxiridan bir kun oldin: oy 1-kuni 00:00–09:00 da ham «1 kundan eski» boʻlib qolsin (31.12 09:00 → 01.01 00:30 — 15,5 soat)
         invoiceTask(b, o3, at(prev.minusDays(1), 9), null);
         invoiceTask(b, order(b, wz[0], cust, who.id(), "CANCELLED"), at(d, 12), null);
