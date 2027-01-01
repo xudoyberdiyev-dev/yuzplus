@@ -495,7 +495,7 @@ class BranchSaleIT {
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             ids.add(sales.create(a, new BranchSaleModels.BranchSaleRequest(seller.main(), buyer.warehouseId(), null,
-                    List.of(new BranchSaleModels.BranchSaleLineRequest(b, 3)), null)));
+                    List.of(new BranchSaleModels.BranchSaleLineRequest(b, 3)), null, null)));
         }
         ExecutorService pool = uz.yuzplus.TestTenants.pool(8);
         List<Future<Boolean>> results = new ArrayList<>();

@@ -402,7 +402,7 @@ class ZoneTransferIT {
             Callable<Boolean> job = () -> {
                 try {
                     transfers.create(a, new ZoneTransferModels.ZoneTransferRequest(forward ? p.main() : p.safe(), forward ? p.safe() : p.main(),
-                            null, List.of(new ZoneTransferModels.ZoneTransferLineRequest(b, 3)), null), false);
+                            null, List.of(new ZoneTransferModels.ZoneTransferLineRequest(b, 3)), null, null), false);
                     return true;
                 } catch (RuntimeException e) {
                     if (e.getMessage() != null && e.getMessage().contains("deadlock")) {
