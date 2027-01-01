@@ -170,7 +170,7 @@ export type DuplicateDeps = {
 
 /**
  * Xato «allaqachon belgilangan» (409) va server natijasi shu amalniki boʻlsa — true. Reysni oʻqish tarmoq sababli
- * uzilsa — shu tarmoq xatosi otiladi (navbatga qoladi); boshqa xato (500 va h.k.) — false (asl 409 koʻrinadi).
+ * uzilsa yoki sessiya tugagan boʻlsa (401) — shu xato otiladi (navbatga qoladi); boshqa xato (500 va h.k.) — false (asl 409 koʻrinadi).
  */
 export async function acceptedBefore(a: QueuedAction, e: unknown, d: DuplicateDeps): Promise<boolean> {
   if (!isOutcomeAction(a) || !isStopDone(d.problem(e))) return false;
@@ -178,7 +178,7 @@ export async function acceptedBefore(a: QueuedAction, e: unknown, d: DuplicateDe
   try {
     trip = await d.fetchTrip();
   } catch (err) {
-    if (d.isNetwork(err)) throw err;
+    if (d.isNetwork(err) || d.problem(err)?.status === 401) throw err;
     return false;
   }
   return isDuplicateOutcome(a, trip);
@@ -192,6 +192,18 @@ export async function sendChecked(a: QueuedAction, run: () => Promise<unknown>, 
     if (await acceptedBefore(a, e, d)) return;
     throw e;
   }
+}
+
+/** Navbatdagi amalni server rad etganda: «stop» — navbatda qoladi, keyingi yuborishda (navbat oraligʻida) qayta urinadi;
+ * «drop» — jim tashlanadi; «reject» — xatolar roʻyxatiga. Tarmoq xatosi bu yerga kelmaydi (alohida ishlanadi). */
+export type RejectDecision = "stop" | "drop" | "reject";
+
+export function onRejected(a: QueuedAction, problem: { status: number; code?: string } | null | undefined): RejectDecision {
+  if (problem?.status === 401) return "stop"; // sessiya tugagan — egasi qayta kirguncha qoladi
+  if (problem?.status === 409 && problem.code === "error.lockConflict") return "stop"; // boshqa xodim ishlayapti — keyinroq qayta
+  // Reys yoʻldan chiqqan (yakunlangan/bekor) — kechikkan GPS nuqta kerak emas, navbatni tiqmasin
+  if (a.kind === "point" && problem?.status === 409 && problem.code === "trip.notInTransit") return "drop";
+  return "reject";
 }
 
 /** Bajarilgan amallarni navbatdan olib tashlash (birinchi kelgan — birinchi ketadi). */
