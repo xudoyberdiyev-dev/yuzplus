@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,7 @@ import uz.yuzplus.finance.cash.CashModels.TransferStatus;
 import uz.yuzplus.inventory.BranchDebts;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -47,7 +49,9 @@ class BranchPayments {
             @NotNull(message = "{validation.required}") Long toAccountId,
             @NotBlank(message = "{validation.required}") @Size(max = 24) String amount,
             @Schema(nullable = true, description = "Bo'sh bo'lsa — bugun") LocalDate paymentDate,
-            @Schema(nullable = true) @Size(max = 500) String note) {}
+            @Schema(nullable = true) @Size(max = 500) String note,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record BranchPayment(long id, String number, long payerBranchId, String payerBranch, long payeeBranchId, String payeeBranch,
             long fromAccountId, String fromAccount, long toAccountId, String toAccount, LocalDate paymentDate, String amount,
@@ -66,9 +70,10 @@ class BranchPayments {
     private final DocumentSequenceService numbers;
     private final AuditLog audit;
     private final CashOps ops;
+    private final ClientRequests clientRequests;
 
     BranchPayments(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, BranchDebts debts,
-            DocumentSequenceService numbers, AuditLog audit, CashOps ops) {
+            DocumentSequenceService numbers, AuditLog audit, CashOps ops, ClientRequests clientRequests) {
         this.jdbc = jdbc;
         this.money = money;
         this.accounts = accounts;
@@ -77,12 +82,21 @@ class BranchPayments {
         this.numbers = numbers;
         this.audit = audit;
         this.ops = ops;
+        this.clientRequests = clientRequests;
     }
 
     @Transactional
     long create(Actor actor, BranchPaymentRequest r) {
         if (!actor.canAccessBranch(r.payerBranchId())) {
             throw YuzplusException.notFound("error.notFound");
+        }
+        // Takror (javob yoʻqolgan) — oʻsha toʻlov, pul va filiallararo qarz ikki marta oʻzgarmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.BRANCH_PAYMENT, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("payer_branch_id", r.payerBranchId(), "payee_branch_id", r.payeeBranchId(), "from_account_id",
+                        r.fromAccountId(), "to_account_id", r.toAccountId(), "amount", ClientRequests.amount(r.amount()), "payment_date",
+                        r.paymentDate(), "note", ClientRequests.exact(CashOps.blank(r.note()))));
+        if (again.isPresent()) {
+            return again.get();
         }
         if (r.payerBranchId().equals(r.payeeBranchId())) {
             throw YuzplusException.badRequest("branchPayment.sameBranch");
@@ -108,8 +122,9 @@ class BranchPayments {
         String number = numbers.next(DocumentPrefix.IO, payerCode).toString();
         long id = jdbc.sql("""
                 INSERT INTO branch_payment (number, payer_branch_id, payee_branch_id, from_account_id, to_account_id, payment_date, amount,
-                                            note, created_by)
-                VALUES (:n, :p, :q, :f, :t, :d, :amt, :note, :by) RETURNING id""")
+                                            note, created_by, client_request_id)
+                VALUES (:n, :p, :q, :f, :t, :d, :amt, :note, :by, :crid) RETURNING id""")
+                .param("crid", r.clientRequestId())
                 .param("n", number)
                 .param("p", r.payerBranchId())
                 .param("q", r.payeeBranchId())

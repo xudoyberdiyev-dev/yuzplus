@@ -357,6 +357,7 @@
     "whoReturn": "Qoralamaga Filial rahbari yoki Direktor qaytaradi",
     "saveDraft": "Qoralamani saqlash",
     "alreadyDone": "{n} allaqachon yuborilgan yoki oʻtkazilgan — ekrandagi oʻzgarish saqlanmadi. Hujjatni ochib, summasini tekshiring.",
+    "alreadyDoneSum": "{n} allaqachon {s} soʻm bilan yuborilgan yoki oʻtkazilgan — ekrandagi {e} soʻm saqlanmadi. Hujjatni ochib tekshiring.",
     "savedDraft": "Qoralama saqlandi: {n}",
     "sCustCard": "Mijoz maʼlumoti",
     "sReq": "Bank rekvizitlari",

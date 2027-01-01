@@ -201,3 +201,14 @@ export function docSteps(kind: PayKind, status: "DRAFT" | "PENDING" | "POSTED" |
 export function reuseCreated<D>(created: { doc: D; body: string } | null, sent: string): D | null {
   return created && created.body === sent ? created.doc : null;
 }
+
+/** Serverdagi hujjat xodim tasdiqlagan hujjatning oʻzimi (kontragent, hisob, sana, summa). Farq qilsa — «oʻtkazildi» deb aytilmaydi. */
+type PaymentKey = { partyId: number; accountId: number; paymentDate: string; amount: string };
+export function samePayment(now: PaymentKey, shown: PaymentKey): boolean {
+  return (
+    now.partyId === shown.partyId &&
+    now.accountId === shown.accountId &&
+    now.paymentDate === shown.paymentDate &&
+    cents(now.amount) === cents(shown.amount)
+  );
+}
