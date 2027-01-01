@@ -140,10 +140,12 @@ async function perms(a: Api): Promise<string> {
 function forbidden(r: Raw, what: string, role: string) {
   expect(r.status, `${what} — 403 boʻlishi kerak: ${info(r)} | ${role}`).toBe(403);
 }
-/** (c) Begona filial hujjati — 4xx (403/404), 2xx va 5xx emas; javobda hujjat raqami yoʻq. */
+/**
+ * (c) Begona filial hujjati — faqat 403 yoki 404 (boshqa 4xx — holat/tana xatosi, devor emas: soʻrov oʻz filialida muvaffaqiyatli
+ * boʻladigan holatdagi hujjatga toʻliq tana bilan yuboriladi); javobda hujjat raqami yoʻq.
+ */
 function walled(r: Raw, what: string, secret?: string) {
-  expect(r.status, `${what} — begona filial: ${info(r)}`).toBeGreaterThanOrEqual(400);
-  expect(r.status, `${what} — 500 emas: ${info(r)}`).toBeLessThan(500);
+  expect([403, 404], `${what} — begona filial: 403/404 boʻlishi kerak — ${info(r)}`).toContain(r.status);
   if (secret) expect(r.body, `${what} — javobda begona hujjat raqami yoʻq`).not.toContain(secret);
 }
 /** (c) Begona filial roʻyxati — 4xx yoki 200 boʻlsa ham begona maʼlumot yoʻq. */
@@ -180,6 +182,8 @@ const st: {
   oReceiptDraft?: Receipt;
   oReceiptPosted?: Receipt;
   oOrder?: Order;
+  oOrderQueued?: Order;
+  oReceiptAccepted?: Receipt;
   oPayment?: Payment;
 } = {};
 
@@ -286,6 +290,12 @@ test("Tayyorlov (CEO, API): 2 filial (oʻz + begona), xodimlar (9 rol), mashina,
   await c.post(`/api/receipts/${posted.id}/post`, { resolution: null });
   st.oReceiptPosted = await c.get<Receipt>(`/api/receipts/${posted.id}`);
   st.oReceiptDraft = await receipt("Z24-B-2", 3, `${BATCH_O}2`);
+  const accepted = await receipt("Z24-B-3", 2, `${BATCH_O}3`);
+  await c.post(`/api/receipts/${accepted.id}/accept`, {
+    lines: accepted.lines.map((l) => ({ lineId: l.id, receivedQty: 2, damagedQty: 0 })),
+  });
+  st.oReceiptAccepted = await c.get<Receipt>(`/api/receipts/${accepted.id}`);
+  expect(st.oReceiptAccepted.status, "begona kirim — qabul qilingan, oʻtkazilmagan").not.toBe("POSTED");
   st.oOrder = await c.post<Order>("/api/orders", {
     warehouseId: i.whO,
     customerId: i.customer,
@@ -293,6 +303,18 @@ test("Tayyorlov (CEO, API): 2 filial (oʻz + begona), xodimlar (9 rol), mashina,
     paymentType: "TRANSFER",
     lines: [{ productId: i.product, qty: 1 }],
   });
+  // Navbatdagi begona buyurtma (ombor mudiri «vaqt» beradigan holat)
+  const q = await c.post<Order>("/api/orders", {
+    warehouseId: i.whO,
+    customerId: i.customer,
+    deliveryType: "PICKUP",
+    paymentType: "TRANSFER",
+    lines: [{ productId: i.product, qty: 1 }],
+  });
+  let qo = await c.post<Order>(`/api/orders/${q.id}/submit`, {});
+  if (qo.status === "PENDING_APPROVAL") qo = await c.post<Order>(`/api/orders/${q.id}/approve`, {});
+  expect(qo.status, "begona buyurtma navbatda").toBe("QUEUED");
+  st.oOrderQueued = qo;
   st.oPayment = await c.post<Payment>("/api/payments/customer", {
     branchId: i.other,
     customerId: i.customer,
@@ -554,11 +576,11 @@ test("(b) Narx hujjati: Kassir, Operator, Ombor mudiri yarata/tasdiqlay olmaydi;
     );
     await a.dispose();
   }
-  // Tannarxdan past narxni tasdiqlash — faqat Direktor (Filial rahbari ham emas)
+  // Narx hujjatini tasdiqlash (prices.below huquqi) — faqat Direktor, Filial rahbari ham emas
   const mg = await as(MANAGER.login, PASSWORD);
   forbidden(
     await mg.raw(`/api/price-changes/${st.priceChange}/approve`, { pin: "1234" }),
-    "Filial rahbari tannarxdan past narxni tasdiqlaydi",
+    "Filial rahbari narx hujjatini tasdiqlaydi",
     await perms(mg),
   );
   await mg.dispose();
@@ -635,7 +657,9 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
   const rp = st.oReceiptPosted!;
   const od = st.oOrder!;
   const mt = st.oPayment!;
-  const secrets = [rd.number, rp.number, od.number, mt.number, BATCH_O, WH_O, KASSA_O];
+  const ra = st.oReceiptAccepted!;
+  const oq = st.oOrderQueued!;
+  const secrets = [rd.number, rp.number, ra.number, od.number, oq.number, mt.number, BATCH_O, WH_O, KASSA_O];
 
   const keeper = await as(KEEPER.login, PASSWORD);
   walled(await keeper.rawGet(`/api/receipts/${rd.id}`), "Ombor mudiri: begona kirim", rd.number);
@@ -645,7 +669,7 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
     "Ombor mudiri: begona kirimni qabul qiladi",
   );
   walled(await keeper.rawGet(`/api/orders/${od.id}`), "Ombor mudiri: begona buyurtma", od.number);
-  walled(await keeper.raw(`/api/orders/${od.id}/time`, { pickMinutes: 5, markMinutes: 5 }), "Ombor mudiri: begona buyurtmaga vaqt");
+  walled(await keeper.raw(`/api/orders/${oq.id}/time`, { pickMinutes: 5, markMinutes: 5 }), "Ombor mudiri: begona buyurtmaga vaqt");
   noLeak(await keeper.rawGet(`/api/stock?branchId=${i.other}&size=200`), "Ombor mudiri: begona qoldiqlar", secrets);
   noLeak(await keeper.rawGet(`/api/receipts?branchId=${i.other}`), "Ombor mudiri: begona kirimlar", secrets);
   noLeak(await keeper.rawGet(`/api/stock/product-card/${i.product}?branchId=${i.other}`), "Ombor mudiri: begona mahsulot kartasi", secrets);
@@ -653,7 +677,7 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
 
   const acc = await as(ACCOUNTANT.login, PASSWORD);
   walled(await acc.rawGet(`/api/receipts/${rp.id}`), "Buxgalter: begona kirim", rp.number);
-  walled(await acc.raw(`/api/receipts/${rd.id}/post`, { resolution: null }), "Buxgalter: begona kirimni oʻtkazadi");
+  walled(await acc.raw(`/api/receipts/${ra.id}/post`, { resolution: null }), "Buxgalter: begona kirimni oʻtkazadi");
   walled(await acc.rawGet(`/api/payments/customer/${mt.id}`), "Buxgalter: begona toʻlov", mt.number);
   walled(
     await acc.rawGet(`/api/money-accounts/${i.kassaO}/statement?from=${RUN_DAY}&to=${today()}`),
@@ -674,9 +698,19 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
   walled(await cs.raw(`/api/payments/customer/${mt.id}/post`, {}), "Kassir: begona toʻlovni oʻtkazadi");
   walled(await cs.rawGet(`/api/money-accounts/${i.kassaO}/statement?from=${RUN_DAY}&to=${today()}`), "Kassir: begona kassa koʻchirmasi");
   walled(await cs.rawGet(`/api/cash-close/preview?accountId=${i.kassaO}`), "Kassir: begona kassani yopish oynasi");
-  walled(await cs.raw("/api/cash-close", { accountId: i.kassaO, denominations: [], note: "Ssenariy-24" }), "Kassir: begona kassani yopadi");
+  walled(
+    await cs.raw("/api/cash-close", {
+      accountId: i.kassaO,
+      closeDate: today(),
+      denominations: [{ nominal: 1000, count: 1 }],
+      coins: "0.00",
+      note: "Ssenariy-24: sanoq",
+    }),
+    "Kassir: begona kassani yopadi",
+  );
   const items = await c.get<{ id: number; direction: string; system: boolean; active: boolean }[]>("/api/expense-items");
-  const item = items.find((x) => x.active && x.direction === "EXPENSE")!;
+  const outItems = items.filter((x) => x.active && x.direction === "EXPENSE");
+  const item = outItems.find((x) => !x.system) ?? outItems[0]!;
   walled(
     await cs.raw("/api/cash-ops", {
       branchId: i.other,
@@ -701,7 +735,7 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
   walled(await mg.rawGet(`/api/orders/${od.id}`), "Filial rahbari: begona buyurtma", od.number);
   walled(await mg.rawGet(`/api/receipts/${rd.id}`), "Filial rahbari: begona kirim", rd.number);
   walled(await mg.rawGet(`/api/payments/customer/${mt.id}`), "Filial rahbari: begona toʻlov", mt.number);
-  walled(await mg.raw(`/api/receipts/${rd.id}/post`, { resolution: null }), "Filial rahbari: begona kirimni oʻtkazadi");
+  walled(await mg.raw(`/api/receipts/${ra.id}/post`, { resolution: null }), "Filial rahbari: begona kirimni oʻtkazadi");
   noLeak(await mg.rawGet(`/api/debts/customers?branchId=${i.other}`), "Filial rahbari: begona mijoz qarzlari", secrets);
   noLeak(await mg.rawGet(`/api/stock?branchId=${i.other}&size=200`), "Filial rahbari: begona qoldiqlar", secrets);
   await mg.dispose();
@@ -709,6 +743,8 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
   // Begona hujjatlar oʻzgarmadi
   expect((await c.get<Receipt>(`/api/receipts/${rd.id}`)).status, "begona kirim qoralamasi oʻzgarmadi").toBe(rd.status);
   expect((await c.get<Order>(`/api/orders/${od.id}`)).status, "begona buyurtma qoralamada").toBe(od.status);
+  expect((await c.get<Receipt>(`/api/receipts/${ra.id}`)).status, "begona qabul qilingan kirim oʻtkazilmadi").toBe(ra.status);
+  expect((await c.get<Order>(`/api/orders/${oq.id}`)).status, "begona navbatdagi buyurtma oʻzgarmadi").toBe("QUEUED");
   expect((await c.get<Payment>(`/api/payments/customer/${mt.id}`)).status, "begona toʻlov qoralamada").toBe("DRAFT");
   expect(await balance(c, i.other, i.kassaO), "begona kassa 0").toBe(0n);
   await c.dispose();
