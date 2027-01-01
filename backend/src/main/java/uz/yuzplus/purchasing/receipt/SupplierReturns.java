@@ -32,6 +32,7 @@ import uz.yuzplus.purchasing.receipt.SupplierReturnModels.SupplierReturnSummary;
 import uz.yuzplus.purchasing.receipt.SupplierReturnModels.ZoneRef;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.money.QtyScales;
@@ -59,9 +60,11 @@ class SupplierReturns {
     private final DocumentSequenceService numbers;
     private final Notifications notifications;
     private final QtyScales qtyScales;
+    private final ClientRequests clientRequests;
 
     SupplierReturns(JdbcClient jdbc, StockLedger ledger, PartyLedger parties, SupplierBonuses bonuses, AuditLog audit,
-            DocumentSequenceService numbers, Notifications notifications, QtyScales qtyScales) {
+            DocumentSequenceService numbers, Notifications notifications, QtyScales qtyScales, ClientRequests clientRequests) {
+        this.clientRequests = clientRequests;
         this.jdbc = jdbc;
         this.qtyScales = qtyScales;
         this.ledger = ledger;
@@ -215,6 +218,17 @@ class SupplierReturns {
     @Transactional
     long create(Actor actor, SupplierReturnRequest r, boolean canApprove) {
         ReceiptInfo receipt = receipt(actor, r.receiptId());
+        // Takror (javob yoʻqolgan) — oʻsha QY: tovar ikkinchi marta chiqmaydi, YB qarzi ikkinchi marta kamaymaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.SUPPLIER_RETURN, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("receipt_id", r.receiptId(), "zone_id", r.zoneId(), "reason", r.reason()));
+        if (again.isPresent()) {
+            List<LineQty> sent = r.lines().stream().map(l -> new LineQty(l.batchId(), l.qty())).toList();
+            List<LineQty> stored = lines(again.get());
+            if (sent.size() != stored.size() || !new HashSet<>(sent).equals(new HashSet<>(stored))) {
+                throw clientRequests.changed(ClientRequests.Doc.SUPPLIER_RETURN, again.get());
+            }
+            return again.get();
+        }
         // Qulflash tartibi: kirim (FOR SHARE) → qoldiq satrlari — kirimni bekor qilish bilan bir xil, deadlock yo'q.
         jdbc.sql("SELECT id FROM receipt WHERE id = :r FOR SHARE").param("r", receipt.id()).query(Long.class).single();
         if (!"POSTED".equals(receipt.status())) {
@@ -258,8 +272,9 @@ class SupplierReturns {
         String number = numbers.next(DocumentPrefix.QY, zone.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO supplier_return (number, branch_id, warehouse_id, zone_id, supplier_id, receipt_id, reason, note, total_amount,
-                                             from_bonus, status, created_by)
-                VALUES (:n, :b, :w, :z, :s, :r, :reason, :note, :total, :fb, 'PENDING', :by) RETURNING id""")
+                                             from_bonus, status, created_by, client_request_id)
+                VALUES (:n, :b, :w, :z, :s, :r, :reason, :note, :total, :fb, 'PENDING', :by, :crid) RETURNING id""")
+                .param("crid", r.clientRequestId())
                 .param("n", number)
                 .param("b", receipt.branchId())
                 .param("w", zone.warehouseId())

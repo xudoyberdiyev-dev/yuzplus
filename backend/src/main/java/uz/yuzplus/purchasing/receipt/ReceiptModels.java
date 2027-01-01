@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import uz.yuzplus.inventory.ZoneType;
 
 /** KR (kirim) API shakllari. Pul — satr. Narx/summa — faqat ko'rish huquqi borlarga (Ombor mudiri narxni ko'rmaydi, SPEC 5.1-2). */
@@ -66,7 +67,9 @@ final class ReceiptModels {
             @NotNull(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid ReceiptLineRequest> lines,
             @Schema(nullable = true, description = "Hisob-faktura raqami (yuk xatidan alohida)") @Size(max = 64) String facturaNumber,
             @Schema(nullable = true, description = "KR1.2: shu taʼminotchidan shu mahsulot+partiya yaqinda kiritilgan boʻlsa — izoh (majburiy)")
-                    @Size(max = 300) String duplicateReason) {}
+                    @Size(max = 300) String duplicateReason,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record AcceptLine(
             @NotNull(message = "{validation.required}") Long lineId,

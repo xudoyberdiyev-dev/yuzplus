@@ -503,4 +503,84 @@ class ExpectedReceiptIT {
         assertThat(ledgerRows(id)).isEqualTo(1);
         assertThat(debt(p.branchId(), sup)).isEqualByComparingTo("30.00");
     }
+
+    /** Bir kalitli 4 ta parallel soʻrov: hammasi 201 (500 yoʻq), hammasi bitta hujjat id si. */
+    private long parallelSame(String url, Cookie who, String body, String idPath) throws Exception {
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        try {
+            var go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<MvcResult>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return send(post(url), who, body).andReturn();
+                }));
+            }
+            go.countDown();
+            Set<Long> ids = new java.util.HashSet<>();
+            for (var f : fs) {
+                MvcResult r = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+                ids.add(((Number) JsonPath.read(r.getResponse().getContentAsString(), idPath)).longValue());
+            }
+            assertThat(ids).hasSize(1);
+            return ids.iterator().next();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    private static String keyed(String body, String key) {
+        return body.substring(0, body.length() - 1) + ",\"clientRequestId\":\"" + key + "\"}";
+    }
+
+    /** «Uzilgan soʻrov»: KK yaratish va KK dan (qisman) qabul qilish qayta yuborilsa — oʻsha hujjat; mazmun boshqa yoki begona xodim — 409. */
+    @Test
+    void retriedCreateAndReceiveWithSameKeyMakeOneDocument() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 7);
+        long prod = product("KK takror", false);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        String key = java.util.UUID.randomUUID().toString();
+        String body = keyed(doc(p, sup, "CREDIT", null, ln(prod, 100, "50.00")), key);
+        long kkId = id(send(post("/api/expected-receipts"), manager, body).andExpect(status().isCreated()).andReturn());
+        send(post("/api/expected-receipts"), manager, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) kkId));
+        send(post("/api/expected-receipts"), manager, body.replace("50.00", "55.00")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.ref.id").value((int) kkId));
+        send(post("/api/expected-receipts"), manager, body.replace("TTN-77", "TTN-78")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        send(post("/api/expected-receipts"), manager, body.replace("\"invoiceNumber\":\"HF-77\"", "\"invoiceNumber\":null"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"));
+        send(post("/api/expected-receipts"), loginAs("BRANCH_MANAGER", p.branchId()), body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        parallelSame("/api/expected-receipts", manager, body.replace(key, java.util.UUID.randomUUID().toString()), "$.id");
+        assertThat(jdbc.sql("SELECT count(*) FROM expected_receipt WHERE supplier_id = :s").param("s", sup).query(Long.class).single()).isEqualTo(2);
+
+        // Tasdiqdan keyingi takror ham oʻsha KK — qarz bir marta
+        send(post("/api/expected-receipts/" + kkId + "/approve"), manager, "{}").andExpect(status().isOk());
+        send(post("/api/expected-receipts"), manager, body).andExpect(jsonPath("$.id").value((int) kkId))
+                .andExpect(jsonPath("$.status").value("IN_TRANSIT"));
+        assertThat(debt(p.branchId(), sup)).isEqualByComparingTo("5000.00");
+
+        // Qisman qabul (100 dan 30): takror — oʻsha kirim qoralamasi
+        long kkLine = jdbc.sql("SELECT id FROM expected_receipt_line WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single();
+        String url = "/api/expected-receipts/" + kkId + "/receive";
+        String rkey = java.util.UUID.randomUUID().toString();
+        String recv = keyed("{\"lines\":[{\"expectedLineId\":" + kkLine
+                + ",\"qty\":30,\"batchNumber\":\"S-1\",\"expiryDate\":\"2028-01-31\",\"zoneId\":" + p.main() + "}]}", rkey);
+        long receipt = ((Number) JsonPath.read(send(post(url), keeper, recv).andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString(), "$.receiptId")).longValue();
+        send(post(url), keeper, recv).andExpect(status().isCreated()).andExpect(jsonPath("$.receiptId").value((int) receipt))
+                .andExpect(jsonPath("$.receiptNumber").value(org.hamcrest.Matchers.startsWith("KR-")));
+        send(post(url), keeper, recv.replace("\"qty\":30", "\"qty\":31")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        send(post(url), manager, recv).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(parallelSame(url, keeper, recv.replace(rkey, java.util.UUID.randomUUID().toString()), "$.receiptId")).isNotEqualTo(receipt);
+        assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single()).isEqualTo(2);
+        // Kalitsiz (eski mijoz) — avvalgidek: yana alohida qabul
+        send(post(url), keeper, recv.replace(",\"clientRequestId\":\"" + rkey + "\"", "")).andExpect(status().isCreated());
+        assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single()).isEqualTo(3);
+    }
 }

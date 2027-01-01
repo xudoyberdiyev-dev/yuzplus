@@ -44,6 +44,7 @@ import uz.yuzplus.purchasing.receipt.ReceiptModels.ReceiptSummary;
 import uz.yuzplus.purchasing.receipt.ReceiptModels.Resolution;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.CompanyModule;
 import uz.yuzplus.shared.feature.Expiry;
@@ -85,10 +86,12 @@ class Receipts {
 
     /** MK1: kirim bekor qilinsa — uning markirovka kodlari ham bekor qilinadi. */
     private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+    private final ClientRequests clientRequests;
 
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
             SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features,
-            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes) {
+            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes, ClientRequests clientRequests) {
+        this.clientRequests = clientRequests;
         this.markingCodes = markingCodes;
         this.features = features;
         this.qtyScales = qtyScales;
@@ -424,6 +427,10 @@ class Receipts {
     @Transactional
     long create(Actor actor, ReceiptRequest r, boolean pricesVisible, boolean softCheck, Long expectedReceiptId) {
         Place place = place(actor, r.warehouseId());
+        Optional<Long> again = replay(actor, r, pricesVisible, expectedReceiptId);
+        if (again.isPresent()) {
+            return again.get();
+        }
         checkSupplier(r.supplierId(), place.branchId());
         checkHeader(r);
         checkDuplicateInvoice(null, place.branchId(), r.supplierId(), r.facturaNumber(), r.invoiceNumber(), expectedReceiptId);
@@ -432,8 +439,9 @@ class Receipts {
         String number = numbers.next(DocumentPrefix.KR, place.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, prepaid, from_bonus, due_date,
-                                     created_by)
-                VALUES (:n, :b, :w, :s, :d, :pt, :pp, :fb, :due, :by) RETURNING id""")
+                                     created_by, client_request_id)
+                VALUES (:n, :b, :w, :s, :d, :pt, :pp, :fb, :due, :by, :crid) RETURNING id""")
+                .param("crid", r.clientRequestId())
                 .param("n", number)
                 .param("b", place.branchId())
                 .param("w", r.warehouseId())
@@ -451,6 +459,48 @@ class Receipts {
         audit.record(AuditEntry.of("receipt.create", "receipt", id).change(null, Map.of("number", number, "lines", r.lines().size())));
         ackSimilar(id, similar, r.duplicateReason());
         return id;
+    }
+
+    /**
+     * Takror (javob yoʻqolgan) — oʻsha kirim: ikkinchi qoralama yaratilmaydi va xodimga oʻzining birinchi urinishi haqida «oʻxshash
+     * kirim bor» deyilmaydi. Pulga yoki tovarga taʼsir qiladigan maydon yoki qator farq qilsa — 409 (zona qabulda oʻzgaradi —
+     * solishtirilmaydi; narx — faqat koʻradigan xodimda).
+     */
+    private Optional<Long> replay(Actor actor, ReceiptRequest r, boolean pricesVisible, Long expectedReceiptId) {
+        if (r.clientRequestId() == null) {
+            return Optional.empty();
+        }
+        Map<String, Object> head = ClientRequests.fields("warehouse_id", r.warehouseId(), "supplier_id", r.supplierId(), "receipt_date",
+                r.receiptDate(), "invoice_number", ClientRequests.orEmpty(blankToNull(r.invoiceNumber())), "factura_number",
+                ClientRequests.orEmpty(blankToNull(r.facturaNumber())), "invoice_date", ClientRequests.orEmpty(r.invoiceDate()), "payment_type",
+                r.paymentType(), "prepaid", r.prepaid(), "from_bonus", fromBonus(r), "discount_kind", ClientRequests.orEmpty(r.discountKind()),
+                "discount_value", r.discountKind() == null ? ClientRequests.EMPTY : ClientRequests.amount(r.discountValue()),
+                "expected_receipt_id", ClientRequests.orEmpty(expectedReceiptId));
+        if (!r.prepaid() && !fromBonus(r)) {
+            // Toʻlov kuni: kiritilgani — aynan; kiritilmagan — saqlangani ham qoʻlda kiritilmagan
+            head.put(r.dueDate() == null ? "due_manual" : "due_date", r.dueDate() == null ? Boolean.FALSE : r.dueDate());
+        }
+        Optional<Long> found = clientRequests.replay(ClientRequests.Doc.RECEIPT, r.clientRequestId(), actor.employeeId(), head);
+        found.ifPresent(id -> {
+            List<String> stored = jdbc.sql("""
+                    SELECT product_id, batch_number, expiry_date, qty, bonus_qty, price FROM receipt_line WHERE receipt_id = :id ORDER BY line_no""")
+                    .param("id", id)
+                    .query((rs, n) -> lineKey(rs.getLong("product_id"), rs.getString("batch_number"), rs.getDate("expiry_date").toLocalDate(),
+                            rs.getInt("qty"), rs.getInt("bonus_qty"), pricesVisible ? rs.getBigDecimal("price") : null))
+                    .list();
+            List<String> sent = normalized(r.lines()).stream()
+                    .map(l -> lineKey(l.productId(), l.batchNumber(), l.expiryDate() == null ? Expiry.NONE : l.expiryDate(), l.qty(), l.bonusQty(),
+                            pricesVisible && l.price() != null ? Money.of(l.price()).amount() : null))
+                    .toList();
+            if (!sent.equals(stored)) {
+                throw clientRequests.changed(ClientRequests.Doc.RECEIPT, id);
+            }
+        });
+        return found;
+    }
+
+    private static String lineKey(long productId, String batch, LocalDate expiry, int qty, int bonusQty, BigDecimal price) {
+        return productId + "|" + batch + "|" + expiry + "|" + qty + "|" + bonusQty + "|" + (price == null ? "" : new Money(price));
     }
 
     @Transactional

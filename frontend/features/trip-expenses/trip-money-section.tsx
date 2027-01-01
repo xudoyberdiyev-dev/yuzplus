@@ -19,6 +19,7 @@ import { ExpenseLabel } from "@/features/cash/cash-list";
 import { PAYMENT_MT, useAccounts } from "@/features/payments/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useTripMoney } from "./api";
 
@@ -88,6 +89,8 @@ function AdvanceDialog(props: { tripId: number; branchId: number; onClose: () =>
   const all = accounts.data ?? [];
   const supervisor = can(me.data, CASH_SUPERVISE);
   const kassas = all.filter((a) => a.kind === "CASH" && a.active && usableAccount(a, all, me.data?.id, supervisor));
+  // Javob yoʻlda yoʻqolib qayta bosilsa — ikkinchi avans berilmaydi
+  const { key: requestId } = useClientRequestId();
   const [kassa, setKassa] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -107,7 +110,7 @@ function AdvanceDialog(props: { tripId: number; branchId: number; onClose: () =>
       await unwrap(
         api.POST("/api/trips/{id}/advances", {
           params: { path: { id: props.tripId } },
-          body: { accountId: Number(account), amount: amount.trim(), note: note.trim() || undefined },
+          body: { accountId: Number(account), amount: amount.trim(), note: note.trim() || undefined, clientRequestId: requestId },
         }),
       );
       toast({ tone: "success", title: t("advanceDone", { s: formatMoney(amount.trim()) }) });

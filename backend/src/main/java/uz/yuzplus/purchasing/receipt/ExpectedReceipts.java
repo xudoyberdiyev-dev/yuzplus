@@ -38,7 +38,9 @@ import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.KkReceiveRequest;
 import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.KkReceiveResult;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Expiry;
 import uz.yuzplus.shared.file.FileSignatures;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.money.QtyScales;
@@ -70,9 +72,11 @@ class ExpectedReceipts {
     private final Clock clock;
     private final Receipts receipts;
     private final QtyScales qtyScales;
+    private final ClientRequests clientRequests;
 
     ExpectedReceipts(JdbcClient jdbc, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock, Receipts receipts,
-            QtyScales qtyScales) {
+            QtyScales qtyScales, ClientRequests clientRequests) {
+        this.clientRequests = clientRequests;
         this.receipts = receipts;
         this.qtyScales = qtyScales;
         this.jdbc = jdbc;
@@ -287,13 +291,18 @@ class ExpectedReceipts {
     @Transactional
     long create(Actor actor, ExpectedReceiptRequest r, boolean prices) {
         Place place = place(actor, r.warehouseId());
+        Optional<Long> again = replay(actor, r, prices);
+        if (again.isPresent()) {
+            return again.get();
+        }
         checkSupplier(r.supplierId());
         checkHeader(r);
         String number = numbers.next(DocumentPrefix.KK, place.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO expected_receipt (number, branch_id, warehouse_id, supplier_id, waybill_number, waybill_date, payment_kind,
-                                              created_by)
-                VALUES (:n, :b, :w, :s, :wn, :wd, :pk, :by) RETURNING id""")
+                                              created_by, client_request_id)
+                VALUES (:n, :b, :w, :s, :wn, :wd, :pk, :by, :crid) RETURNING id""")
+                .param("crid", r.clientRequestId())
                 .param("n", number)
                 .param("b", place.branchId())
                 .param("w", r.warehouseId())
@@ -309,6 +318,43 @@ class ExpectedReceipts {
         audit.record(AuditEntry.of("kk.create", "expected_receipt", id)
                 .change(null, Map.of("number", number, "waybill", r.waybillNumber().strip(), "lines", r.lines().size())), actor);
         return id;
+    }
+
+    /** Takror (javob yoʻqolgan) — oʻsha KK, ikkinchi qoralama yaratilmaydi; sarlavha yoki qatorlar farq qilsa — 409. */
+    private Optional<Long> replay(Actor actor, ExpectedReceiptRequest r, boolean prices) {
+        boolean credit = r.paymentKind() == PaymentKind.CREDIT;
+        Optional<Long> found = clientRequests.replay(ClientRequests.Doc.EXPECTED_RECEIPT, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("warehouse_id", r.warehouseId(), "supplier_id", r.supplierId(), "waybill_number", r.waybillNumber().strip(),
+                        "waybill_date", r.waybillDate(), "invoice_number", ClientRequests.orEmpty(blankToNull(r.invoiceNumber())), "invoice_date",
+                        ClientRequests.orEmpty(r.invoiceDate()), "payment_kind", r.paymentKind(), "expected_date",
+                        ClientRequests.orEmpty(r.expectedDate()), "due_date", credit ? r.dueDate() : null, "due_manual",
+                        credit && r.dueDate() == null ? Boolean.FALSE : null));
+        found.ifPresent(id -> {
+            List<String> stored = jdbc.sql("""
+                    SELECT product_id, qty, price, vat_rate, batch_number, expiry_date FROM expected_receipt_line WHERE expected_receipt_id = :id
+                    ORDER BY line_no""")
+                    .param("id", id)
+                    .query((rs, n) -> lineKey(rs.getLong("product_id"), rs.getInt("qty"), prices ? rs.getBigDecimal("price") : null,
+                            rs.getObject("vat_rate"), rs.getString("batch_number"), localDate(rs.getDate("expiry_date"))))
+                    .list();
+            int[] no = {0};
+            List<String> sent = r.lines().stream()
+                    .map(l -> {
+                        no[0]++;
+                        boolean priced = prices && l.price() != null && !l.price().isBlank();
+                        return lineKey(l.productId(), l.qty(), priced ? parsePrice(l.price(), no[0]).amount() : null, l.vatRate(),
+                                blankToNull(l.batchNumber()), l.expiryDate());
+                    })
+                    .toList();
+            if (!sent.equals(stored)) {
+                throw clientRequests.changed(ClientRequests.Doc.EXPECTED_RECEIPT, id);
+            }
+        });
+        return found;
+    }
+
+    private static String lineKey(long productId, int qty, BigDecimal price, Object vat, String batch, LocalDate expiry) {
+        return productId + "|" + qty + "|" + (price == null ? "" : new Money(price)) + "|" + vat + "|" + batch + "|" + expiry;
     }
 
     @Transactional
@@ -527,6 +573,26 @@ class ExpectedReceipts {
     @Transactional
     KkReceiveResult receive(Actor actor, long id, KkReceiveRequest req) {
         Head h = lock(id, actor);
+        // Takror (javob yoʻqolgan) — oʻsha kirim: qisman qabulda ikkinchi qoralama yaratilmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.RECEIPT, req.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("expected_receipt_id", id));
+        if (again.isPresent()) {
+            List<String> stored = jdbc.sql("""
+                    SELECT expected_line_id, batch_number, expiry_date, qty FROM receipt_line WHERE receipt_id = :r ORDER BY line_no""")
+                    .param("r", again.get())
+                    .query((rs, n) -> rs.getLong("expected_line_id") + "|" + BatchKeys.key(rs.getString("batch_number")) + "|"
+                            + rs.getDate("expiry_date").toLocalDate() + "|" + rs.getInt("qty"))
+                    .list();
+            List<String> sent = req.lines().stream()
+                    .map(l -> l.expectedLineId() + "|" + BatchKeys.key(l.batchNumber()) + "|" + (l.expiryDate() == null ? Expiry.NONE : l.expiryDate())
+                            + "|" + l.qty())
+                    .toList();
+            if (!sent.equals(stored)) {
+                throw clientRequests.changed(ClientRequests.Doc.RECEIPT, again.get());
+            }
+            return new KkReceiveResult(again.get(),
+                    jdbc.sql("SELECT number FROM receipt WHERE id = :r").param("r", again.get()).query(String.class).single());
+        }
         if (h.status() != KkStatus.IN_TRANSIT && h.status() != KkStatus.PARTIAL) {
             throw YuzplusException.conflict("kk.badStatus", h.status().name());
         }
@@ -570,7 +636,7 @@ class ExpectedReceipts {
                 .toList();
         ReceiptModels.ReceiptRequest rr = new ReceiptModels.ReceiptRequest(kh.warehouseId(), kh.supplierId(), today, kh.invoiceNumber(),
                 localDate(kh.invoiceDate()), type, due, null, h.paymentKind() == PaymentKind.PREPAID, null, null, null, null,
-                h.number(), lines, null, null);
+                h.number(), lines, null, null, req.clientRequestId());
         // KR1.4: kutilgan kirimdan yaratilganda ham takror faktura taqiqi (ogohlantirishsiz — KK oʻzi rejalashtirilgan kirim)
         long receiptId = receipts.create(actor, rr, true, false, id);
         jdbc.sql("UPDATE receipt SET expected_receipt_id = :k WHERE id = :r").param("k", id).param("r", receiptId).update();

@@ -1025,4 +1025,60 @@ class ReceiptIT {
     private static String accept(List<Integer> lines) {
         return "{\"lines\":[" + String.join(",", lines.stream().map(l -> "{\"lineId\":" + l + ",\"receivedQty\":1,\"damagedQty\":0}").toList()) + "]}";
     }
+
+    /** Bir kalitli 4 ta parallel soʻrov: hammasi 201 (500 yoʻq), hammasi bitta hujjat id si. */
+    private long parallelSame(String url, Cookie who, String body, String idPath) throws Exception {
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        try {
+            var go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<MvcResult>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return send(post(url), who, body).andReturn();
+                }));
+            }
+            go.countDown();
+            Set<Long> ids = new java.util.HashSet<>();
+            for (var f : fs) {
+                MvcResult r = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+                ids.add(((Number) JsonPath.read(r.getResponse().getContentAsString(), idPath)).longValue());
+            }
+            assertThat(ids).hasSize(1);
+            return ids.iterator().next();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    /** «Uzilgan soʻrov»: kirim qayta yuborilsa — oʻsha qoralama («oʻxshash kirim» ham, takror ham emas); mazmun boshqa / begona xodim — 409. */
+    @Test
+    void retriedReceiptWithSameKeyIsCreatedOnce() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long a = product("KR takror kalit", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        String key = java.util.UUID.randomUUID().toString();
+        // Raqamsiz kirim — KR1 raqam taqiqi ushlamaydi; izoh bilan — oʻxshashlik ogohlantirishi ham
+        String body = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + sup + ",\"receiptDate\":\"" + today()
+                + "\",\"duplicateReason\":\"IT sinov\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"discountKind\":\"PERCENT\","
+                + "\"discountValue\":\"3\",\"clientRequestId\":\"" + key + "\",\"lines\":[" + line(a, " tk-1 ", p.main(), 5, 1, "100") + "]}";
+        long kr = id(send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andReturn());
+        send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) kr));
+        send(post("/api/receipts"), purchaser, body.replace(",\"duplicateReason\":\"IT sinov\"", "")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) kr));
+        for (String changed : List.of(body.replace("\"qty\":5", "\"qty\":6"), body.replace("\"price\":\"100\"", "\"price\":\"101\""),
+                body.replace("\"prepaid\":false", "\"prepaid\":false,\"dueDate\":\"" + today().plusDays(3) + "\""),
+                body.replace("\"discountKind\":\"PERCENT\",\"discountValue\":\"3\",", ""))) {
+            assertThat(changed).isNotEqualTo(body);
+            send(post("/api/receipts"), purchaser, changed).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed"))
+                    .andExpect(jsonPath("$.ref.id").value((int) kr));
+        }
+        send(post("/api/receipts"), loginAs("PURCHASER", p.branchId()), body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        parallelSame("/api/receipts", purchaser, body.replace(key, java.util.UUID.randomUUID().toString()), "$.id");
+        assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE supplier_id = :s").param("s", sup).query(Long.class).single()).isEqualTo(2);
+    }
 }

@@ -50,7 +50,9 @@ class TripExpenseController {
 
     record AdvanceRequest(@NotNull(message = "{validation.required}") Long accountId,
             @NotNull(message = "{validation.required}") @Size(max = 24) @Schema(description = "Summa, masalan «300000.00»") String amount,
-            @Schema(nullable = true) @Size(max = 300) String note) {}
+            @Schema(nullable = true) @Size(max = 300) String note,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record ExpenseRequest(@NotNull(message = "{validation.required}") TripMoney.Kind kind,
             @NotNull(message = "{validation.required}") @Size(max = 24) String amount,
@@ -89,7 +91,7 @@ class TripExpenseController {
     @PreAuthorize("hasAuthority('payments.mt')")
     @Operation(summary = "Haydovchiga avans berish", description = "KO chiqim «Haydovchiga avans» (xarajat hisobotiga kirmaydi). Naqd qabulida qaytadi.")
     TripMoneyView advance(@PathVariable long id, @Valid @RequestBody AdvanceRequest r) {
-        return expenses.issueAdvance(actor(), id, r.accountId(), parseMoney(r.amount()), r.note());
+        return expenses.issueAdvance(actor(), id, r.accountId(), parseMoney(r.amount()), r.note(), r.clientRequestId());
     }
 
     @GetMapping("/api/trips/{id}/money")
