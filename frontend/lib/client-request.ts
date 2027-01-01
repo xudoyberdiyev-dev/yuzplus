@@ -31,6 +31,8 @@ export function useClientRequestId(): { key: string; renew: () => void } {
 /** Formadagi qoralamaning oʻzimiz bilgan oxirgi versiyasi (yangi qoralama — 0). */
 export interface OwnDraft {
   version: number;
+  /** Natijasi nomaʼlum (aloqa uzilgan yoki 5xx) oxirgi saqlash — oʻsha mazmun bilan. */
+  unsure?: (expectedVersion: number) => Promise<{ version: number }>;
 }
 
 /**
@@ -41,14 +43,37 @@ export function useOwnDraft(version = 0): { readonly current: OwnDraft } {
   return useRef<OwnDraft>({ version });
 }
 
-/** Mavjud qoralamani saqlash: oʻzimiz bilgan versiya ustiga; muvaffaqiyatdan keyin — javobdagi versiya. */
+/**
+ * Mavjud qoralamani saqlash: oʻzimiz bilgan versiya ustiga; muvaffaqiyatdan keyin — javobdagi versiya. Oldingi saqlashning javobi
+ * yoʻqolgan boʻlsa, avval oʻsha mazmun eski versiya bilan qayta yuboriladi: server uni yozib ulgurgan boʻlsa — «bir xil mazmun» deb
+ * hozirgi versiyani beradi, hamkasb oʻzgartirgan boʻlsa — haqiqiy 409. Keyin yangi mazmun ketadi.
+ */
 export async function updateOwnDraft<T extends { version: number }>(
   own: OwnDraft,
   update: (expectedVersion: number) => Promise<T>,
 ): Promise<T> {
-  const saved = await update(own.version);
-  own.version = saved.version;
-  return saved;
+  if (own.unsure) {
+    try {
+      own.version = (await own.unsure(own.version)).version;
+    } catch (e) {
+      // Oʻsha mazmun rad etilgan (masalan, qoldiq yetmaydi) — demak yozilmagan, yangisini yuboramiz
+      if (isUnsure(e) || closedDraft(e)) throw e;
+    }
+    own.unsure = undefined;
+  }
+  try {
+    const saved = await update(own.version);
+    own.version = saved.version;
+    return saved;
+  } catch (e) {
+    if (isUnsure(e)) own.unsure = update;
+    throw e;
+  }
+}
+
+/** Soʻrov serverda bajarilgan-bajarilmagani nomaʼlum: aloqa xatosi yoki 5xx. */
+function isUnsure(e: unknown): boolean {
+  return !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
 }
 
 /**
@@ -61,15 +86,16 @@ export async function createOrUpdateDraft<T extends { version: number }>(
   create: () => Promise<T>,
   update: (id: number, expectedVersion: number) => Promise<T>,
 ): Promise<T> {
-  let saved: T;
   try {
-    saved = await create();
+    const saved = await create();
+    own.version = saved.version;
+    own.unsure = undefined;
+    return saved;
   } catch (e) {
     if (!(e instanceof ApiError && e.code === "request.changed" && e.ref)) throw e;
-    saved = await update(e.ref.id, own.version);
+    const { id } = e.ref;
+    return updateOwnDraft(own, (expectedVersion) => update(id, expectedVersion));
   }
-  own.version = saved.version;
-  return saved;
 }
 
 const DRAFT_CLOSED = new Set(["draft.changedElsewhere", "transfer.zk.notDraft", "transfer.ok.badStatus"]);

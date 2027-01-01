@@ -49,14 +49,59 @@ describe("updateOwnDraft — ochilgan qoralamani saqlash", () => {
     expect(result.current.current.version).toBe(4);
   });
 
-  it("har saqlash — oxirgi javobdagi versiya bilan; xatoda versiya oʻzgarmaydi", async () => {
+  it("har saqlash — oxirgi javobdagi versiya bilan", async () => {
     const own = { version: 4 };
     const update = vi.fn(async (expected: number) => ({ version: expected + 1 }));
     await updateOwnDraft(own, update);
-    await expect(updateOwnDraft(own, () => Promise.reject(new TypeError("Failed to fetch")))).rejects.toThrow();
     await updateOwnDraft(own, update);
     expect(update.mock.calls).toEqual([[4], [5]]);
     expect(own.version).toBe(6);
+  });
+
+  /** Server: versiya mos — yozadi; mos emas, mazmun bir xil — hozirgisi; aks holda 409. */
+  const server = () => {
+    const db = { version: 4, body: "a" };
+    const put =
+      (body: string, lose = false) =>
+      async (expected: number) => {
+        if (expected === db.version) Object.assign(db, { version: db.version + 1, body });
+        else if (db.body !== body) throw new ApiError(409, { code: "draft.changedElsewhere", ref: { type: "zone_transfer", id: 7 } });
+        if (lose) throw new TypeError("Failed to fetch");
+        return { version: db.version };
+      };
+    return { db, put };
+  };
+
+  it("javob yoʻqoldi, xodim yana oʻzgartirdi — yolgʻon 409 yoʻq, oxirgi mazmun saqlanadi", async () => {
+    const { db, put } = server();
+    const own = { version: 4 };
+    let lose = true;
+    const first = (v: number) => put("b", lose)(v);
+    await expect(updateOwnDraft(own, first)).rejects.toThrow("Failed to fetch");
+    lose = false;
+    await updateOwnDraft(own, put("c"));
+    expect(db).toEqual({ version: 6, body: "c" });
+    await updateOwnDraft(own, put("d"));
+    expect(db).toEqual({ version: 7, body: "d" });
+  });
+
+  it("javob yoʻqoldi va hamkasb oʻzgartirdi — 409, hamkasbniki joyida", async () => {
+    const { db, put } = server();
+    const own = { version: 4 };
+    await expect(updateOwnDraft(own, put("b", true))).rejects.toThrow("Failed to fetch");
+    Object.assign(db, { version: 6, body: "hamkasb" });
+    await expect(updateOwnDraft(own, put("c"))).rejects.toMatchObject({ code: "draft.changedElsewhere" });
+    expect(db.body).toBe("hamkasb");
+  });
+
+  it("nomaʼlum mazmun keyin rad etilsa (qoldiq yetmaydi) — yangisi baribir yuboriladi", async () => {
+    const own = { version: 4 };
+    const old = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(503, undefined))
+      .mockRejectedValueOnce(new ApiError(409, { code: "stock.insufficient" }));
+    await expect(updateOwnDraft(own, old)).rejects.toThrow();
+    await expect(updateOwnDraft(own, async (v) => ({ version: v + 1 }))).resolves.toEqual({ version: 5 });
   });
 });
 
