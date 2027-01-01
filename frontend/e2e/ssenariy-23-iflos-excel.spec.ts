@@ -39,6 +39,11 @@ const BRANCH = { code: "ZZI", name: "Zz-23 Iflos filiali", tin: "310239990" };
 const WH = "Zz-23 ombor";
 const DATE = shift(today(), -1); // qoldiq sanasi — kecha
 const CODE_DUP = "87230001"; // faylda ikki mahsulotda bir xil kod
+/** `YYYY-MM-DD` → Excel’dagi kabi `DD.MM.YYYY`. */
+const dmy = (iso: string): string => iso.split("-").reverse().join(".");
+/** Toʻlov muddatlari — bugungi Toshkent sanasidan (qattiq sana vaqt oʻtib oʻtmishda qolmasin). */
+const DUE_1 = dmy(shift(today(), 30));
+const DUE_2 = dmy(shift(today(), 58));
 
 // ===== Tarjimalar (xabar kaliti → foydalanuvchi koʻradigan matn) =====
 const LOCALES = ["uz-Latn", "uz-Cyrl", "ru"] as const;
@@ -147,9 +152,9 @@ const GOODS: { g: G; by: "code" | "barcode"; expiry: CellValue; cost: CellValue;
 ];
 type D = { c: number; amount: bigint; cell: CellValue; due: string; ref: string };
 const DEBTS: D[] = [
-  { c: 0, amount: 15_000_050n, cell: "150 000,50", due: "31.01.2027", ref: "SU-2301" },
+  { c: 0, amount: 15_000_050n, cell: "150 000,50", due: DUE_1, ref: "SU-2301" },
   { c: 0, amount: 100_001n, cell: "1.000,01", due: "", ref: "SU-2302" },
-  { c: 1, amount: 4_999_999n, cell: 49_999.99, due: "28.02.2027", ref: "SU-2303" },
+  { c: 1, amount: 4_999_999n, cell: 49_999.99, due: DUE_2, ref: "SU-2303" },
   { c: 1, amount: -30_000_025n, cell: "-300 000,25", due: "", ref: "" }, // avans
 ];
 const codes: string[] = []; // import natijasidan (createdCode)
@@ -221,7 +226,9 @@ type Ids = { branch: number; wh: number; products: number[]; customers: number[]
 async function ids(a: Api): Promise<Ids> {
   const branch = (await a.get<{ id: number; name: string }[]>("/api/branches")).find((b) => b.name === BRANCH.name)?.id;
   expect(branch, "ssenariy-23 filiali").toBeTruthy();
-  const wh = (await a.get<{ id: number; name: string }[]>(`/api/warehouses?branchId=${branch}`)).find((w) => w.name === WH)!.id;
+  const w = (await a.get<{ id: number; name: string }[]>(`/api/warehouses?branchId=${branch}`)).find((x) => x.name === WH);
+  expect(w, `ombor «${WH}»`).toBeTruthy();
+  const wh = w!.id;
   const products: number[] = [];
   for (const p of P) {
     const found = (await a.get<{ items: { id: number; name: string }[] }>(`/api/products?q=${encodeURIComponent(p.name)}`)).items;
@@ -404,10 +411,15 @@ test("Mahsulotlar (import ustasi): iflos fayl — xato qatorlar aniq xabar bilan
   expect(done.applied).toBe(true);
   expectRows(done.rows, PRODUCT_ROWS, "products", "yaratish");
   expect(done.created, "faqat 3 ta yaxshi qator").toBe(3);
-  for (const [k, [, e]] of PRODUCT_ROWS.entries()) {
+  for (const [k, [cells, e]] of PRODUCT_ROWS.entries()) {
     const r = done.rows.find((x) => x.row === k + 2);
+    if (cells.every((x) => String(x).trim() === "")) {
+      expect(r, `${k + 2}-qator boʻsh — javobda yoʻq`).toBeUndefined();
+      continue;
+    }
+    expect(r, `${k + 2}-qator javobda bor`).toBeTruthy();
     if (e.p === undefined) {
-      if (r) expect(r.createdCode, `${k + 2}-qator — yaratilmagan`).toBeNull();
+      expect(r!.createdCode, `${k + 2}-qator — yaratilmagan`).toBeNull();
       continue;
     }
     expect(r?.createdCode, `${k + 2}-qator — yaratilgan kod`).toMatch(/^\d{8}$/);
@@ -499,6 +511,50 @@ test("Mijozlar (import ustasi): takror/qisqa STIR, nomsiz, manfiy limit — rad;
   const all = (await c.get<{ items: { tin: string }[] }>("/api/counterparties?role=CUSTOMER&q=Zz-23&size=50")).items;
   expect(all.map((x) => x.tin).sort(), "Zz-23 mijozlari — ikkita").toEqual(C.map((x) => x.tin).sort());
   await c.dispose();
+});
+
+/** Bitta mijozli fayl (limit — `cell`) → tekshirish (xato emas) → yaratish → filial shartidagi limit tiyinigacha `LIMIT`. */
+async function importOneLimit(tin: string, name: string, cell: string) {
+  const c = await ceo();
+  const i0 = await ids(c);
+  const file: Upload = {
+    name: `zz23-mijoz-${tin}.xlsx`,
+    bytes: xlsx([{ name: "Mijozlar", rows: [C_HEAD, [tin, name, "Sinov 23", "", cell]] }]),
+  };
+  const rows = wizardRows(await readGrid(c, "/api/counterparties/import/read", file), C_FIELDS);
+  expect(rows.map((r) => r.row)).toEqual([2]);
+  const body = { role: "CUSTOMER", branchId: i0.branch, rows };
+  const dry = await c.post<CustomerCheck>("/api/counterparties/import/check?apply=false", body);
+  const r = dry.rows.find((x) => x.row === 2);
+  expect(r, "2-qator javobda bor").toBeTruthy();
+  expect(r!.status, `limit «${cell}» — xato emas: ${r!.messages.map((m) => m.key).join(", ")}`).not.toBe("ERROR");
+  const done = await c.post<CustomerCheck>("/api/counterparties/import/check?apply=true", body);
+  expect(done.created, "1 ta mijoz").toBe(1);
+  const id = done.rows.find((x) => x.row === 2)?.createdId;
+  expect(id, "yaratilgan mijoz").toBeTruthy();
+  const cp = await c.get<{ tin: string; terms: { branchId: number; creditLimit: string | null }[] }>(`/api/counterparties/${id}`);
+  expect(cp.tin, "STIR").toBe(tin);
+  expect(cents(cp.terms.find((t) => t.branchId === i0.branch)?.creditLimit), `limit «${cell}» — tiyinigacha`).toBe(LIMIT);
+  await c.dispose();
+}
+
+/**
+ * Excel/LibreOffice minglarni uzilmaydigan boʻsh joy (U+00A0) bilan yozadi — ekranda oddiy boʻsh joyli «1 250 000,50» bilan bir xil.
+ * Server (CounterpartyImport) U+00A0 ni ham olib tashlaydi — limit tiyinigacha saqlanishi kerak. Nom «Zq-23 …» — «Zz-23» roʻyxatini
+ * (ikkita mijoz) buzmaydi.
+ */
+test("Mijozlar (import ustasi): limit «1 250 000,50» uzilmaydigan boʻsh joy (U+00A0) bilan — qabul qilinadi, tiyinigacha", async () => {
+  await importOneLimit("310230023", "Zq-23 Dorixona NBSP", "1\u00a0250\u00a0000,50");
+});
+
+/**
+ * FIXME — ish/a-import-qator birlashgach yoqiladi (`test.fixme` → `test`): nuqtali minglar «1.250.000,50» (vergul — kasr) hozir
+ * limit sifatida rad etiladi («cMoneyBad»). Qadamlar: 1) «Mijozlar» faylida «Limit» ustuniga `1.250.000,50`; 2) `/import/read` →
+ * `/import/check?apply=false` — qator ERROR boʻlmasligi kerak; 3) `apply=true` — mijoz yaratiladi, filial shartidagi
+ * limit = 1 250 000,50 (tiyinigacha).
+ */
+test.fixme("Mijozlar (import ustasi): limit «1.250.000,50» nuqtali minglar bilan — qabul qilinadi, tiyinigacha", async () => {
+  await importOneLimit("310230024", "Zq-23 Dorixona nuqtali", "1.250.000,50");
 });
 
 test("Qoldiq va qarz fayli — iflos: har xato oʻz qatorida (qiymati bilan), boʻsh qatorlar xato emas; yaratish rad — hech narsa yozilmaydi", async () => {
