@@ -522,7 +522,10 @@ public class TelegramApprovals implements TelegramNotifier {
                 .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
         var authentication = auth.reload(employeeId);
         var principal = (YuzplusPrincipal) authentication.getPrincipal();
-        if (!principal.permissions().contains("approvals.director") && !principal.permissions().contains("approvals.branch")) {
+        // TK-9: tannarxdan past sotuv soʻrovi approvals.belowCost egalariga ham yuboriladi — ular ham tugmani bosa olsin
+        // (qaysi buyurtmani kim tasdiqlashi — Orders.canDecide, web API bilan bir xil)
+        if (!principal.permissions().contains("approvals.director") && !principal.permissions().contains("approvals.branch")
+                && !principal.permissions().contains("approvals.belowCost")) {
             throw YuzplusException.forbidden("telegram.forbidden");
         }
         if (order.group(3) == null) {
