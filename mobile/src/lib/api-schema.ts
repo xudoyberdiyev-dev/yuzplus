@@ -30857,7 +30857,10 @@ export interface operations {
     };
     send_2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi */
+                expectedVersion?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -49010,7 +49013,10 @@ export interface operations {
     };
     send: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi */
+                expectedVersion?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -49777,7 +49783,10 @@ export interface operations {
     };
     submit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi */
+                expectedVersion?: number;
+            };
             header?: never;
             path: {
                 id: number;
