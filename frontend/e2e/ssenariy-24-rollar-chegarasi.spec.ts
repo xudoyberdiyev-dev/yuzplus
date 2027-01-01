@@ -183,6 +183,7 @@ const st: {
   oReceiptPosted?: Receipt;
   oOrder?: Order;
   oOrderQueued?: Order;
+  oStock?: number;
   oReceiptAccepted?: Receipt;
   oPayment?: Payment;
 } = {};
@@ -322,6 +323,8 @@ test("Tayyorlov (CEO, API): 2 filial (oʻz + begona), xodimlar (9 rol), mashina,
     amount: "1 000,00",
   });
   expect(st.oPayment.status, "begona filial toʻlovi — qoralama").toBe("DRAFT");
+  // Begona filial qoldigʻi (oʻtkazilgan + qabul qilingan kirim) — (c) urinishlaridan keyin oʻzgarmasligi kerak
+  st.oStock = (await c.get<Card>(`/api/stock/product-card/${i.product}?branchId=${i.other}`)).total;
   await c.dispose();
 });
 
@@ -792,7 +795,7 @@ test("(e) SOLISHTIRISH (tiyinigacha): qoldiq = jurnal = /api/stock; mijoz qarzi 
     "osilib qolgan zahira yoʻq",
   ).toBe(0);
   const kO = await c.get<Card>(`/api/stock/product-card/${i.product}?branchId=${i.other}`);
-  expect(kO.total, "begona filial qoldigʻi oʻzgarmadi (5)").toBe(5);
+  expect(kO.total, "begona filial qoldigʻi oʻzgarmadi").toBe(st.oStock);
 
   type Act = { opening: string; closing: string; debitTotal: string; creditTotal: string; lines: { debit: string; credit: string }[] };
   const act = await c.get<Act>(`/api/debts/customers/${i.customer}/act?branchId=${i.branch}&from=${RUN_DAY}&to=${d}`);
