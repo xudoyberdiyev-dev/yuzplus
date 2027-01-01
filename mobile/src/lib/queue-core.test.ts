@@ -231,10 +231,69 @@ describe("takror yuborilgan bekat natijasi (409 trip.stopDone)", () => {
       false,
     );
     assert.equal(isDuplicateOutcome({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines: [], cash: null }, done("PARTIAL")), false);
+    assert.equal(
+      isDuplicateOutcome({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines: [{ saleLineId: 5, qty: 2 }], cash: null }, done("PARTIAL")),
+      false,
+      "eski server (qaytgan qatorlar yoʻq) — solishtirib boʻlmaydi",
+    );
     assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: null }, done("UNDELIVERED")), false);
     assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 2, cash: null }, done("DELIVERED")), false);
     assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 8, stopId: 1, cash: null }, done("DELIVERED")), false);
     assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: null }, null), false);
+  });
+
+  test("«Qisman» takrori: qaytgan qatorlar va summa aynan shu amalniki — muvaffaqiyat", () => {
+    const partial = (lines: { saleLineId: number; qty: number }[], cash: string | null, extra: { online?: string | null; onlineMethod?: string | null } = {}) =>
+      ({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines, cash, ...extra }) as const;
+    const server = done("PARTIAL", {
+      cashCollected: "1000.00",
+      returnTotal: "2000.00",
+      returned: [
+        { saleLineId: 5, qty: 2 },
+        { saleLineId: 9, qty: 1 },
+      ],
+    });
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 9, qty: 1 }, { saleLineId: 5, qty: 2 }], "1000"), server), true, "tartib farqi — muhim emas");
+    assert.equal(
+      isDuplicateOutcome(partial([{ saleLineId: 5, qty: 1 }, { saleLineId: 9, qty: 1 }, { saleLineId: 5, qty: 1 }], "1000"), server),
+      true,
+      "bir qator ikki marta — server kabi yigʻiladi",
+    );
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }, { saleLineId: 9, qty: 1 }, { saleLineId: 11, qty: 0 }], "1000"), server), true);
+  });
+
+  test("«Qisman» takrori: miqdor, qator, naqd yoki online farqli — xato yashirilmaydi", () => {
+    const partial = (lines: { saleLineId: number; qty: number }[], cash: string | null, extra: { online?: string | null; onlineMethod?: string | null } = {}) =>
+      ({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines, cash, ...extra }) as const;
+    const server = done("PARTIAL", { cashCollected: "1000.00", returned: [{ saleLineId: 5, qty: 2 }] });
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 3 }], "1000"), server), false, "boshqa miqdor");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 6, qty: 2 }], "1000"), server), false, "boshqa qator");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }, { saleLineId: 9, qty: 1 }], "1000"), server), false, "ortiqcha qator");
+    assert.equal(isDuplicateOutcome(partial([], "1000"), server), false, "qatorsiz");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], "1500"), server), false, "boshqa naqd");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], null), server), false, "naqd yoʻq, serverda bor");
+    assert.equal(
+      isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], "1000", { online: "500", onlineMethod: "CLICK" }), server),
+      false,
+      "amalda online bor, serverda yoʻq",
+    );
+    assert.equal(
+      isDuplicateOutcome(
+        partial([{ saleLineId: 5, qty: 2 }], "1000", { online: "500", onlineMethod: "PAYME" }),
+        done("PARTIAL", { cashCollected: "1000.00", returned: [{ saleLineId: 5, qty: 2 }], online: { amount: "500.00", method: "CLICK", status: "PENDING" } }),
+      ),
+      false,
+      "boshqa online usul",
+    );
+    assert.equal(
+      isDuplicateOutcome(
+        partial([{ saleLineId: 5, qty: 2 }], "1000", { online: "500", onlineMethod: "CLICK" }),
+        done("PARTIAL", { cashCollected: "1000.00", returned: [{ saleLineId: 5, qty: 2 }], online: { amount: "500.00", method: "CLICK", status: "PENDING" } }),
+      ),
+      true,
+      "aralash toʻlov — aynan shu",
+    );
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], "1000"), done("DELIVERED", { cashCollected: "1000.00" })), false, "boshqa natija");
   });
 
   test("faqat natija amallari tekshiriladi", () => {

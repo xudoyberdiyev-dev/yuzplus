@@ -1026,6 +1026,7 @@ class Trips {
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         Map<Long, TripPayments.StopOnline> online = stopPayments.onlineByStop(id);
         Map<Long, String> debtRequests = stopPayments.debtStatuses(id);
+        Map<Long, List<TripModels.ReturnedQty>> returned = returnedByOrder(id);
         List<TripStop> stops = new ArrayList<>(jdbc.sql("""
                 SELECT s.id, s.seq, s.order_id, o.number, o.waybill_number, c.name AS customer, o.address, c.phone, o.payment_type, s.places, o.total,
                        s.loaded_at, s.outcome, s.outcome_reason, s.cash_collected, s.loaded_places, s.load_note,
@@ -1049,12 +1050,28 @@ class Trips {
                         rs.getInt("lines"), rs.getInt("qty"), rs.getString("region"), Rows.intOrNull(rs, "loaded_places"),
                         rs.getString("load_note"), online.get(rs.getLong("id")), debtRequests.get(rs.getLong("id")),
                         rs.getBigDecimal("geo_lat") == null ? null : rs.getBigDecimal("geo_lat").toPlainString(),
-                        rs.getBigDecimal("geo_lng") == null ? null : rs.getBigDecimal("geo_lng").toPlainString()))
+                        rs.getBigDecimal("geo_lng") == null ? null : rs.getBigDecimal("geo_lng").toPlainString(),
+                        returned.get(rs.getLong("order_id"))))
                 .list());
         return new TripDetail(head.id(), head.number(), head.branchId(), head.tripDate(), head.status(), head.vehicleId(), head.vehicle(),
                 head.driverId(), head.driver(), head.note(), head.places(), head.total(), head.createdBy(), head.createdAt(),
                 head.startedAt(), head.cancelReason(), stops, head.expeditor(), head.driverPhone(), head.plateNumber(), head.vehicleModel(),
                 head.refrigerator(), points(id));
+    }
+
+    /** Reysdagi qisman yetkazishlar: buyurtma → qaytgan qatorlar (sotuv qatori boʻyicha jami, id tartibida). */
+    private Map<Long, List<TripModels.ReturnedQty>> returnedByOrder(long tripId) {
+        record R(long orderId, TripModels.ReturnedQty line) {}
+        Map<Long, List<TripModels.ReturnedQty>> out = new java.util.HashMap<>();
+        for (R r : jdbc.sql("""
+                SELECT q.order_id, l.sale_line_id, sum(l.qty)::int AS qty FROM sales_return q JOIN sales_return_line l ON l.return_id = q.id
+                WHERE q.trip_id = :t GROUP BY q.order_id, l.sale_line_id ORDER BY q.order_id, l.sale_line_id""")
+                .param("t", tripId)
+                .query((rs, n) -> new R(rs.getLong("order_id"), new TripModels.ReturnedQty(rs.getLong("sale_line_id"), rs.getInt("qty"))))
+                .list()) {
+            out.computeIfAbsent(r.orderId(), k -> new ArrayList<>()).add(r.line());
+        }
+        return out;
     }
 
     private List<TripModels.TripPoint> points(long tripId) {
@@ -1068,7 +1085,8 @@ class Trips {
 
     /**
      * HD1: bir martalik GPS nuqta (haydovchi o'z reysida; «Yetib keldim» yoki bekat natijasi). Oflayn navbatdan kech kelishi mumkin:
-     * qurilma vaqti 7 kundan eski yoki kelajakda bo'lsa — server vaqti olinadi. Bekor qilingan reysga yozilmaydi.
+     * qurilma vaqti 7 kundan eski yoki kelajakda bo'lsa — server vaqti olinadi. Faqat «Yo'lda» (IN_TRANSIT) yoki «Qaytish kutilmoqda»
+     * (RETURN_WAIT) reysga yoziladi; rejalashtirilgan, yakunlangan yoki bekor qilingan reysga — 409 {@code trip.notInTransit}.
      */
     @Transactional
     void addPoint(Actor actor, long tripId, Long stopId, TripModels.PointKind kind, BigDecimal lat, BigDecimal lng, Integer accuracy,
