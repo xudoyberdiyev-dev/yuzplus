@@ -99,4 +99,53 @@ class TenantTest {
             throw new IllegalStateException(e);
         }
     }
+
+    /** P29: kompaniyasiz HTTP soʻrov belgisi — aniq kirish blokida oʻchadi, blokdan keyin (xato boʻlsa ham) tiklanadi. */
+    @Test
+    void unresolvedIsClearedInsideExplicitBlocksAndRestored() {
+        try {
+            TenantContext.set(Tenant.DEFAULT);
+            TenantContext.setUnresolved(true);
+            assertThat(TenantContext.unresolved()).isTrue();
+
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, TenantContext::unresolved)).as("callAs").isFalse();
+            assertThat(TenantContext.unresolved()).isTrue();
+            assertThat(TenantContext.callPlatform(TenantContext::unresolved)).as("callPlatform").isFalse();
+            assertThat(TenantContext.unresolved()).isTrue();
+            assertThatThrownBy(() -> TenantContext.runAs(Tenant.DEFAULT, () -> {
+                throw new IllegalStateException("x");
+            })).hasMessage("x");
+            assertThat(TenantContext.unresolved()).as("xatodan keyin ham tiklanadi").isTrue();
+
+            TenantContext.Scope scope = TenantContext.enter(new Tenant(2, "c_0002"));
+            try {
+                assertThat(TenantContext.unresolved()).as("enter").isFalse();
+            } finally {
+                scope.close();
+            }
+            assertThat(TenantContext.unresolved()).isTrue();
+            assertThat(TenantContext.current()).contains(Tenant.DEFAULT);
+
+            // wrap: belgi ishga tushirgan oqimdan olinadi, bajaruvchi oqimning oʻz belgisi keyin tiklanadi
+            java.util.function.Supplier<Boolean> captured = TenantContext.wrap(TenantContext::unresolved);
+            boolean[] ran = new boolean[1];
+            Runnable capturedRun = TenantContext.wrap(() -> {
+                ran[0] = TenantContext.unresolved();
+            });
+            TenantContext.setUnresolved(false);
+            assertThat(captured.get()).as("wrap(Supplier)").isTrue();
+            assertThat(TenantContext.unresolved()).isFalse();
+            capturedRun.run();
+            assertThat(ran[0]).as("wrap(Runnable)").isTrue();
+            assertThat(TenantContext.unresolved()).isFalse();
+
+            java.util.function.Supplier<Boolean> resolved = TenantContext.wrap(TenantContext::unresolved);
+            TenantContext.setUnresolved(true);
+            assertThat(resolved.get()).as("kompaniyali oqimdan olingan vazifa").isFalse();
+            assertThat(TenantContext.unresolved()).isTrue();
+        } finally {
+            TenantContext.clear();
+        }
+        assertThat(TenantContext.unresolved()).isFalse();
+    }
 }

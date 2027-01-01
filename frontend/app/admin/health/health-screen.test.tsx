@@ -79,13 +79,23 @@ describe("SA-KARKAS: Platforma holati", () => {
           firstAt: base.checkedAt,
           lastAt: base.checkedAt,
         },
+        {
+          exception: "NullPointerException",
+          path: "GET /api/platform/companies",
+          count: 3,
+          companies: 0,
+          firstAt: base.checkedAt,
+          lastAt: base.checkedAt,
+        },
       ],
     };
     render(<HealthScreen />);
     expect(screen.getByRole("alert")).toHaveTextContent("1 ta muammo");
     expect(screen.getByRole("link", { name: "Malham Farm" })).toHaveAttribute("href", "/admin/companies/3");
     expect(screen.getByText("2 kompaniya")).toBeInTheDocument();
-    expect(screen.getByText("2 guruh · 7 marta")).toBeInTheDocument();
+    expect(screen.getByText("Kompaniyasiz (platforma)")).toBeInTheDocument();
+    expect(screen.queryByText("0 kompaniya")).not.toBeInTheDocument();
+    expect(screen.getByText("3 guruh · 7 marta")).toBeInTheDocument();
   });
   it("oxirgi maʼlum holat (yangilash xatosi), xato va ruxsat yoʻq", () => {
     state.isError = true;

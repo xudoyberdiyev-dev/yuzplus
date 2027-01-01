@@ -1,6 +1,7 @@
 package uz.yuzplus.shared.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
@@ -265,6 +266,32 @@ class HealthAlertsIT {
         } finally {
             errors.resetContextlessLimit();
             platformDelete("path LIKE :p", marker + "%");
+        }
+    }
+
+    /**
+     * Kunlik xulosa: birorta kompaniya qismi yiqilsa ham (forEachActive birinchi xatoni qayta tashlaydi) platforma jurnali
+     * qismi — 30 kundan eski yozuvlarni tozalash va xulosa — baribir bajariladi.
+     */
+    @Test
+    void dailySummaryPlatformPartRunsWhenCompanyFails() {
+        String marker = "/api/mon-kunlik-" + UUID.randomUUID();
+        int id = uz.yuzplus.UniqueCodes.nextInt(9_700_000, 9_799_999);
+        Tenant broken = new Tenant(id, Tenant.schemaFor(id)); // sxemasi (va baza roli) yoʻq — kompaniya qismi yiqiladi
+        SystemErrors daily = new SystemErrors(new FixedTenants(List.of(broken)), jdbc, "", "");
+        TenantContext.runPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.system_error (occurred_at, method, path, exception, message)
+                VALUES (now() - interval '40 days', 'GET', :p, 'x.Eski', 'eski'), (now(), 'GET', :p, 'x.Yangi', 'yangi')""")
+                .param("p", marker).update());
+        try {
+            assertThatThrownBy(() -> bare(() -> {
+                daily.dailySummary();
+                return null;
+            })).as("kompaniya xatosi yashirilmaydi (rejali ish xatosi sifatida yoziladi)").isInstanceOf(RuntimeException.class);
+            assertThat(platformCount("path = :p AND exception = 'x.Eski'", marker)).as("platforma jurnali tozalandi").isZero();
+            assertThat(platformCount("path = :p AND exception = 'x.Yangi'", marker)).as("yangi yozuv qoladi").isEqualTo(1);
+        } finally {
+            platformDelete("path = :p", marker);
         }
     }
 
