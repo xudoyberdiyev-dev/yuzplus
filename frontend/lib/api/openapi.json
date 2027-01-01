@@ -58215,6 +58215,20 @@
         },
         "required" : [ "qty", "saleLineId" ]
       },
+      "ReturnedQty" : {
+        "type" : "object",
+        "properties" : {
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "saleLineId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "qty", "saleLineId" ]
+      },
       "ReturnsRow" : {
         "type" : "object",
         "properties" : {
@@ -63638,6 +63652,13 @@
           "returnTotal" : {
             "type" : "string",
             "description" : "QM summasi (QQS bilan)"
+          },
+          "returned" : {
+            "type" : "array",
+            "description" : "Qisman yetkazishda qaytgan qatorlar (sotuv qatori → miqdor); qaytarish yoʻq — null. Mobil navbat uzilgan soʻrovni takror yuborganda natijani aniq solishtiradi",
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnedQty"
+            }
           },
           "seq" : {
             "type" : "integer",
