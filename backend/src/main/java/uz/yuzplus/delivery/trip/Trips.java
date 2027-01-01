@@ -1059,13 +1059,19 @@ class Trips {
                 head.refrigerator(), points(id));
     }
 
-    /** Reysdagi qisman yetkazishlar: buyurtma → qaytgan qatorlar (sotuv qatori boʻyicha jami, id tartibida). */
+    /**
+     * Reysdagi qisman yetkazishlar: buyurtma → qaytgan qatorlar (sotuv qatori boʻyicha jami, id tartibida). Buyurtmalar reys bekatlaridan
+     * ({@code trip_stop (trip_id, seq)} indeksi) olinadi, QM {@code sales_return_order_idx} orqali — {@code sales_return.trip_id} da
+     * indeks yoʻq. {@code IN} — bir buyurtma reysda (faolsiz bekat bilan) ikki marta boʻlsa ham yigʻindi takrorlanmaydi; bekor
+     * qilingan QM ({@code cancelled_at}, V74) hisobga olinmaydi.
+     */
     private Map<Long, List<TripModels.ReturnedQty>> returnedByOrder(long tripId) {
         record R(long orderId, TripModels.ReturnedQty line) {}
         Map<Long, List<TripModels.ReturnedQty>> out = new java.util.HashMap<>();
         for (R r : jdbc.sql("""
                 SELECT q.order_id, l.sale_line_id, sum(l.qty)::int AS qty FROM sales_return q JOIN sales_return_line l ON l.return_id = q.id
-                WHERE q.trip_id = :t GROUP BY q.order_id, l.sale_line_id ORDER BY q.order_id, l.sale_line_id""")
+                WHERE q.order_id IN (SELECT s.order_id FROM trip_stop s WHERE s.trip_id = :t) AND q.trip_id = :t AND q.cancelled_at IS NULL
+                GROUP BY q.order_id, l.sale_line_id ORDER BY q.order_id, l.sale_line_id""")
                 .param("t", tripId)
                 .query((rs, n) -> new R(rs.getLong("order_id"), new TripModels.ReturnedQty(rs.getLong("sale_line_id"), rs.getInt("qty"))))
                 .list()) {

@@ -2807,6 +2807,7 @@ class OrderIT {
         send(post("/api/trips/" + trip + "/finish"), driverSession, "").andExpect(jsonPath("$.code").value("trip.stopsOpen"));
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{\"cash\":\"2000\"}")
                 .andExpect(jsonPath("$.stops[0].outcome").value("DELIVERED"))
+                .andExpect(jsonPath("$.stops[0].returned").doesNotExist())
                 .andExpect(jsonPath("$.stops[0].cashCollected").value("2000.00"))
                 .andExpect(jsonPath("$.stops[0].photos").value(1))
                 .andExpect(jsonPath("$.stops[0].signed").value(true));
@@ -3136,6 +3137,26 @@ class OrderIT {
         mvc.perform(get("/api/cash/overview").param("branchId", String.valueOf(p.branchId() + 100_000)).cookie(cashier))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/cash/overview").cookie(driverSession)).andExpect(status().isForbidden());
+        // Reysdagi qaytgan miqdor: bir sotuv qatori ikki QM qatoriga boʻlinsa yigʻiladi (2 + 1); reyssiz (mijozdan) QM kirmaydi.
+        // (Reys QM ni bekor qilib boʻlmaydi — V74 guard; soʻrovdagi cancelled_at sharti himoya uchun.)
+        long qm1 = jdbc.sql("SELECT id FROM sales_return WHERE order_id = :o").param("o", o).query(Long.class).single();
+        String extraLine = """
+                INSERT INTO sales_return_line (return_id, sale_line_id, product_id, batch_id, qty, price, amount, vat_rate, vat_amount, cost)
+                SELECT :r, sale_line_id, product_id, batch_id, 1, price, price, vat_rate, 0, 0 FROM sales_return_line WHERE return_id = :q""";
+        jdbc.sql(extraLine).param("r", qm1).param("q", qm1).update();
+        long qmNoTrip = jdbc.sql("""
+                INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, trip_id, return_date, total,
+                                          vat_total, cost_total, reason, created_by)
+                SELECT :n, sale_id, order_id, branch_id, warehouse_id, customer_id, NULL, return_date, total, vat_total, cost_total, reason,
+                       created_by FROM sales_return WHERE id = :q RETURNING id""")
+                .param("n", "QM-T-" + UniqueCodes.hex(8)).param("q", qm1).query(Long.class).single();
+        jdbc.sql(extraLine + " AND id = (SELECT min(id) FROM sales_return_line WHERE return_id = :q)").param("r", qmNoTrip).param("q", qm1).update();
+        mvc.perform(get("/api/trips/" + trip).cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops.length()").value(1))
+                .andExpect(jsonPath("$.stops[0].returned.length()").value(1))
+                .andExpect(jsonPath("$.stops[0].returned[0].saleLineId").value(saleLine))
+                .andExpect(jsonPath("$.stops[0].returned[0].qty").value(3));
     }
 
     @Test
