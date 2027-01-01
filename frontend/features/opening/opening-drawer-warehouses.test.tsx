@@ -75,11 +75,12 @@ vi.mock("@/components/ui/toast", () => ({ toast: () => {} }));
 function renderDrawer() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   qc.setQueryData(["openings", "one", 7], doc);
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <OpeningDrawer id={7} canEdit onClose={() => {}} onCreated={() => {}} />
     </QueryClientProvider>,
   );
+  return qc;
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -106,5 +107,42 @@ describe("BQ tovar: omborlar roʻyxati kelguncha tugmalar oʻchiq", () => {
     expect(await screen.findByRole("button", { name: "Qayta urinish" })).toBeInTheDocument();
     expect(button("Oʻtkazish")).toBeDisabled();
     expect(button("Qoralamani saqlash")).toBeDisabled();
+  });
+});
+
+const MISSING =
+  "Hujjatdagi ombor roʻyxatda yoʻq: u oʻchirilgan yoki tanlangan filialga kirmaydi. Boshqa omborni tanlang — qatorlar qaytadan kiritiladi.";
+
+describe("BQ tovar: hujjatdagi ombor roʻyxatda yoʻq", () => {
+  it("«Omborni tanlang» emas, aniq xabar; tanlov boʻsh va ochiq; saqlashda ham shu xabar", async () => {
+    renderDrawer();
+    await act(async () => settle.resolve([{ ...WAREHOUSE, id: 5, name: "Boshqa" }]));
+    expect(await screen.findByText(MISSING)).toBeInTheDocument();
+    const select = screen.getByRole("combobox", { name: "Ombor" });
+    expect(select).toBeEnabled();
+    expect(select).not.toHaveTextContent("Markaziy");
+    expect(screen.queryByText("Omborni almashtirish uchun avval qatorlarni olib tashlang")).not.toBeInTheDocument();
+    await act(async () => button("Oʻtkazish").click());
+    expect(screen.getAllByText(MISSING)).toHaveLength(2);
+    expect(screen.queryByText("Omborni tanlang.")).not.toBeInTheDocument();
+  });
+});
+
+describe("BQ tovar: omborlar fon refetch xato bersa", () => {
+  it("yuklangan roʻyxat saqlanadi, tugmalar ishlaydi, xato holati chiqmaydi", async () => {
+    const qc = renderDrawer();
+    await act(async () => settle.resolve([WAREHOUSE]));
+    await waitFor(() => expect(button("Oʻtkazish")).toBeEnabled());
+    await act(async () => {
+      const again = qc.refetchQueries({ queryKey: ["warehouses-test"] });
+      settle.reject(new Error("tarmoq"));
+      await again;
+    });
+    await waitFor(() => expect(qc.getQueryState(["warehouses-test"])?.status).toBe("error"));
+    expect(button("Oʻtkazish")).toBeEnabled();
+    expect(button("Qoralamani saqlash")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Qayta urinish" })).not.toBeInTheDocument();
+    expect(screen.queryByText(MISSING)).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Ombor" })).toHaveTextContent("Markaziy");
   });
 });
