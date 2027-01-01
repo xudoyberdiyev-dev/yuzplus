@@ -328,7 +328,8 @@ class ExpectedReceipts {
                         "waybill_date", r.waybillDate(), "invoice_number", ClientRequests.exact(blankToNull(r.invoiceNumber())), "invoice_date",
                         ClientRequests.exact(r.invoiceDate()), "payment_kind", r.paymentKind(), "expected_date",
                         ClientRequests.exact(r.expectedDate()), "due_date", credit ? r.dueDate() : null, "due_manual",
-                        credit && r.dueDate() == null ? Boolean.FALSE : null));
+                        credit && r.dueDate() == null ? Boolean.FALSE : null, "contract", ClientRequests.exact(blankToNull(r.contract())), "note",
+                        ClientRequests.exact(blankToNull(r.note()))));
         found.ifPresent(id -> {
             List<String> stored = jdbc.sql("""
                     SELECT product_id, qty, price, vat_rate, batch_number, expiry_date FROM expected_receipt_line WHERE expected_receipt_id = :id
@@ -578,14 +579,15 @@ class ExpectedReceipts {
                 ClientRequests.fields("expected_receipt_id", id));
         if (again.isPresent()) {
             List<String> stored = jdbc.sql("""
-                    SELECT expected_line_id, batch_number, expiry_date, qty FROM receipt_line WHERE receipt_id = :r ORDER BY line_no""")
+                    SELECT expected_line_id, batch_number, produced_on, expiry_date, qty FROM receipt_line WHERE receipt_id = :r ORDER BY line_no""")
                     .param("r", again.get())
                     .query((rs, n) -> rs.getLong("expected_line_id") + "|" + BatchKeys.key(rs.getString("batch_number")) + "|"
-                            + rs.getDate("expiry_date").toLocalDate() + "|" + rs.getInt("qty"))
+                            + localDate(rs.getDate("produced_on")) + "|" + rs.getDate("expiry_date").toLocalDate() + "|" + rs.getInt("qty"))
                     .list();
+            // Ishlab chiqarilgan sana ham partiyaga yoziladi — boshqa sana bilan takror jimgina «oʻsha» boʻlmaydi
             List<String> sent = req.lines().stream()
-                    .map(l -> l.expectedLineId() + "|" + BatchKeys.key(l.batchNumber()) + "|" + (l.expiryDate() == null ? Expiry.NONE : l.expiryDate())
-                            + "|" + l.qty())
+                    .map(l -> l.expectedLineId() + "|" + BatchKeys.key(l.batchNumber()) + "|" + l.producedOn() + "|"
+                            + (l.expiryDate() == null ? Expiry.NONE : l.expiryDate()) + "|" + l.qty())
                     .toList();
             if (!sent.equals(stored)) {
                 throw clientRequests.changed(ClientRequests.Doc.RECEIPT, again.get());

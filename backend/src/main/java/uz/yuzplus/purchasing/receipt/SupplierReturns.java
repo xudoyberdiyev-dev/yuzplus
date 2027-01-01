@@ -220,7 +220,8 @@ class SupplierReturns {
         ReceiptInfo receipt = receipt(actor, r.receiptId());
         // Takror (javob yoʻqolgan) — oʻsha QY: tovar ikkinchi marta chiqmaydi, YB qarzi ikkinchi marta kamaymaydi
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.SUPPLIER_RETURN, r.clientRequestId(), actor.employeeId(),
-                ClientRequests.fields("receipt_id", r.receiptId(), "zone_id", r.zoneId(), "reason", r.reason()));
+                ClientRequests.fields("receipt_id", r.receiptId(), "zone_id", r.zoneId(), "reason", r.reason(), "note",
+                        ClientRequests.exact(blankToNull(r.note()))));
         if (again.isPresent()) {
             List<LineQty> sent = r.lines().stream().map(l -> new LineQty(l.batchId(), l.qty())).toList();
             List<LineQty> stored = lines(again.get());
