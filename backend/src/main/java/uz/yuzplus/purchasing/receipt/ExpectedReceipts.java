@@ -578,16 +578,20 @@ class ExpectedReceipts {
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.RECEIPT, req.clientRequestId(), actor.employeeId(),
                 ClientRequests.fields("expected_receipt_id", id));
         if (again.isPresent()) {
+            // Zona — faqat qoralamada: qabulda (Ombor mudiri) zona oʻzgartirilishi mumkin, undan keyingi takror — oʻsha kirim
+            boolean draft = jdbc.sql("SELECT status = 'DRAFT' FROM receipt WHERE id = :r").param("r", again.get()).query(Boolean.class).single();
             List<String> stored = jdbc.sql("""
-                    SELECT expected_line_id, batch_number, produced_on, expiry_date, qty FROM receipt_line WHERE receipt_id = :r ORDER BY line_no""")
+                    SELECT expected_line_id, batch_number, produced_on, expiry_date, qty, zone_id FROM receipt_line WHERE receipt_id = :r
+                    ORDER BY line_no""")
                     .param("r", again.get())
                     .query((rs, n) -> rs.getLong("expected_line_id") + "|" + BatchKeys.key(rs.getString("batch_number")) + "|"
-                            + localDate(rs.getDate("produced_on")) + "|" + rs.getDate("expiry_date").toLocalDate() + "|" + rs.getInt("qty"))
+                            + localDate(rs.getDate("produced_on")) + "|" + rs.getDate("expiry_date").toLocalDate() + "|" + rs.getInt("qty") + "|"
+                            + (draft ? rs.getLong("zone_id") : ""))
                     .list();
             // Ishlab chiqarilgan sana ham partiyaga yoziladi — boshqa sana bilan takror jimgina «oʻsha» boʻlmaydi
             List<String> sent = req.lines().stream()
                     .map(l -> l.expectedLineId() + "|" + BatchKeys.key(l.batchNumber()) + "|" + l.producedOn() + "|"
-                            + (l.expiryDate() == null ? Expiry.NONE : l.expiryDate()) + "|" + l.qty())
+                            + (l.expiryDate() == null ? Expiry.NONE : l.expiryDate()) + "|" + l.qty() + "|" + (draft ? l.zoneId() : ""))
                     .toList();
             if (!sent.equals(stored)) {
                 throw clientRequests.changed(ClientRequests.Doc.RECEIPT, again.get());

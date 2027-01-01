@@ -585,10 +585,16 @@ class ExpectedReceiptIT {
                 .andExpect(jsonPath("$.code").value("request.changed"));
         // Ishlab chiqarilgan sana boshqa yoki olib tashlangan — ham 409 (partiyaga boshqa sana yozilgan boʻlardi)
         for (String other : java.util.List.of(recv.replace("\"producedOn\":\"" + today().minusMonths(2), "\"producedOn\":\"" + today().minusMonths(3)),
-                recv.replace("\"producedOn\":\"" + today().minusMonths(2) + "\",", ""))) {
+                recv.replace("\"producedOn\":\"" + today().minusMonths(2) + "\",", ""),
+                // Boshqa zona — tovar boshqa joyga tushardi: 409
+                recv.replace("\"zoneId\":" + p.main(), "\"zoneId\":" + p.quarantine()))) {
             send(post(url), keeper, other).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"))
                     .andExpect(jsonPath("$.ref.id").value((int) receipt));
         }
+        // Zonasiz — validatsiya (standart zona yoʻq), yangi qoralama ham emas
+        send(post(url), keeper, recv.replace("\"zoneId\":" + p.main(), "\"zoneId\":null")).andExpect(status().isBadRequest());
+        // Bir xil zona — oʻsha kirim
+        send(post(url), keeper, recv).andExpect(status().isCreated()).andExpect(jsonPath("$.receiptId").value((int) receipt));
         send(post(url), manager, recv).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.keyReused"));
         assertThat(parallelSame(url, keeper, recv.replace(rkey, java.util.UUID.randomUUID().toString()), "$.receiptId")).isNotEqualTo(receipt);
         assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single()).isEqualTo(2);
