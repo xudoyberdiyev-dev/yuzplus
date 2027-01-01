@@ -356,6 +356,23 @@ class PlatformStaffIT {
     }
 
     @Test
+    void sessionHasAbsoluteLifetime() throws Exception {
+        employee("sa-st-muddat");
+        long id = accountId("sa-st-muddat");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT') ON CONFLICT DO NOTHING").param("a", id).update();
+        Session s = enroll("sa-st-muddat");
+        mvc.perform(get("/api/platform/me").cookie(s.cookie)).andExpect(status().isOk());
+        // faol ishlatilsa ham: 11 soatlik seans — ishlaydi
+        jdbc.sql("UPDATE platform.platform_admin_session SET created_at = now() - interval '11 hours', last_seen_at = now() WHERE account_id = :a AND ended_at IS NULL")
+                .param("a", id).update();
+        mvc.perform(get("/api/platform/me").cookie(s.cookie)).andExpect(status().isOk());
+        // 13 soatlik seans — harakat boʻlsa ham yaroqsiz, qayta kirish kerak
+        jdbc.sql("UPDATE platform.platform_admin_session SET created_at = now() - interval '13 hours', last_seen_at = now() WHERE account_id = :a AND ended_at IS NULL")
+                .param("a", id).update();
+        mvc.perform(get("/api/platform/me").cookie(s.cookie)).andExpect(status().is4xxClientError());
+    }
+
+    @Test
     void companyLoginInSameBrowserEndsPlatformSession() throws Exception {
         employee("sa-st-besh");
         long id = accountId("sa-st-besh");
