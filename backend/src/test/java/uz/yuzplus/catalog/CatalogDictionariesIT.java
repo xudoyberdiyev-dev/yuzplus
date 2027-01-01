@@ -182,7 +182,7 @@ class CatalogDictionariesIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].scale").value(0));
             jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n))")
-                    .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                    .param("c", UniqueCodes.productCode())
                     .param("n", "Shakar " + name)
                     .param("u", id)
                     .update();

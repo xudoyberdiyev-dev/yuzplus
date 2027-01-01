@@ -715,6 +715,45 @@ class PaymentIT {
         assertThat(balance(k)).isEqualTo("0.00");
     }
 
+    /**
+     * Aylanma: AH1 SV1 avansini SV2 ga oʻtkazgan, keyin SV2 qaytgan, SV1 qaytarilishi bekor boʻlgan va AH2 SV2 avansi bilan SV1 ni yopgan.
+     * Ikkala AH bir-birining hujjatini ishlatadi, lekin boshi berk emas: avval AH2, soʻng AH1 bekor boʻladi.
+     */
+    @Test
+    void circularOffsetsAreCancelledFromTheLatest() throws Exception {
+        long b = branch();
+        long c = customer();
+        Cookie cashier = loginAs("CASHIER", b);
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        long k = kassa(cashier, b);
+        long sv1 = 9_652_041L;
+        long sv2 = 9_652_042L;
+        String body = "{\"branchId\":" + b + ",\"counterpartyId\":" + c + "}";
+        debt(b, c, sv1, "1000.00", today());
+        long mt = id(send(post("/api/payments/customer"), cashier, draft(b, c, k, "1000")).andReturn());
+        send(post("/api/payments/customer/" + mt + "/post"), cashier, "{}").andExpect(jsonPath("$.advance").value("0.00"));
+        returned(b, c, "CUSTOMER", "QM", 9_652_043L, "SV", sv1, "-1000.00");
+        debt(b, c, sv2, "1000.00", today());
+        long ah1 = id(send(post("/api/advance-offsets/customer"), cashier, body).andExpect(jsonPath("$.amount").value("1000.00")).andReturn());
+        returned(b, c, "CUSTOMER", "QM", 9_652_044L, "SV", sv2, "-1000.00");
+        returned(b, c, "CUSTOMER", "QM", 9_652_043L, "SV", sv1, "1000.00");
+        long ah2 = id(send(post("/api/advance-offsets/customer"), cashier, body).andExpect(jsonPath("$.amount").value("1000.00")).andReturn());
+        assertThat(docOpen(sv1)).isEqualTo("0.00");
+        assertThat(docOpen(sv2)).isEqualTo("0.00");
+
+        send(post("/api/advance-offsets/" + ah1 + "/cancel"), manager, "{\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("advance.usedLater"));
+        send(post("/api/advance-offsets/" + ah2 + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        assertThat(docOpen(sv1)).isEqualTo("1000.00");
+        assertThat(docOpen(sv2)).isEqualTo("-1000.00");
+        send(post("/api/advance-offsets/" + ah1 + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        assertThat(docOpen(sv1)).isEqualTo("0.00");
+        assertThat(docOpen(sv2)).isEqualTo("0.00");
+        assertThat(debtOf(b, c)).isEqualTo("0.00");
+        assertThat(balance(k)).isEqualTo("1000.00");
+    }
+
     /** Bitta MT avansidan ikki mustaqil AH: birinchisi ikkinchisiga qaramay bekor boʻladi. */
     @Test
     void independentOffsetsOfOnePaymentAreCancelledSeparately() throws Exception {

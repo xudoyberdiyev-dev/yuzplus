@@ -366,7 +366,7 @@ class CounterpartyOverviewIT {
         long emp = jdbc.sql("SELECT max(id) FROM employee").query(Long.class).single();
         long product = jdbc.sql("""
                 INSERT INTO product (unit_id, code, name) SELECT id, :c, 'Analgin YB' FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .query(Long.class).single();
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
         long[] receipts = new long[3];

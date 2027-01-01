@@ -98,7 +98,7 @@ class AccountingSummaryIT {
 
     private long product() {
         return jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, :n FROM unit ORDER BY id LIMIT 1 RETURNING id")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", "Paracetamol " + rnd())
                 .query(Long.class)
                 .single();
