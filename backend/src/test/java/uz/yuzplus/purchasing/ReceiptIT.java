@@ -1125,12 +1125,16 @@ class ReceiptIT {
                 body.replace("\"discountKind\":\"PERCENT\",\"discountValue\":\"3\",", ""), body.replace("\"discountValue\":\"3\",", ""),
                 body.replace("\"prepaid\":false", "\"prepaid\":false,\"discountDate\":\"" + today().plusDays(5) + "\""),
                 body.replace("\"prepaid\":false", "\"prepaid\":false,\"note\":\"Izoh\""),
-                body.replace("\"qty\":5", "\"producedOn\":\"2026-01-15\",\"qty\":5"))) {
+                body.replace("\"qty\":5", "\"producedOn\":\"2026-01-15\",\"qty\":5"),
+                // Boshqa zona — tovar boshqa joyga tushardi: jimgina «oʻsha» qoralama emas
+                body.replace("\"zoneId\":" + p.main(), "\"zoneId\":" + p.quarantine()))) {
             assertThat(changed).isNotEqualTo(body);
             send(post("/api/receipts"), purchaser, changed).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("request.changed"))
                     .andExpect(jsonPath("$.ref.id").value((int) kr));
         }
+        // Zonasiz — validatsiya (standart zona yoʻq), yangi hujjat ham, 409 ham emas
+        send(post("/api/receipts"), purchaser, body.replace("\"zoneId\":" + p.main(), "\"zoneId\":null")).andExpect(status().isBadRequest());
         send(post("/api/receipts"), loginAs("PURCHASER", p.branchId()), body).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.keyReused"));
         parallelSame("/api/receipts", purchaser, body.replace(key, java.util.UUID.randomUUID().toString()), "$.id");
