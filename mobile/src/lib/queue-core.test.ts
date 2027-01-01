@@ -1,6 +1,6 @@
 import { describe, it, test } from "node:test";
 import assert from "node:assert/strict";
-import { applyQueue, dropFirst, hasPendingFor, isDuplicateOutcome, isOutcomeAction, isStopDone, sendExpense, Stale, type Queued } from "./queue-core.ts";
+import { acceptedBefore, applyQueue, dropFirst, hasPendingFor, isDuplicateOutcome, isOutcomeAction, isStopDone, moneyTiyin, sendChecked, sendExpense, Stale, type Queued } from "./queue-core.ts";
 import { drain, OwnedList, type LocalIo } from "./owned-list.ts";
 import { FORMAT_MARKER } from "./owner-core.ts";
 import type { TripDetail, TripStop } from "./trip-view.ts";
@@ -169,7 +169,14 @@ describe("navbat + sendExpense: chek yiqildi → kirish (reload) → qayta yubor
 });
 
 describe("takror yuborilgan bekat natijasi (409 trip.stopDone)", () => {
-  const done = (outcome: TripStop["outcome"]) => ({ ...trip, stops: [{ ...stop(1), outcome }, stop(2)] }) as TripDetail;
+  const done = (outcome: string, extra: Partial<TripStop> = {}) =>
+    ({ ...trip, stops: [{ ...stop(1), outcome, ...extra }, stop(2)] }) as TripDetail;
+  const stopDone = { problem: { status: 409, code: "trip.stopDone" } };
+  const deps = (fetchTrip: () => Promise<TripDetail | null>) => ({
+    problem: (e: unknown) => (e as { problem?: { status: number; code?: string } }).problem ?? null,
+    fetchTrip,
+    isNetwork: (e: unknown) => (e as { network?: boolean }).network === true,
+  });
 
   test("faqat 409 + trip.stopDone — takror", () => {
     assert.equal(isStopDone({ status: 409, code: "trip.stopDone" }), true);
@@ -178,13 +185,37 @@ describe("takror yuborilgan bekat natijasi (409 trip.stopDone)", () => {
     assert.equal(isStopDone(null), false);
   });
 
-  test("natija aynan shu amalniki — muvaffaqiyat", () => {
-    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "100.00" }, done("DELIVERED")), true);
-    assert.equal(isDuplicateOutcome({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines: [], cash: null }, done("PARTIAL")), true);
+  test("pul tiyinda, float’siz: 100 = 100.00 = 100.0; notoʻgʻri yozuv — null", () => {
+    assert.equal(moneyTiyin("100"), 10000n);
+    assert.equal(moneyTiyin("100.0"), 10000n);
+    assert.equal(moneyTiyin("100.00"), 10000n);
+    assert.equal(moneyTiyin(null), 0n);
+    assert.equal(moneyTiyin("1e5"), null);
+  });
+
+  test("natija va summa aynan shu amalniki (yozuvi farqli boʻlsa ham) — muvaffaqiyat", () => {
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "100000" }, done("DELIVERED", { cashCollected: "100000.00" })), true);
+    assert.equal(
+      isDuplicateOutcome(
+        { kind: "deliver", tripId: 7, stopId: 1, cash: null, online: "50.5", onlineMethod: "CLICK" },
+        done("DELIVERED", { online: { amount: "50.50", method: "CLICK", status: "PENDING" } }),
+      ),
+      true,
+    );
     assert.equal(isDuplicateOutcome({ kind: "undeliver", tripId: 7, stopId: 1, reason: "r" }, done("UNDELIVERED")), true);
   });
 
-  test("natija boshqa, bekat/reys topilmadi — xato qoladi", () => {
+  test("summa, usul yoki natija farqli, «Qisman», bekat/reys topilmadi — xato qoladi", () => {
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "150000" }, done("DELIVERED", { cashCollected: "100000.00" })), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "100" }, done("DELIVERED")), false);
+    assert.equal(
+      isDuplicateOutcome(
+        { kind: "deliver", tripId: 7, stopId: 1, cash: null, online: "50", onlineMethod: "PAYME" },
+        done("DELIVERED", { online: { amount: "50.00", method: "CLICK", status: "PENDING" } }),
+      ),
+      false,
+    );
+    assert.equal(isDuplicateOutcome({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines: [], cash: null }, done("PARTIAL")), false);
     assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: null }, done("UNDELIVERED")), false);
     assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 2, cash: null }, done("DELIVERED")), false);
     assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 8, stopId: 1, cash: null }, done("DELIVERED")), false);
@@ -194,5 +225,27 @@ describe("takror yuborilgan bekat natijasi (409 trip.stopDone)", () => {
   test("faqat natija amallari tekshiriladi", () => {
     assert.equal(isOutcomeAction({ kind: "photo", tripId: 7, stopId: 1, uri: "f", signature: false }), false);
     assert.equal(isOutcomeAction({ kind: "undeliver", tripId: 7, stopId: 1, reason: "r" }), true);
+  });
+
+  test("sendChecked: takror — jim muvaffaqiyat; summa farqi — asl 409", async () => {
+    const a = { kind: "deliver" as const, tripId: 7, stopId: 1, cash: "100000" };
+    await sendChecked(a, () => Promise.reject(stopDone), deps(async () => done("DELIVERED", { cashCollected: "100000.00" })));
+    await assert.rejects(
+      sendChecked({ ...a, cash: "150000" }, () => Promise.reject(stopDone), deps(async () => done("DELIVERED", { cashCollected: "100000.00" }))),
+      (e) => e === stopDone,
+    );
+    // Boshqa xato — reys oʻqilmaydi, oʻzi otiladi
+    let fetched = false;
+    const other = { problem: { status: 400, code: "trip.photoRequired" } };
+    await assert.rejects(sendChecked(a, () => Promise.reject(other), deps(async () => ((fetched = true), null))), (e) => e === other);
+    assert.equal(fetched, false);
+  });
+
+  test("acceptedBefore: reysni oʻqish 500 — false (asl 409), tarmoq uzilsa — tarmoq xatosi", async () => {
+    const a = { kind: "deliver" as const, tripId: 7, stopId: 1, cash: null };
+    assert.equal(await acceptedBefore(a, stopDone, deps(() => Promise.reject({ problem: { status: 500 } }))), false);
+    const net = { network: true };
+    await assert.rejects(acceptedBefore(a, stopDone, deps(() => Promise.reject(net))), (e) => e === net);
+    await assert.rejects(sendChecked(a, () => Promise.reject(stopDone), deps(() => Promise.reject({ problem: { status: 500 } }))), (e) => e === stopDone);
   });
 });

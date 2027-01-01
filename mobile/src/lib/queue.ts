@@ -4,7 +4,7 @@ import { ApiError } from "./api";
 import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, wipeLocal, type LocalIo, type OrphanTarget } from "./owned-list";
 import { atomicIo, type RawFs } from "./local-io";
 import { isQueueFile, TMP_SUFFIX, type OwnerAccess } from "./owner-core";
-import { hasPendingFor, isDuplicateOutcome, isOutcomeAction, isStopDone, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
+import { hasPendingFor, sendChecked, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
 import { getMe } from "./session";
 import { addDriverExpense, addExpense, deliver, myTrip, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
 
@@ -209,22 +209,15 @@ export async function discardOrphanItems(targets: readonly OrphanTarget[]): Prom
   notify();
 }
 
-/**
- * Bekat natijasi «allaqachon belgilangan» (409) — birinchi soʻrov serverga yetgan, javobi uzilgan boʻlsa
- * muvaffaqiyat (true). Natija boshqa boʻlsa — false (asl xato koʻrsatiladi). Tekshirish soʻrovi uzilsa — tarmoq xatosi.
- */
-async function acceptedBefore(a: QueuedAction, e: unknown): Promise<boolean> {
-  if (!isOutcomeAction(a) || !(e instanceof ApiError) || !isStopDone(e.problem)) return false;
-  return isDuplicateOutcome(a, await myTrip());
-}
+/** Takror yuborishni aniqlash uchun (queue-core.acceptedBefore). */
+const duplicateDeps = {
+  problem: (e: unknown) => (e instanceof ApiError ? e.problem : null),
+  fetchTrip: myTrip,
+  isNetwork: isNetworkError,
+};
 
 async function send(a: Queued, alive: () => boolean): Promise<void> {
-  try {
-    await sendOnce(a, alive);
-  } catch (e) {
-    if (await acceptedBefore(a, e)) return;
-    throw e;
-  }
+  await sendChecked(a, () => sendOnce(a, alive), duplicateDeps);
 }
 
 async function sendOnce(a: Queued, alive: () => boolean): Promise<void> {
@@ -323,11 +316,7 @@ export async function sendOutcome(action: QueuedAction, direct: () => Promise<un
     return false;
   }
   try {
-    try {
-      await direct();
-    } catch (e) {
-      if (!(await acceptedBefore(action, e))) throw e;
-    }
+    await sendChecked(action, direct, duplicateDeps);
     setFlags({ offline: false });
     return true;
   } catch (e) {

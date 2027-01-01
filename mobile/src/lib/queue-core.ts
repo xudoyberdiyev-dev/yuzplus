@@ -131,14 +131,67 @@ export function isStopDone(problem: { status: number; code?: string } | null | u
   return problem?.status === 409 && problem.code === "trip.stopDone";
 }
 
+/** Pul satrini butun tiyinga (float’siz): null/boʻsh — 0; notoʻgʻri yozuv — null (solishtirib boʻlmaydi). */
+export function moneyTiyin(v: string | null | undefined): bigint | null {
+  if (v === null || v === undefined || v.trim() === "") return 0n;
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(v.trim());
+  return m ? BigInt(m[1]) * 100n + BigInt((m[2] ?? "0").padEnd(2, "0")) : null;
+}
+
+function sameMoney(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = moneyTiyin(a);
+  const y = moneyTiyin(b);
+  return x !== null && y !== null && x === y;
+}
+
 /**
- * Soʻrov uzilib qayta yuborilgan: server birinchisini allaqachon qabul qilgan (natija aynan shu amalniki) —
- * muvaffaqiyat. Natija boshqa (yoki reys/bekat topilmadi) — takror emas, xato koʻrsatiladi.
+ * Soʻrov uzilib qayta yuborilgan: server birinchisini allaqachon qabul qilgan va natija aynan shu amalniki
+ * (tur, naqd summa, online summa va usul) — muvaffaqiyat. Aks holda (boshqa summa, boshqa natija, bekat topilmadi) — xato koʻrsatiladi.
+ * «Qisman» takror deb hisoblanmaydi: server qaytarilgan qatorlarni bermaydi, solishtirib boʻlmaydi — asl xato koʻrinadi.
  */
 export function isDuplicateOutcome(a: OutcomeAction, trip: TripDetail | null): boolean {
   if (trip === null || trip.id !== a.tripId) return false;
   const s = trip.stops.find((x) => x.id === a.stopId);
-  return s?.outcome === OUTCOME_OF[a.kind];
+  if (!s || s.outcome !== OUTCOME_OF[a.kind]) return false;
+  if (a.kind === "undeliver") return true;
+  if (a.kind === "partial") return false;
+  if (!sameMoney(a.cash, s.cashCollected)) return false;
+  if (!sameMoney(a.online, s.online?.amount)) return false;
+  const online = moneyTiyin(a.online);
+  return online === 0n || (a.onlineMethod ?? null) === (s.online?.method ?? null);
+}
+
+/** {@link acceptedBefore} bogʻliqliklari: reysni qayta oʻqish va tarmoq xatosini ajratish. */
+export type DuplicateDeps = {
+  problem(e: unknown): { status: number; code?: string } | null;
+  fetchTrip(): Promise<TripDetail | null>;
+  isNetwork(e: unknown): boolean;
+};
+
+/**
+ * Xato «allaqachon belgilangan» (409) va server natijasi shu amalniki boʻlsa — true. Reysni oʻqish tarmoq sababli
+ * uzilsa — shu tarmoq xatosi otiladi (navbatga qoladi); boshqa xato (500 va h.k.) — false (asl 409 koʻrinadi).
+ */
+export async function acceptedBefore(a: QueuedAction, e: unknown, d: DuplicateDeps): Promise<boolean> {
+  if (!isOutcomeAction(a) || !isStopDone(d.problem(e))) return false;
+  let trip: TripDetail | null;
+  try {
+    trip = await d.fetchTrip();
+  } catch (err) {
+    if (d.isNetwork(err)) throw err;
+    return false;
+  }
+  return isDuplicateOutcome(a, trip);
+}
+
+/** Yuborish; takror (allaqachon qabul qilingan) boʻlsa — jim muvaffaqiyat, aks holda asl xato. */
+export async function sendChecked(a: QueuedAction, run: () => Promise<unknown>, d: DuplicateDeps): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    if (await acceptedBefore(a, e, d)) return;
+    throw e;
+  }
 }
 
 /** Bajarilgan amallarni navbatdan olib tashlash (birinchi kelgan — birinchi ketadi). */
