@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.telegram.BotToken;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
@@ -57,8 +58,11 @@ public class SystemErrors {
             @Value("${yuzplus.telegram.chat-id:}") String chatId) {
         this.tenants = tenants;
         this.jdbc = jdbc;
-        this.botToken = botToken;
-        this.chatId = chatId;
+        this.botToken = BotToken.clean(botToken);
+        if (this.botToken.isEmpty() && botToken != null && !botToken.isBlank()) {
+            log.warn("Telegram bot tokeni notoʻgʻri koʻrinishda — tizim xabarlari oʻchiq. YUZPLUS_TELEGRAM_BOT_TOKEN qiymatini tekshiring.");
+        }
+        this.chatId = chatId == null ? "" : chatId.strip();
     }
 
     /**
@@ -105,8 +109,9 @@ public class SystemErrors {
                 }
                 return TelegramDelivery.SENT;
             }
-        } catch (java.io.IOException e) {
-            log.warn("Telegram rasmi yuborilmadi: {}", e.getMessage());
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            // Istisno matnida soʻrov manzili boʻlishi mumkin — logga faqat xato turi
+            log.warn("Telegram rasmi yuborilmadi: {}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -334,8 +339,8 @@ public class SystemErrors {
                     log.warn("Telegram xulosasi yuborilmadi: HTTP {}", r.statusCode());
                 }
             }
-        } catch (java.io.IOException e) {
-            log.warn("Telegram xulosasi yuborilmadi: {}", e.getMessage());
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            log.warn("Telegram xulosasi yuborilmadi: {}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

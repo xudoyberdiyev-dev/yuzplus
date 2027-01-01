@@ -30,6 +30,9 @@ public class PushSender {
 
     private static final Logger log = LoggerFactory.getLogger(PushSender.class);
 
+    /** Expo bitta soʻrovda koʻpi bilan shuncha xabar qabul qiladi. */
+    static final int CHUNK = 100;
+
     private final JdbcClient jdbc;
     private final boolean enabled;
     private final String url;
@@ -95,10 +98,21 @@ public class PushSender {
 
     private void send(List<Long> employees, String title, String body, String link) {
         try {
-            List<String> tokens = tokens(employees);
-            if (tokens.isEmpty()) {
-                return;
-            }
+            deliver(tokens(employees), title, body, link);
+        } catch (RuntimeException e) {
+            log.warn("Expo push yuborilmadi: {}", e.toString());
+        }
+    }
+
+    /** {@value #CHUNK} tadan boʻlaklab yuboradi; bitta boʻlak xatosi qolganlarini toʻxtatmaydi. */
+    void deliver(List<String> tokens, String title, String body, String link) {
+        for (int from = 0; from < tokens.size() && !Thread.currentThread().isInterrupted(); from += CHUNK) {
+            deliverChunk(tokens.subList(from, Math.min(from + CHUNK, tokens.size())), title, body, link);
+        }
+    }
+
+    private void deliverChunk(List<String> tokens, String title, String body, String link) {
+        try {
             String json = payload(tokens, title, body, link);
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(15))
