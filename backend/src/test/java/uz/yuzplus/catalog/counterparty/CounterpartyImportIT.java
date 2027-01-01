@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Kontragentlar import ustasi (prototip ImportWizard «cust» / «sup»): tekshirish, takror STIR, yaratish, shartlar, ruxsatlar. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -45,7 +45,7 @@ class CounterpartyImportIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "im" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "im" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -76,14 +76,14 @@ class CounterpartyImportIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private static String tin() {
-        return String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L));
+        return String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L));
     }
 
     private org.springframework.test.web.servlet.ResultActions check(Cookie who, String body, boolean apply) throws Exception {
@@ -99,7 +99,7 @@ class CounterpartyImportIT {
     void customersAreCheckedThenCreatedWithBranchTerms() throws Exception {
         long b = branch();
         Cookie director = loginAs("DIRECTOR", null);
-        String region = "Hudud " + UUID.randomUUID().toString().substring(0, 6);
+        String region = "Hudud " + UniqueCodes.hex(6);
         jdbc.sql("INSERT INTO region (name) VALUES (:n)").param("n", region).update();
         String taken = tin();
         jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, 'Bor Dorixona', true, false)").param("t", taken).update();

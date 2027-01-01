@@ -9,7 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,6 +25,7 @@ import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA0-6 (yuklama sinovi): uch kompaniya (1-kompaniya + ikkita yangi) bir vaqtda, baza rollari yoqilgan — hujjat raqamlari
@@ -56,7 +56,7 @@ class TenantLoadIT {
 
     @Test
     void threeCompaniesInParallelStayApart() throws Exception {
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         CompanyProvisioner.Created b = provisioner.create("Yuklama B " + tag, null, CompanyProvisioner.Industry.PHARMA, "B Direktor", null);
         CompanyProvisioner.Created c = provisioner.create("Yuklama C " + tag, null, CompanyProvisioner.Industry.PHARMA, "C Direktor", null);
         List<Tenant> companies = List.of(Tenant.DEFAULT, new Tenant(b.companyId(), b.schema()), new Tenant(c.companyId(), c.schema()));

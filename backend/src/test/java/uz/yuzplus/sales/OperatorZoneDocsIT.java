@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * OK2 operator zonasi ({@code clients.zoneOnly}): buyurtma kiritish yordamchilari, hisob-faktura (JSON/PDF/Excel, ommaviy PDF),
@@ -54,14 +54,14 @@ class OperatorZoneDocsIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Zona sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(700_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "zd" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "zd" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :login, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -84,9 +84,9 @@ class OperatorZoneDocsIT {
     }
 
     private long customer(long branch, Long zone) {
-        String name = "Dorixona zd " + UUID.randomUUID().toString().substring(0, 6);
+        String name = "Dorixona zd " + UniqueCodes.hex(6);
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, search_text) VALUES (:t, :n, true, lower(:n)) RETURNING id")
-                .param("t", String.valueOf(450_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(450_000_000L, 450_000_000L + 99_999_999L)))
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -99,7 +99,7 @@ class OperatorZoneDocsIT {
 
     /** Yetkazilgan buyurtma + oʻtkazilgan sotuv (qatorsiz — hujjat sarlavhasi uchun yetarli). */
     private Sold sold(long branch, long warehouse, long customer, long by) {
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long order = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
                 VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'CASH', 'DELIVERED', 100, :e) RETURNING id""")
@@ -119,16 +119,16 @@ class OperatorZoneDocsIT {
         return jdbc.sql("""
                 INSERT INTO customer_return (number, branch_id, sale_id, order_id, customer_id, warehouse_id, return_date, total, created_by)
                 VALUES (:n, :b, :s, :o, :c, :w, CURRENT_DATE, 10, :e) RETURNING id""")
-                .param("n", "QM-ZD-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("s", s.sale())
+                .param("n", "QM-ZD-" + UniqueCodes.hex(8)).param("b", branch).param("s", s.sale())
                 .param("o", s.order()).param("c", customer).param("w", warehouse).param("e", by)
                 .query(Long.class).single();
     }
 
     /** Yetkazilgan, «Mijoz nomiga» kodli buyurtma: bitta qator va bitta sotilgan kod. */
     private long marked(long branch, long warehouse, long customer, long by) {
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long product = jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, 'Zona kod ' || :c FROM unit ORDER BY id LIMIT 1 RETURNING id")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .query(Long.class).single();
         long batch = jdbc.sql("""
                 INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'B1', CURRENT_DATE + 365, 1, 'TST') RETURNING id""")
@@ -184,9 +184,9 @@ class OperatorZoneDocsIT {
         long warehouse = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b)
                 .query(Long.class).single();
         long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
-                .param("n", "Oʻz zona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", "Oʻz zona " + UniqueCodes.hex(6)).query(Long.class).single();
         long other = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
-                .param("n", "Begona zona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", "Begona zona " + UniqueCodes.hex(6)).query(Long.class).single();
         long cIn = customer(b, own);
         long cOut = customer(b, other);
 

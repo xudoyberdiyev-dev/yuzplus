@@ -18,7 +18,6 @@ import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -36,6 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** NO: qoralama → o'tkazish → narx kuchga kiradi; tarix, 20% ogohlantirish, yakunlangan hujjat o'zgarmaydi, ustama. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -64,7 +64,7 @@ class PriceChangeIT {
     org.springframework.transaction.support.TransactionTemplate tx;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "nar" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "nar" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -95,14 +95,14 @@ class PriceChangeIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private long product(String name) {
-        String code = String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
+        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
         return jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id")
                 .param("c", code)
                 .param("n", name)
@@ -469,7 +469,7 @@ class PriceChangeIT {
                     .andExpect(jsonPath("$[0].newPrice").value("13200.00"));
         }
         // XH 27.12: prices.create bor, prices.cost yoʻq rol — kirim narxidan ustama rad (0% → aynan tannarx chiqardi); asos narxdan — mumkin
-        String code = "NOCOST" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String code = "NOCOST" + UniqueCodes.hex(6).toUpperCase();
         long role = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :c, false, 'own') RETURNING id").param("c", code)
                 .query(Long.class).single();
         jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'prices.create')").param("r", role).update();
@@ -507,8 +507,8 @@ class PriceChangeIT {
 
     private long receipt(long branch, long warehouse, String status) {
         long supplier = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(700_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Ta'minotchi " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
+                .param("n", "Ta'minotchi " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         boolean posted = "POSTED".equals(status);
@@ -517,7 +517,7 @@ class PriceChangeIT {
                                      accepted_at, posted_at, debt_amount, created_by)
                 VALUES (:n, :b, :w, :s, CURRENT_DATE, 'TRANSFER', true, :st, CASE WHEN :p THEN now() END, CASE WHEN :p THEN now() END,
                         CASE WHEN :p THEN 0 END, (SELECT min(id) FROM employee)) RETURNING id""")
-                .param("n", "KR-T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "KR-T-" + UniqueCodes.hex(8))
                 .param("b", branch)
                 .param("w", warehouse)
                 .param("s", supplier)
@@ -634,7 +634,7 @@ class PriceChangeIT {
     @Test
     void priceGridSortingAndExcelExport() throws Exception {
         long branch = branch();
-        String tag = "nx" + UUID.randomUUID().toString().substring(0, 5);
+        String tag = "nx" + UniqueCodes.hex(5);
         long b = product("Beta " + tag);
         long a = product("Alfa " + tag);
         long base = type("BASE");

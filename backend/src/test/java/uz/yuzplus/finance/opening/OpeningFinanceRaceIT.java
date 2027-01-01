@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -43,6 +42,7 @@ import uz.yuzplus.finance.opening.OpeningFinanceModels.OpeningFinanceRequest;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Kesish sanasi bugun boʻlgan BQ boshqa hujjatlar bilan bir vaqtda: ikkala tartib. Oqimlar latch va baza qulflari holati bilan
@@ -274,7 +274,7 @@ class OpeningFinanceRaceIT {
     }
 
     private void write(long branch, long party, Side side, String amount) {
-        long id = ThreadLocalRandom.current().nextLong(1, 1_000_000_000L);
+        long id = UniqueCodes.nextLong(1, 1_000_000_000L);
         parties.record(new PartyLedger.DocRef("SV", id, "SV-SINOV-" + id), branch, party, side, Money.of(amount), null, null);
     }
 
@@ -339,7 +339,7 @@ class OpeningFinanceRaceIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Poyga sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -347,14 +347,14 @@ class OpeningFinanceRaceIT {
 
     private long party() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Kontragent " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Kontragent " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
 
     private long account(long branch, String kind) {
-        String code = "BP" + UUID.randomUUID().toString().substring(0, 8);
+        String code = "BP" + UniqueCodes.hex(8);
         return jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name, account_no) VALUES (:b, :k, :c, :n, :no) RETURNING id")
                 .param("b", branch)
                 .param("k", kind)
@@ -368,7 +368,7 @@ class OpeningFinanceRaceIT {
     private record Employee(long id, String login) {}
 
     private Employee employee(String role, long branchId) {
-        String login = "bp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bp" + UniqueCodes.hex(8);
         return new Employee(jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")

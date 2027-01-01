@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Kirish himoyasi: joriy parol urinishlari, oʻz parolini tiklash, kirish maʼlumotlarini boshqarish huquqi, cheklov kalitlari. */
 @SpringBootTest
@@ -99,7 +100,7 @@ class CredentialGuardIT {
     @Test
     void staffEditorNeedsAllTargetPermissions() throws Exception {
         long b = branch();
-        String code = "CG_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "CG_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "CG " + code).query(Long.class).single();
         for (String k : new String[] {"staff.view", "staff.edit"}) {
@@ -153,7 +154,7 @@ class CredentialGuardIT {
     @Test
     void roleChangeAndCreateFollowCredentialRules() throws Exception {
         long b = branch();
-        String code = "CR_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "CR_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "CR " + code).query(Long.class).single();
         for (String k : new String[] {"staff.view", "staff.edit"}) {
@@ -236,7 +237,7 @@ class CredentialGuardIT {
     }
 
     private void linkTelegram(long employeeId) {
-        long chat = 7_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+        long chat = UniqueCodes.nextLong(7_000_000_000L, 7_000_000_000L + 1_000_000_000L);
         jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id, username) VALUES (:e, :c, 'sinov')")
                 .param("e", employeeId).param("c", chat).update();
         jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, now() + interval '15 minutes')")
@@ -277,7 +278,7 @@ class CredentialGuardIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -301,6 +302,6 @@ class CredentialGuardIT {
     }
 
     private static String uniq(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 6);
+        return prefix + UniqueCodes.hex(6);
     }
 }

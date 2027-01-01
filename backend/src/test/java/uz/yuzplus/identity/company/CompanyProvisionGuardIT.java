@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.TenantRoles;
+import uz.yuzplus.UniqueCodes;
 
 /** Yangi kompaniya faqat kompaniyalarni ajratish toʻliq yoqilganda (qatʼiy rejim + baza rollari) yaratiladi. */
 @SpringBootTest(properties = "yuzplus.tenant.require-isolation=true")
@@ -41,7 +42,7 @@ class CompanyProvisionGuardIT {
 
     @Test
     void suspendedCompanyIsNotResumedWithoutIsolation() {
-        long id = 9_400_000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_400_000, 9_400_000 + 99_999);
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'Toʻxtatilgan', :s, 'SUSPENDED')")
                 .param("i", id).param("s", "c_" + id).update();
         try {

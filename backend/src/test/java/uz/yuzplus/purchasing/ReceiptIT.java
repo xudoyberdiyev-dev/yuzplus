@@ -19,7 +19,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +39,7 @@ import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
+import uz.yuzplus.UniqueCodes;
 
 /** KR: qoralama → qabul (farq sababi, Qabul zonasi) → o'tkazish (zonalar, Karantin, qarz, to'lov kuni) → bekor qilish qoidalari. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -82,7 +82,7 @@ class ReceiptIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'KR sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(400_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -100,8 +100,8 @@ class ReceiptIT {
 
     private long supplier(long branchId, Integer days) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "YB " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L)))
+                .param("n", "YB " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         if (days != null) {
@@ -118,7 +118,7 @@ class ReceiptIT {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, controlled)
                 SELECT :c, :n, id, lower(:n), :ctl FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .param("ctl", controlled)
                 .query(Long.class)
@@ -126,7 +126,7 @@ class ReceiptIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "kr" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "kr" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -175,7 +175,7 @@ class ReceiptIT {
 
     /** KR1: har kirim — oʻz yuk xati / hisob-faktura raqami (takror faktura taqiqlangan); izoh — yaqindagi oʻxshash partiya uchun. */
     private static String doc(Place p, long supplier, boolean prepaid, String... lines) {
-        String u = UUID.randomUUID().toString().substring(0, 6);
+        String u = UniqueCodes.hex(6);
         return "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + supplier + ",\"receiptDate\":\"" + today()
                 + "\",\"invoiceNumber\":\"F-77-" + u + "\",\"facturaNumber\":\"HF-501-" + u + "\",\"duplicateReason\":\"IT sinov\""
                 + ",\"paymentType\":\"TRANSFER\",\"prepaid\":" + prepaid
@@ -184,7 +184,7 @@ class ReceiptIT {
 
     /** KR1: hujjat nusxasi — yangi yuk xati / hisob-faktura raqamlari bilan (takror faktura taqiqlangan). */
     private static String fresh(String body) {
-        String u = UUID.randomUUID().toString().substring(0, 6);
+        String u = UniqueCodes.hex(6);
         return body.replaceAll("F-77-[0-9a-f]{6}", "F-77-" + u).replaceAll("HF-501-[0-9a-f]{6}", "HF-501-" + u);
     }
 
@@ -413,12 +413,12 @@ class ReceiptIT {
         Place p = place();
         long sup = supplier(p.branchId(), null);
         long kg = jdbc.sql("INSERT INTO unit (name, short_name, scale) VALUES (:n, 'kg', 3) RETURNING id")
-                .param("n", "Kilogramm KS5 " + UUID.randomUUID().toString().substring(0, 6))
+                .param("n", "Kilogramm KS5 " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         long sugar = jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n)) RETURNING id")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
-                .param("n", "Shakar KS5 " + UUID.randomUUID().toString().substring(0, 6))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("n", "Shakar KS5 " + UniqueCodes.hex(6))
                 .param("u", kg)
                 .query(Long.class)
                 .single();
@@ -893,7 +893,7 @@ class ReceiptIT {
         long other = supplier(p.branchId(), 30);
         long a = product("KR1 Takror", false);
         Cookie purchaser = loginAs("PURCHASER", p.branchId());
-        String inv = "KR1-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String inv = "KR1-" + UniqueCodes.hex(6).toUpperCase();
         String base = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":%d,\"receiptDate\":\"" + today()
                 + "\",\"facturaNumber\":\"%s\",\"paymentType\":\"TRANSFER\",\"prepaid\":false%s,\"lines\":[%s]}";
         long first = id(send(post("/api/receipts"), purchaser, base.formatted(sup, inv, "", line(a, "T-1", p.main(), 2, 0, "100")))

@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Ta'minotchi xodim / korxona tovari: tannarxda olib keldi / sotildi / boshqa / qoldi, Aktiv / Passiv, ruxsat va filial doirasi. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -48,7 +48,7 @@ class SupplierGoodsReportIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Bosh sahifa sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -57,7 +57,7 @@ class SupplierGoodsReportIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "bs" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bs" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -85,8 +85,8 @@ class SupplierGoodsReportIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -97,7 +97,7 @@ class SupplierGoodsReportIT {
         long receipt = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, due_date, owner_id, created_by)
                 VALUES (:n, :b, :w, :s, :d, 'TRANSFER', :d, :o, :e) RETURNING id""")
-                .param("n", "KR-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", warehouse)
+                .param("n", "KR-TST-" + UniqueCodes.hex(8)).param("b", branch).param("w", warehouse)
                 .param("s", supplier).param("d", java.sql.Date.valueOf(today())).param("o", owner).param("e", createdBy)
                 .query(Long.class).single();
         long line = jdbc.sql("""
@@ -131,8 +131,8 @@ class SupplierGoodsReportIT {
 
     private long supplier(String name) {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(400_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", name + " " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
+                .param("n", name + " " + UniqueCodes.hex(6))
                 .query(Long.class).single();
     }
 
@@ -145,7 +145,7 @@ class SupplierGoodsReportIT {
                 .query(Long.class).single();
         long product = jdbc.sql("""
                 INSERT INTO product (unit_id, code, name) SELECT id, :c, 'Paracetamol' FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .query(Long.class).single();
         Session purchaser = loginAs("PURCHASER", b);
         Session owner = loginAs("PURCHASER", b);

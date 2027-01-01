@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Rollar va ruxsatlar matritsasi: ko'rish, rol nusxasi, ruxsatlarni o'zgartirish, Direktor himoyasi, kirishda kuchga kirishi. */
 @SpringBootTest
@@ -42,7 +42,7 @@ class RoleMatrixIT {
     PasswordEncoder encoder;
 
     private String employee(String roleCode) {
-        String login = "rol" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "rol" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = :role""")
@@ -76,7 +76,7 @@ class RoleMatrixIT {
                 .andExpect(jsonPath("$.permissions", hasSize(185)))
                 .andExpect(jsonPath("$.grants.DRIVER", hasSize(2)));
 
-        String name = "Katta operator " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "Katta operator " + UniqueCodes.hex(4);
         MvcResult copy = mvc.perform(post("/api/roles/OPERATOR/copy").with(csrf()).cookie(admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
                 .andExpect(status().isCreated())
@@ -127,12 +127,12 @@ class RoleMatrixIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("role.topOnly"));
         mvc.perform(put("/api/roles/matrix").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
-                        .content(draft(null, "Gʻaznachi " + UUID.randomUUID().toString().substring(0, 4), "own", "operator", true,
+                        .content(draft(null, "Gʻaznachi " + UniqueCodes.hex(4), "own", "operator", true,
                                 "\"cash.view\",\"payments.ytApprove\"")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("role.topOnly"));
         // Bosh administrator nusxasi — pul tasdiqlarisiz
-        String name = "Admin nusxa " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "Admin nusxa " + UniqueCodes.hex(4);
         MvcResult copy = mvc.perform(post("/api/roles/ADMIN/copy").with(csrf()).cookie(admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
                 .andExpect(status().isCreated())
@@ -161,7 +161,7 @@ class RoleMatrixIT {
                 .andExpect(jsonPath("$.roles[?(@.code == 'WAREHOUSE_MANAGER')].home", hasItem("keeper")))
                 .andExpect(jsonPath("$.defaults.DRIVER", hasSize(2)));
 
-        String name = "Narxchi " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "Narxchi " + UniqueCodes.hex(4);
         // Rol doirasi «Barcha filiallar» — faqat Direktor (E14): Bosh administrator yaratolmaydi
         mvc.perform(put("/api/roles/matrix").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
                         .content(draft(null, name, "all", "purchase", true, "\"prices.create\"")))
@@ -221,7 +221,7 @@ class RoleMatrixIT {
     /** XV-1 (08.12): matritsani oʻzgartirish — roles.edit; oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiya darhol yangilanadi. */
     @Test
     void xv1EditKeyNoEscalationAndXv4LiveSessionRefresh() throws Exception {
-        String code = "XV_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "XV_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system) VALUES (:c, :n, false) RETURNING id")
                 .param("c", code).param("n", "XV sinov " + code).query(Long.class).single();
         jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'roles.view')").param("r", roleId).update();
@@ -277,7 +277,7 @@ class RoleMatrixIT {
     /** XV-1/E14: roles.edit egasi (Direktor emas) rol doirasini oʻzgartirmaydi va oʻzida yoʻq pul kalitini bera olmaydi. */
     @Test
     void xv1ScopeAndMoneyKeysStayWithGrantor() throws Exception {
-        String code = "XS_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "XS_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "XS sinov " + code).query(Long.class).single();
         for (String k : new String[] {"roles.view", "roles.edit", "orders.view"}) {
@@ -317,7 +317,7 @@ class RoleMatrixIT {
 
         // «Barcha filiallar» doirali rol nusxasi Direktor boʻlmagan beruvchida — «Oʻz filiali» bilan
         Cookie admin = login(employee("ADMIN"));
-        String name = "XS admin nusxa " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "XS admin nusxa " + UniqueCodes.hex(4);
         mvc.perform(post("/api/roles/ADMIN/copy").with(csrf()).cookie(admin)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
                 .andExpect(status().isCreated())

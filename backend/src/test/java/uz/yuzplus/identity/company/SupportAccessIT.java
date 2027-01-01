@@ -11,8 +11,6 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +28,7 @@ import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA5-2: «Kompaniya nomidan kirish» — ruxsatsiz 403/409, ruxsat faqat Direktor / Bosh administrator, bir vaqtda bitta ruxsat, token bir
@@ -736,7 +735,7 @@ class SupportAccessIT {
     }
 
     private Tenant company(boolean features) {
-        long id = 9_500_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_500_000, 9_500_000 + 99_999);
         Tenant t = new Tenant(id, Tenant.schemaFor(id));
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, :n, :s, 'ACTIVE')")
                 .param("i", id).param("n", "Nomidan " + id).param("s", t.schema()).update();
@@ -755,7 +754,7 @@ class SupportAccessIT {
     }
 
     private Cookie director(Tenant t) throws Exception {
-        String login = "sp-d" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "sp-d" + UniqueCodes.hex(8);
         TenantContext.runAs(t, () -> jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Rustam Xolmatov', id, :h, false FROM role WHERE code = 'DIRECTOR'""")
@@ -765,7 +764,7 @@ class SupportAccessIT {
 
     /** Berilgan roldagi xodim (filialsiz). */
     private Cookie employee(Tenant t, String role) throws Exception {
-        String login = "sp-e" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "sp-e" + UniqueCodes.hex(8);
         TenantContext.runAs(t, () -> jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Dilnoza Karimova', id, :h, false FROM role WHERE code = :r""")
@@ -775,7 +774,7 @@ class SupportAccessIT {
 
     /** Belgilangan id li direktor — kompaniyalar orasida bir xil xodim id ni sinash uchun. */
     private Cookie director(Tenant t, long employeeId) throws Exception {
-        String login = "sp-i" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "sp-i" + UniqueCodes.hex(8);
         TenantContext.runAs(t, () -> jdbc.sql("""
                 INSERT INTO employee (id, login, full_name, role_id, password_hash, must_change_password) OVERRIDING SYSTEM VALUE
                 SELECT :i, :l, 'Rustam Xolmatov', id, :h, false FROM role WHERE code = 'DIRECTOR'""")

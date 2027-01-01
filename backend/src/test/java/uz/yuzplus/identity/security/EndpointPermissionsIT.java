@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.error.SystemErrors;
+import uz.yuzplus.UniqueCodes;
 
 /** P1: panel rollari (Haydovchi, Yig'uvchi, Markirovkachi) katalog, narx, mijoz va eksport API'larini ololmaydi; qobiq API'lari ishlaydi. */
 @SpringBootTest
@@ -66,14 +67,14 @@ class EndpointPermissionsIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300000000 + rnd.nextInt(99999999)))
+                .param("t", String.valueOf(UniqueCodes.nextInt(300000000, 300000000 + 99999999)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Cookie loginAs(String role, long branchId) throws Exception {
-        String login = "ep" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ep" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")

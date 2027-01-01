@@ -18,7 +18,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -38,6 +37,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** MT: qoralama → o'tkazish (eng eski qarzdan / qo'lda, ortig'i avans, kassa qoldig'i) → bekor qilish; parallel o'tkazish. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -64,7 +64,7 @@ class PaymentIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'MT sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -72,8 +72,8 @@ class PaymentIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -92,7 +92,7 @@ class PaymentIT {
     }
 
     private Cookie loginAs(String role, long branchId) throws Exception {
-        String login = "mt" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "mt" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -337,7 +337,7 @@ class PaymentIT {
         long b = branch();
         long c = customer();
         long s = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, 'YB sinov', true) RETURNING id")
-                .param("t", String.valueOf(600_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class).single();
         Cookie cashier = loginAs("CASHIER", b);
         Cookie manager = loginAs("BRANCH_MANAGER", b);
@@ -649,7 +649,7 @@ class PaymentIT {
     @Test
     void zoneRestrictedOperatorSeesOnlyOwnZoneAdvanceOffsets() throws Exception {
         long b = branch();
-        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        String sfx = UniqueCodes.hex(6);
         long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
                 .param("n", "Oʻz zona " + sfx).query(Long.class).single();
         long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
@@ -660,7 +660,7 @@ class PaymentIT {
                 .param("c", cIn).param("b", b).param("z", own).update();
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
                 .param("c", cOut).param("b", b).param("z", foreign).update();
-        long doc = 9_900_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        long doc = 9_900_000L + UniqueCodes.nextLong(9_000L) * 10;
         advance(b, cIn, doc + 1, "-500.00");
         advance(b, cOut, doc + 2, "-500.00");
         debt(b, cIn, doc + 3, "1000.00", today().minusDays(3));
@@ -726,7 +726,7 @@ class PaymentIT {
     @Test
     void zoneRestrictedOperatorSeesOnlyOwnZoneCustomerPayments() throws Exception {
         long b = branch();
-        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        String sfx = UniqueCodes.hex(6);
         long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
                 .param("n", "Oʻz zona " + sfx).query(Long.class).single();
         long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
@@ -737,7 +737,7 @@ class PaymentIT {
                 .param("c", cIn).param("b", b).param("z", own).update();
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
                 .param("c", cOut).param("b", b).param("z", foreign).update();
-        long doc = 9_800_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        long doc = 9_800_000L + UniqueCodes.nextLong(9_000L) * 10;
         debt(b, cIn, doc + 1, "1000.00", today().minusDays(3));
         debt(b, cOut, doc + 2, "1000.00", today().minusDays(3));
         Cookie dir = loginAs("DIRECTOR", b);

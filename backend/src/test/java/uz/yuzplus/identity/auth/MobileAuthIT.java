@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** M2: haydovchi mobil ilovasi qurilma tokeni — faqat DRIVER, sessiyasiz, CSRF'siz, bekor qilish va eskirish. */
 @SpringBootTest
@@ -44,7 +45,7 @@ class MobileAuthIT {
     PasswordEncoder encoder;
 
     private String newEmployee(String role, boolean mustChange) {
-        String login = "m" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "m" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password)
                 SELECT :login, 'Sinov Haydovchi', id, :hash, 'ACTIVE', :must FROM role WHERE code = :role""")
@@ -282,7 +283,7 @@ class MobileAuthIT {
         jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_driver_app'").update();
         try {
             String unknown = mvc.perform(post("/api/mobile/auth/login").with(ip).contentType(MediaType.APPLICATION_JSON)
-                            .content(body("yoq" + UUID.randomUUID().toString().substring(0, 8), "Notogri-parol-1")))
+                            .content(body("yoq" + UniqueCodes.hex(8), "Notogri-parol-1")))
                     .andExpect(status().isUnauthorized())
                     .andReturn().getResponse().getContentAsString();
             String wrong = mvc.perform(post("/api/mobile/auth/login").with(ip).contentType(MediaType.APPLICATION_JSON)

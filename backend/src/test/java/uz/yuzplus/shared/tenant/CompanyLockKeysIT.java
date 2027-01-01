@@ -6,7 +6,6 @@ import java.lang.reflect.Field;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -20,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestTenants;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Bir vaqtda ishlash qulflari (pg_advisory_xact_lock) kompaniya boʻyicha: bir kompaniyadagi qulf boshqa kompaniyadagi xuddi
@@ -43,7 +43,7 @@ class CompanyLockKeysIT {
 
     @BeforeAll
     void createCompany() {
-        long id = 9_300_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_300_000, 9_300_000 + 99_999);
         other = new Tenant(id, Tenant.schemaFor(id));
         jdbc.sql("CREATE SCHEMA " + other.schema()).update();
         TenantMigrations.migrateCompany(flyway.getConfiguration(), other);

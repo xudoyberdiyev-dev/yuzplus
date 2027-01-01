@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +23,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.PinVerifier;
+import uz.yuzplus.UniqueCodes;
 
 /** Profil: ko'rish, telefon, PIN o'rnatish; PIN tekshiruvi va 5 xatodan keyin qulflash. */
 @SpringBootTest
@@ -48,7 +48,7 @@ class ProfilePinIT {
     private record Session(long id, Cookie cookie) {}
 
     private Session loginAs(String role) throws Exception {
-        String login = "prof" + UUID.randomUUID().toString().substring(0, 6);
+        String login = "prof" + UniqueCodes.hex(6);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Profil Sinov', id, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -96,7 +96,7 @@ class ProfilePinIT {
     @Test
     void directorEditsOwnDataAndSessionFollows() throws Exception {
         Session s = loginAs("DIRECTOR");
-        String newLogin = "ceo" + UUID.randomUUID().toString().substring(0, 6);
+        String newLogin = "ceo" + UniqueCodes.hex(6);
         mvc.perform(put("/api/profile").with(csrf()).cookie(s.cookie())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + newLogin.toUpperCase() + "\",\"lastName\":\"Karimov\",\"firstName\":\"Aziz\","
