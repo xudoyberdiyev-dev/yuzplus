@@ -1,6 +1,6 @@
 import { describe, it, test } from "node:test";
 import assert from "node:assert/strict";
-import { applyQueue, dropFirst, hasPendingFor, sendExpense, Stale, type Queued } from "./queue-core.ts";
+import { applyQueue, dropFirst, hasPendingFor, isDuplicateOutcome, isOutcomeAction, isStopDone, sendExpense, Stale, type Queued } from "./queue-core.ts";
 import { drain, OwnedList, type LocalIo } from "./owned-list.ts";
 import { FORMAT_MARKER } from "./owner-core.ts";
 import type { TripDetail, TripStop } from "./trip-view.ts";
@@ -165,5 +165,34 @@ describe("navbat + sendExpense: chek yiqildi → kirish (reload) → qayta yubor
     await flush();
     assert.equal(created, 1, "chiqim ikkinchi marta yaratilmadi");
     assert.deepEqual(files["oflayn-navbat.json"], []);
+  });
+});
+
+describe("takror yuborilgan bekat natijasi (409 trip.stopDone)", () => {
+  const done = (outcome: TripStop["outcome"]) => ({ ...trip, stops: [{ ...stop(1), outcome }, stop(2)] }) as TripDetail;
+
+  test("faqat 409 + trip.stopDone — takror", () => {
+    assert.equal(isStopDone({ status: 409, code: "trip.stopDone" }), true);
+    assert.equal(isStopDone({ status: 409, code: "trip.notInTransit" }), false);
+    assert.equal(isStopDone({ status: 400, code: "trip.stopDone" }), false);
+    assert.equal(isStopDone(null), false);
+  });
+
+  test("natija aynan shu amalniki — muvaffaqiyat", () => {
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "100.00" }, done("DELIVERED")), true);
+    assert.equal(isDuplicateOutcome({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines: [], cash: null }, done("PARTIAL")), true);
+    assert.equal(isDuplicateOutcome({ kind: "undeliver", tripId: 7, stopId: 1, reason: "r" }, done("UNDELIVERED")), true);
+  });
+
+  test("natija boshqa, bekat/reys topilmadi — xato qoladi", () => {
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: null }, done("UNDELIVERED")), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 2, cash: null }, done("DELIVERED")), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 8, stopId: 1, cash: null }, done("DELIVERED")), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: null }, null), false);
+  });
+
+  test("faqat natija amallari tekshiriladi", () => {
+    assert.equal(isOutcomeAction({ kind: "photo", tripId: 7, stopId: 1, uri: "f", signature: false }), false);
+    assert.equal(isOutcomeAction({ kind: "undeliver", tripId: 7, stopId: 1, reason: "r" }), true);
   });
 });

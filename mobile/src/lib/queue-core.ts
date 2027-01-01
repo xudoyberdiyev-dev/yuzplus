@@ -117,6 +117,30 @@ export function hasPendingFor(queue: Queued[], tripId: number, stopId: number): 
   return queue.some((q) => q.tripId === tripId && q.stopId === stopId && q.kind !== "point");
 }
 
+/** Bekat natijasi amallari («Yetkazildi», «Qisman», «Yetkazilmadi»). */
+export type OutcomeAction = Extract<QueuedAction, { kind: "deliver" | "partial" | "undeliver" }>;
+
+const OUTCOME_OF: Record<OutcomeAction["kind"], string> = { deliver: "DELIVERED", partial: "PARTIAL", undeliver: "UNDELIVERED" };
+
+export function isOutcomeAction(a: QueuedAction): a is OutcomeAction {
+  return a.kind === "deliver" || a.kind === "partial" || a.kind === "undeliver";
+}
+
+/** Server «Bu manzil uchun natija allaqachon belgilangan» (409 trip.stopDone) deb rad etdimi. */
+export function isStopDone(problem: { status: number; code?: string } | null | undefined): boolean {
+  return problem?.status === 409 && problem.code === "trip.stopDone";
+}
+
+/**
+ * Soʻrov uzilib qayta yuborilgan: server birinchisini allaqachon qabul qilgan (natija aynan shu amalniki) —
+ * muvaffaqiyat. Natija boshqa (yoki reys/bekat topilmadi) — takror emas, xato koʻrsatiladi.
+ */
+export function isDuplicateOutcome(a: OutcomeAction, trip: TripDetail | null): boolean {
+  if (trip === null || trip.id !== a.tripId) return false;
+  const s = trip.stops.find((x) => x.id === a.stopId);
+  return s?.outcome === OUTCOME_OF[a.kind];
+}
+
 /** Bajarilgan amallarni navbatdan olib tashlash (birinchi kelgan — birinchi ketadi). */
 export function dropFirst(queue: Queued[], id: string): Queued[] {
   return queue.filter((q) => q.id !== id);

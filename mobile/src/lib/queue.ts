@@ -4,9 +4,9 @@ import { ApiError } from "./api";
 import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, wipeLocal, type LocalIo, type OrphanTarget } from "./owned-list";
 import { atomicIo, type RawFs } from "./local-io";
 import { isQueueFile, TMP_SUFFIX, type OwnerAccess } from "./owner-core";
-import { hasPendingFor, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
+import { hasPendingFor, isDuplicateOutcome, isOutcomeAction, isStopDone, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
 import { getMe } from "./session";
-import { addDriverExpense, addExpense, deliver, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
+import { addDriverExpense, addExpense, deliver, myTrip, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
 
 export { SessionGoneError };
 
@@ -209,7 +209,25 @@ export async function discardOrphanItems(targets: readonly OrphanTarget[]): Prom
   notify();
 }
 
+/**
+ * Bekat natijasi «allaqachon belgilangan» (409) — birinchi soʻrov serverga yetgan, javobi uzilgan boʻlsa
+ * muvaffaqiyat (true). Natija boshqa boʻlsa — false (asl xato koʻrsatiladi). Tekshirish soʻrovi uzilsa — tarmoq xatosi.
+ */
+async function acceptedBefore(a: QueuedAction, e: unknown): Promise<boolean> {
+  if (!isOutcomeAction(a) || !(e instanceof ApiError) || !isStopDone(e.problem)) return false;
+  return isDuplicateOutcome(a, await myTrip());
+}
+
 async function send(a: Queued, alive: () => boolean): Promise<void> {
+  try {
+    await sendOnce(a, alive);
+  } catch (e) {
+    if (await acceptedBefore(a, e)) return;
+    throw e;
+  }
+}
+
+async function sendOnce(a: Queued, alive: () => boolean): Promise<void> {
   if (a.kind === "photo") await uploadPhoto(a.tripId, a.stopId, a.uri, a.signature, a.receipt ?? false);
   if (a.kind === "deliver") await deliver(a.tripId, a.stopId, { cash: a.cash, online: a.online ?? null, onlineMethod: a.onlineMethod ?? null });
   if (a.kind === "undeliver") await undeliver(a.tripId, a.stopId, a.reason);
@@ -305,7 +323,11 @@ export async function sendOutcome(action: QueuedAction, direct: () => Promise<un
     return false;
   }
   try {
-    await direct();
+    try {
+      await direct();
+    } catch (e) {
+      if (!(await acceptedBefore(action, e))) throw e;
+    }
     setFlags({ offline: false });
     return true;
   } catch (e) {
