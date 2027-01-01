@@ -5,8 +5,8 @@ summary <backend-dir> <shard-index> <out-dir>
     build/test-results/test/*.xml dan test sonlari va bajarilgan klasslar roʻyxati,
     build/test-shard-plan.txt nusxasi → <out-dir> (artifact sifatida yuklanadi).
 
-verify <dir-with-shard-subdirs>
-    Har shard rejasi bir xil; har bajarilgan klass aynan oʻz shard’ida va faqat bitta shard’da.
+verify <dir-with-shard-subdirs> [shard-count]
+    Aynan shard-count ta natija bor (reja ham 0..shard-count−1); har shard rejasi bir xil; har bajarilgan klass aynan oʻz shard’ida va faqat bitta shard’da.
     Jami test sonini chiqaradi.
 """
 import glob
@@ -54,18 +54,21 @@ def summary(backend_dir: str, shard: str, out_dir: str) -> None:
     )
 
 
-def verify(base: str) -> None:
+def verify(base: str, expected: int = 2) -> None:
     summaries, plans = [], []
     for d in sorted(glob.glob(os.path.join(base, "*"))):
         with open(os.path.join(d, "summary.json")) as f:
             summaries.append(json.load(f))
         with open(os.path.join(d, "plan.txt")) as f:
             plans.append(f.read())
-    if len(summaries) < 2:
-        sys.exit(f"::error::Shard natijalari toʻliq emas: {len(summaries)} ta")
+    if len(summaries) != expected or sorted(s["shard"] for s in summaries) != list(range(expected)):
+        sys.exit(f"::error::Shard natijalari toʻliq emas: {len(summaries)} ta, kutilgan {expected}")
     if any(p != plans[0] for p in plans):
         sys.exit("::error::Shard rejalari farq qiladi")
     plan = dict(line.split() for line in plans[0].splitlines() if line.strip())
+    bad = sorted(c for c, s in plan.items() if not s.isdigit() or int(s) >= expected)
+    if bad:
+        sys.exit(f"::error::Rejada shard oraligʻidan tashqari klass: {bad[:10]}")
     seen: dict[str, int] = {}
     problems = []
     for s in summaries:
@@ -86,6 +89,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "summary":
         summary(*sys.argv[2:5])
     elif sys.argv[1] == "verify":
-        verify(sys.argv[2])
+        verify(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 2)
     else:
         sys.exit("summary|verify")

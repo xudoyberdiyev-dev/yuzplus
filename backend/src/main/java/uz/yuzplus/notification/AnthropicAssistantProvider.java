@@ -43,6 +43,11 @@ final class AnthropicAssistantProvider implements AssistantProvider {
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
+    /** Soʻrov manzili (test uchun). */
+    URI endpoint() {
+        return endpoint;
+    }
+
     @Override
     public String source() {
         return "ai";

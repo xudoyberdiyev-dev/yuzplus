@@ -67,13 +67,15 @@ class AssistantConfig {
             log.info("AI yordamchi: kalit yoʻq — qoʻllanma boʻyicha soxta javob");
             return new FakeAssistantProvider();
         }
-        if (!allowedBaseUrl(baseUrl)) {
+        // tekshiruv va provayder bir xil (strip qilingan) manzilni oladi — tekshirilgan va ishlatiladigan manzil farq qilmasin
+        String url = baseUrl == null ? null : baseUrl.strip();
+        if (!allowedBaseUrl(url)) {
             // kalit tashqi (ichki emas) https manzilgagina yuboriladi; notoʻgʻri sozlama — AI oʻchiq, qoʻllanma boʻyicha javob
             log.error("AI yordamchi: YUZPLUS_AI_BASE_URL rad etildi — faqat https va tashqi (ichki/lokal emas) manzil. Soxta javob ishlatiladi");
             return new FakeAssistantProvider();
         }
         log.info("AI yordamchi: Anthropic, model {}", model);
-        return new AnthropicAssistantProvider(baseUrl, apiKey.strip(), model, Duration.ofMillis(timeoutMs), json);
+        return new AnthropicAssistantProvider(url, apiKey.strip(), model, Duration.ofMillis(timeoutMs), json);
     }
 
     /**

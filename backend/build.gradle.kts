@@ -74,7 +74,7 @@ tasks.withType<Test> {
     }
 }
 
-// 26.12: CI’da testlar parallel job’larga boʻlinadi (-PshardCount=2 -PshardIndex=0|1) — 25 daqiqa chegarasi.
+// 26.12: CI’da testlar parallel job’larga boʻlinadi (-PshardCount=N -PshardIndex=0..N−1; 01.01.2027 dan N=3) — 25 daqiqa chegarasi.
 // Har yuqori darajadagi klass (ichki/@Nested klasslari bilan) aniq bitta shard’ga tushadi: nom xeshi mod N.
 // OpenAPI tavsifini yozadigan IT doim 0-shard’da («OpenAPI frontend bilan mosmi» qadami shu job’da).
 // Taqsimot rejasi build/test-shard-plan.txt ga yoziladi — CI agregat job’i toʻliqlik/takrorlanmaslikni tekshiradi.
@@ -100,8 +100,15 @@ if (testShardCount > 1) {
         } else {
             mapOf("uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0)
         }
+        // 01.01.2027: 2 shard’da 1-shard ~20 daq (AvgSalesIT ~9 daq) — count >= 3 da AvgSalesIT oxirgi shard’ga
+        // yolgʻiz, qolganlari nom xeshi mod (count − 1) (oʻlchov boʻyicha hisob: ~620 / ~590 / ~540 s klass vaqti).
+        val dedicated = "uz.yuzplus.reporting.avgsales.AvgSalesIT"
         val shardOf = { className: String ->
-            pinned[className] ?: Math.floorMod(className.hashCode(), count)
+            when {
+                count >= 3 && className == dedicated -> count - 1
+                count >= 3 -> pinned[className] ?: Math.floorMod(className.hashCode(), count - 1)
+                else -> pinned[className] ?: Math.floorMod(className.hashCode(), count)
+            }
         }
         val topLevel = { relativePath: String ->
             relativePath.removeSuffix(".class").substringBefore('$').replace('/', '.')

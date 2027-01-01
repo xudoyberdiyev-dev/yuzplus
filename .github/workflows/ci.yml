@@ -22,17 +22,18 @@ concurrency:
 
 jobs:
   backend-test:
-    # 26.12: bitta job 25 daqiqa chegarasiga urilardi — testlar 2 ta parallel shard’ga boʻlingan
+    # 26.12: bitta job 25 daqiqa chegarasiga urilardi — testlar parallel shard’larga boʻlingan (01.01.2027 dan 3 ta:
+    # 2 ta shard’da biri ~20 daq edi va chegaradan oshib bekor qilindi; AvgSalesIT — oxirgi shard’da yolgʻiz)
     # (build.gradle.kts: -PshardCount/-PshardIndex, klass nomi xeshi). Har shard toʻliq `build` (kompilyatsiya
     # -Werror, bootJar) va oʻz testlarini bajaradi; OpenAPI tavsifi (OpenApiSpecExportIT) doim 0-shard’da.
-    name: Backend testlar (${{ matrix.shard }}/2)
+    name: Backend testlar (${{ matrix.shard }}/3)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1]
+        shard: [0, 1, 2]
     defaults:
       run:
         working-directory: backend
@@ -44,7 +45,7 @@ jobs:
           java-version: "25"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Build va testlar (Testcontainers + PostgreSQL 18)
-        run: ./gradlew --no-daemon build -PshardCount=2 -PshardIndex=${{ matrix.shard }}
+        run: ./gradlew --no-daemon build -PshardCount=3 -PshardIndex=${{ matrix.shard }}
       - name: Test soni
         if: ${{ !cancelled() }}
         run: python3 ../scripts/ci-test-shards.py summary . ${{ matrix.shard }} build/shard-summary
@@ -83,7 +84,7 @@ jobs:
           path: backend/build/reports/tests
 
   backend:
-    # Agregat: eski check nomi («Backend (Java 25, Gradle)») saqlanadi; ikkala shard yashil boʻlishi va
+    # Agregat: eski check nomi («Backend (Java 25, Gradle)») saqlanadi; barcha shard’lar yashil boʻlishi va
     # har test klassi aynan bir marta (oʻz shard’ida) bajarilgani tekshiriladi.
     name: Backend (Java 25, Gradle)
     if: ${{ always() && github.event_name != 'schedule' }}
@@ -103,7 +104,7 @@ jobs:
           pattern: backend-shard-*
           path: shards
       - name: Har test aynan bir marta
-        run: python3 scripts/ci-test-shards.py verify shards
+        run: python3 scripts/ci-test-shards.py verify shards 3
 
   frontend:
     name: Frontend (Next.js)
