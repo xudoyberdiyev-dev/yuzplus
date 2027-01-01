@@ -128,6 +128,12 @@ public class GlobalExceptionHandler {
             log.warn("Son bazadagi ustunga sigʻmadi: {} {} ({})", request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e.getClass().getName());
             return problem(HttpStatus.BAD_REQUEST, NUMBER_TOO_LARGE);
         }
+        if (lockConflict(e)) {
+            // Deadlock / serializatsiya / qulf kutish vaqti: tranzaksiya bazada butunlay orqaga qaytgan — hech narsa yozilmagan;
+            // foydalanuvchiga 500 emas, «qayta urining» (409). Optimistik (@Version) xato bu yerga tushmaydi — avvalgidek.
+            log.warn("Qulf toʻqnashuvi: {} {} ({})", request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e.getClass().getName());
+            return problem(HttpStatus.CONFLICT, LOCK_CONFLICT);
+        }
         if (e instanceof ErrorResponse er) {
             // Spring MVC'ning standart xatolari: 404, 405, 415, noto'g'ri parametr.
             HttpStatus status = HttpStatus.resolve(er.getStatusCode().value());
@@ -170,6 +176,35 @@ public class GlobalExceptionHandler {
             }
         }
         return false;
+    }
+
+    /** Bir vaqtda ishlash tufayli bazadagi qulf toʻqnashuvi — foydalanuvchi bir ozdan keyin qayta urinadi. */
+    static final String LOCK_CONFLICT = "error.lockConflict";
+
+    /** PostgreSQL: 40P01 deadlock_detected, 40001 serialization_failure, 55P03 lock_not_available. */
+    private static final java.util.Set<String> LOCK_SQL_STATES = java.util.Set.of("40P01", "40001", "55P03");
+
+    /**
+     * Sabablar zanjirida pessimistik qulf xatosi (Spring {@code PessimisticLockingFailureException} — {@code CannotAcquireLockException},
+     * {@code CannotSerializeTransactionException}, deadlock; JPA {@code PessimisticLockException}/{@code LockTimeoutException})
+     * yoki 40P01/40001/55P03 SQLSTATE bormi. Optimistik qulf ({@code @Version}) zanjirda boʻlsa — yoʻq (uning ishlovi oʻzgarmaydi).
+     */
+    static boolean lockConflict(Throwable e) {
+        boolean found = false;
+        int depth = 0;
+        for (Throwable t = e; t != null && depth < 32; t = t.getCause() == t ? null : t.getCause(), depth++) {
+            if (t instanceof org.springframework.dao.OptimisticLockingFailureException
+                    || t instanceof jakarta.persistence.OptimisticLockException) {
+                return false;
+            }
+            if (t instanceof org.springframework.dao.PessimisticLockingFailureException
+                    || t instanceof jakarta.persistence.PessimisticLockException
+                    || t instanceof jakarta.persistence.LockTimeoutException
+                    || t instanceof java.sql.SQLException sql && sql.getSQLState() != null && LOCK_SQL_STATES.contains(sql.getSQLState())) {
+                found = true;
+            }
+        }
+        return found;
     }
 
     private static Locale locale() {
