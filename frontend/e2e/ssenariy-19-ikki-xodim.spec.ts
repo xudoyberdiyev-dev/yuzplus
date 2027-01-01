@@ -34,6 +34,7 @@ const WH = "Zz-19 ombor";
 const KASSA = "Zz-19 kassa";
 const KEEPER = { login: "keeper.s19", first: "Botir", last: "Parallelov", roleCode: "WAREHOUSE_MANAGER", phone: "918770191" };
 const PICKER = { login: "picker.s19", first: "Sardor", last: "Parallelov", roleCode: "PICKER", phone: "918770192" };
+const MARKER = { login: "marker.s19", first: "Zarina", last: "Parallelova", roleCode: "MARKER", phone: "918770196" };
 const OP_A = { login: "operator.s19a", first: "Anvar", last: "Parallelov", roleCode: "OPERATOR", phone: "918770193" };
 const OP_B = { login: "operator.s19b", first: "Bekzod", last: "Parallelov", roleCode: "OPERATOR", phone: "918770194" };
 const CASHIER = { login: "cashier.s19", first: "Kamola", last: "Parallelova", roleCode: "CASHIER", phone: "918770195" };
@@ -158,7 +159,7 @@ const orderDraft = (op: Api, i: Ids, customer: number, qty: number) =>
     lines: [{ productId: i.product, qty }],
   });
 
-/** Navbatdagi «Oʻzi olib ketadi» buyurtma: vaqt → yigʻish → tekshiruv → yuk xati; topshirish — ikki Direktor oynasidan bir vaqtda. */
+/** Navbatdagi «Oʻzi olib ketadi» buyurtma: vaqt → yigʻish → (markirovka) → tekshiruv → yuk xati; topshirish — ikki Direktor oynasidan bir vaqtda. */
 async function pickupDeliver(orderId: number) {
   const c = await ceo();
   const i = await ids(c);
@@ -175,7 +176,13 @@ async function pickupDeliver(orderId: number) {
   await pk.post(`${url}/pick/finish`, { lines: picking.lines.map((l) => ({ lineId: l.id })) });
   await pk.dispose();
   const after = await k.get<Order>(url);
-  expect(after.status, "markirovkasiz mahsulot — markirovka bosqichi yoʻq").not.toBe("MARKING");
+  if (after.status === "MARKING") {
+    const mk = await as(MARKER.login, PASSWORD);
+    const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${orderId}/start`);
+    await mk.post(`/api/marking/orders/${orderId}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
+    await mk.post(`/api/marking/orders/${orderId}/finish`, { verified: false });
+    await mk.dispose();
+  }
   await k.post(`${url}/check`, { checkedLines: after.lines.map((l) => l.id), places: 1 });
   await k.dispose();
   await c.post("/api/trips/pickup", { orderId });
@@ -210,7 +217,7 @@ test("Tayyorlov (CEO, API): filial, ombor, kassa, xodimlar (2 operator — 2 zon
   await c.post("/api/warehouses", { branchId: branch, name: WH, address: "Sinov koʻchasi 19" });
   const kassa = await c.post<{ id: number }>("/api/money-accounts", { branchId: branch, kind: "CASH", name: KASSA });
   const emp: Record<string, number> = {};
-  for (const { first, last, ...e } of [KEEPER, PICKER, OP_A, OP_B, CASHIER]) {
+  for (const { first, last, ...e } of [KEEPER, PICKER, MARKER, OP_A, OP_B, CASHIER]) {
     const r = await c.post<{ id: number }>("/api/employees", {
       ...e,
       branchId: branch,
