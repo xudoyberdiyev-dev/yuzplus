@@ -72,6 +72,7 @@ const sentVersions = () => PUT.mock.calls.map((c) => (c[1] as { body: { expected
 
 describe("qoralama versiyasi — hamkasb tahriri jimgina bosilmaydi", () => {
   beforeEach(() => {
+    POST.mockReset();
     GET.mockReset().mockImplementation((url: string) =>
       Promise.resolve(
         url.endsWith("zone-stock")
@@ -163,6 +164,55 @@ describe("qoralama versiyasi — hamkasb tahriri jimgina bosilmaydi", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Koʻchirish" }));
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
     expect(POST.mock.calls[0]).toEqual(["/api/zone-transfers/{id}/submit", { params: { path: { id: 7 }, query: { expectedVersion: 5 } } }]);
+  });
+
+  it("ZK: koʻchirish 409 (hamkasb oʻzgartirgan) — forma toʻxtaydi, «Hujjatni ochish», qayta bosib boʻlmaydi", async () => {
+    POST.mockRejectedValue(
+      new ApiError(409, { code: "draft.changedBeforeSend", detail: "Joʻnatilmadi", ref: { type: "zone_transfer", id: 7 } }),
+    );
+    const zk = {
+      id: 7,
+      number: "ZK-TSH-000007",
+      version: 4,
+      status: "DRAFT",
+      warehouseId: 1,
+      from: { id: 11, name: "Saqlash", type: "MAIN" },
+      to: { id: 12, name: "Seyf", type: "SAFE" },
+      note: "",
+      lines: doc.lines,
+      createdAt: doc.createdAt,
+      createdBy: doc.createdBy,
+    } as unknown as ZoneTransferDetail;
+    render(
+      <QueryClientProvider client={newClient()}>
+        <NewZoneTransferPage doc={zk} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Dori");
+    const button = screen.getAllByRole("button", { name: "Koʻchirish" })[0]!;
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Koʻchirish" }));
+    const link = await screen.findByRole("link", { name: "Hujjatni ochish" });
+    expect(link).toHaveAttribute("href", "/zone-transfers/7");
+    expect(screen.getAllByRole("button", { name: "Koʻchirish" })[0]).toBeDisabled();
+    await typeNote("a");
+    await pause();
+    expect(PUT, "toʻxtagan forma eski versiya bilan saqlamaydi").not.toHaveBeenCalled();
+  });
+
+  it("OK/FS: sahifadagi joʻnatish rad etilgan (stoppedBy) — forma toʻxtaydi va havola chiqadi", async () => {
+    render(
+      <QueryClientProvider client={newClient()}>
+        <OkDraftForm doc={doc} onState={() => {}} stoppedBy={{ id: 7, message: "Joʻnatilmadi" }} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Dori");
+    expect(screen.getByRole("link", { name: "Hujjatni ochish" })).toHaveAttribute("href", "/warehouse-transfers/7");
+    expect(screen.getByText("Joʻnatilmadi")).toBeInTheDocument();
+    await typeNote("a");
+    await pause();
+    expect(PUT).not.toHaveBeenCalled();
   });
 
   it("fonda qayta yuklangan hujjat (hamkasb versiyasi) forma versiyasini almashtirmaydi — 409, avtosaqlash toʻxtaydi", async () => {

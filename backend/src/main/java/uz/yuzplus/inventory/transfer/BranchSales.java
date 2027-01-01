@@ -355,7 +355,7 @@ class BranchSales {
         require(h, Status.DRAFT);
         if (expectedVersion != null && expectedVersion != h.version()) {
             // Hamkasb orada oʻzgartirgan qoralama — ekrandagi eski mazmun deb joʻnatilmasin
-            throw YuzplusException.conflict("draft.changedElsewhere", h.number()).withRef("branch_sale", id);
+            throw YuzplusException.conflict("draft.changedBeforeSend", h.number()).withRef("branch_sale", id);
         }
         // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
         if (zone(h.fromZoneId()).quarantine()) {

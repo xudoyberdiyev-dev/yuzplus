@@ -295,7 +295,7 @@ public class ZoneTransfers {
         require(h, Status.DRAFT);
         if (expectedVersion != null && expectedVersion != h.version()) {
             // Hamkasb orada oʻzgartirgan qoralama — ekrandagi eski mazmun deb joʻnatilmasin
-            throw YuzplusException.conflict("draft.changedElsewhere", h.number()).withRef("zone_transfer", id);
+            throw YuzplusException.conflict("draft.changedBeforeSend", h.number()).withRef("zone_transfer", id);
         }
         ZoneInfo from = zone(actor, h.fromZoneId());
         ZoneInfo to = zone(actor, h.toZoneId());

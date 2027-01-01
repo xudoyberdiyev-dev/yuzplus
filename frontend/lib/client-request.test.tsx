@@ -169,9 +169,12 @@ describe("createOrUpdateDraft — avtomatik saqlanadigan qoralama", () => {
     expect(closedDraft(new TypeError("Failed to fetch"))).toBeNull();
   });
 
-  it.each(["transfer.zk.notDraft", "transfer.ok.badStatus"])("%s — hujjat endi qoralama emas, avtosaqlash toʻxtaydi", (code) => {
-    expect(closedDraft(new ApiError(409, { code, ref: { type: "zone_transfer", id: 4 } }))?.id).toBe(4);
-  });
+  it.each(["transfer.zk.notDraft", "transfer.ok.badStatus", "draft.changedBeforeSend"])(
+    "%s — hujjat endi qoralama emas, avtosaqlash toʻxtaydi",
+    (code) => {
+      expect(closedDraft(new ApiError(409, { code, ref: { type: "zone_transfer", id: 4 } }))?.id).toBe(4);
+    },
+  );
 });
 
 describe("autosaveDelay — avtosaqlash xatosidan keyingi oraliq", () => {

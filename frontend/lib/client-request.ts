@@ -111,7 +111,7 @@ export async function createOrUpdateDraft<T extends { version: number }>(
   }
 }
 
-const DRAFT_CLOSED = new Set(["draft.changedElsewhere", "transfer.zk.notDraft", "transfer.ok.badStatus"]);
+const DRAFT_CLOSED = new Set(["draft.changedElsewhere", "draft.changedBeforeSend", "transfer.zk.notDraft", "transfer.ok.badStatus"]);
 
 /** Qoralamaga endi yozib boʻlmaydi (boshqa joyda oʻzgargan yoki qoralama emas) — avtosaqlash toʻxtaydi; id — ochiladigan hujjat. */
 export function closedDraft(e: unknown): { id: number; message: string } | null {

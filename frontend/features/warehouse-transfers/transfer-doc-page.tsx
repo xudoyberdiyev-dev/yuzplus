@@ -20,7 +20,7 @@ import { useBranchList } from "@/features/organization/api";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
-import { useOwnDraft } from "@/lib/client-request";
+import { closedDraft, useOwnDraft } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -37,7 +37,7 @@ import {
 } from "./api";
 import { okHistory, okSteps } from "./doc-model";
 import { TRANSFER_FS } from "@/features/branch-sales/api";
-import { AutosaveNote, OkDraftForm, type SaveState } from "./ok-draft-form";
+import { AutosaveNote, OkDraftForm, type SaveState, type StoppedDraft } from "./ok-draft-form";
 import { ShortagePanel } from "./shortage-panel";
 import { WarehouseTransferStatusBadge } from "./warehouse-transfers-page";
 import { useExpiryShown } from "@/features/auth/use-feature";
@@ -105,6 +105,13 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
   const send = useSendWarehouseTransfer();
   // Forma bilan umumiy: joʻnatish xodim koʻrgan (oxirgi saqlagan) versiya bilan — hamkasb oʻzgartirgan boʻlsa server 409
   const own = useOwnDraft(doc.version);
+  // Joʻnatish 409 (hamkasb oʻzgartirgan) — forma eski qatorlarda tiqilib qolmasin: toʻxtaydi, «Hujjatni ochish» havolasi
+  const [sendStopped, setSendStopped] = useState<StoppedDraft | null>(null);
+  const sendFail = (e: unknown) => {
+    const closed = closedDraft(e);
+    if (closed) (setSendStopped(closed), setDlg(null));
+    fail(e);
+  };
   const cancel = useCancelWarehouseTransfer();
   const router = useRouter();
   const [tab, setTab] = useState("doc");
@@ -225,7 +232,12 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
           <>
             {menu.length ? <RowMenu items={menu} label={t("more")} /> : null}
             {canSend ? (
-              <Button icon={Truck} loading={send.isPending} disabled={editable && draft.dirty} onClick={() => setDlg("send")}>
+              <Button
+                icon={Truck}
+                loading={send.isPending}
+                disabled={editable && (draft.dirty || !!sendStopped)}
+                onClick={() => setDlg("send")}
+              >
                 {t("send")}
               </Button>
             ) : null}
@@ -268,7 +280,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
       />
       {tab === "doc" && editable ? (
         <QtyScaleGate>
-          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} own={own} />
+          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} own={own} stoppedBy={sendStopped} />
         </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -328,7 +340,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
               { id: doc.id, expectedVersion: editable ? own.current.version : doc.version },
               {
                 onSuccess: (d) => (setDlg(null), toast({ tone: "success", title: t("tSent", { n: d.number }) })),
-                onError: fail,
+                onError: sendFail,
               },
             ),
         }}

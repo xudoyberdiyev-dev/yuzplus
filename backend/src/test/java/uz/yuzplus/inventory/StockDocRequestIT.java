@@ -353,7 +353,7 @@ class StockDocRequestIT {
         edit(url, id, who, versioned(doc(head, "", b, 2, null), 3)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(4));
         // Joʻnatish/koʻchirish ham koʻrilgan versiya bilan: hamkasb orada oʻzgartirgan (eski versiya) — 409, qoralama joyida
         send(url + "/" + id + post + "?expectedVersion=3", who, "{}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("draft.changedElsewhere"))
+                .andExpect(jsonPath("$.code").value("draft.changedBeforeSend"))
                 .andExpect(jsonPath("$.ref.id").value((int) id));
         assertThat(jdbc.sql("SELECT status FROM " + table + " WHERE id = :id").param("id", id).query(String.class).single()).isEqualTo("DRAFT");
         send(url + "/" + id + post + "?expectedVersion=4", who, "{}").andExpect(status().isOk());

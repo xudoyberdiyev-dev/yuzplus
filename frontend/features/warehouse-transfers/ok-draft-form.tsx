@@ -71,6 +71,7 @@ export function OkDraftForm({
   onState,
   kind = "OK",
   own,
+  stoppedBy = null,
 }: {
   doc: DraftDoc | null;
   onState: (s: SaveState) => void;
@@ -78,6 +79,8 @@ export function OkDraftForm({
   kind?: "OK" | "FS";
   /** Sahifa bilan umumiy oxirgi saqlangan versiya — joʻnatish ham shu versiyani yuboradi. */
   own?: { readonly current: OwnDraft };
+  /** Sahifadagi joʻnatish rad etildi (hamkasb oʻzgartirgan / qoralama emas) — forma ham toʻxtaydi. */
+  stoppedBy?: StoppedDraft | null;
 }) {
   const expiryOn = useExpiryShown();
   const fs = kind === "FS";
@@ -110,7 +113,8 @@ export function OkDraftForm({
   const [save, setSave] = useState<SaveState["save"]>(doc ? "saved" : "idle");
   const [savedAt, setSavedAt] = useState(doc ? new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" }) : "");
   const [error, setError] = useState<string | null>(null);
-  const [stopped, setStopped] = useState<StoppedDraft | null>(null);
+  const [stoppedHere, setStopped] = useState<StoppedDraft | null>(null);
+  const stopped = stoppedHere ?? stoppedBy;
   const base = fs ? "/branch-sales" : "/warehouse-transfers";
   const okStock = useSourceZoneStock(!fs && fromId ? Number(fromId) : null);
   const fsStock = useSellerZoneStock(fs && fromId ? Number(fromId) : null);

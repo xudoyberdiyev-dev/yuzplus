@@ -298,7 +298,7 @@ class WarehouseTransfers {
         require(h, Status.DRAFT);
         if (expectedVersion != null && expectedVersion != h.version()) {
             // Hamkasb orada oʻzgartirgan qoralama — ekrandagi eski mazmun deb joʻnatilmasin
-            throw YuzplusException.conflict("draft.changedElsewhere", h.number()).withRef("warehouse_transfer", id);
+            throw YuzplusException.conflict("draft.changedBeforeSend", h.number()).withRef("warehouse_transfer", id);
         }
         // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
         if (zone(actor, h.fromZoneId()).type() == ZoneType.QUARANTINE) {

@@ -181,7 +181,13 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
 
   // mutateAsync: muvaffaqiyatdan keyin hujjat holati oʻzgaradi va bu sahifa koʻrinish sahifasiga almashadi (unmount) —
   // `mutate(..., { onSuccess })` chaqiruv qaytmasligi mumkin, vaʼda esa har doim bajariladi.
-  const fail = (e: unknown) => (setDlg(null), setError(describeError(e).message ?? t("saveFailed")));
+  const fail = (e: unknown) => {
+    setDlg(null);
+    // Hamkasb orada oʻzgartirgan yoki qoralama emas — forma eski qatorlarda qolmasin: avtosaqlash kabi toʻxtaydi, «Hujjatni ochish»
+    const closed = closedDraft(e);
+    if (closed) setStopped(closed);
+    setError(describeError(e).message ?? t("saveFailed"));
+  };
 
   const submit = () =>
     doc
@@ -280,7 +286,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
                 ]}
               />
             ) : null}
-            <Button icon={toApproval ? Send : Check} loading={submitDraft.isPending} disabled={!doc || saving} onClick={check}>
+            <Button icon={toApproval ? Send : Check} loading={submitDraft.isPending} disabled={!doc || saving || !!stopped} onClick={check}>
               {toApproval ? t("form.sendForApproval") : t("form.move")}
             </Button>
           </>
