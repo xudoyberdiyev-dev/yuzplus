@@ -19,7 +19,11 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +41,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
+import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.UniqueCodes;
@@ -63,6 +68,9 @@ class ReceiptIT {
 
     @Autowired
     StockLedger ledger;
+
+    @Autowired
+    StockReservations reservations;
 
     @Autowired
     TransactionTemplate tx;
@@ -375,6 +383,51 @@ class ReceiptIT {
         } finally {
             jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
         }
+    }
+
+    /**
+     * Zahiradagi tovarli kirim bekor qilinmaydi — zahira tranzaksiyasi hali tugamagan boʻlsa ham (bekor qilish qulfni kutadi va
+     * zahirani koʻradi). Zahira boʻshagach — bekor boʻladi, undan keyin zahira qilib boʻlmaydi.
+     */
+    @Test
+    void cancelRejectedWhileStockReservedEvenInParallel() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), null);
+        long a = product("KR zahira", false);
+        Cookie admin = loginAs("ADMIN", null);
+        MvcResult created = send(post("/api/receipts"), admin, doc(p, sup, false, line(a, "Z-1", p.main(), 5, 0, "1000"))).andReturn();
+        long doc = id(created);
+        send(post("/api/receipts/" + doc + "/accept"), admin,
+                "{\"lines\":[{\"lineId\":" + lineIds(created).getFirst() + ",\"receivedQty\":5,\"damagedQty\":0}]}")
+                .andExpect(status().isOk());
+        send(post("/api/receipts/" + doc + "/post"), admin, "{}").andExpect(status().isOk());
+        List<StockReservations.Request> want = List.of(new StockReservations.Request(1, a, 3, "Zahira sinovi"));
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(1);
+        try {
+            Future<MvcResult> waiting = tx.execute(s -> {
+                reservations.reserve("BY", doc, "BY-TST-000777", p.warehouseId(), LocalDate.of(2027, 1, 1), want);
+                Future<MvcResult> f = pool.submit(
+                        () -> send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"xato\"}").andReturn());
+                // Zahira hali yozilmagan (commit yoʻq) — bekor qilish kutadi
+                assertThatThrownBy(() -> f.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                return f;
+            });
+            MvcResult r = waiting.get(30, TimeUnit.SECONDS);
+            assertThat(r.getResponse().getStatus()).isEqualTo(409);
+            assertThat((String) JsonPath.read(r.getResponse().getContentAsString(), "$.code")).isEqualTo("receipt.batchReserved");
+            assertThat(r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains("BY-TST-000777");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(stock(p.main(), a)).isEqualTo(5);
+
+        reservations.release("BY", doc);
+        send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"xato\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(stock(p.main(), a)).isZero();
+        assertThatThrownBy(() -> reservations.reserve("BY", doc, "BY-TST-000777", p.warehouseId(), LocalDate.of(2027, 1, 1), want))
+                .isInstanceOf(uz.yuzplus.shared.error.YuzplusException.class);
     }
 
     @Test

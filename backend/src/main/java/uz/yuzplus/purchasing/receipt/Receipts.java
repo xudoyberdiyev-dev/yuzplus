@@ -24,6 +24,7 @@ import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
+import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.purchasing.receipt.ReceiptModels.AcceptLine;
@@ -73,6 +74,7 @@ class Receipts {
     private final JdbcClient jdbc;
     private final SystemSettings settings;
     private final StockLedger stock;
+    private final StockReservations reservations;
     private final PartyLedger parties;
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
@@ -90,7 +92,9 @@ class Receipts {
 
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
             SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features,
-            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes, ClientRequests clientRequests) {
+            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes, ClientRequests clientRequests,
+            StockReservations reservations) {
+        this.reservations = reservations;
         this.clientRequests = clientRequests;
         this.markingCodes = markingCodes;
         this.features = features;
@@ -962,6 +966,13 @@ class Receipts {
         // MK2: qoldiq va kodlar oʻzgaradi — markirovkadagi «kodsiz qoldiq» qulfi (qoldiq qulflaridan oldin)
         markingCodes.lockUncodedForReceipt(id);
         if (h.status() != ReceiptStatus.DRAFT) {
+            // Qoldiq qulfi tekshiruvlardan OLDIN: parallel buyurtma yoki harakat tekshiruv bilan yozuv orasiga tushmaydi
+            List<String> reserving = reservations.lockAndFindReserving(jdbc.sql("""
+                    SELECT batch_id FROM receipt_line WHERE receipt_id = :id AND batch_id IS NOT NULL
+                    UNION SELECT bonus_batch_id FROM receipt_line WHERE receipt_id = :id AND bonus_batch_id IS NOT NULL""")
+                    .param("id", id)
+                    .query(Long.class)
+                    .list());
             boolean used = jdbc.sql("""
                     SELECT EXISTS (SELECT 1 FROM stock_move m
                                    WHERE m.batch_id IN (SELECT batch_id FROM receipt_line WHERE receipt_id = :id AND batch_id IS NOT NULL
@@ -974,6 +985,9 @@ class Receipts {
                     .single();
             if (used) {
                 throw YuzplusException.conflict("receipt.batchUsed");
+            }
+            if (!reserving.isEmpty()) {
+                throw YuzplusException.conflict("receipt.batchReserved", String.join(", ", reserving));
             }
             // Partiyalarning joriy qoldig'i (shu hujjat harakatlari yig'indisi) — teskari harakatlar bilan nolga tushiriladi.
             List<Move> reverse = jdbc.sql("""

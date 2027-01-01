@@ -53,6 +53,7 @@ class SupplierPayments {
     private final ClientRequests clientRequests;
     private final PartyLedger parties;
     private final MoneyLedger money;
+    private final AdvanceOffsets offsets;
     private final Accounts accounts;
     private final CashierGuard cashiers;
     private final DocumentSequenceService numbers;
@@ -61,7 +62,8 @@ class SupplierPayments {
     private final Notifications notifications;
 
     SupplierPayments(JdbcClient jdbc, PartyLedger parties, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit,
-            Clock clock, Notifications notifications, ClientRequests clientRequests) {
+            Clock clock, Notifications notifications, ClientRequests clientRequests, AdvanceOffsets offsets) {
+        this.offsets = offsets;
         this.notifications = notifications;
         this.clientRequests = clientRequests;
         this.jdbc = jdbc;
@@ -354,6 +356,7 @@ class SupplierPayments {
         }
         if (h.status() == SupplierPaymentStatus.POSTED) {
             parties.lockParty(h.branchId(), h.supplierId(), Side.SUPPLIER);
+            offsets.requireAdvanceUnused(DOC_TYPE, h.id());
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             record Row(String type, Long id, BigDecimal amount) {}
             List<Row> rows = jdbc.sql("""

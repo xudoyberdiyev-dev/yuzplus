@@ -17,6 +17,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
@@ -280,6 +281,26 @@ class AdvanceOffsets {
                 .update();
         audit.record(AuditEntry.of("advance.offset.cancel", "advance_offset", id).change(Map.of("status", "POSTED"), Map.of("status", "CANCELLED"))
                 .withReason(why));
+    }
+
+    /**
+     * Avansi faol AH da ishlatilgan toʻlov (MT/YT) bekor qilinmaydi: aks holda AH qolib, sotuv/kirim toʻlangan koʻrinardi. Chaqiruvchi
+     * {@link PartyLedger#lockParty} ni OLDIN oladi — AH yaratish va bekor qilish xuddi shu qulfda, poyga yoʻq.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void requireAdvanceUnused(String paymentType, long paymentId) {
+        List<String> used = jdbc.sql("""
+                SELECT o.number FROM advance_offset o
+                WHERE o.status = 'POSTED' AND EXISTS (SELECT 1 FROM advance_offset_line l WHERE l.offset_id = o.id
+                                                        AND l.advance_doc_type = :t AND l.advance_doc_id = :i)
+                ORDER BY o.id""")
+                .param("t", paymentType)
+                .param("i", paymentId)
+                .query(String.class)
+                .list();
+        if (!used.isEmpty()) {
+            throw YuzplusException.conflict("payment.advanceUsed", String.join(", ", used));
+        }
     }
 
     private String appliedNumber(long offsetId, String type, long docId) {
