@@ -93,7 +93,7 @@ class ReferencePriceIT {
     }
 
     private long product(String name, String ikpu, String maker) {
-        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
+        String code = UniqueCodes.productCode();
         Long makerId = maker == null ? null : jdbc.sql("INSERT INTO manufacturer (name) VALUES (:n) ON CONFLICT DO NOTHING RETURNING id")
                 .param("n", maker).query(Long.class).optional()
                 .orElseGet(() -> jdbc.sql("SELECT id FROM manufacturer WHERE lower(name) = lower(:n)").param("n", maker).query(Long.class).single());

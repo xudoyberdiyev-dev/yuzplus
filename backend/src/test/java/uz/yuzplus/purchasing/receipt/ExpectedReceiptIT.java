@@ -113,7 +113,7 @@ class ExpectedReceiptIT {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, controlled)
                 SELECT :c, :n, id, lower(:n), :ctl FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .param("ctl", controlled)
                 .query(Long.class)

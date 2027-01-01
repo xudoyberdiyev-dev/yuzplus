@@ -98,7 +98,7 @@ class StockDocRequestIT {
         long p = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text)
                 SELECT :c, 'Takror dori', id, 'takror dori' FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .query(Long.class)
                 .single();
         long b = tx.execute(s -> ledger.createBatch(p, "TK-" + UniqueCodes.hex(6), null, LocalDate.of(2029, 1, 1), Money.of("1000.00"), false,

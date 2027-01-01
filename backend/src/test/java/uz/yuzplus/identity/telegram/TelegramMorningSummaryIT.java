@@ -151,7 +151,7 @@ class TelegramMorningSummaryIT {
         String name = "TX Sitramon " + UniqueCodes.hex(6);
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name).query(Long.class).single();
         tx.executeWithoutResult(s -> {
             long b = ledger.createBatch(id, "S-" + id, null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
@@ -540,7 +540,7 @@ class TelegramMorningSummaryIT {
         String name = "TX Chegara " + UniqueCodes.hex(6);
         long product = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name).query(Long.class).single();
         long batch = jdbc.sql("""
                 INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'B1', :x, 100, 'TST') RETURNING id""")

@@ -372,18 +372,18 @@ public class Products {
         if (presetCode != null && codeTaken(presetCode)) {
             throw YuzplusException.conflict("product.codeTaken", presetCode);
         }
-        String code = presetCode != null ? presetCode : newCode();
-        long id = jdbc.sql("""
-                INSERT INTO product (code, name, contract_name, classifier_name, manufacturer_id, category_id, country_id, unit_id,
-                                     supply_employee_id, ikpu, farm_id, controlled, marked, prescription, vat_rate, min_qty, max_qty,
-                                     dosage_form, dose, pack_qty, per_pack, note, vat_exempt, mnn)
-                VALUES (:code, :name, :contract, :classifier, :manufacturer, :category, :country, :unit, :supply, :ikpu, :farm,
-                        :controlled, :marked, :prescription, :vat, :min, :max, :form, :dose, :pack, :perPack, :note, :vatExempt, :mnn)
-                RETURNING id""")
-                .param("code", code)
-                .params(n.params())
-                .query(Long.class)
-                .single();
+        Optional<Long> inserted = insert(presetCode != null ? presetCode : newCode(), n);
+        // Tekshiruvdan keyin kodni parallel soʻrov band qilgan: avtomatik kod — qayta tanlanadi, qoʻlda berilgani — 409
+        for (int i = 0; inserted.isEmpty() && presetCode == null && i < 10; i++) {
+            inserted = insert(newCode(), n);
+        }
+        if (inserted.isEmpty()) {
+            if (presetCode == null) {
+                throw new IllegalStateException("Bo'sh mahsulot kodi topilmadi");
+            }
+            throw YuzplusException.conflict("product.codeTaken", presetCode);
+        }
+        long id = inserted.get();
         saveBarcodes(id, n.barcodes());
         saveLocations(id, r.locations());
         refreshSearchText(id);
@@ -393,6 +393,22 @@ public class Products {
             audit.record(AuditEntry.of("product.noBarcode", "product", id).change(null, Map.of("reason", noBarcodeReason)));
         }
         return created;
+    }
+
+    /** Yangi mahsulot qatori; kod band boʻlsa — boʻsh (tranzaksiya buzilmaydi). */
+    private Optional<Long> insert(String code, Normalized n) {
+        return jdbc.sql("""
+                INSERT INTO product (code, name, contract_name, classifier_name, manufacturer_id, category_id, country_id, unit_id,
+                                     supply_employee_id, ikpu, farm_id, controlled, marked, prescription, vat_rate, min_qty, max_qty,
+                                     dosage_form, dose, pack_qty, per_pack, note, vat_exempt, mnn)
+                VALUES (:code, :name, :contract, :classifier, :manufacturer, :category, :country, :unit, :supply, :ikpu, :farm,
+                        :controlled, :marked, :prescription, :vat, :min, :max, :form, :dose, :pack, :perPack, :note, :vatExempt, :mnn)
+                ON CONFLICT (code) DO NOTHING
+                RETURNING id""")
+                .param("code", code)
+                .params(n.params())
+                .query(Long.class)
+                .optional();
     }
 
     @Transactional
@@ -975,9 +991,10 @@ public class Products {
         return new ProductModels.DuplicateCheck(sameName, codeOwner, owners, similar(name, excludeId));
     }
 
+    /** Boʻsh tasodifiy kod: 10 000 000 – 89 999 999 (90 000 000 dan yuqorisi avtomatik berilmaydi — qoʻlda kiritish va testlar uchun). */
     private String newCode() {
         for (int i = 0; i < 50; i++) {
-            String code = String.valueOf(10_000_000 + RANDOM.nextInt(90_000_000));
+            String code = String.valueOf(10_000_000 + RANDOM.nextInt(80_000_000));
             if (!codeTaken(code)) {
                 return code;
             }

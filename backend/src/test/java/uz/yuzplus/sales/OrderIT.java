@@ -128,7 +128,7 @@ class OrderIT {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, min_qty, max_qty)
                 SELECT :c, :n, id, lower(:n), :min, :max FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .param("min", min)
                 .param("max", max)
@@ -707,7 +707,7 @@ class OrderIT {
         long noPrice = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, 'BY narxsiz', id, 'by narxsiz' FROM unit WHERE short_name = 'dona'
                 RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .query(Long.class)
                 .single();
         Cookie other = loginAs("OPERATOR", p.branchId());
@@ -3182,7 +3182,7 @@ class OrderIT {
         long a = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text)
                 SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -4956,6 +4956,11 @@ class OrderIT {
                 .andExpect(jsonPath("$.code").value("request.keyReused"));
         assertThat(balanceOf(k)).isEqualTo("4000.00");
 
+        send(post(url), cashier, body.replace("}", ",\"note\":\"Yoqilgʻi\"}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        send(post(url), cashier, body.replace("}", ",\"note\":\"  \"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.advances.length()").value(1));
+
         // Parallel: bir kalitli 4 soʻrov — bitta avans
         String body2 = body.replace(key, UUID.randomUUID().toString()).replace("6000", "1000");
         var pool = uz.yuzplus.TestTenants.pool(4);
@@ -4987,6 +4992,25 @@ class OrderIT {
         send(post("/api/driver/expenses"), loginAs("DRIVER", p.branchId()), meal).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.keyReused"));
         assertThat(jdbc.sql("SELECT count(*) FROM trip_expense WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isEqualTo(1);
+
+        // Yoqilgʻi: litr (yaxlitlanadi), narx, odometr, izoh ham solishtiriladi; joylashuv va vaqt — yoʻq. Reyssizda
+        String fuelKey = UUID.randomUUID().toString();
+        String fuel = "{\"kind\":\"FUEL\",\"amount\":\"5000\",\"source\":\"OWN\",\"liters\":12.345,\"price\":\"405\",\"odometer\":70100,"
+                + "\"note\":\" Zapravka \",\"clientUuid\":\"" + fuelKey + "\"}";
+        long f1 = id(send(post("/api/driver/expenses"), ct.driverSession(), fuel).andExpect(status().isCreated()).andReturn());
+        for (String same : List.of(fuel, fuel.replace("12.345", "12.35").replace("\"405\"", "\"405.00\"").replace(" Zapravka ", "Zapravka"),
+                fuel.replace("}", ",\"lat\":41.3,\"lng\":69.2,\"spentAt\":\"2026-12-01T10:00:00Z\"}"))) {
+            assertThat(id(send(post("/api/driver/expenses"), ct.driverSession(), same).andExpect(status().isCreated()).andReturn())).isEqualTo(f1);
+        }
+        for (String other : List.of(fuel.replace("12.345", "13"), fuel.replace("\"405\"", "\"406\""), fuel.replace("70100", "70101"),
+                fuel.replace("Zapravka", "Boshqa"), fuel.replace("\"odometer\":70100,", ""), fuel.replace("\"liters\":12.345,", ""))) {
+            send(post("/api/driver/expenses"), ct.driverSession(), other).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed"));
+        }
+        // Yoqilgʻi boʻlmagan turda litr saqlanmaydi — takrorda ham xalaqit bermaydi
+        String mealLiters = fuel.replace("FUEL", "MEAL").replace(fuelKey, UUID.randomUUID().toString());
+        long m1 = id(send(post("/api/driver/expenses"), ct.driverSession(), mealLiters).andExpect(status().isCreated()).andReturn());
+        assertThat(id(send(post("/api/driver/expenses"), ct.driverSession(), mealLiters).andExpect(status().isCreated()).andReturn())).isEqualTo(m1);
 
         // Parallel: bir kalitli 4 xarajat — bitta yozuv, hammasi 201 va oʻsha id
         String meal2 = meal.replaceAll("\"clientUuid\":\"[^\"]+\"", "\"clientUuid\":\"" + UUID.randomUUID() + "\"");
