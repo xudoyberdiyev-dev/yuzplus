@@ -547,14 +547,73 @@ test("Mijozlar (import ustasi): limit «1 250 000,50» uzilmaydigan boʻsh joy (
   await importOneLimit("310230023", "Zq-23 Dorixona NBSP", "1\u00a0250\u00a0000,50");
 });
 
-/**
- * FIXME — ish/a-import-qator birlashgach yoqiladi (`test.fixme` → `test`): nuqtali minglar «1.250.000,50» (vergul — kasr) hozir
- * limit sifatida rad etiladi («cMoneyBad»). Qadamlar: 1) «Mijozlar» faylida «Limit» ustuniga `1.250.000,50`; 2) `/import/read` →
- * `/import/check?apply=false` — qator ERROR boʻlmasligi kerak; 3) `apply=true` — mijoz yaratiladi, filial shartidagi
- * limit = 1 250 000,50 (tiyinigacha).
- */
-test.fixme("Mijozlar (import ustasi): limit «1.250.000,50» nuqtali minglar bilan — qabul qilinadi, tiyinigacha", async () => {
+/** Nuqtali minglar «1.250.000,50» (vergul — kasr; ish/a-import-qator): limit tiyinigacha 1 250 000,50. */
+test("Mijozlar (import ustasi): limit «1.250.000,50» nuqtali minglar bilan — qabul qilinadi, tiyinigacha", async () => {
   await importOneLimit("310230024", "Zq-23 Dorixona nuqtali", "1.250.000,50");
+});
+
+/**
+ * Bir faylda turli yozuvdagi limitlar: «1,250» — minglar (= 1 250, nuqtali minglar qoidasi bilan zid emas), «1,25» — kasr,
+ * «1 250 000.50» — nuqta kasr, «1,250.50» — vergul minglar + nuqta kasr, chegara 9 999 999 999 999 999,99 — qabul;
+ * 10^16 («10 000 000 000 000 000») va juda katta son — rad, karta yaratilmaydi. `want` — tiyinda (null — rad).
+ */
+const LIMITS: { tin: string; name: string; cell: string; want: bigint | null }[] = [
+  { tin: "310230031", name: "Zq-23 Limit vergul minglar", cell: "1,250", want: 125_000n },
+  { tin: "310230032", name: "Zq-23 Limit vergul kasr", cell: "1,25", want: 125n },
+  { tin: "310230033", name: "Zq-23 Limit nuqta kasr", cell: "1 250 000.50", want: LIMIT },
+  { tin: "310230034", name: "Zq-23 Limit aralash", cell: "1,250.50", want: 125_050n },
+  {
+    tin: "310230035",
+    name: "Zq-23 Limit chegara",
+    cell: "9\u00a0999\u00a0999\u00a0999\u00a0999\u00a0999,99",
+    want: 999_999_999_999_999_999n,
+  },
+  { tin: "310230036", name: "Zq-23 Limit 10^16", cell: "10 000 000 000 000 000", want: null },
+  { tin: "310230037", name: "Zq-23 Limit ulkan", cell: "99999999999999999999", want: null },
+];
+test("Mijozlar (import ustasi): limit yozuvlari — «1,250» = 1 250, «1,25» = 1,25, chegara qabul, 10^16 va ulkan — rad; tiyinigacha", async () => {
+  test.setTimeout(120_000);
+  const c = await ceo();
+  const i0 = await ids(c);
+  const file: Upload = {
+    name: "zz23-mijoz-limitlar.xlsx",
+    bytes: xlsx([{ name: "Mijozlar", rows: [C_HEAD, ...LIMITS.map((l) => [l.tin, l.name, "Sinov 23", "", l.cell])] }]),
+  };
+  const rows = wizardRows(await readGrid(c, "/api/counterparties/import/read", file), C_FIELDS);
+  expect(rows.map((r) => r.row)).toEqual(LIMITS.map((_, k) => k + 2));
+  const body = { role: "CUSTOMER", branchId: i0.branch, rows };
+  const check = (res: CustomerCheck, what: string) => {
+    for (const [k, l] of LIMITS.entries()) {
+      const r = res.rows.find((x) => x.row === k + 2);
+      expect(r, `${what}: ${k + 2}-qator`).toBeTruthy();
+      const keys = r!.messages.map((m) => m.key);
+      if (l.want === null) {
+        expect([r!.status, keys], `${what}: limit «${l.cell}» — rad`).toEqual(["ERROR", expect.arrayContaining(["cMoneyBad"])]);
+      } else {
+        expect(r!.status, `${what}: limit «${l.cell}» — xato emas: ${keys.join(", ")}`).not.toBe("ERROR");
+      }
+    }
+  };
+  check(await c.post<CustomerCheck>("/api/counterparties/import/check?apply=false", body), "tekshirish");
+  const done = await c.post<CustomerCheck>("/api/counterparties/import/check?apply=true", body);
+  check(done, "yaratish");
+  expect(done.created, "faqat qabul qilingan limitlar").toBe(LIMITS.filter((l) => l.want !== null).length);
+  for (const [k, l] of LIMITS.entries()) {
+    const id = done.rows.find((x) => x.row === k + 2)?.createdId ?? null;
+    if (l.want === null) {
+      expect(id, `limit «${l.cell}» — karta yaratilmadi`).toBeNull();
+      const found = (await c.get<{ items: { tin: string }[] }>(`/api/counterparties?role=CUSTOMER&q=${l.tin}&size=10`)).items;
+      expect(
+        found.filter((x) => x.tin === l.tin),
+        `${l.tin} — rad etilgan qator bazada yoʻq`,
+      ).toHaveLength(0);
+      continue;
+    }
+    expect(id, `limit «${l.cell}» — yaratilgan mijoz`).toBeTruthy();
+    const cp = await c.get<{ tin: string; terms: { branchId: number; creditLimit: string | null }[] }>(`/api/counterparties/${id}`);
+    expect(cents(cp.terms.find((t) => t.branchId === i0.branch)?.creditLimit), `limit «${l.cell}» — tiyinigacha`).toBe(l.want);
+  }
+  await c.dispose();
 });
 
 test("Qoldiq va qarz fayli — iflos: har xato oʻz qatorida (qiymati bilan), boʻsh qatorlar xato emas; yaratish rad — hech narsa yozilmaydi", async () => {
@@ -588,6 +647,34 @@ test("Qoldiq va qarz fayli — iflos: har xato oʻz qatorida (qiymati bilan), bo
     new RegExp(`Faylda ${BAD_GOODS.length + BAD_DEBTS.length} ta xato bor, birinchisi — `),
   );
   await expectNothingOpened(c, i, "xato fayl");
+  await c.dispose();
+});
+
+/**
+ * Excel/LibreOffice eksporti: minglar U+00A0 yoki U+202F (tor uzilmaydigan boʻsh joy), manfiy — «−» (U+2212). Ekranda oddiy fayl
+ * bilan bir xil — jamilari ham tiyinigacha bir xil boʻlishi kerak. Faqat koʻrib chiqish (ikki marta) — hech narsa yozilmaydi.
+ */
+test("Qoldiq va qarz fayli — U+00A0/U+202F minglar va «−» bilan: xato yoʻq, jamilar = oddiy fayl, tiyinigacha; ikki marta koʻrish — oʻzgarmaydi", async () => {
+  test.setTimeout(120_000);
+  const c = await ceo();
+  const i = await ids(c);
+  const nb = (v: CellValue, sp: string): CellValue => (typeof v === "string" ? v.replace(/ /g, sp).replace(/^-/, "\u2212") : v);
+  const goods = GOODS.map((x, k) => ({ ...x, cost: nb(x.cost, k % 2 ? "\u202f" : "\u00a0"), qty: nb(x.qty, k % 2 ? "\u00a0" : "\u202f") }));
+  const dbs = DEBTS.map((d, k) => ({ ...d, cell: nb(d.cell, k % 2 ? "\u202f" : "\u00a0") }));
+  const file = openingFile("zz23-qoldiq-nbsp.xlsx", goods, dbs);
+  for (const n of [1, 2]) {
+    const pv = await preview(c, file);
+    expect([pv.canApply, pv.errors.map((e) => `${e.sheet}:${e.row} ${e.message}`)], `${n}-koʻrish: xato yoʻq`).toEqual([true, []]);
+    const g = pv.sections.find((s) => s.section === "GOODS")!;
+    const d = pv.sections.find((s) => s.section === "CUSTOMER_DEBT")!;
+    expect([g.rows, g.qty, cents(g.amount)], `${n}-koʻrish: tovar jami = oddiy fayl`).toEqual([
+      GOODS.length,
+      sumQty(GOODS),
+      sumCost(GOODS),
+    ]);
+    expect([d.rows, cents(d.amount)], `${n}-koʻrish: qarz jami = oddiy fayl (avans «−» bilan)`).toEqual([DEBTS.length, sumDebt(DEBTS)]);
+  }
+  await expectNothingOpened(c, i, "koʻrib chiqish");
   await c.dispose();
 });
 
