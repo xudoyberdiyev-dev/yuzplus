@@ -97,11 +97,20 @@ if (testShardCount > 1) {
                 "uz.yuzplus.identity.company.PlatformSupportIT" to 0,
                 "uz.yuzplus.identity.company.PlatformMessageLogIT" to 0,
             )
+        } else if (count >= 3) {
+            // 01.01.2027 oʻlchovi (3 shard, faqat AvgSalesIT oxirgisida): 739 / 440 / 124 s klass vaqti (16,8 / 11,1 / 3,6 daq) —
+            // 0-shard’ning eng uzoq 3 klassi (~300 s) oxirgi shard’ga
+            mapOf(
+                "uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0,
+                "uz.yuzplus.identity.company.SupportAccessIT" to count - 1,
+                "uz.yuzplus.identity.company.PlatformStaffIT" to count - 1,
+                "uz.yuzplus.integration.opening.MigrationApplyIT" to count - 1,
+            )
         } else {
             mapOf("uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0)
         }
-        // 01.01.2027: 2 shard’da 1-shard ~20 daq (AvgSalesIT ~9 daq) — count >= 3 da AvgSalesIT oxirgi shard’ga
-        // yolgʻiz, qolganlari nom xeshi mod (count − 1) (oʻlchov boʻyicha hisob: ~620 / ~590 / ~540 s klass vaqti).
+        // 01.01.2027: 2 shard’da 1-shard ~20 daq (AvgSalesIT ~9 daq) — count >= 3 da AvgSalesIT (+ yuqoridagi biriktirilganlar)
+        // oxirgi shard’da, qolganlari nom xeshi mod (count − 1) boʻyicha 0..count−2 ga.
         val dedicated = "uz.yuzplus.reporting.avgsales.AvgSalesIT"
         val shardOf = { className: String ->
             when {
