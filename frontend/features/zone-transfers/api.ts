@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { createOrUpdateDraft } from "@/lib/client-request";
+import { createOrUpdateDraft, useOwnDraft } from "@/lib/client-request";
 import { parseQuantity, qtyText } from "@/lib/format";
 
 export type ZoneTransferSummary = components["schemas"]["ZoneTransferSummary"];
@@ -128,10 +128,13 @@ export function useRejectZoneTransfer() {
 
 /** Qoralama: yaratish (raqam oladi, tovar joyida), tahrirlash, oʻtkazish (yoki tasdiqqa yuborish), bekor qilish. */
 export function useCreateZoneTransferDraft() {
+  const own = useOwnDraft();
   return useZkMutation((body: ZoneTransferRequest) =>
     createOrUpdateDraft(
+      own.current,
       () => unwrap(api.POST("/api/zone-transfers/drafts", { body })),
-      (id) => unwrap(api.PUT("/api/zone-transfers/{id}", { params: { path: { id } }, body })),
+      (id, expectedVersion) =>
+        unwrap(api.PUT("/api/zone-transfers/{id}", { params: { path: { id } }, body: { ...body, expectedVersion } })),
     ),
   );
 }

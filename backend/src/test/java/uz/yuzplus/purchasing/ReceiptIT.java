@@ -1069,7 +1069,10 @@ class ReceiptIT {
                 .andExpect(jsonPath("$.id").value((int) kr));
         for (String changed : List.of(body.replace("\"qty\":5", "\"qty\":6"), body.replace("\"price\":\"100\"", "\"price\":\"101\""),
                 body.replace("\"prepaid\":false", "\"prepaid\":false,\"dueDate\":\"" + today().plusDays(3) + "\""),
-                body.replace("\"discountKind\":\"PERCENT\",\"discountValue\":\"3\",", ""))) {
+                body.replace("\"discountKind\":\"PERCENT\",\"discountValue\":\"3\",", ""), body.replace("\"discountValue\":\"3\",", ""),
+                body.replace("\"prepaid\":false", "\"prepaid\":false,\"discountDate\":\"" + today().plusDays(5) + "\""),
+                body.replace("\"prepaid\":false", "\"prepaid\":false,\"note\":\"Izoh\""),
+                body.replace("\"qty\":5", "\"producedOn\":\"2026-01-15\",\"qty\":5"))) {
             assertThat(changed).isNotEqualTo(body);
             send(post("/api/receipts"), purchaser, changed).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("request.changed"))

@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { createOrUpdateDraft } from "@/lib/client-request";
+import { createOrUpdateDraft, useOwnDraft } from "@/lib/client-request";
 
 export type BranchSaleSummary = components["schemas"]["BranchSaleSummary"];
 export type BranchSaleDetail = components["schemas"]["BranchSaleDetail"];
@@ -75,10 +75,12 @@ function useFsMutation<T>(fn: (v: T) => Promise<BranchSaleDetail>) {
 }
 
 export function useCreateBranchSale() {
+  const own = useOwnDraft();
   return useFsMutation((body: BranchSaleRequest) =>
     createOrUpdateDraft(
+      own.current,
       () => unwrap(api.POST("/api/branch-sales", { body })),
-      (id) => unwrap(api.PUT("/api/branch-sales/{id}", { params: { path: { id } }, body })),
+      (id, expectedVersion) => unwrap(api.PUT("/api/branch-sales/{id}", { params: { path: { id } }, body: { ...body, expectedVersion } })),
     ),
   );
 }

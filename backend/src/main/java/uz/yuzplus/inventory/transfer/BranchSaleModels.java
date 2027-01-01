@@ -35,7 +35,9 @@ final class BranchSaleModels {
             @NotEmpty(message = "{validation.required}") @Size(max = WarehouseTransferModels.MAX_LINES)
                     List<@Valid @NotNull BranchSaleLineRequest> lines,
             @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
-                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId,
+            @Schema(nullable = true, description = "Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — "
+                    + "solishtirilmaydi") Long expectedVersion) {}
 
     record BranchRef(long id, String code, String name) {}
 
@@ -68,5 +70,5 @@ final class BranchSaleModels {
             String createdBy, Instant createdAt, @Schema(nullable = true) String sentBy, @Schema(nullable = true) Instant sentAt,
             @Schema(nullable = true) String receivedBy, @Schema(nullable = true) Instant receivedAt,
             @Schema(nullable = true) String cancelledBy, @Schema(nullable = true) Instant cancelledAt, long totalQty,
-            List<BranchSaleLine> lines) {}
+            long version, List<BranchSaleLine> lines) {}
 }

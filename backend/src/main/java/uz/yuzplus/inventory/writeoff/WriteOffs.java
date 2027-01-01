@@ -227,8 +227,8 @@ class WriteOffs {
         ZoneInfo zone = zone(actor, r.zoneId());
         // Takror (javob yoʻqolgan) — oʻsha HC, tovar ikki marta chiqmaydi
         Optional<Long> again = replay.find(ClientRequests.Doc.WRITE_OFF, r.clientRequestId(), actor,
-                ClientRequests.fields("zone_id", r.zoneId(), "reason", r.reason().name(), "act_no", blankToNull(r.actNo()), "commission",
-                        blankToNull(r.commission())),
+                ClientRequests.fields("zone_id", r.zoneId(), "reason", r.reason().name(), "act_no",
+                        ClientRequests.exact(blankToNull(r.actNo())), "commission", ClientRequests.exact(blankToNull(r.commission()))),
                 r.note(), r.lines(), WriteOffLineRequest::batchId, WriteOffLineRequest::qty);
         if (again.isPresent()) {
             return again.get();

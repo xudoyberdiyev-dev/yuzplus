@@ -81,6 +81,9 @@ function View({ doc }: { doc: KkDetail }) {
   const close = useCloseExpectedReceipt();
   const receive = useReceiveExpectedReceipt();
   const receiveRequest = useClientRequestId();
+  // Joriy kalit qaysi kirimlar roʻyxati ustida ochilgan (pastda startReceive)
+  const receiptIds = doc.receipts.map((r) => r.id).join(",");
+  const [keyReceipts, setKeyReceipts] = useState(receiptIds);
   const upload = useUploadKkFile();
   const warehouses = useWarehouses("all");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -113,6 +116,11 @@ function View({ doc }: { doc: KkDetail }) {
   ];
 
   const startReceive = () => {
+    // Javobi yoʻqolgan qabul aslida yozilgan (kirim roʻyxatda paydo boʻldi) — qolganini qabul qilish yangi hujjat, yangi kalit
+    if (receiptIds !== keyReceipts) {
+      receiveRequest.renew();
+      setKeyReceipts(receiptIds);
+    }
     const init: Record<number, RecvRow> = {};
     for (const l of remaining)
       init[l.id] = {

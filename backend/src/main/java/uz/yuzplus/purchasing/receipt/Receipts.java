@@ -474,8 +474,8 @@ class Receipts {
                 r.receiptDate(), "invoice_number", ClientRequests.exact(blankToNull(r.invoiceNumber())), "factura_number",
                 ClientRequests.exact(blankToNull(r.facturaNumber())), "invoice_date", ClientRequests.exact(r.invoiceDate()), "payment_type",
                 r.paymentType(), "prepaid", r.prepaid(), "from_bonus", fromBonus(r), "discount_kind", ClientRequests.exact(r.discountKind()),
-                "discount_value", r.discountKind() == null ? ClientRequests.exact(null)
-                        : blankToNull(r.discountValue()) == null ? null : ClientRequests.amount(r.discountValue()),
+                "discount_value", blankToNull(r.discountValue()) == null ? ClientRequests.exact(null) : ClientRequests.amount(r.discountValue()),
+                "discount_date", ClientRequests.exact(r.discountDate()), "note", ClientRequests.exact(blankToNull(r.note())),
                 "expected_receipt_id", ClientRequests.exact(expectedReceiptId));
         if (!r.prepaid() && !fromBonus(r)) {
             // Toʻlov kuni: kiritilgani — aynan; kiritilmagan — saqlangani ham qoʻlda kiritilmagan
@@ -484,14 +484,16 @@ class Receipts {
         Optional<Long> found = clientRequests.replay(ClientRequests.Doc.RECEIPT, r.clientRequestId(), actor.employeeId(), head);
         found.ifPresent(id -> {
             List<String> stored = jdbc.sql("""
-                    SELECT product_id, batch_number, expiry_date, qty, bonus_qty, price FROM receipt_line WHERE receipt_id = :id ORDER BY line_no""")
+                    SELECT product_id, batch_number, produced_on, expiry_date, qty, bonus_qty, price FROM receipt_line
+                    WHERE receipt_id = :id ORDER BY line_no""")
                     .param("id", id)
-                    .query((rs, n) -> lineKey(rs.getLong("product_id"), rs.getString("batch_number"), rs.getDate("expiry_date").toLocalDate(),
+                    .query((rs, n) -> lineKey(rs.getLong("product_id"), rs.getString("batch_number"),
+                            rs.getDate("produced_on") == null ? null : rs.getDate("produced_on").toLocalDate(), rs.getDate("expiry_date").toLocalDate(),
                             rs.getInt("qty"), rs.getInt("bonus_qty"), pricesVisible ? rs.getBigDecimal("price") : null))
                     .list();
             List<String> sent = normalized(r.lines()).stream()
-                    .map(l -> lineKey(l.productId(), l.batchNumber(), l.expiryDate() == null ? Expiry.NONE : l.expiryDate(), l.qty(), l.bonusQty(),
-                            pricesVisible && l.price() != null ? Money.of(l.price()).amount() : null))
+                    .map(l -> lineKey(l.productId(), l.batchNumber(), l.producedOn(), l.expiryDate() == null ? Expiry.NONE : l.expiryDate(), l.qty(),
+                            l.bonusQty(), pricesVisible && l.price() != null ? Money.of(l.price()).amount() : null))
                     .toList();
             if (!sent.equals(stored)) {
                 throw clientRequests.changed(ClientRequests.Doc.RECEIPT, id);
@@ -500,8 +502,8 @@ class Receipts {
         return found;
     }
 
-    private static String lineKey(long productId, String batch, LocalDate expiry, int qty, int bonusQty, BigDecimal price) {
-        return productId + "|" + batch + "|" + expiry + "|" + qty + "|" + bonusQty + "|" + (price == null ? "" : new Money(price));
+    private static String lineKey(long productId, String batch, LocalDate produced, LocalDate expiry, int qty, int bonusQty, BigDecimal price) {
+        return productId + "|" + batch + "|" + produced + "|" + expiry + "|" + qty + "|" + bonusQty + "|" + (price == null ? "" : new Money(price));
     }
 
     @Transactional

@@ -3,6 +3,7 @@ package uz.yuzplus.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -210,6 +211,8 @@ class StockDocRequestIT {
         changed(url, manager, doc(head, "Singan", b, 7, key), id);
         changed(url, manager, doc(head.replace("DAMAGED", "EXPIRED"), "", b, 7, key), id);
         changed(url, manager, doc(head.replace("A-1", "A-2"), "", b, 7, key), id);
+        changed(url, manager, doc(head.replace("A-1", ""), "", b, 7, key), id);
+        changed(url, manager, doc(head.replace("\"commission\":\"\"", "\"commission\":\"Karimov\""), "", b, 7, key), id);
         send(url, loginAs("BRANCH_MANAGER", p.branchId()), doc(head, "", b, 7, key)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.keyReused"));
         // Boshqa filial xodimi — filial tekshiruvi kalitdan oldin
@@ -260,6 +263,8 @@ class StockDocRequestIT {
         changed(url, keeper, doc(head, "", b, 2, draftKey), draft);
         assertThat(count("zone_transfer", draftKey)).isEqualTo(1);
         parallel(url + "/drafts", keeper, doc(head, "", b, 2, key()));
+        editedElsewhere(url, "/drafts", "zone_transfer", "zone_transfer_line WHERE transfer_id", head, b, keeper,
+                loginAs("WAREHOUSE_MANAGER", p.branchId()));
         assertThat(ledger.balance(p.main(), b)).isEqualTo(3);
     }
 
@@ -302,5 +307,37 @@ class StockDocRequestIT {
         String key2 = key();
         parallel(url, manager, doc(head, "", b, 1, key2));
         assertThat(count(table, key2)).isEqualTo(1);
+        editedElsewhere(url, "", table, table + "_line WHERE " + ("branch_sale".equals(table) ? "sale_id" : "transfer_id"), head, b, manager,
+                loginAs("BRANCH_MANAGER", p.branchId()));
+        // Joʻnatilgan hujjat — tahrir 409, frontend uchun ref bilan
+        edit(url, id, manager, doc(head, "", b, 1, null)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("transfer.ok.badStatus"))
+                .andExpect(jsonPath("$.ref.id").value((int) id));
+    }
+
+    private ResultActions edit(String url, long id, Cookie who, String body) throws Exception {
+        return mvc.perform(put(url + "/" + id).with(csrf()).cookie(who).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private static String versioned(String body, long version) {
+        return body.substring(0, body.length() - 1) + ",\"expectedVersion\":" + version + "}";
+    }
+
+    /** Yaratish (javobi yoʻqolgan) → boshqa xodim tahriri → eski kalitli POST va eski versiyali PUT — 409, hamkasb qatorlari joyida. */
+    private void editedElsewhere(String url, String create, String table, String lines, String head, long b, Cookie who, Cookie colleague)
+            throws Exception {
+        String key = key();
+        long id = id(send(url + create, who, doc(head, "", b, 1, key)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.version").value(0)).andReturn());
+        // Oʻz versiyasi bilan — saqlanadi, javobda yangisi; versiyasiz (eski mijoz) — avvalgidek
+        edit(url, id, who, versioned(doc(head, "", b, 2, null), 0)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        edit(url, id, colleague, doc(head, "Hamkasb", b, 3, null)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+
+        changed(url + create, who, doc(head, "", b, 1, key), id);
+        edit(url, id, who, versioned(doc(head, "", b, 1, key), 1)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("draft.changedElsewhere"))
+                .andExpect(jsonPath("$.ref.id").value((int) id));
+        assertThat(jdbc.sql("SELECT sum(qty) FROM " + lines + " = :id").param("id", id).query(Long.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT note FROM " + table + " WHERE id = :id").param("id", id).query(String.class).single()).isEqualTo("Hamkasb");
     }
 }

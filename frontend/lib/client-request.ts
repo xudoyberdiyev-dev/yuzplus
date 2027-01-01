@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/errors";
 
 /**
@@ -28,16 +28,40 @@ export function useClientRequestId(): { key: string; renew: () => void } {
   return { key, renew };
 }
 
+/** Shu forma yaratgan qoralamaning oʻzimiz bilgan oxirgi versiyasi (yangi qoralama — 0). */
+export interface OwnDraft {
+  version: number;
+}
+
+/** Forma (komponent) umri davomida bitta — kalit bilan birga yashaydi. */
+export function useOwnDraft(): { readonly current: OwnDraft } {
+  return useRef<OwnDraft>({ version: 0 });
+}
+
 /**
  * Avtomatik saqlanadigan qoralama: javob yoʻqolgan birinchi urinish qoralamani yaratgan, xodim esa keyin qatorlarni oʻzgartirgan boʻlsa
- * (409 `request.changed`, `ref` — oʻsha hujjat) — ikkinchi qoralama emas, mavjudi ekrandagi maʼlumot bilan yangilanadi.
- * Hujjat qoralama boʻlmasa — server PUT ni oʻzi rad etadi va xato koʻrsatiladi.
+ * (409 `request.changed`, `ref` — oʻsha hujjat) — ikkinchi qoralama emas, mavjudi ekrandagi maʼlumot bilan yangilanadi. Yangilash faqat
+ * oʻzimiz bilgan versiya ustiga: orada boshqa xodim yoki oyna oʻzgartirgan boʻlsa — server 409 `draft.changedElsewhere` beradi.
  */
-export async function createOrUpdateDraft<T>(create: () => Promise<T>, update: (id: number) => Promise<T>): Promise<T> {
+export async function createOrUpdateDraft<T extends { version: number }>(
+  own: OwnDraft,
+  create: () => Promise<T>,
+  update: (id: number, expectedVersion: number) => Promise<T>,
+): Promise<T> {
+  let saved: T;
   try {
-    return await create();
+    saved = await create();
   } catch (e) {
-    if (e instanceof ApiError && e.code === "request.changed" && e.ref) return update(e.ref.id);
-    throw e;
+    if (!(e instanceof ApiError && e.code === "request.changed" && e.ref)) throw e;
+    saved = await update(e.ref.id, own.version);
   }
+  own.version = saved.version;
+  return saved;
+}
+
+const DRAFT_CLOSED = new Set(["draft.changedElsewhere", "transfer.zk.notDraft", "transfer.ok.badStatus"]);
+
+/** Qoralamaga endi yozib boʻlmaydi (boshqa joyda oʻzgargan yoki qoralama emas) — avtosaqlash toʻxtaydi; id — ochiladigan hujjat. */
+export function closedDraft(e: unknown): { id: number; message: string } | null {
+  return e instanceof ApiError && e.code && DRAFT_CLOSED.has(e.code) && e.ref ? { id: e.ref.id, message: e.message } : null;
 }

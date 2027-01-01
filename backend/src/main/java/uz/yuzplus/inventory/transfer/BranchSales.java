@@ -78,12 +78,12 @@ class BranchSales {
             String branchCode, boolean quarantine) {}
 
     private record Head(long id, String number, long sellerBranchId, String sellerCode, long buyerBranchId, long fromZoneId,
-            long toWarehouseId, Status status) {}
+            long toWarehouseId, Status status, long version) {}
 
     private record LineRow(long id, long batchId, int qty) {}
 
     private static final String SELECT_HEAD = """
-            SELECT t.id, t.number, t.status, t.note, t.shortage_qty, t.receive_note, t.invoice_number, t.total, t.vat_total,
+            SELECT t.id, t.number, t.version, t.status, t.note, t.shortage_qty, t.receive_note, t.invoice_number, t.total, t.vat_total,
                    t.created_at, t.sent_at, t.received_at, t.cancelled_at,
                    sb.id AS s_id, sb.code AS s_code, sb.name AS s_name, bb.id AS b_id, bb.code AS b_code, bb.name AS b_name,
                    fw.id AS fw_id, fw.name AS fw_name, fz.id AS fz_id, fz.name AS fz_name, fz.type AS fz_type,
@@ -148,7 +148,7 @@ class BranchSales {
                         canSeeCost ? money(rs.getBigDecimal("total")) : null, canSeeCost ? money(rs.getBigDecimal("vat_total")) : null,
                         rs.getString("created_by"), rs.getTimestamp("created_at").toInstant(), rs.getString("sent_by"),
                         instant(rs.getTimestamp("sent_at")), rs.getString("received_by"), instant(rs.getTimestamp("received_at")),
-                        rs.getString("cancelled_by"), instant(rs.getTimestamp("cancelled_at")), rs.getLong("qty"), List.of()))
+                        rs.getString("cancelled_by"), instant(rs.getTimestamp("cancelled_at")), rs.getLong("qty"), rs.getLong("version"), List.of()))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.seller().id()) || actor.canAccessBranch(h.buyer().id()));
         if (head.isEmpty()) {
@@ -170,7 +170,7 @@ class BranchSales {
         return Optional.of(new BranchSaleDetail(h.id(), h.number(), h.seller(), h.buyer(), h.fromWarehouse(), h.fromZone(),
                 h.toWarehouse(), h.toZone(), h.status(), h.note(), h.shortageQty(), h.receiveNote(), h.invoiceNumber(), h.total(),
                 h.vatTotal(), h.createdBy(), h.createdAt(), h.sentBy(), h.sentAt(), h.receivedBy(), h.receivedAt(), h.cancelledBy(),
-                h.cancelledAt(), h.totalQty(), lines));
+                h.cancelledAt(), h.totalQty(), h.version(), lines));
     }
 
     /**
@@ -258,6 +258,10 @@ class BranchSales {
             throw YuzplusException.notFound("error.notFound");
         }
         require(h, Status.DRAFT);
+        if (r.expectedVersion() != null && r.expectedVersion() != h.version()) {
+            // Qoralama orada (boshqa xodim yoki oyna) oʻzgargan — uning tahriri jimgina yoʻqolmasin
+            throw YuzplusException.conflict("draft.changedElsewhere", h.number()).withRef("branch_sale", id);
+        }
         Route route = route(actor, r);
         if (route.from().branchId() != h.sellerBranchId()) {
             throw YuzplusException.badRequest("transfer.fs.sellerFixed");
@@ -531,19 +535,19 @@ class BranchSales {
 
     private Head lock(long id) {
         return jdbc.sql("""
-                SELECT t.id, t.number, t.seller_branch_id, b.code, t.buyer_branch_id, t.from_zone_id, t.to_warehouse_id, t.status
+                SELECT t.id, t.number, t.seller_branch_id, b.code, t.buyer_branch_id, t.from_zone_id, t.to_warehouse_id, t.status, t.version
                 FROM branch_sale t JOIN branch b ON b.id = t.seller_branch_id WHERE t.id = :id FOR UPDATE OF t""")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("seller_branch_id"), rs.getString("code"),
                         rs.getLong("buyer_branch_id"), rs.getLong("from_zone_id"), rs.getLong("to_warehouse_id"),
-                        Status.valueOf(rs.getString("status"))))
+                        Status.valueOf(rs.getString("status")), rs.getLong("version")))
                 .optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
     private static void require(Head h, Status expected) {
         if (h.status() != expected) {
-            throw YuzplusException.conflict("transfer.ok.badStatus", h.status().name());
+            throw YuzplusException.conflict("transfer.ok.badStatus", h.status().name()).withRef("branch_sale", h.id());
         }
     }
 

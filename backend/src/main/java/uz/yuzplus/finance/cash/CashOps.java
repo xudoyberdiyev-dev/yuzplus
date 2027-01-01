@@ -118,7 +118,9 @@ class CashOps {
         // Takror (javob yoʻqolgan) — oʻsha operatsiya, ikkinchi kirim/chiqim yozilmaydi
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CASH_OP, r.clientRequestId(), actor.employeeId(),
                 ClientRequests.fields("branch_id", r.branchId(), "account_id", r.accountId(), "direction", r.direction(), "expense_item_id",
-                        r.itemId(), "amount", ClientRequests.amount(r.amount()), "op_date", r.opDate()));
+                        r.itemId(), "amount", ClientRequests.amount(r.amount()), "op_date", r.opDate(), "party",
+                        ClientRequests.exact(blank(r.party())), "note", ClientRequests.exact(blank(r.note())), "base_no",
+                        ClientRequests.exact(blank(r.baseNo()))));
         if (again.isPresent()) {
             return again.get();
         }

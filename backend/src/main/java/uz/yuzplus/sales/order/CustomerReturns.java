@@ -345,19 +345,20 @@ class CustomerReturns {
 
     @Transactional
     long create(Actor actor, CustomerReturnRequest r, boolean canApprove, boolean canLate) {
+        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
         // Takror (javob yoʻqolgan) — oʻsha QM, ikkinchisi yaratilmaydi (qarz ikki marta kamaymaydi)
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_RETURN, r.clientRequestId(), actor.employeeId(),
-                ClientRequests.fields("sale_id", r.saleId()));
+                ClientRequests.fields("sale_id", r.saleId(), "note", ClientRequests.exact(note)));
         if (again.isPresent()) {
-            // Qatorlar (sotuv qatori → miqdor) ham oʻsha boʻlishi shart — boshqa miqdor jimgina qaytmaydi
-            Map<Long, Long> stored = new HashMap<>();
-            jdbc.sql("SELECT sale_line_id, qty FROM customer_return_line WHERE customer_return_id = :id")
+            // Qatorlar (sotuv qatori → miqdor, sabab) ham oʻsha boʻlishi shart — boshqasi jimgina qaytmaydi
+            Map<Long, String> stored = new HashMap<>();
+            jdbc.sql("SELECT sale_line_id, qty, reason FROM customer_return_line WHERE customer_return_id = :id")
                     .param("id", again.get())
-                    .query((rs, i) -> stored.merge(rs.getLong("sale_line_id"), rs.getLong("qty"), Long::sum))
+                    .query((rs, i) -> stored.put(rs.getLong("sale_line_id"), rs.getLong("qty") + "|" + rs.getString("reason")))
                     .list();
-            Map<Long, Long> sent = new HashMap<>();
+            Map<Long, String> sent = new HashMap<>();
             for (CustomerReturnLineRequest l : r.lines()) {
-                sent.merge(l.saleLineId(), l.qty().longValue(), Long::sum);
+                sent.merge(l.saleLineId(), l.qty() + "|" + l.reason().name(), (x, y) -> x + "," + y);
             }
             if (!stored.equals(sent)) {
                 throw clientRequests.changed(ClientRequests.Doc.CUSTOMER_RETURN, again.get());
@@ -374,7 +375,6 @@ class CustomerReturns {
         if (r.lines().stream().anyMatch(l -> l.reason() == Reason.RECALL)) {
             throw YuzplusException.badRequest("qm.recallReasonManual");
         }
-        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
         return insert(actor, sale, r.lines(), note, late, null, canApprove, r.clientRequestId());
     }
 

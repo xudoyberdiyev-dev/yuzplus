@@ -35,7 +35,9 @@ final class WarehouseTransferModels {
             @Size(max = 500) String note,
             @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull WarehouseTransferLineRequest> lines,
             @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
-                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId,
+            @Schema(nullable = true, description = "Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — "
+                    + "solishtirilmaydi") Long expectedVersion) {}
 
     /**
      * Qabul qatori (koʻrsatilmagan qator — toʻliq keldi): {@code receivedQty} — jismonan kelgan (shikastlangan ham); {@code damagedQty} — shundan Karantinga;
@@ -71,5 +73,5 @@ final class WarehouseTransferModels {
             @Schema(nullable = true) String sentBy, @Schema(nullable = true) Instant sentAt,
             @Schema(nullable = true) String receivedBy, @Schema(nullable = true) Instant receivedAt,
             @Schema(nullable = true) String cancelledBy, @Schema(nullable = true) Instant cancelledAt, long totalQty,
-            List<WarehouseTransferLine> lines) {}
+            long version, List<WarehouseTransferLine> lines) {}
 }

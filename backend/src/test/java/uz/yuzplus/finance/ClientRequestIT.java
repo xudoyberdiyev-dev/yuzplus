@@ -279,7 +279,7 @@ class ClientRequestIT {
         send(post("/api/cash-ops"), cashier, in).andExpect(status().isCreated());
         String key = UUID.randomUUID().toString();
         String out = "{\"branchId\":" + b + ",\"accountId\":" + k + ",\"direction\":\"OUT\",\"itemId\":" + item("Ijara")
-                + ",\"amount\":\"12345.60\",\"clientRequestId\":\"" + key + "\"}";
+                + ",\"amount\":\"12345.60\",\"party\":\" Egasi \",\"note\":\"Yanvar\",\"baseNo\":\"B-1\",\"clientRequestId\":\"" + key + "\"}";
 
         long ko = id(send(post("/api/cash-ops"), cashier, out).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("POSTED")).andReturn());
@@ -288,6 +288,12 @@ class ClientRequestIT {
         // Summa yoki modda boshqa — 409, ikkinchi chiqim yozilmaydi
         send(post("/api/cash-ops"), cashier, out.replace("12345.60", "2345.60")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.changed"));
+        // Kimga, izoh, asos — oʻzgargani ham, oʻchirilgani ham
+        for (String other : List.of(out.replace(" Egasi ", "Boshqa"), out.replace("Yanvar", "Fevral"), out.replace("Yanvar", ""),
+                out.replace("\"baseNo\":\"B-1\",", ""))) {
+            assertThat(other).isNotEqualTo(out);
+            send(post("/api/cash-ops"), cashier, other).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"));
+        }
         send(post("/api/cash-ops"), cashier, out.replace("\"itemId\":" + item("Ijara"), "\"itemId\":" + item("Ish haqi")))
                 .andExpect(jsonPath("$.code").value("request.changed"));
         assertThat(count("cash_op", key)).isEqualTo(1);
@@ -318,6 +324,8 @@ class ClientRequestIT {
         long io = id(send(post("/api/money-transfers"), cashier, body).andExpect(status().isCreated()).andReturn());
         // Qayta yuborish — oʻsha oʻtkazma (qoldiq 2 000 — yetmasa ham rad etilmaydi)
         send(post("/api/money-transfers"), cashier, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) io));
+        send(post("/api/money-transfers"), cashier, body.replace("\"clientRequestId\"", "\"note\":\"Inkassa\",\"clientRequestId\""))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"));
         send(post("/api/money-transfers"), cashier, body.replace("3000.00", "300.00")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.changed"));
         assertThat(count("money_transfer", key)).isEqualTo(1);

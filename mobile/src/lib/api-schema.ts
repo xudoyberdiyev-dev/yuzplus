@@ -16447,6 +16447,8 @@ export interface components {
             totalQty: number;
             /** @description Faqat prices.cost ruxsati bilan */
             vatTotal?: string;
+            /** Format: int64 */
+            version: number;
         };
         BranchSaleLine: {
             /** @description Faqat prices.cost ruxsati bilan */
@@ -16495,6 +16497,11 @@ export interface components {
              * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
              */
             clientRequestId?: string;
+            /**
+             * Format: int64
+             * @description Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi
+             */
+            expectedVersion?: number;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["BranchSaleLineRequest"][];
@@ -28740,6 +28747,8 @@ export interface components {
             toZone?: components["schemas"]["ZoneRef"];
             /** Format: int64 */
             totalQty: number;
+            /** Format: int64 */
+            version: number;
         };
         WarehouseTransferLine: {
             /** Format: int64 */
@@ -28785,6 +28794,11 @@ export interface components {
              * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
              */
             clientRequestId?: string;
+            /**
+             * Format: int64
+             * @description Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi
+             */
+            expectedVersion?: number;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["WarehouseTransferLineRequest"][];
@@ -29167,6 +29181,8 @@ export interface components {
             to: components["schemas"]["ZoneRef"];
             /** Format: int64 */
             totalQty: number;
+            /** Format: int64 */
+            version: number;
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
@@ -29212,6 +29228,11 @@ export interface components {
              * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
              */
             clientRequestId?: string;
+            /**
+             * Format: int64
+             * @description Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi
+             */
+            expectedVersion?: number;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["ZoneTransferLineRequest"][];

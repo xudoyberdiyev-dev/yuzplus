@@ -3997,6 +3997,11 @@ class OrderIT {
         send(post("/api/customer-returns"), operator, body.replace("\"qty\":2", "\"qty\":3").formatted(key)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.changed"))
                 .andExpect(jsonPath("$.ref.id").value((int) qm));
+        // Sabab yoki izoh oʻzgardi — ham 409
+        for (String other : List.of(body.replace("DAMAGED", "WRONG_ITEM"), body.replace("\"lines\"", "\"note\":\"Singan\",\"lines\""))) {
+            send(post("/api/customer-returns"), operator, other.formatted(key)).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed"));
+        }
         assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE sale_id = :s").param("s", sale).query(Long.class).single()).isEqualTo(1);
         // Begona xodim shu kalit bilan — hujjat ochilmaydi, yangisi ham yaratilmaydi
         Cookie other = loginAs("OPERATOR", p.branchId());
@@ -4982,6 +4987,26 @@ class OrderIT {
         send(post("/api/driver/expenses"), loginAs("DRIVER", p.branchId()), meal).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.keyReused"));
         assertThat(jdbc.sql("SELECT count(*) FROM trip_expense WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isEqualTo(1);
+
+        // Parallel: bir kalitli 4 xarajat — bitta yozuv, hammasi 201 va oʻsha id
+        String meal2 = meal.replaceAll("\"clientUuid\":\"[^\"]+\"", "\"clientUuid\":\"" + UUID.randomUUID() + "\"");
+        var expensePool = uz.yuzplus.TestTenants.pool(4);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Long>> expenses = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            expenses.add(expensePool.submit(() -> {
+                go.await();
+                return expense(ct, meal2);
+            }));
+        }
+        go.countDown();
+        java.util.Set<Long> expenseIds = new java.util.HashSet<>();
+        for (var f : expenses) {
+            expenseIds.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        expensePool.shutdown();
+        assertThat(expenseIds).hasSize(1).doesNotContain(x);
+        assertThat(jdbc.sql("SELECT count(*) FROM trip_expense WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isEqualTo(2);
     }
 
     @Test
