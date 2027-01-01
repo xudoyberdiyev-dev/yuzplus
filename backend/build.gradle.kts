@@ -74,7 +74,7 @@ tasks.withType<Test> {
     }
 }
 
-// 26.12: CI’da testlar parallel job’larga boʻlinadi (-PshardCount=2 -PshardIndex=0|1) — 25 daqiqa chegarasi.
+// 26.12: CI’da testlar parallel job’larga boʻlinadi (-PshardCount=N -PshardIndex=0..N−1; 01.01.2027 dan N=3) — 25 daqiqa chegarasi.
 // Har yuqori darajadagi klass (ichki/@Nested klasslari bilan) aniq bitta shard’ga tushadi: nom xeshi mod N.
 // OpenAPI tavsifini yozadigan IT doim 0-shard’da («OpenAPI frontend bilan mosmi» qadami shu job’da).
 // Taqsimot rejasi build/test-shard-plan.txt ga yoziladi — CI agregat job’i toʻliqlik/takrorlanmaslikni tekshiradi.
@@ -97,11 +97,27 @@ if (testShardCount > 1) {
                 "uz.yuzplus.identity.company.PlatformSupportIT" to 0,
                 "uz.yuzplus.identity.company.PlatformMessageLogIT" to 0,
             )
+        } else if (count >= 3) {
+            // 01.01.2027 oʻlchovi (3 shard, faqat AvgSalesIT oxirgisida): 739 / 440 / 124 s klass vaqti (16,8 / 11,1 / 3,6 daq) —
+            // 0-shard’ning eng uzoq 3 klassi (~300 s) oxirgi shard’ga
+            mapOf(
+                "uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0,
+                "uz.yuzplus.identity.company.SupportAccessIT" to count - 1,
+                "uz.yuzplus.identity.company.PlatformStaffIT" to count - 1,
+                "uz.yuzplus.integration.opening.MigrationApplyIT" to count - 1,
+            )
         } else {
             mapOf("uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0)
         }
+        // 01.01.2027: 2 shard’da 1-shard ~20 daq (AvgSalesIT ~9 daq) — count >= 3 da AvgSalesIT (+ yuqoridagi biriktirilganlar)
+        // oxirgi shard’da, qolganlari nom xeshi mod (count − 1) boʻyicha 0..count−2 ga.
+        val dedicated = "uz.yuzplus.reporting.avgsales.AvgSalesIT"
         val shardOf = { className: String ->
-            pinned[className] ?: Math.floorMod(className.hashCode(), count)
+            when {
+                count >= 3 && className == dedicated -> count - 1
+                count >= 3 -> pinned[className] ?: Math.floorMod(className.hashCode(), count - 1)
+                else -> pinned[className] ?: Math.floorMod(className.hashCode(), count)
+            }
         }
         val topLevel = { relativePath: String ->
             relativePath.removeSuffix(".class").substringBefore('$').replace('/', '.')

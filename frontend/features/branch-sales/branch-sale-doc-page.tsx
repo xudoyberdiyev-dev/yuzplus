@@ -21,7 +21,7 @@ import { TRANSFER_CANCEL, TRANSFER_RECEIVE, TRANSFER_SEND } from "@/features/war
 import { okHistory, okSteps } from "@/features/warehouse-transfers/doc-model";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
-import { closedDraft, useOwnDraft } from "@/lib/client-request";
+import { stopOrFail, useOwnDraft } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -72,11 +72,16 @@ function View({ doc }: { doc: BranchSaleDetail }) {
   const own = useOwnDraft(doc.version);
   // Joʻnatish 409 (hamkasb oʻzgartirgan) — forma eski qatorlarda tiqilib qolmasin: toʻxtaydi, «Hujjatni ochish» havolasi
   const [sendStopped, setSendStopped] = useState<StoppedDraft | null>(null);
-  const sendFail = (e: unknown) => {
-    const closed = closedDraft(e);
-    if (closed) (setSendStopped(closed), setDlg(null));
-    fail(e);
-  };
+  // toʻxtatilganda matn forma ogohlantirishida chiqadi — toast’da takrorlanmaydi
+  const sendFail = (e: unknown) =>
+    stopOrFail(
+      e,
+      (closed) => {
+        setSendStopped(closed);
+        setDlg(null);
+      },
+      fail,
+    );
   const cancel = useCancelBranchSale();
   const [tab, setTab] = useState("doc");
   const [dlg, setDlg] = useState<"send" | "cancel" | "receive" | null>(null);
