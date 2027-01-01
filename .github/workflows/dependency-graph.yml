@@ -10,8 +10,9 @@ on:
     - cron: "41 22 * * 5" # shanba 03:41 Toshkent
   workflow_dispatch:
 
+# Yigʻish (Gradle) faqat oʻqish huquqida; grafikni yuborish (contents: write) — checkout’siz alohida job’da.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: dependency-graph
@@ -32,3 +33,15 @@ jobs:
       - uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           build-root-directory: backend
+          dependency-graph: generate-and-upload
+
+  submit:
+    needs: gradle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          dependency-graph: download-and-submit
