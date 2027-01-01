@@ -22,6 +22,7 @@ import { useAccounts } from "@/features/payments/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
 import { CASH_IO, toCents, usableAccount } from "./api";
@@ -187,6 +188,7 @@ function RepayDialog(props: { balance: Balance; onClose: () => void }) {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const { key: requestId } = useClientRequestId();
   const target = kassa ?? (kassas[0] ? String(kassas[0].id) : null);
   const amountOk = shortageAmountOk(amount, b.balance);
 
@@ -205,6 +207,7 @@ function RepayDialog(props: { balance: Balance; onClose: () => void }) {
             accountId: Number(target),
             amount: amount.trim(),
             note: note.trim() || undefined,
+            clientRequestId: requestId,
           },
         }),
       );
@@ -214,6 +217,8 @@ function RepayDialog(props: { balance: Balance; onClose: () => void }) {
       props.onClose();
     } catch (e) {
       setError(e);
+      // Javob yoʻqolgan boʻlishi mumkin — roʻyxatdagi qoldiq yangilanadi (oyna yopib qayta ochilsa, eski qoldiq koʻrinmasin)
+      void qc.invalidateQueries({ queryKey: ["shortages"] });
     } finally {
       setBusy(false);
     }
@@ -260,6 +265,7 @@ function WriteOffDialog(props: { balance: Balance; onClose: () => void }) {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const { key: requestId } = useClientRequestId();
   const amountOk = shortageAmountOk(amount, b.balance);
 
   async function save() {
@@ -271,7 +277,13 @@ function WriteOffDialog(props: { balance: Balance; onClose: () => void }) {
       await ensureCsrf();
       await unwrap(
         api.POST("/api/shortages/write-off", {
-          body: { branchId: b.branchId, employeeId: b.employeeId, amount: amount.trim(), reason: reason.trim() },
+          body: {
+            branchId: b.branchId,
+            employeeId: b.employeeId,
+            amount: amount.trim(),
+            reason: reason.trim(),
+            clientRequestId: requestId,
+          },
         }),
       );
       toast({ tone: "success", title: t("writtenOff") });
@@ -279,6 +291,8 @@ function WriteOffDialog(props: { balance: Balance; onClose: () => void }) {
       props.onClose();
     } catch (e) {
       setError(e);
+      // Javob yoʻqolgan boʻlishi mumkin — roʻyxatdagi qoldiq yangilanadi (oyna yopib qayta ochilsa, eski qoldiq koʻrinmasin)
+      void qc.invalidateQueries({ queryKey: ["shortages"] });
     } finally {
       setBusy(false);
     }

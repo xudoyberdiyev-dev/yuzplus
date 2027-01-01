@@ -220,8 +220,9 @@ class Payments implements CustomerPayments {
     long create(Actor actor, PaymentRequest r) {
         // Takror (javob yoʻqolgan) — oʻsha qoralama, yangisi yaratilmaydi
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_PAYMENT, r.clientRequestId(), actor.employeeId(),
-                ClientRequests.fields("branch_id", r.branchId(), "customer_id", r.customerId(), "account_id", r.accountId(), "amount",
-                        ClientRequests.amount(r.amount()), "payment_date", r.paymentDate()));
+                BankRefs.withNote(ClientRequests.fields("branch_id", r.branchId(), "customer_id", r.customerId(), "account_id", r.accountId(),
+                        "amount", ClientRequests.amount(r.amount()), "payment_date", r.paymentDate()),
+                        BankRefs.of(r.payOrderNo(), r.bankDate(), r.checkNo()), r.note()));
         if (again.isPresent()) {
             return again.get();
         }

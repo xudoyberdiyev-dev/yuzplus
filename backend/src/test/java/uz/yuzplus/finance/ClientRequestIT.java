@@ -161,8 +161,8 @@ class ClientRequestIT {
         return jdbc.sql("SELECT count(*) FROM " + table + " WHERE client_request_id = CAST(:k AS uuid)").param("k", key).query(Long.class).single();
     }
 
-    /** Bir kalitli {@code n} ta parallel soʻrov: hammasi {@code expected} holat (500 yoʻq), hammasi bitta id. */
-    private long parallel(int n, Cookie who, String url, String body, int expected) throws Exception {
+    /** Bir kalitli {@code n} ta parallel soʻrov natijalari (500 yoʻq). */
+    private List<MvcResult> burst(int n, Cookie who, String url, String body) throws Exception {
         ExecutorService pool = uz.yuzplus.TestTenants.pool(n);
         CountDownLatch go = new CountDownLatch(1);
         List<Future<MvcResult>> results = new ArrayList<>();
@@ -173,13 +173,25 @@ class ClientRequestIT {
             }));
         }
         go.countDown();
-        Set<Long> ids = new HashSet<>();
+        List<MvcResult> out = new ArrayList<>();
         for (Future<MvcResult> f : results) {
-            MvcResult r = f.get(60, TimeUnit.SECONDS);
+            out.add(f.get(60, TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+        return out;
+    }
+
+    private List<Integer> parallelStatuses(int n, Cookie who, String url, String body) throws Exception {
+        return burst(n, who, url, body).stream().map(r -> r.getResponse().getStatus()).toList();
+    }
+
+    /** Hammasi {@code expected} holat, hammasi bitta id. */
+    private long parallel(int n, Cookie who, String url, String body, int expected) throws Exception {
+        Set<Long> ids = new HashSet<>();
+        for (MvcResult r : burst(n, who, url, body)) {
             assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(expected);
             ids.add(id(r));
         }
-        pool.shutdown();
         assertThat(ids).hasSize(1);
         return ids.iterator().next();
     }
@@ -317,5 +329,205 @@ class ClientRequestIT {
         assertThat(moves("IO", io2)).isEqualTo(2);
         assertThat(balance(from)).isEqualTo("1500.00");
         assertThat(balance(to)).isEqualTo("3500.00");
+    }
+
+    private static String keyed(String body, String key) {
+        return body.substring(0, body.length() - 1) + ",\"clientRequestId\":\"" + key + "\"}";
+    }
+
+    private String advanceOf(long branch, long customer, Cookie who) throws Exception {
+        return JsonPath.read(mvc.perform(get("/api/payments/customer/open-docs").param("branchId", "" + branch).param("customerId", "" + customer)
+                .cookie(who)).andReturn().getResponse().getContentAsString(), "$.advance");
+    }
+
+    @Test
+    void paymentRefsNoteAndUnreadableAmountAreNotSilentlyReplayed() throws Exception {
+        long b = branch();
+        long c = customer();
+        long s = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, 'YB rekvizit', true) RETURNING id")
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
+                .query(Long.class).single();
+        Cookie cashier = loginAs("CASHIER", b);
+        long k = kassa(cashier, b);
+        for (String url : List.of("/api/payments/customer", "/api/payments/supplier")) {
+            String party = url.endsWith("customer") ? "\"customerId\":" + c : "\"supplierId\":" + s;
+            String body = keyed("{\"branchId\":" + b + "," + party + ",\"accountId\":" + k + ",\"amount\":\"5000\",\"payOrderNo\":\"77\","
+                    + "\"bankDate\":\"2026-12-01\",\"checkNo\":\"15\",\"note\":\"Birinchi\"}", UUID.randomUUID().toString());
+            long id = id(send(post(url), cashier, body).andExpect(status().isCreated()).andReturn());
+            send(post(url), cashier, body.replace("\"77\"", "\" 77 \"")).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) id));
+            // Rekvizit yoki izoh boshqa / olib tashlangan — jimgina eski hujjat qaytmaydi
+            for (String changed : List.of(body.replace("\"77\"", "\"78\""), body.replace("2026-12-01", "2026-12-02"), body.replace("\"15\"", "\"16\""),
+                    body.replace("Birinchi", "Ikkinchi"), body.replace(",\"note\":\"Birinchi\"", ""), body.replace("\"payOrderNo\":\"77\",", ""))) {
+                send(post(url), cashier, changed).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"))
+                        .andExpect(jsonPath("$.ref.id").value((int) id));
+            }
+            // Kalit bor, summa oʻqib boʻlmaydi — 400 (eski hujjat qaytmaydi)
+            send(post(url), cashier, body.replace("\"5000\"", "\"besh ming\"")).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("payment.amountInvalid"));
+            send(post(url), cashier, body.replace("\"5000\"", "null")).andExpect(status().isBadRequest());
+        }
+        send(post("/api/cash-ops"), cashier, keyed("{\"branchId\":" + b + ",\"accountId\":" + k + ",\"direction\":\"IN\",\"itemId\":"
+                + item("Boshqa kirim") + ",\"amount\":\"1,2,3\"}", UUID.randomUUID().toString())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.amountInvalid"));
+    }
+
+    @Test
+    void advanceOffsetRetriedWithSameKeyIsAppliedOnce() throws Exception {
+        long b = branch();
+        long c = customer();
+        Cookie cashier = loginAs("CASHIER", b);
+        long k = kassa(cashier, b);
+        long mt = id(send(post("/api/payments/customer"), cashier, draft(b, c, k, "4000")).andReturn());
+        send(post("/api/payments/customer/" + mt + "/post"), cashier, "{}").andExpect(jsonPath("$.advance").value("4000.00"));
+        debt(b, c, 9_291_001L, "3000.00", today().minusDays(40));
+        debt(b, c, 9_291_002L, "3000.00", today().plusDays(5));
+        String url = "/api/advance-offsets/customer";
+        String base = "{\"branchId\":" + b + ",\"counterpartyId\":" + c;
+        String lines = base + ",\"allocations\":[{\"docType\":\"SV\",\"docId\":9291001,\"amount\":\"600\"},"
+                + "{\"docType\":\"SV\",\"docId\":9291002,\"amount\":\"400\"}]}";
+        String key = UUID.randomUUID().toString();
+        String body = keyed(lines, key);
+        long ah = id(send(post(url), cashier, body).andExpect(status().isCreated()).andExpect(jsonPath("$.amount").value("1000.00")).andReturn());
+        send(post(url), cashier, body.replace("\"600\"", "\"600.00\"")).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) ah));
+        // Jami oʻsha, taqsimot boshqa — farq ushlanadi; izoh va taqsimotsiz ham
+        for (String changed : List.of(body.replace("\"600\"", "\"500\"").replace("\"400\"", "\"500\""), body.replace("\"400\"", "\"401\""),
+                keyed(base + ",\"amount\":\"1000\"}", key), keyed(base + ",\"note\":\"x\"" + lines.substring(base.length()), key))) {
+            send(post(url), cashier, changed).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"))
+                    .andExpect(jsonPath("$.ref.id").value((int) ah));
+        }
+        send(post(url), cashier, body.replace("\"400\"", "\"x\"")).andExpect(status().isBadRequest());
+        send(post(url), loginAs("CASHIER", b), body).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(count("advance_offset", key)).isEqualTo(1);
+        assertThat(advanceOf(b, c, cashier)).isEqualTo("3000.00");
+
+        // Parallel, «koʻpi bilan» summa: bitta AH, avans bir marta kamayadi
+        String key2 = UUID.randomUUID().toString();
+        long ah2 = parallel(4, cashier, url, keyed(base + ",\"amount\":\"500\"}", key2), 201);
+        assertThat(count("advance_offset", key2)).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM party_ledger WHERE doc_type = 'AH' AND doc_id = :i").param("i", ah2).query(Long.class).single())
+                .isEqualTo(2);
+        assertThat(advanceOf(b, c, cashier)).isEqualTo("2500.00");
+
+        // Soʻralgan summa avansdan katta (yozilgani — 2 500): takror — oʻsha AH; boshqa chegara yoki «hammasi» — 409
+        String key3 = UUID.randomUUID().toString();
+        String cap = keyed(base + ",\"amount\":\"9000\"}", key3);
+        long ah3 = id(send(post(url), cashier, cap).andExpect(status().isCreated()).andExpect(jsonPath("$.amount").value("2500.00")).andReturn());
+        send(post(url), cashier, cap).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) ah3));
+        send(post(url), cashier, cap.replace("9000", "8000")).andExpect(jsonPath("$.code").value("request.changed"));
+        send(post(url), cashier, keyed(base + "}", key3)).andExpect(jsonPath("$.code").value("request.changed"));
+        assertThat(advanceOf(b, c, cashier)).isEqualTo("0.00");
+        assertThat(debtOf(b, c)).isEqualTo("2000.00");
+    }
+
+    @Test
+    void branchPaymentRetriedWithSameKeyMovesMoneyAndDebtOnce() throws Exception {
+        long a = branch();
+        long b = branch();
+        Cookie manager = loginAs("BRANCH_MANAGER", a);
+        long ka = kassa(manager, a);
+        long kb = kassa(loginAs("BRANCH_MANAGER", b), b);
+        jdbc.sql("""
+                INSERT INTO branch_ledger (debtor_branch_id, creditor_branch_id, amount, doc_type, doc_id, doc_number, created_by)
+                SELECT :d, :c, 10000, 'FS', 1, 'FS-TST-000001', min(id) FROM employee WHERE branch_id = :d""")
+                .param("d", a).param("c", b).update();
+        send(post("/api/cash-ops"), manager, "{\"branchId\":" + a + ",\"accountId\":" + ka + ",\"direction\":\"IN\",\"itemId\":"
+                + item("Boshqa kirim") + ",\"amount\":\"8000\"}").andExpect(status().isCreated());
+        String key = UUID.randomUUID().toString();
+        String body = keyed("{\"payerBranchId\":" + a + ",\"payeeBranchId\":" + b + ",\"fromAccountId\":" + ka + ",\"toAccountId\":" + kb
+                + ",\"amount\":\"6000\"}", key);
+        long p = id(send(post("/api/branch-payments"), manager, body).andExpect(status().isCreated()).andReturn());
+        // Qoldiq (2 000) va qarz (4 000) endi yetmaydi — takror baribir oʻsha toʻlov
+        send(post("/api/branch-payments"), manager, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) p));
+        send(post("/api/branch-payments"), manager, body.replace("\"6000\"", "\"600\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed")).andExpect(jsonPath("$.ref.id").value((int) p));
+        send(post("/api/branch-payments"), manager, body.replace("\"6000\"", "\"6000\",\"note\":\"x\""))
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        send(post("/api/branch-payments"), loginAs("BRANCH_MANAGER", a), body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        // Boshqa filial nomidan — kalit bilan ham 404
+        send(post("/api/branch-payments"), loginAs("BRANCH_MANAGER", b), body).andExpect(status().isNotFound());
+        assertThat(count("branch_payment", key)).isEqualTo(1);
+        assertThat(moves("FIO", p)).isEqualTo(2);
+        assertThat(balance(ka)).isEqualTo("2000.00");
+
+        String key2 = UUID.randomUUID().toString();
+        long p2 = parallel(4, manager, "/api/branch-payments", body.replace(key, key2).replace("\"6000\"", "\"500\""), 201);
+        assertThat(moves("FIO", p2)).isEqualTo(2);
+        assertThat(balance(ka)).isEqualTo("1500.00");
+        assertThat(balance(kb)).isEqualTo("6500.00");
+        assertThat(jdbc.sql("SELECT sum(amount)::numeric(18, 2)::text FROM branch_ledger WHERE debtor_branch_id = :a AND creditor_branch_id = :b")
+                .param("a", a).param("b", b).query(String.class).single()).isEqualTo("3500.00");
+    }
+
+    private String shortageLeft(long branch, long employee) {
+        return jdbc.sql("SELECT balance::text FROM employee_shortage_balance WHERE branch_id = :b AND employee_id = :e")
+                .param("b", branch).param("e", employee).query(String.class).single();
+    }
+
+    @Test
+    void shortageRepayAndWriteOffRetriedWithSameKeyAreWrittenOnce() throws Exception {
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b);
+        Cookie director = loginAs("DIRECTOR", b);
+        loginAs("DRIVER", b);
+        long driver = jdbc.sql("SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE e.branch_id = :b AND r.code = 'DRIVER'")
+                .param("b", b).query(Long.class).single();
+        long k = kassa(cashier, b);
+        jdbc.sql("INSERT INTO employee_shortage_balance (branch_id, employee_id, balance) VALUES (:b, :e, 1000)")
+                .param("b", b).param("e", driver).update();
+
+        String key = UUID.randomUUID().toString();
+        String repay = keyed("{\"branchId\":" + b + ",\"employeeId\":" + driver + ",\"accountId\":" + k + ",\"amount\":\"300\"}", key);
+        String ko = JsonPath.read(send(post("/api/shortages/repay"), cashier, repay).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(), "$.cashOp");
+        send(post("/api/shortages/repay"), cashier, repay).andExpect(status().isOk()).andExpect(jsonPath("$.cashOp").value(ko));
+        // Farq — 409, xabarda KO raqami; kassa boshqa boʻlsa ham
+        for (String changed : List.of(repay.replace("\"300\"", "\"200\""), repay.replace("\"accountId\":" + k, "\"accountId\":" + (k + 1)),
+                repay.replace("\"300\"", "\"300\",\"note\":\"x\""))) {
+            MvcResult r = send(post("/api/shortages/repay"), cashier, changed).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed")).andReturn();
+            assertThat(r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains(ko);
+        }
+        send(post("/api/shortages/repay"), cashier, repay.replace("\"300\"", "\"x\"")).andExpect(status().isBadRequest());
+        send(post("/api/shortages/repay"), loginAs("CASHIER", b), repay).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(shortageLeft(b, driver)).isEqualTo("700.00");
+        assertThat(balance(k)).isEqualTo("300.00");
+
+        String key2 = UUID.randomUUID().toString();
+        assertThat(parallelStatuses(4, cashier, "/api/shortages/repay", repay.replace(key, key2).replace("\"300\"", "\"100\""))).containsOnly(200);
+        assertThat(count("employee_shortage", key2)).isEqualTo(1);
+        assertThat(shortageLeft(b, driver)).isEqualTo("600.00");
+        assertThat(balance(k)).isEqualTo("400.00");
+
+        String key3 = UUID.randomUUID().toString();
+        String off = keyed("{\"branchId\":" + b + ",\"employeeId\":" + driver + ",\"amount\":\"250\",\"reason\":\"Kechirildi\"}", key3);
+        send(post("/api/shortages/write-off"), director, off).andExpect(status().isOk());
+        send(post("/api/shortages/write-off"), director, off).andExpect(status().isOk());
+        MvcResult changed = send(post("/api/shortages/write-off"), director, off.replace("\"250\"", "\"150\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed")).andReturn();
+        assertThat(changed.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains("250,00");
+        send(post("/api/shortages/write-off"), director, off.replace("Kechirildi", "Boshqa sabab")).andExpect(status().isConflict());
+        send(post("/api/shortages/write-off"), loginAs("DIRECTOR", b), off).andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(count("employee_shortage", key3)).isEqualTo(1);
+        String key4 = UUID.randomUUID().toString();
+        assertThat(parallelStatuses(4, director, "/api/shortages/write-off", off.replace(key3, key4).replace("\"250\"", "\"50\""))).containsOnly(200);
+        assertThat(count("employee_shortage", key4)).isEqualTo(1);
+        assertThat(shortageLeft(b, driver)).isEqualTo("300.00");
+        assertThat(balance(k)).isEqualTo("400.00");
+    }
+
+    /** Kassa kunini yopish kalitsiz ham takrorlanmaydi: ikkinchi soʻrov holat tekshiruvida toʻxtaydi. */
+    @Test
+    void cashCloseRetryNeverClosesTwice() throws Exception {
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b);
+        long k = kassa(cashier, b);
+        String body = "{\"accountId\":" + k + ",\"denominations\":[]}";
+        List<Integer> statuses = parallelStatuses(3, cashier, "/api/cash-close", body);
+        assertThat(statuses.stream().filter(s -> s < 300).count()).isEqualTo(1);
+        assertThat(statuses.stream().filter(s -> s == 409).count()).isEqualTo(2);
+        send(post("/api/cash-close"), cashier, body).andExpect(jsonPath("$.code").value("cashClose.pendingExists"));
+        assertThat(jdbc.sql("SELECT count(*) FROM cash_day_close WHERE account_id = :a").param("a", k).query(Long.class).single()).isEqualTo(1);
     }
 }

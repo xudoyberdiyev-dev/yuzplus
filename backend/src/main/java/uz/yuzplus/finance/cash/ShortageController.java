@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.YearMonth;
+import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,11 +35,15 @@ class ShortageController {
     record ShortageRepayRequest(@NotNull(message = "{validation.required}") Long branchId, @NotNull(message = "{validation.required}") Long employeeId,
             @NotNull(message = "{validation.required}") Long accountId,
             @NotBlank(message = "{validation.required}") @Size(max = 24) @Schema(description = "Summa, masalan «200000.00»") String amount,
-            @Schema(nullable = true) @Size(max = 300) String note) {}
+            @Schema(nullable = true) @Size(max = 300) String note,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record ShortageWriteOffRequest(@NotNull(message = "{validation.required}") Long branchId, @NotNull(message = "{validation.required}") Long employeeId,
             @NotBlank(message = "{validation.required}") @Size(max = 24) String amount,
-            @NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
+            @NotBlank(message = "{validation.required}") @Size(max = 300) String reason,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record ShortageRepayResult(String cashOp) {}
 
@@ -76,14 +81,15 @@ class ShortageController {
     @Operation(summary = "Kamomadni qaytardi", description = "Kassa kirimi (KO, «Haydovchi kamomadini qaytardi»), kamomad qoldig'i kamayadi.")
     ShortageRepayResult repay(@Valid @RequestBody ShortageRepayRequest r) {
         return new ShortageRepayResult(shortages.repay(actor(), r.branchId(), r.employeeId(), r.accountId(), CashOps.parseAmount(r.amount(), "payment.amountInvalid"),
-                r.note()));
+                r.note(), r.clientRequestId()));
     }
 
     @PostMapping("/api/shortages/write-off")
     @PreAuthorize("hasAuthority('shortage.writeOff')")
     @Operation(summary = "Kamomadni hisobdan chiqarish", description = "Sabab majburiy; kassa harakati yo'q.")
     void writeOff(@Valid @RequestBody ShortageWriteOffRequest r) {
-        shortages.writeOff(actor(), r.branchId(), r.employeeId(), CashOps.parseAmount(r.amount(), "payment.amountInvalid"), r.reason());
+        shortages.writeOff(actor(), r.branchId(), r.employeeId(), CashOps.parseAmount(r.amount(), "payment.amountInvalid"), r.reason(),
+                r.clientRequestId());
     }
 
     @GetMapping("/api/shortages/cash")

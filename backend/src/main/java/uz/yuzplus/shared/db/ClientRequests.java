@@ -30,20 +30,34 @@ import uz.yuzplus.shared.error.YuzplusException;
 @Component
 public class ClientRequests {
 
-    /** Kalitli hujjat jadvallari (V209). Nom SQL ga matn sifatida qoʻyiladi — faqat shu roʻyxatdan. */
+    /** Kalitli hujjat jadvallari (V209, V211). Nom va raqam ifodasi SQL ga matn sifatida qoʻyiladi — faqat shu roʻyxatdan. */
     public enum Doc {
         CUSTOMER_PAYMENT("customer_payment"),
         SUPPLIER_PAYMENT("supplier_payment"),
         CASH_OP("cash_op"),
         MONEY_TRANSFER("money_transfer"),
-        CUSTOMER_RETURN("customer_return");
+        CUSTOMER_RETURN("customer_return"),
+        ADVANCE_OFFSET("advance_offset"),
+        BRANCH_PAYMENT("branch_payment"),
+        /** Xodim kamomadi jurnali — oʻz raqami yoʻq: KO raqami (qaytardi) yoki summa (hisobdan chiqarish). */
+        EMPLOYEE_SHORTAGE("employee_shortage", """
+                coalesce((SELECT c.number FROM cash_op c WHERE c.id = cash_op_id),
+                         replace(replace(to_char(amount, 'FM9,999,999,999,999,990.00'), ',', chr(160)), '.', ','))""");
 
         private final String table;
+        private final String number;
 
         Doc(String table) {
+            this(table, "number");
+        }
+
+        Doc(String table, String number) {
             this.table = table;
+            this.number = number;
         }
     }
+
+    private static final Object NONE = new Object();
 
     private final JdbcClient jdbc;
 
@@ -97,7 +111,7 @@ public class ClientRequests {
 
     /** Kalit oʻsha, mazmun boshqa: 409 {@code request.changed} (hujjat raqami bilan; {@code ref} — frontend hujjatni ochadi). */
     public YuzplusException changed(Doc doc, long id) {
-        String number = jdbc.sql("SELECT number FROM " + doc.table + " WHERE id = :id").param("id", id).query(String.class).single();
+        String number = jdbc.sql("SELECT " + doc.number + " FROM " + doc.table + " WHERE id = :id").param("id", id).query(String.class).single();
         return YuzplusException.conflict("request.changed", number).withRef(doc.table, id);
     }
 
@@ -110,18 +124,24 @@ public class ClientRequests {
         return m;
     }
 
-    /** Pul satri soʻrovdan: oʻqib boʻlmasa — {@code null} (solishtirilmaydi; keyingi tekshiruv rad etadi). */
+    /** Pul satri soʻrovdan: boʻsh yoki oʻqib boʻlmasa — 400 (solishtirilmasdan eski hujjat jimgina qaytmasin). */
     public static BigDecimal amount(String raw) {
-        try {
-            return uz.yuzplus.shared.money.Money.parseInput(raw).map(uz.yuzplus.shared.money.Money::amount).orElse(null);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return uz.yuzplus.shared.money.Money.parseInput(raw)
+                .map(uz.yuzplus.shared.money.Money::amount)
+                .orElseThrow(() -> YuzplusException.badRequest("payment.amountInvalid"));
+    }
+
+    /** Ixtiyoriy maydon aynan solishtiriladi: soʻrovda boʻsh ({@code null}) — saqlangani ham boʻsh boʻlishi shart. */
+    public static Object exact(Object value) {
+        return value == null ? NONE : value;
     }
 
     static boolean same(Object stored, Object wanted) {
         if (wanted == null) {
             return true;
+        }
+        if (wanted == NONE) {
+            return stored == null;
         }
         if (stored == null) {
             return false;

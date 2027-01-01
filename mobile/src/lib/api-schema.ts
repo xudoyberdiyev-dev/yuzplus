@@ -16334,6 +16334,11 @@ export interface components {
         };
         BranchPaymentRequest: {
             amount: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             fromAccountId: number;
             note?: string;
@@ -22032,6 +22037,11 @@ export interface components {
             amount?: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             counterpartyId: number;
             note?: string;
@@ -26508,6 +26518,11 @@ export interface components {
             amount: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             employeeId: number;
             note?: string;
@@ -26539,6 +26554,11 @@ export interface components {
             amount: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             employeeId: number;
             reason: string;

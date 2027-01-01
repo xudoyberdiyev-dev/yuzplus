@@ -35345,6 +35345,11 @@
             "maxLength" : 24,
             "minLength" : 0
           },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "fromAccountId" : {
             "type" : "integer",
             "format" : "int64"
@@ -49113,6 +49118,11 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "counterpartyId" : {
             "type" : "integer",
             "format" : "int64"
@@ -59689,6 +59699,11 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "employeeId" : {
             "type" : "integer",
             "format" : "int64"
@@ -59771,6 +59786,11 @@
           "branchId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
           },
           "employeeId" : {
             "type" : "integer",

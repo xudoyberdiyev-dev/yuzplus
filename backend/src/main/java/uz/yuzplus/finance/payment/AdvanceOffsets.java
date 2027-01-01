@@ -12,6 +12,9 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +22,7 @@ import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -42,7 +46,9 @@ class AdvanceOffsets {
             @Schema(nullable = true, description = "Eng ko'pi bilan shu summa; bo'sh — butun avans") @Size(max = 24) String amount,
             @Schema(nullable = true) @Size(max = 500) String note,
             @Schema(nullable = true, description = "Qo'lda taqsimot (prototip AdvanceDoc): qaysi qarz hujjatiga qancha; bo'sh — eng eskisidan")
-            @Size(max = 200) List<@Valid Allocation> allocations) {}
+            @Size(max = 200) List<@Valid Allocation> allocations,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     /** Qarz hujjatiga hisoblanadigan summa (qo'lda taqsimot). */
     record Allocation(@NotNull(message = "{validation.required}") @Size(max = 8) String docType,
@@ -65,14 +71,17 @@ class AdvanceOffsets {
     private final AuditLog audit;
     private final Clock clock;
     private final ClientZoneScope zoneScope;
+    private final ClientRequests clientRequests;
 
-    AdvanceOffsets(JdbcClient jdbc, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit, Clock clock, ClientZoneScope zoneScope) {
+    AdvanceOffsets(JdbcClient jdbc, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit, Clock clock, ClientZoneScope zoneScope,
+            ClientRequests clientRequests) {
         this.jdbc = jdbc;
         this.parties = parties;
         this.numbers = numbers;
         this.audit = audit;
         this.clock = clock;
         this.zoneScope = zoneScope;
+        this.clientRequests = clientRequests;
     }
 
     /** OK2: zona cheklovi faqat mijoz tomoniga (YB — oʻzgarishsiz). */
@@ -135,10 +144,9 @@ class AdvanceOffsets {
                 throw YuzplusException.badRequest("payment.amountInvalid");
             }
         }
-        parties.lockParty(r.branchId(), r.counterpartyId(), side);
-        List<Offsetter.Line> lines;
-        if (r.allocations() != null && !r.allocations().isEmpty()) {
-            Map<String, Money> wanted = new java.util.LinkedHashMap<>();
+        boolean manual = r.allocations() != null && !r.allocations().isEmpty();
+        Map<String, Money> wanted = new java.util.LinkedHashMap<>();
+        if (manual) {
             for (Allocation al : r.allocations()) {
                 Money m;
                 try {
@@ -153,6 +161,19 @@ class AdvanceOffsets {
                     wanted.merge(al.docType() + ":" + al.docId(), m, Money::plus);
                 }
             }
+        }
+        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
+        String terms = r.clientRequestId() == null ? null : terms(cap, manual, wanted);
+        // Takror (javob yoʻqolgan) — oʻsha AH, avans ikki marta hisobga olinmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.ADVANCE_OFFSET, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("branch_id", r.branchId(), "counterparty_id", r.counterpartyId(), "side", side.name(),
+                        "client_request_terms", terms, "note", ClientRequests.exact(note)));
+        if (again.isPresent()) {
+            return again.get();
+        }
+        parties.lockParty(r.branchId(), r.counterpartyId(), side);
+        List<Offsetter.Line> lines;
+        if (manual) {
             List<Allocator.Doc> docs = parties.openDocs(r.branchId(), r.counterpartyId(), side).stream()
                     .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
                     .toList();
@@ -176,15 +197,18 @@ class AdvanceOffsets {
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", r.branchId()).query(String.class).single();
         String number = numbers.next(DocumentPrefix.AH, branchCode).toString();
         long id = jdbc.sql("""
-                INSERT INTO advance_offset (number, branch_id, counterparty_id, side, offset_date, amount, note, created_by)
-                VALUES (:n, :b, :c, :s, :d, :a, :note, :by) RETURNING id""")
+                INSERT INTO advance_offset (number, branch_id, counterparty_id, side, offset_date, amount, note, created_by, client_request_id,
+                                            client_request_terms)
+                VALUES (:n, :b, :c, :s, :d, :a, :note, :by, :crid, :terms) RETURNING id""")
+                .param("crid", r.clientRequestId())
+                .param("terms", terms)
                 .param("n", number)
                 .param("b", r.branchId())
                 .param("c", r.counterpartyId())
                 .param("s", side.name())
                 .param("d", Date.valueOf(LocalDate.now(clock.withZone(TASHKENT))))
                 .param("a", total.amount())
-                .param("note", r.note() == null || r.note().isBlank() ? null : r.note().strip())
+                .param("note", note)
                 .param("by", actor.employeeId())
                 .query(Long.class)
                 .single();
@@ -213,6 +237,11 @@ class AdvanceOffsets {
         audit.record(AuditEntry.of("advance.offset.create", "advance_offset", id)
                 .change(null, Map.of("number", number, "amount", total.toString(), "lines", lines.size())));
         return id;
+    }
+
+    /** Soʻralgan shart bir xil koʻrinishda: «koʻpi bilan» summa (yoʻq — «*») va qoʻlda taqsimot (hujjat tartibidan qatʼi nazar). */
+    private static String terms(Money cap, boolean manual, Map<String, Money> wanted) {
+        return (cap == null ? "*" : cap.toString()) + (manual ? " " + new TreeMap<>(wanted) : "");
     }
 
     @Transactional
