@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Response, type Route } from "@playwright/test";
 import { as, CEO_LOGIN, CEO_PASSWORD, ceo, cents, ean13, flag, plain, today, type Api } from "./kochirish";
 import { loginAs } from "./login";
 import { RUN_DAY } from "./run-day";
@@ -370,10 +370,22 @@ test("Buyurtma (Operator, UI): «Navbatga oʻtkazish» — javob yoʻqoldi → q
   await submit.click();
   await cut.confirm("«Navbatga oʻtkazish»");
   if (await submit.isVisible()) {
-    const again = waitFor(page, "POST", path);
+    // Qayta bosishda forma avval qoralamani saqlaydi (PUT) — navbatdagi buyurtmaga server rad etadi va «submit» umuman yuborilmasligi
+    // mumkin: shu buyurtmaga ketgan har yozish soʻrovi 500 boʻlmasligi kerak
+    const writes: { status: number; body: string }[] = [];
+    const onResponse = (r: Response) => {
+      if (r.request().method() !== "GET" && new URL(r.url()).pathname.startsWith(`/api/orders/${d.id}`))
+        void r.text().then(
+          (body) => writes.push({ status: r.status(), body }),
+          () => writes.push({ status: r.status(), body: "" }),
+        );
+    };
+    page.on("response", onResponse);
     await submit.click();
-    const r = await again;
-    retryOk({ status: r.status(), body: await r.text() }, "qayta «Navbatga oʻtkazish»");
+    await expect.poll(() => writes.length, "qayta bosish serverga soʻrov yubordi").toBeGreaterThan(0);
+    await page.waitForLoadState("networkidle");
+    page.off("response", onResponse);
+    for (const w of writes) retryOk(w, "qayta «Navbatga oʻtkazish»");
   }
   await page.goBack();
   await page.goForward();
