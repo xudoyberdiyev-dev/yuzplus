@@ -127,8 +127,8 @@ class PlatformHealthController {
         int failed = TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.flyway_history WHERE NOT success")
                 .query(Integer.class).single());
 
-        // Texnik 1-kompaniya (P28) ham shu roʻyxatda ataylab qoladi: kontekstsiz (platforma) xatolar public.system_error ga yoziladi —
-        // olib tashlansa «Platforma holati» ularni koʻrsatmay qoʻyadi; sxema migratsiyasi ham shu yerda kuzatiladi.
+        // Texnik 1-kompaniya (P28) ham shu roʻyxatda ataylab qoladi: sxema migratsiyasi shu yerda kuzatiladi (kompaniyaga bogʻlanmagan
+        // xatolar endi platform.system_error da — quyida alohida qoʻshiladi; eski public.system_error yozuvlari ham koʻrinadi).
         record Company(long id, String name, String schema) {}
         List<Company> companies = TenantContext.callPlatform(() -> jdbc.sql("SELECT id, name, schema_name FROM platform.company ORDER BY id")
                 .query((rs, n) -> new Company(rs.getLong(1), rs.getString(2), rs.getString(3))).list());
@@ -186,6 +186,27 @@ class PlatformHealthController {
                 // deb sanaladi (versions’da yoʻq → -1): ogohlantirish yashirinmasin; xatolari esa bu javobga kirmaydi
                 log.warn("Platforma holati: kompaniya {} sxemasi oʻqilmadi: {}", c.id(), e.getClass().getSimpleName());
             }
+        }
+        // kompaniyaga bogʻlanmagan xatolar (kirishsiz, super admin, kontekstsiz rejali ishlar — P29) — kompaniyasiz guruh
+        try {
+            record PRow(String exception, String path, long n, Instant first, Instant last) {}
+            List<PRow> prows = TenantContext.callPlatform(() -> readTx.execute(st -> {
+                jdbc.sql("SELECT set_config('statement_timeout', :t, true)").param("t", SCHEMA_TIMEOUT).query(String.class).single();
+                return jdbc.sql("SELECT exception, method || ' ' || path, count(*), min(occurred_at), max(occurred_at) "
+                                + "FROM platform.system_error WHERE occurred_at > now() - interval '24 hours' GROUP BY exception, method, path")
+                        .query((rs, n) -> new PRow(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getTimestamp(4).toInstant(),
+                                rs.getTimestamp(5).toInstant())).list();
+            }));
+            for (PRow r : prows) {
+                errors24h += r.n();
+                Key k = new Key(shortName(r.exception()), normalizePath(r.path()));
+                Agg a = groups.get(k);
+                groups.put(k, a == null ? new Agg(r.n(), new HashSet<>(), r.first(), r.last())
+                        : new Agg(a.count() + r.n(), a.companies(), a.first().isBefore(r.first()) ? a.first() : r.first(),
+                                a.last().isAfter(r.last()) ? a.last() : r.last()));
+            }
+        } catch (RuntimeException e) {
+            log.warn("Platforma holati: platforma xato jurnali oʻqilmadi: {}", e.getClass().getSimpleName());
         }
         final int top = best;
         int behind = (int) companies.stream().filter(c -> versions.getOrDefault(c.id(), -1) < top).count();

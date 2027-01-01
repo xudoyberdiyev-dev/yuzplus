@@ -80,19 +80,33 @@ class AnonymousErrorLimitIT {
                 .param("p", PREFIX + "%")
                 .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
                 .update());
+        TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.system_error WHERE path LIKE :p OR path = :o")
+                .param("p", PREFIX + "%")
+                .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
+                .update());
     }
 
     private long occurrences(String sqlWhere) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql(
-                        "SELECT coalesce(sum(occurrences), 0) FROM system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
+        return TenantContext.callPlatform(() -> jdbc.sql(
+                        "SELECT coalesce(sum(occurrences), 0) FROM platform.system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
                 .param("p", PREFIX + "%")
                 .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
                 .query(Long.class)
                 .single());
     }
 
+    /** Kompaniyasiz soʻrov yozuvlari — platforma jurnalida (P29). */
     private long rows(String sqlWhere) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
+                .param("p", PREFIX + "%")
+                .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
+                .query(Long.class)
+                .single());
+    }
+
+    /** 1-kompaniya jurnalidagi shu sinov yozuvlari — kompaniyasiz soʻrovda har doim 0 boʻlishi kerak. */
+    private long companyOneRows() {
+        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p OR path = :o")
                 .param("p", PREFIX + "%")
                 .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
                 .query(Long.class)
@@ -134,7 +148,8 @@ class AnonymousErrorLimitIT {
         assertThat(occurrences("anonymous")).isEqualTo(150);
         List<String> out = HealthAlertsIT.bare(alerts::check);
         assertThat(out).noneMatch(t -> t.startsWith("🔴"));
-        assertThat(out).singleElement().asString().startsWith("🟠").contains("kirishsiz").contains("1-kompaniya (texnik)");
+        assertThat(out).singleElement().asString().startsWith("🟠").contains("kirishsiz").contains("platforma jurnalida");
+        assertThat(companyOneRows()).as("kirishsiz xato 1-kompaniya jurnaliga tushmaydi").isZero();
     }
 
     /** Super admin (platforma sessiyasi, Spring Authentication emas) xatosi — kirgan foydalanuvchi xatosi: anonim emas, cheklanmaydi. */
@@ -147,6 +162,7 @@ class AnonymousErrorLimitIT {
         }
         assertThat(rows("NOT anonymous")).as("super admin xatosi — kontekstli, har biri alohida").isEqualTo(3);
         assertThat(rows("anonymous")).isZero();
+        assertThat(companyOneRows()).as("super admin xatosi 1-kompaniya jurnaliga tushmaydi").isZero();
     }
 
     private static Cookie sessionCookie(MvcResult r) {
@@ -180,6 +196,7 @@ class AnonymousErrorLimitIT {
             mvc.perform(get(PREFIX + "7").with(user("sinov"))).andExpect(status().isInternalServerError());
         }
         assertThat(rows("NOT anonymous")).as("kirgan foydalanuvchi xatosi cheklanmaydi").isEqualTo(5);
+        assertThat(companyOneRows()).as("sessiyada kompaniya yoʻq — 1-kompaniya jurnaliga emas").isZero();
     }
 
     private HealthAlerts alerts(long threshold, long anonymousThreshold) {
