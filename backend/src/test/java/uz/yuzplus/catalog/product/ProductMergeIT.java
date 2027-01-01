@@ -14,7 +14,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
@@ -38,6 +37,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * V5-1 (DP2): birlashtirish — barcha FK (sxemadan) koʻchadi, qoldiq = jurnal saqlanadi, kunlik yigʻma qoʻshiladi, tasdiqlangan hujjat
@@ -80,7 +80,7 @@ class ProductMergeIT {
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'DP2 sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
-                .param("c", code).param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("c", code).param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class).optional().orElse(null);
         if (branch == null) {
             return place();
@@ -92,16 +92,16 @@ class ProductMergeIT {
     }
 
     private static String uid() {
-        return UUID.randomUUID().toString().substring(0, 8);
+        return UniqueCodes.hex(8);
     }
 
     private long product(String name) {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999))).param("n", name + " " + uid())
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999))).param("n", name + " " + uid())
                 .query(Long.class).single();
         jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :b)").param("p", id)
-                .param("b", "48" + (1_000_000_000L + ThreadLocalRandom.current().nextLong(8_000_000_000L))).update();
+                .param("b", "48" + (UniqueCodes.nextLong(1_000_000_000L, 1_000_000_000L + 8_000_000_000L))).update();
         return id;
     }
 
@@ -137,7 +137,7 @@ class ProductMergeIT {
 
     private long postedReceipt(Place p, long product) {
         long s = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, false, true) RETURNING id")
-                .param("t", String.valueOf(600_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).param("n", "YB " + uid())
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L))).param("n", "YB " + uid())
                 .query(Long.class).single();
         long rc = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, due_date, created_by)
@@ -245,7 +245,7 @@ class ProductMergeIT {
         long a = product("DP2 Analgin");
         long b = product("DP2 Analgin 50%");
         long c = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).param("n", "Dorixona " + uid())
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L))).param("n", "Dorixona " + uid())
                 .query(Long.class).single();
         long o = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total,

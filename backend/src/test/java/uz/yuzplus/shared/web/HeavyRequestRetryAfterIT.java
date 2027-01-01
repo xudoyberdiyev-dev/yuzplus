@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Ogʻir soʻrovlar chegarasi haqiqiy zanjirda: 429 javobi — ProblemDetail va {@code Retry-After} (soniya) sarlavhasi. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -41,7 +41,7 @@ class HeavyRequestRetryAfterIT {
     PasswordEncoder encoder;
 
     private Cookie login() throws Exception {
-        String login = "ra" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ra" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = 'DIRECTOR'""")

@@ -11,7 +11,6 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +27,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /** Qoldiqlar: tannarx boʻyicha tartib faqat {@code prices.cost} ruxsati bilan; ruxsatsizga — standart tartib (mahsulot va partiya). */
 @SpringBootTest
@@ -63,7 +63,7 @@ class StockCostSortIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Tartib sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -72,23 +72,23 @@ class StockCostSortIT {
     private void stocked(long zone, String name, String cost) {
         long p = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .query(Long.class)
                 .single();
-        long b = tx.execute(s -> ledger.createBatch(p, "TS-" + UUID.randomUUID().toString().substring(0, 6), LocalDate.of(2026, 1, 1),
+        long b = tx.execute(s -> ledger.createBatch(p, "TS-" + UniqueCodes.hex(6), LocalDate.of(2026, 1, 1),
                 LocalDate.of(2028, 6, 1), Money.of(cost), false, "BQ", null));
         tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 1, "BQ-TST-000001"), List.of(Move.in(zone, b, 7))));
     }
 
     private Cookie loginWith(long branchId, String... permissions) throws Exception {
-        String code = "TS_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String code = "TS_" + UniqueCodes.hex(8).toUpperCase();
         long role = jdbc.sql("INSERT INTO role (code, name, system) VALUES (:c, :c, false) RETURNING id").param("c", code)
                 .query(Long.class).single();
         for (String p : permissions) {
             jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :p)").param("r", role).param("p", p).update();
         }
-        String login = "ts" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ts" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 VALUES (:login, 'Sinov', :r, :b, :hash, false)""")
@@ -118,9 +118,9 @@ class StockCostSortIT {
     @Test
     void costSortOnlyWithCostPermission() throws Exception {
         long br = branch();
-        Warehouses.Warehouse w = tx.execute(s -> warehouses.create(br, "TS ombor " + UUID.randomUUID().toString().substring(0, 4), null, Set.of()));
+        Warehouses.Warehouse w = tx.execute(s -> warehouses.create(br, "TS ombor " + UniqueCodes.hex(4), null, Set.of()));
         long zone = w.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id();
-        String tag = "qatorlar" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        String tag = "qatorlar" + UniqueCodes.nextInt(100_000, 999_999);
         // Nom tartibi: alfa, beta, gamma; tannarx jami (kamayish): beta, gamma, alfa
         stocked(zone, tag + " alfa", "1.00");
         stocked(zone, tag + " beta", "1000.00");

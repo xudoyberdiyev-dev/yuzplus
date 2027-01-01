@@ -24,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * TVM-1: «ekran kaliti» — faqat ruxsatli admin yaratadi/bekor qiladi, token bazada faqat xesh, bir marta koʻrsatiladi; kalit faqat
@@ -64,7 +65,7 @@ class ScreenKeyIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'TV filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(700_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -74,7 +75,7 @@ class ScreenKeyIT {
         return jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, :name, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
-                .param("login", "tv" + UUID.randomUUID().toString().substring(0, 8))
+                .param("login", "tv" + UniqueCodes.hex(8))
                 .param("name", fullName)
                 .param("b", branchId)
                 .param("hash", encoder.encode(PASSWORD))
@@ -117,7 +118,7 @@ class ScreenKeyIT {
 
     private long customer(String name) {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -225,8 +226,8 @@ class ScreenKeyIT {
         long a = branch();
         long other = branch();
         long by = employee("OPERATOR", a, "Operator Sinov");
-        String na = "BY-TV-" + UUID.randomUUID().toString().substring(0, 8);
-        String nb = "BY-TV-" + UUID.randomUUID().toString().substring(0, 8);
+        String na = "BY-TV-" + UniqueCodes.hex(8);
+        String nb = "BY-TV-" + UniqueCodes.hex(8);
         queuedOrder(a, na, "Shifo Dori A", by);
         queuedOrder(other, nb, "Begona Dorixona", by);
         Cookie director = loginAs("DIRECTOR", null);
@@ -270,7 +271,7 @@ class ScreenKeyIT {
     @Test
     void managerKeyNeedsMoneyAndDebtViewRights() throws Exception {
         long b = branch();
-        String code = "SK_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "SK_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "SK " + code).query(Long.class).single();
         jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'settings.security')").param("r", roleId).update();
@@ -301,7 +302,7 @@ class ScreenKeyIT {
     @Test
     void keyFollowsCreatorStatusAndRights() throws Exception {
         long b = branch();
-        String code = "SKC_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "SKC_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "SKC " + code).query(Long.class).single();
         for (String perm : new String[] {"settings.security", "reports.view", "cdebt.view"}) {
@@ -335,7 +336,7 @@ class ScreenKeyIT {
     void keyFollowsCreatorBranchScopeAndSecurityRight() throws Exception {
         long b = branch();
         long c = branch();
-        String code = "SKB_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "SKB_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'all') RETURNING id")
                 .param("c", code).param("n", "SKB " + code).query(Long.class).single();
         jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'settings.security')").param("r", roleId).update();
@@ -372,7 +373,7 @@ class ScreenKeyIT {
 
     /** Oʻtkazilgan MT: hisob turi (CASH / BANK / TERMINAL) va qarz jurnali yozuvi. */
     private void payment(long branch, long customer, String kind, String amount, long by) {
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long acct = jdbc.sql("""
                 INSERT INTO money_account (branch_id, kind, code, name, account_no) VALUES (:b, :k, :c, :n, CAST(:no AS VARCHAR)) RETURNING id""")
                 .param("b", branch).param("k", kind).param("c", "TM" + n).param("n", kind + " " + n)
@@ -398,7 +399,7 @@ class ScreenKeyIT {
                 INSERT INTO trip (number, branch_id, vehicle_id, driver_id, trip_date, status, places, created_by, cancel_reason, cancelled_at, cancelled_by)
                 VALUES (:n, :b, :v, :d, :dt, :s, 5, :d, CASE WHEN :s = 'CANCELLED' THEN 'Sinov' END,
                         CASE WHEN :s = 'CANCELLED' THEN now() END, CASE WHEN :s = 'CANCELLED' THEN CAST(:d AS BIGINT) END) RETURNING id""")
-                .param("n", "RS-TM-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("v", v).param("d", driver)
+                .param("n", "RS-TM-" + UniqueCodes.hex(8)).param("b", branch).param("v", v).param("d", driver)
                 .param("dt", java.sql.Date.valueOf(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tashkent")))).param("s", status)
                 .query(Long.class).single();
         for (int i = 0; i < outcomes.length; i++) {
@@ -421,7 +422,7 @@ class ScreenKeyIT {
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total,
                                          created_by, status_changed_at, picker_id, pick_finished_at)
                 VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', :s, 0, :e, :ch, CAST(:p AS BIGINT), CAST(:pf AS TIMESTAMPTZ)) RETURNING id""")
-                .param("n", "BY-TM-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", w).param("c", customer)
+                .param("n", "BY-TM-" + UniqueCodes.hex(8)).param("b", branch).param("w", w).param("c", customer)
                 .param("s", status).param("e", by).param("ch", java.sql.Timestamp.from(changedAt)).param("p", picker)
                 .param("pf", pickFinished == null ? null : java.sql.Timestamp.from(pickFinished))
                 .query(Long.class).single();
@@ -431,7 +432,7 @@ class ScreenKeyIT {
     private long[] sale(long branch, long w, long customer, long by, java.time.LocalDate day, String total, String status,
             java.time.Instant createdAt) {
         long o = order(branch, w, customer, by, "DELIVERED", java.time.Instant.now(), null, null);
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
                                   status, created_by, cancelled_by, cancelled_at, cancel_reason, created_at)
@@ -444,7 +445,7 @@ class ScreenKeyIT {
     }
 
     private void ledger(long branch, long customer, String amount, java.time.LocalDate due, String docType) {
-        long id = 900_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L);
+        long id = UniqueCodes.nextLong(900_000_000L, 900_000_000L + 99_999_999L);
         jdbc.sql("""
                 INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (:b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), :d, :t, :i, :n)""")
@@ -476,7 +477,7 @@ class ScreenKeyIT {
                 INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, return_date, total, vat_total, cost_total,
                                           reason, created_by)
                 VALUES (:n, :s, :o, :b, :w, :c, :d, 200000.00, 0, 0, 'Qisman', :e)""")
-                .param("n", "QM-TM-" + UUID.randomUUID().toString().substring(0, 8)).param("s", posted[0]).param("o", posted[1])
+                .param("n", "QM-TM-" + UniqueCodes.hex(8)).param("s", posted[0]).param("o", posted[1])
                 .param("b", a).param("w", wa).param("c", c).param("d", java.sql.Date.valueOf(today)).param("e", by).update();
         // Kecha: shu vaqtgacha kiritilgani (25 soat oldin) kiradi, keyin kiritilgani (23 soat oldin) — yoʻq
         sale(a, wa, c, by, today.minusDays(1), "300000.00", "POSTED", now.minus(java.time.Duration.ofHours(25)));
@@ -509,7 +510,7 @@ class ScreenKeyIT {
                     INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status,
                                              approval_level, total, created_by)
                     VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', 'PENDING_APPROVAL', 'DIRECTOR', 1000, :e)""")
-                    .param("n", "BY-TA-" + UUID.randomUUID().toString().substring(0, 8)).param("b", br).param("w", br == a ? wa : wo)
+                    .param("n", "BY-TA-" + UniqueCodes.hex(8)).param("b", br).param("w", br == a ? wa : wo)
                     .param("c", br == a ? c : co).param("e", by).update();
         }
 
@@ -600,7 +601,7 @@ class ScreenKeyIT {
                     INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total,
                                              created_by, picker_id, pick_started_at, pick_finished_at, pick_minutes)
                     VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', 'MARKING', 0, :e, :p, :ps, :pf, CAST(:m AS INTEGER))""")
-                    .param("n", "BY-TO-" + UUID.randomUUID().toString().substring(0, 8)).param("b", b).param("w", w).param("c", c).param("e", by)
+                    .param("n", "BY-TO-" + UniqueCodes.hex(8)).param("b", b).param("w", w).param("c", c).param("e", by)
                     .param("p", picker).param("ps", java.sql.Timestamp.from(finished.minusSeconds(p[1] * 60L)))
                     .param("pf", java.sql.Timestamp.from(finished)).param("m", p[0] < 0 ? null : p[0]).update();
         }

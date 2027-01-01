@@ -25,9 +25,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +44,7 @@ import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA6-6: hujjat versiyalari — ruxsat (super admin: faqat {@code settings.manage}; ERP qabul: faqat administrator), eʼlon ≥ 30 kun (400),
@@ -446,7 +445,7 @@ class PlatformLegalIT {
         employee(b, "ACCOUNTANT");
         Cookie owner = staff("sa-lg-egasi", "OWNER");
         long id = id(publish(owner, "OFFER", "2.2", today().plusDays(30)));
-        long brokenId = 9_800_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long brokenId = UniqueCodes.nextInt(9_800_000, 9_800_000 + 99_999);
         Tenant broken = new Tenant(brokenId, Tenant.schemaFor(brokenId));
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, :n, :s, 'ACTIVE')")
                 .param("i", brokenId).param("n", "Hujjat " + brokenId).param("s", broken.schema()).update(); // sxemasi yoʻq
@@ -476,7 +475,7 @@ class PlatformLegalIT {
         staff("sa-lg-egasi", "OWNER");
         long account = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-lg-egasi'").query(Long.class).single();
         long current = doc(account, "1.1", today().minusDays(5));
-        String name = "Usta yiqildi " + UUID.randomUUID().toString().substring(0, 8);
+        String name = "Usta yiqildi " + UniqueCodes.hex(8);
         java.util.concurrent.atomic.AtomicLong companyId = new java.util.concurrent.atomic.AtomicLong();
 
         // birinchi qabul yoziladi, ikkinchisi (yoʻq versiya) — tashqi kalit xatosi: audit ham, birinchi qabul ham orqaga qaytadi
@@ -574,7 +573,7 @@ class PlatformLegalIT {
     }
 
     private Tenant company() {
-        long id = 9_700_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_700_000, 9_700_000 + 99_999);
         Tenant t = new Tenant(id, Tenant.schemaFor(id));
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, :n, :s, 'ACTIVE')")
                 .param("i", id).param("n", "Hujjat " + id).param("s", t.schema()).update();
@@ -588,7 +587,7 @@ class PlatformLegalIT {
 
     /** Kompaniya xodimi (login qaytariladi). */
     private String employee(Tenant t, String role) {
-        String login = "lg-" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "lg-" + UniqueCodes.hex(8);
         TenantContext.runAs(t, () -> jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Jasur Toshmatov', id, :h, false FROM role WHERE code = :r""")

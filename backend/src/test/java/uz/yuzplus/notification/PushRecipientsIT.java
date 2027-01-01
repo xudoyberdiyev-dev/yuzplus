@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Push qabul qiluvchilari: faqat faol xodimning faol qurilma tokenlari. */
 @SpringBootTest
@@ -23,7 +24,7 @@ class PushRecipientsIT {
     PushSender push;
 
     private long driver() {
-        String login = "p" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "p" + UniqueCodes.hex(8);
         return jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password)
                 SELECT :l, 'Sinov Haydovchi', id, 'x', 'ACTIVE', false FROM role WHERE code = 'DRIVER' RETURNING id""")

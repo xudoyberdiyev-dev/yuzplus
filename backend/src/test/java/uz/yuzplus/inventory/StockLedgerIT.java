@@ -12,7 +12,6 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -35,6 +34,7 @@ import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /** Ombor jurnali: qoldiq = jurnal yig'indisi, manfiy bo'lmaydi, hujjat — hammasi yoki hech narsa, parallel chiqimlar. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -72,7 +72,7 @@ class StockLedgerIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Ombor sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(700_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -89,7 +89,7 @@ class StockLedgerIT {
     private long product(String name) {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -186,7 +186,7 @@ class StockLedgerIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "stk" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "stk" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -265,12 +265,12 @@ class StockLedgerIT {
     @Test
     void stockApiSorting() throws Exception {
         Place p = place();
-        String tag = "srt" + java.util.UUID.randomUUID().toString().substring(0, 5);
+        String tag = "srt" + UniqueCodes.hex(5);
         long a = product("Alfa qoldiq " + tag);
         long b = product("Beta qoldiq " + tag);
         long ba = batch(a, "SA-1", false);
         long bb = batch(b, "SB-1", false);
-        tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 900_000 + ThreadLocalRandom.current().nextInt(99_999), "BQ-TST-" + tag), List.of(Move.in(p.mainZone(), ba, 7), Move.in(p.mainZone(), bb, 2))));
+        tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", UniqueCodes.nextInt(900_000, 900_000 + 99_999), "BQ-TST-" + tag), List.of(Move.in(p.mainZone(), ba, 7), Move.in(p.mainZone(), bb, 2))));
         Cookie admin = loginAs("ADMIN", null);
         String branch = String.valueOf(p.branchId());
         mvc.perform(get("/api/stock").param("q", tag).param("branchId", branch).cookie(admin))

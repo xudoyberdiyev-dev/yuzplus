@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** «Mijozlar» / «Yetkazib beruvchilar» ro'yxati (prototip Counterparties): tur, filiallar, litsenziya, qarz va muddati o'tgani, limit. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -43,7 +43,7 @@ class CounterpartyOverviewIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "ov" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ov" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -74,14 +74,14 @@ class CounterpartyOverviewIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private static String tin() {
-        return String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L));
+        return String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L));
     }
 
     @Test
@@ -339,7 +339,7 @@ class CounterpartyOverviewIT {
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, due_date, owner_id, created_by,
                                      discount_kind, discount_value)
                 VALUES (:n, :b, :w, :s, :d, 'TRANSFER', :d, :e, :e, :k, CAST(:v AS NUMERIC)) RETURNING id""")
-                .param("n", "KR-CP-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "KR-CP-" + UniqueCodes.hex(8))
                 .param("b", b).param("w", w).param("s", s).param("d", d).param("e", emp)
                 .param("k", discount == null ? null : "SUM").param("v", discount)
                 .query(Long.class).single();
@@ -361,14 +361,14 @@ class CounterpartyOverviewIT {
         long b2 = branch();
         long s = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, false, true) RETURNING id")
                 .param("t", tin())
-                .param("n", "Bonus YB " + UUID.randomUUID().toString().substring(0, 6))
+                .param("n", "Bonus YB " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         Cookie director = loginAs("DIRECTOR", null);
         long emp = jdbc.sql("SELECT max(id) FROM employee").query(Long.class).single();
         long product = jdbc.sql("""
                 INSERT INTO product (unit_id, code, name) SELECT id, :c, 'Analgin YB' FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .query(Long.class).single();
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
         long[] receipts = new long[3];
@@ -445,7 +445,7 @@ class CounterpartyOverviewIT {
     void zoneRestrictedOperatorSeesOnlyOwnZoneCustomers() throws Exception {
         long b = branch();
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
-        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        String sfx = UniqueCodes.hex(6);
         long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
                 .param("n", "Oʻz zona " + sfx).query(Long.class).single();
         long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
@@ -494,7 +494,7 @@ class CounterpartyOverviewIT {
     @Test
     void zoneRestrictedOperatorSupplierListHidesForeignCustomerCounterparties() throws Exception {
         long b = branch();
-        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        String sfx = UniqueCodes.hex(6);
         long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
                 .param("n", "Oʻz zona S " + sfx).query(Long.class).single();
         long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)

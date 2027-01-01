@@ -10,7 +10,6 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Orqa sanali toʻlov: (1) toʻlov intizomi (kechikish) — haqiqiy oʻtkazilgan kundan, hujjat sanasidan emas; (2) toʻlov sanasi filial BQ
@@ -53,7 +53,7 @@ class BackdatedPaymentChecksIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Toʻlov tekshiruv ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -61,14 +61,14 @@ class BackdatedPaymentChecksIT {
 
     private long counterparty(String flag) {
         return jdbc.sql("INSERT INTO counterparty (tin, name, " + flag + ") VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(199_999_999L)))
-                .param("n", "Sinov " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 199_999_999L)))
+                .param("n", "Sinov " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
 
     private Cookie loginAs(String role, long branchId) throws Exception {
-        String login = "yp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "yp" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -119,7 +119,7 @@ class BackdatedPaymentChecksIT {
         Cookie manager = loginAs("BRANCH_MANAGER", b);
         long k = kassa(cashier, b);
         // Sotuv: muddati D = bugun − 10; toʻlov bugun (D + 10) kiritiladi, lekin «Toʻlov sanasi» = D − 5
-        long sv = ThreadLocalRandom.current().nextLong(1_000_000L, 9_000_000L);
+        long sv = UniqueCodes.nextLong(1_000_000L, 9_000_000L);
         jdbc.sql("""
                 INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (now() - INTERVAL '40 days', :b, :c, 'CUSTOMER', 900.00, :d, 'SV', :i, :n)""")
@@ -135,7 +135,7 @@ class BackdatedPaymentChecksIT {
                     approval_level, approval_reasons, total, created_by, submitted_at)
                 VALUES (:n, :b, :w, :c, :d, 'DELIVERY', 'CASH', 'PENDING_APPROVAL', 'BRANCH', 'Limitdan oshadi', 50.00, :e, now())
                 RETURNING id""")
-                .param("n", "BY-INT-" + UUID.randomUUID().toString().substring(0, 8)).param("b", b).param("w", w).param("c", c)
+                .param("n", "BY-INT-" + UniqueCodes.hex(8)).param("b", b).param("w", w).param("c", c)
                 .param("d", java.sql.Date.valueOf(t)).param("e", by)
                 .query(Long.class)
                 .single();
@@ -165,7 +165,7 @@ class BackdatedPaymentChecksIT {
         jdbc.sql("""
                 INSERT INTO opening_finance (number, kind, branch_id, cutoff_date, status, created_by, posted_by, posted_at)
                 VALUES (:n, 'MONEY', :b, :d, 'POSTED', :e, :e, now())""")
-                .param("n", "BQ-INT-" + UUID.randomUUID().toString().substring(0, 8)).param("b", b).param("d", java.sql.Date.valueOf(cut))
+                .param("n", "BQ-INT-" + UniqueCodes.hex(8)).param("b", b).param("d", java.sql.Date.valueOf(cut))
                 .param("e", by)
                 .update();
 
@@ -194,7 +194,7 @@ class BackdatedPaymentChecksIT {
         jdbc.sql("""
                 INSERT INTO opening_finance (number, kind, branch_id, cutoff_date, status, created_by, posted_by, posted_at)
                 VALUES (:n, :k, :b, :d, 'POSTED', :e, :e, now())""")
-                .param("n", "BQ-INT-" + UUID.randomUUID().toString().substring(0, 8)).param("k", kind).param("b", b)
+                .param("n", "BQ-INT-" + UniqueCodes.hex(8)).param("k", kind).param("b", b)
                 .param("d", java.sql.Date.valueOf(cut)).param("e", by)
                 .update();
     }
@@ -236,7 +236,7 @@ class BackdatedPaymentChecksIT {
         Cookie manager = loginAs("BRANCH_MANAGER", b);
         Cookie director = loginAs("DIRECTOR", b);
         long k = kassa(cashier, b);
-        long sv = ThreadLocalRandom.current().nextLong(1_000_000L, 9_000_000L);
+        long sv = UniqueCodes.nextLong(1_000_000L, 9_000_000L);
         jdbc.sql("""
                 INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (now() - INTERVAL '20 days', :b, :c, 'CUSTOMER', 900.00, :d, 'SV', :i, :n)""")

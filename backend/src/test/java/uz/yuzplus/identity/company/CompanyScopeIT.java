@@ -41,6 +41,7 @@ import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Kompaniya doirasi: push kompaniya kontekstida, xodim seanslari va mobil tokenlari faqat joriy kompaniya boʻyicha tugatiladi,
@@ -341,7 +342,7 @@ class CompanyScopeIT {
     }
 
     private Tenant company() {
-        long id = 9_300_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_300_000, 9_300_000 + 99_999);
         Tenant t = new Tenant(id, Tenant.schemaFor(id));
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'B doira', :s, 'ACTIVE')")
                 .param("i", id).param("s", t.schema()).update();
@@ -377,7 +378,7 @@ class CompanyScopeIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ORDER BY id LIMIT 1 ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -426,6 +427,6 @@ class CompanyScopeIT {
     }
 
     private static String uniq(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 8);
+        return prefix + UniqueCodes.hex(8);
     }
 }

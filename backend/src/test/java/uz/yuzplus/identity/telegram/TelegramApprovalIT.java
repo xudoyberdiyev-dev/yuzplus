@@ -23,7 +23,6 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +43,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * V5-5: Telegram orqali tasdiq — bogʻlash (/start kod), soʻrov faqat tasdiqlash huquqi bor bogʻlangan xodimlarga, tugma: bogʻlama +
@@ -91,7 +91,7 @@ class TelegramApprovalIT {
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'TG sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
-                .param("c", code).param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("c", code).param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class).optional().orElse(null);
         if (branch == null) {
             return place();
@@ -104,8 +104,8 @@ class TelegramApprovalIT {
 
     private long customer(long branchId) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, address) VALUES (:t, :n, true, 'Chilonzor 5') RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Shifo Dorixona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Shifo Dorixona " + UniqueCodes.hex(6)).query(Long.class).single();
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, credit_limit, payment_days) VALUES (:c, :b, 100000, 15)")
                 .param("c", id).param("b", branchId).update();
         return id;
@@ -114,12 +114,12 @@ class TelegramApprovalIT {
     private long product(Place p) {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
-                .param("n", "TG Sitramon " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("n", "TG Sitramon " + UniqueCodes.hex(6)).query(Long.class).single();
         long doc = jdbc.sql("""
                 INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
                 VALUES (:n, :b, :d, (SELECT min(id) FROM employee), 'APPROVED') RETURNING id""")
-                .param("n", "NO-TG-" + UUID.randomUUID().toString().substring(0, 8)).param("b", p.branchId())
+                .param("n", "NO-TG-" + UniqueCodes.hex(8)).param("b", p.branchId())
                 .param("d", java.sql.Date.valueOf(today().minusDays(1))).query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id)
@@ -135,7 +135,7 @@ class TelegramApprovalIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, Long branchId) throws Exception {
-        String login = "tg" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "tg" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -205,7 +205,7 @@ class TelegramApprovalIT {
         Session op2 = loginAs("OPERATOR", p.branchId());
         long c = customer(p.branchId());
         long a = product(p);
-        long dChat = 7_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+        long dChat = UniqueCodes.nextLong(7_000_000_000L, 7_000_000_000L + 1_000_000_000L);
         long mChat = dChat + 1;
         long oChat = dChat + 2;
 
@@ -272,7 +272,7 @@ class TelegramApprovalIT {
         Session director = loginAs("DIRECTOR", null);
         long c = customer(p.branchId());
         long a = product(p);
-        long dChat = 8_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+        long dChat = UniqueCodes.nextLong(8_000_000_000L, 8_000_000_000L + 1_000_000_000L);
         start(dChat, link(director.cookie()));
         long order = submitted(p, c, a, operator);
         String code = link(director.cookie());

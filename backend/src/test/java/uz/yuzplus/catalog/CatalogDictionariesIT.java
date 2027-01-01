@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Kichik ma'lumotnomalar, mashinalar (filial doirasi), xarajat moddalari. Filiallar yaratiladi — alohida baza. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -43,7 +43,7 @@ class CatalogDictionariesIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "cat" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "cat" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -74,7 +74,7 @@ class CatalogDictionariesIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(400_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -106,7 +106,7 @@ class CatalogDictionariesIT {
     @Test
     void dictionaryLifecycle() throws Exception {
         Cookie purchaser = loginAs("PURCHASER", branch());
-        String name = "Gedeon Richter " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "Gedeon Richter " + UniqueCodes.hex(4);
         long id = id(mvc.perform(json(post("/api/dictionaries/MANUFACTURER"), purchaser, "{\"name\":\"" + name + "\",\"shortName\":\"GR\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shortName").doesNotExist())
@@ -124,7 +124,7 @@ class CatalogDictionariesIT {
         mvc.perform(json(put("/api/dictionaries/CATEGORY/" + id), purchaser, "{\"name\":\"X\"}"))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(json(post("/api/dictionaries/COUNTRY"), purchaser, "{\"name\":\"Yaponiya " + UUID.randomUUID().toString().substring(0, 4) + "\",\"shortName\":\"jp\"}"))
+        mvc.perform(json(post("/api/dictionaries/COUNTRY"), purchaser, "{\"name\":\"Yaponiya " + UniqueCodes.hex(4) + "\",\"shortName\":\"jp\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shortName").value("JP"));
         mvc.perform(json(post("/api/dictionaries/COUNTRY"), purchaser, "{\"name\":\"Xato davlat\",\"shortName\":\"J1\"}"))
@@ -136,7 +136,7 @@ class CatalogDictionariesIT {
     void unitTaxCodeForInvoice() throws Exception {
         // O11: oʻlchov birligi kodi (HF) — faqat birlikda, faqat raqam
         Cookie admin = loginAs("ADMIN", branch());
-        String name = "Flakon " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "Flakon " + UniqueCodes.hex(4);
         long id = id(mvc.perform(json(post("/api/dictionaries/UNIT"), admin, "{\"name\":\"" + name + "\",\"shortName\":\"fl\",\"code\":\" 796 \"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value("796"))
@@ -156,7 +156,7 @@ class CatalogDictionariesIT {
     void unitScaleNeedsModuleAndUnusedUnit() throws Exception {
         // KS5-1: birlik aniqligi 0..3; noldan katta — faqat «Kasr miqdor» moduli bilan; mahsulotda ishlatilgan birlikda oʻzgarmaydi
         Cookie admin = loginAs("ADMIN", branch());
-        String name = "Kilogramm " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "Kilogramm " + UniqueCodes.hex(4);
         long id = id(mvc.perform(json(post("/api/dictionaries/UNIT"), admin, "{\"name\":\"" + name + "\",\"shortName\":\"kg\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.scale").value(0))
@@ -183,7 +183,7 @@ class CatalogDictionariesIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].scale").value(0));
             jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n))")
-                    .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                    .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                     .param("n", "Shakar " + name)
                     .param("u", id)
                     .update();
@@ -235,7 +235,7 @@ class CatalogDictionariesIT {
                 .andExpect(jsonPath("$.code").value("vehicle.plate"));
 
         Cookie admin = loginAs("ADMIN", null);
-        String otherPlate = "10 B " + ThreadLocalRandom.current().nextInt(100, 999) + " CC";
+        String otherPlate = "10 B " + UniqueCodes.nextInt(100, 999) + " CC";
         long otherVehicle = id(mvc.perform(json(post("/api/vehicles"), admin,
                         "{\"branchId\":" + other + ",\"plateNumber\":\"" + otherPlate + "\",\"model\":\"Isuzu\"}"))
                 .andExpect(status().isCreated())
@@ -257,7 +257,7 @@ class CatalogDictionariesIT {
         mvc.perform(json(put("/api/expense-items/" + system), accountant, "{\"name\":\"Ijara haqi\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("expenseItem.system"));
-        String name = "Reklama " + UUID.randomUUID().toString().substring(0, 4);
+        String name = "Reklama " + UniqueCodes.hex(4);
         long id = id(mvc.perform(json(post("/api/expense-items"), accountant, "{\"direction\":\"EXPENSE\",\"name\":\"" + name + "\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.system").value(false))
@@ -276,10 +276,10 @@ class CatalogDictionariesIT {
         Cookie manager = loginAs("BRANCH_MANAGER", b);
         Cookie driver = loginAs("DRIVER", b);
         jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model, has_refrigerator) VALUES (:b, :p, 'Damas', false)")
-                .param("b", b).param("p", "01A" + ThreadLocalRandom.current().nextInt(100, 999) + "BC").update();
+                .param("b", b).param("p", "01A" + UniqueCodes.nextInt(100, 999) + "BC").update();
         jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model, has_refrigerator) VALUES (:b, :p, 'Labo', false)")
-                .param("b", other).param("p", "01B" + ThreadLocalRandom.current().nextInt(100, 999) + "BC").update();
-        jdbc.sql("INSERT INTO region (name) VALUES (:n)").param("n", "Hudud " + UUID.randomUUID().toString().substring(0, 6)).update();
+                .param("b", other).param("p", "01B" + UniqueCodes.nextInt(100, 999) + "BC").update();
+        jdbc.sql("INSERT INTO region (name) VALUES (:n)").param("n", "Hudud " + UniqueCodes.hex(6)).update();
         mvc.perform(get("/api/dictionaries-overview").cookie(manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(7)))

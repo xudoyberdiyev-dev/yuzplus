@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +45,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.Warehouses;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * KOʻCH-3: {@code POST /api/migration/runs/{id}/apply} — toʻliq koʻchirish (mahsulot + mijoz + taʼminotchi + tovar + qarz + kassa) bitta
@@ -98,7 +98,7 @@ class MigrationApplyIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'KOʻCH sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -108,17 +108,17 @@ class MigrationApplyIT {
         long b = branch;
         String name = "KOʻCH ombor " + code;
         Warehouses.Warehouse w = tx.execute(s -> warehouses.create(b, name, null, Set.of()));
-        String cash = "Kassa K" + UUID.randomUUID().toString().substring(0, 8);
+        String cash = "Kassa K" + UniqueCodes.hex(8);
         jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, :n)")
                 .param("b", b)
-                .param("c", "K" + UUID.randomUUID().toString().substring(0, 8))
+                .param("c", "K" + UniqueCodes.hex(8))
                 .param("n", cash)
                 .update();
         return new Place(b, code, w.id(), name, cash);
     }
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "kq" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "kq" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, NULL, :hash, false FROM role WHERE code = :role""")
@@ -139,7 +139,7 @@ class MigrationApplyIT {
     }
 
     private static String tin() {
-        return String.valueOf(300_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L));
+        return String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L));
     }
 
     private static void sheet(XSSFWorkbook wb, String name, List<String> header, List<List<String>> rows) {
@@ -226,7 +226,7 @@ class MigrationApplyIT {
     void fullMigrationInOneTransactionAndRepeatDoesNotDuplicate() throws Exception {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         String barcode = "KOCH-" + tag;
         String customer = tin();
         String supplier = tin();
@@ -300,7 +300,7 @@ class MigrationApplyIT {
     void errorInOpeningSheetsRollsBackProductsToo() throws Exception {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         String barcode = "KOCH-" + tag;
         // Tovar qatorida filial yoʻq — BQ1 xatosi
         byte[] file = file(p, tag, barcode, null, null, "YOQ" + tag);
@@ -321,7 +321,7 @@ class MigrationApplyIT {
     void twoParallelAppliesOneWinsOtherGetsClearError() throws Exception {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         byte[] file = file(p, tag, "KOCH-" + tag, null, null, null);
         long run = start(director, file);
         Callable<Integer> task = () -> apply(director, run, file, PRODUCTS_ONLY, "DRAFT").andReturn().getResponse().getStatus();
@@ -341,7 +341,7 @@ class MigrationApplyIT {
     void applyDoesNotWaitForLockedRun() throws Exception {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         byte[] file = file(p, tag, "KOCHL-" + tag, null, null, null);
         long run = start(director, file);
         ExecutorService pool = uz.yuzplus.TestTenants.pool(1);
@@ -376,7 +376,7 @@ class MigrationApplyIT {
     void sectionRightsAndAccess() throws Exception {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         byte[] file = file(p, tag, "KOCH-" + tag, null, null, null);
         long run = start(director, file);
         // Boshqa rol (migration.run yoʻq) — yopiq
@@ -399,7 +399,7 @@ class MigrationApplyIT {
     void missingProductsAndErrorsFiles() throws Exception {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         String barcode = "KOCH-" + tag;
         byte[] file = file(p, tag, barcode, null, null, p.code());
         MvcResult started = mvc.perform(multipart("/api/migration/runs").file(xlsx(file)).param("source", "TEMPLATE")
@@ -483,7 +483,7 @@ class MigrationApplyIT {
     }
 
     private static String tag() {
-        return UUID.randomUUID().toString().substring(0, 6);
+        return UniqueCodes.hex(6);
     }
 
     private long id(ResultActions r) throws Exception {
@@ -499,7 +499,7 @@ class MigrationApplyIT {
         Place p = place();
         Cookie director = loginAs("DIRECTOR");
         String tag = tag();
-        String old = "7" + ThreadLocalRandom.current().nextInt(100, 999);
+        String old = "7" + UniqueCodes.nextInt(100, 999);
         byte[] file = book(List.of(card(old, tag, "KOCH-" + tag)), List.of(stock(p, old, "", "SU-1", "1000", "10", "")), false);
         // Ikkinchi marta — mahsulot allaqachon bor (oʻtkazib yuboriladi), eski kod shtrix-kod orqali oʻsha mahsulotga bogʻlanadi
         for (int i = 0; i < 2; i++) {

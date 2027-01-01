@@ -20,7 +20,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
@@ -47,6 +46,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * TK-9: sotuv narxi partiya tannarxidan past — Direktor yoki Bosh admin tasdigʻi («Yangi imkoniyatlar» kaliti ortida). Tannarx
@@ -105,7 +105,7 @@ class BelowCostApprovalIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'TP sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -120,8 +120,8 @@ class BelowCostApprovalIT {
 
     private long customer(long branchId, String limit) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, address) VALUES (:t, :n, true, 'Chilonzor 5') RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, credit_limit, payment_days) VALUES (:c, :b, :l, 15)")
@@ -141,7 +141,7 @@ class BelowCostApprovalIT {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, vat_rate)
                 SELECT :c, :n, id, lower(:n), :v FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .param("v", vat)
                 .query(Long.class)
@@ -163,7 +163,7 @@ class BelowCostApprovalIT {
         return jdbc.sql("""
                 INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
                 VALUES (:n, :b, :d, :e, 'APPROVED') RETURNING id""")
-                .param("n", "NO-T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "NO-T-" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .param("d", java.sql.Date.valueOf(today().minusDays(1)))
                 .param("e", employee())
@@ -194,7 +194,7 @@ class BelowCostApprovalIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "tp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "tp" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")

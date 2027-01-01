@@ -16,7 +16,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -38,6 +37,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.UniqueCodes;
 
 /** QY: tasdiq oqimi, YB qarzi (KR ga qo'llanadi), bonus partiya, summa ruxsati, tekshiruvlar, kirimni bekor qilish, himoya, parallel. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -75,7 +75,7 @@ class SupplierReturnIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'QY sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(400_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -93,8 +93,8 @@ class SupplierReturnIT {
 
     private long supplier(long branchId, Integer days) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "YB " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L)))
+                .param("n", "YB " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         if (days != null) {
@@ -111,7 +111,7 @@ class SupplierReturnIT {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, controlled)
                 SELECT :c, :n, id, lower(:n), :ctl FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .param("ctl", controlled)
                 .query(Long.class)
@@ -119,7 +119,7 @@ class SupplierReturnIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "qy" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "qy" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -172,11 +172,11 @@ class SupplierReturnIT {
 
     private Posted postedReceipt(Place p, long sup, long product, int qty, int bonus, String price, Cookie purchaser, Cookie keeper,
             Cookie manager) throws Exception {
-        String line = "{\"productId\":" + product + ",\"batchNumber\":\"QY-" + UUID.randomUUID().toString().substring(0, 5)
+        String line = "{\"productId\":" + product + ",\"batchNumber\":\"QY-" + UniqueCodes.hex(5)
                 + "\",\"expiryDate\":\"2028-06-30\",\"zoneId\":" + p.main() + ",\"qty\":" + qty + ",\"bonusQty\":" + bonus + ",\"price\":\""
                 + price + "\"}";
         String doc = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + sup + ",\"receiptDate\":\"" + today()
-                + "\",\"invoiceNumber\":\"F-QY-" + UUID.randomUUID().toString().substring(0, 6) + "\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[" + line + "]}";
+                + "\",\"invoiceNumber\":\"F-QY-" + UniqueCodes.hex(6) + "\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[" + line + "]}";
         long r = id(send(post("/api/receipts"), purchaser, doc).andExpect(status().isCreated()).andReturn());
         long lineId = jdbc.sql("SELECT id FROM receipt_line WHERE receipt_id = :r").param("r", r).query(Long.class).single();
         send(post("/api/receipts/" + r + "/accept"), keeper,
@@ -345,7 +345,7 @@ class SupplierReturnIT {
         long approver = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :l, 'Parallel', id, :b, 'x', false FROM role WHERE code = 'BRANCH_MANAGER' RETURNING id""")
-                .param("l", "qyp" + UUID.randomUUID().toString().substring(0, 8))
+                .param("l", "qyp" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .query(Long.class)
                 .single();

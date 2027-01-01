@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Mahsulotlar: kod, qidiruv (lotin/kirill, kod, shtrix-kod), tahrirlash, kod tarixi, nofaol qilish, ruxsatlar. */
 @SpringBootTest
@@ -47,7 +48,7 @@ class ProductIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "prd" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "prd" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -83,7 +84,7 @@ class ProductIT {
     }
 
     private static String uniq() {
-        return UUID.randomUUID().toString().substring(0, 6);
+        return UniqueCodes.hex(6);
     }
 
     private String body(String name, Long manufacturerId, String barcode) {
@@ -105,7 +106,7 @@ class ProductIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -294,7 +295,7 @@ class ProductIT {
         long b = id(mvc.perform(json(post("/api/products"), admin, body("Kod B " + tag, null, null))).andExpect(status().isCreated()).andReturn());
         String oldCode = jdbc.sql("SELECT code FROM product WHERE id = :id").param("id", a).query(String.class).single();
         String bCode = jdbc.sql("SELECT code FROM product WHERE id = :id").param("id", b).query(String.class).single();
-        String newCode = String.valueOf(10_000_000 + (int) (Math.random() * 89_999_999));
+        String newCode = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
 
         mvc.perform(json(put("/api/products/" + a + "/code"), admin, "{\"code\":\"" + bCode + "\",\"reason\":\"Sinov\"}"))
                 .andExpect(status().isConflict())

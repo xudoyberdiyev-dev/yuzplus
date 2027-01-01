@@ -14,7 +14,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
@@ -32,6 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestRoles;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * OK1–OK6 (egasi 01.12.2026): zona → operator, operator mijoz cheklovi (serverda), savdo rejasi va KPI hisobi (jurnaldan).
@@ -64,14 +64,14 @@ class OperatorKpiIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'KPI sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "ok" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ok" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :login, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -108,8 +108,8 @@ class OperatorKpiIT {
 
     private long customer(String tag, long branch, Long zone) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, search_text) VALUES (:t, :n, true, lower(:n)) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + tag + " " + UUID.randomUUID().toString().substring(0, 4))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + tag + " " + UniqueCodes.hex(4))
                 .query(Long.class)
                 .single();
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
@@ -119,7 +119,7 @@ class OperatorKpiIT {
 
     /** Sotuv (jurnal): buyurtma + SV + mijoz qarzi yozuvi. */
     private long sale(long branch, long warehouse, long customer, long by, LocalDate date, String total, LocalDate due) {
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long order = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
                 VALUES (:n, :b, :w, :c, :d, 'DELIVERY', 'TRANSFER', 'DELIVERED', CAST(:a AS NUMERIC), :e) RETURNING id""")
@@ -156,7 +156,7 @@ class OperatorKpiIT {
         Session director = loginAs("DIRECTOR", b);
         Session op1 = loginAs(zoneRole, b);
         Session op2 = loginAs(zoneRole, b);
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         long z1 = zone(b, "Chilonzor " + tag);
         long z2 = zone(b, "Yunusobod " + tag);
         long c1 = customer(tag, b, z1);
@@ -279,7 +279,7 @@ class OperatorKpiIT {
         return jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
                 VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', :s, 1000, :e) RETURNING id""")
-                .param("n", "BY-V1T-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", warehouse)
+                .param("n", "BY-V1T-" + UniqueCodes.hex(8)).param("b", branch).param("w", warehouse)
                 .param("c", customer).param("s", status).param("e", by).query(Long.class).single();
     }
 
@@ -291,7 +291,7 @@ class OperatorKpiIT {
         String zoneRole = TestRoles.copy(jdbc, "T_OPERATOR_ZONE", "OPERATOR", "clients.zoneOnly");
         Session director = loginAs("DIRECTOR", b);
         Session op1 = loginAs(zoneRole, b);
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         long z1 = zone(b, "Sergeli " + tag);
         long z2 = zone(b, "Olmazor " + tag);
         long c1 = customer(tag, b, z1);

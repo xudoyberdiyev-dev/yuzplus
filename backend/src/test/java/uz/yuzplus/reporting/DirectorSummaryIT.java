@@ -10,7 +10,6 @@ import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** DH6 · Direktor analitikasi: shu oyda tushgan pul (MT), o'tgan oyning shu kunigacha, filial doirasi va ruxsat. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -50,7 +50,7 @@ class DirectorSummaryIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'DH6 sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -59,7 +59,7 @@ class DirectorSummaryIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "ds" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ds" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -87,8 +87,8 @@ class DirectorSummaryIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -99,8 +99,8 @@ class DirectorSummaryIT {
                 INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number, occurred_at)
                 VALUES (:b, :c, 'CUSTOMER', -CAST(:a AS NUMERIC), 'MT', :id, :n, :at)""")
                 .param("b", branch).param("c", customer).param("a", amount)
-                .param("id", ThreadLocalRandom.current().nextLong(1_000_000, 9_000_000_000L))
-                .param("n", "MT-TST-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("id", UniqueCodes.nextLong(1_000_000, 9_000_000_000L))
+                .param("n", "MT-TST-" + UniqueCodes.hex(8))
                 .param("at", Timestamp.from(day.atTime(12, 0).atZone(ZoneId.of("Asia/Tashkent")).toInstant()))
                 .update();
     }

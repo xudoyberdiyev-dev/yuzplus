@@ -10,8 +10,6 @@ import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +27,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
 import uz.yuzplus.shared.tenant.TenantRoles;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Ikkinchi qavat (kompaniya baza roli) yoqilganda kompaniya almashtirish: eski seans bazadan oʻchadi, yangi seans faqat yangi
@@ -63,7 +62,7 @@ class CompanySwitchRolesIT {
     void switchRemovesOldSessionRow() throws Exception {
         Tenant b = company();
         try {
-            String login = "csr" + UUID.randomUUID().toString().substring(0, 8);
+            String login = "csr" + UniqueCodes.hex(8);
             TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("""
                     INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                     SELECT :l, 'Sinov', id, :h, false FROM role WHERE code = 'OPERATOR'""")
@@ -138,7 +137,7 @@ class CompanySwitchRolesIT {
     }
 
     private Tenant company() {
-        long id = 9_300_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_300_000, 9_300_000 + 99_999);
         Tenant t = new Tenant(id, Tenant.schemaFor(id));
         TenantContext.runPlatform(() -> {
             jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'B almash', :s, 'ACTIVE')")
