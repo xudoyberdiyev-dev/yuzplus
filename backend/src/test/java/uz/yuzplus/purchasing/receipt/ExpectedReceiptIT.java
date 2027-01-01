@@ -551,6 +551,14 @@ class ExpectedReceiptIT {
                 .andExpect(jsonPath("$.code").value("request.changed"));
         send(post("/api/expected-receipts"), manager, body.replace("\"invoiceNumber\":\"HF-77\"", "\"invoiceNumber\":null"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"));
+        // Shartnoma va izoh ham solishtiriladi (boshqa hujjatlardagi kabi: boʻsh joy kesiladi, boʻsh = yoʻq)
+        for (String other : java.util.List.of(body.replace("\"contract\":\"Sh-1\"", "\"contract\":\"Sh-2\""),
+                body.replace("\"contract\":\"Sh-1\"", "\"contract\":null"), body.replace("\"lines\"", "\"note\":\"Shoshilinch\",\"lines\""))) {
+            send(post("/api/expected-receipts"), manager, other).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed")).andExpect(jsonPath("$.ref.id").value((int) kkId));
+        }
+        send(post("/api/expected-receipts"), manager, body.replace("\"contract\":\"Sh-1\"", "\"contract\":\" Sh-1 \"")
+                .replace("\"lines\"", "\"note\":\"  \",\"lines\"")).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) kkId));
         send(post("/api/expected-receipts"), loginAs("BRANCH_MANAGER", p.branchId()), body).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.keyReused"));
         parallelSame("/api/expected-receipts", manager, body.replace(key, java.util.UUID.randomUUID().toString()), "$.id");
@@ -567,13 +575,20 @@ class ExpectedReceiptIT {
         String url = "/api/expected-receipts/" + kkId + "/receive";
         String rkey = java.util.UUID.randomUUID().toString();
         String recv = keyed("{\"lines\":[{\"expectedLineId\":" + kkLine
-                + ",\"qty\":30,\"batchNumber\":\"S-1\",\"expiryDate\":\"2028-01-31\",\"zoneId\":" + p.main() + "}]}", rkey);
+                + ",\"qty\":30,\"batchNumber\":\"S-1\",\"producedOn\":\"" + today().minusMonths(2) + "\",\"expiryDate\":\"2028-01-31\",\"zoneId\":"
+                + p.main() + "}]}", rkey);
         long receipt = ((Number) JsonPath.read(send(post(url), keeper, recv).andExpect(status().isCreated()).andReturn().getResponse()
                 .getContentAsString(), "$.receiptId")).longValue();
         send(post(url), keeper, recv).andExpect(status().isCreated()).andExpect(jsonPath("$.receiptId").value((int) receipt))
                 .andExpect(jsonPath("$.receiptNumber").value(org.hamcrest.Matchers.startsWith("KR-")));
         send(post(url), keeper, recv.replace("\"qty\":30", "\"qty\":31")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.changed"));
+        // Ishlab chiqarilgan sana boshqa yoki olib tashlangan — ham 409 (partiyaga boshqa sana yozilgan boʻlardi)
+        for (String other : java.util.List.of(recv.replace("\"producedOn\":\"" + today().minusMonths(2), "\"producedOn\":\"" + today().minusMonths(3)),
+                recv.replace("\"producedOn\":\"" + today().minusMonths(2) + "\",", ""))) {
+            send(post(url), keeper, other).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.changed"))
+                    .andExpect(jsonPath("$.ref.id").value((int) receipt));
+        }
         send(post(url), manager, recv).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("request.keyReused"));
         assertThat(parallelSame(url, keeper, recv.replace(rkey, java.util.UUID.randomUUID().toString()), "$.receiptId")).isNotEqualTo(receipt);
         assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single()).isEqualTo(2);

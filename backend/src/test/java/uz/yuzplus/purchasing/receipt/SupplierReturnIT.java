@@ -431,6 +431,11 @@ class SupplierReturnIT {
                 .andExpect(jsonPath("$.ref.id").value((int) qy));
         send(post("/api/supplier-returns"), manager, body.replace("QUALITY", "DAMAGED")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.changed"));
+        // Izoh ham solishtiriladi: boshqa izoh — 409; faqat boʻsh joy — izohsiz bilan bir xil
+        send(post("/api/supplier-returns"), manager, body.replace("\"note\":null", "\"note\":\"Qadoq ezilgan\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed")).andExpect(jsonPath("$.ref.id").value((int) qy));
+        send(post("/api/supplier-returns"), manager, body.replace("\"note\":null", "\"note\":\"  \"")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) qy));
         send(post("/api/supplier-returns"), purchaser, body).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.keyReused"));
         assertThat(bal(p.main(), kr.batch())).isEqualTo(4);
