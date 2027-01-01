@@ -348,6 +348,75 @@ class TelegramApprovalIT {
         verify(bot).edit(eq(chat), eq(secondMessage), contains("✓ Tasdiqlandi"));
     }
 
+    /**
+     * TK-9: tannarxdan past sotuv — soʻrov approvals.belowCost egasiga (Bosh admin) ham keladi va uning tugmasi ishlaydi,
+     * hatto roli approvals.branch / approvals.director boʻlmasa ham. Oddiy (tannarxdan past boʻlmagan) buyurtmani esa tasdiqlay olmaydi.
+     */
+    @Test
+    void belowCostApproverWithoutBranchRightApprovesFromTelegram() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        when(bot.send(anyLong(), any(), any())).thenReturn(Optional.of(77L));
+        jdbc.sql("INSERT INTO company_feature (key, enabled) VALUES ('new_features', true) ON CONFLICT (key) DO UPDATE SET enabled = true").update();
+        try {
+            Place p = place();
+            Cookie operator = loginAs("OPERATOR", p.branchId()).cookie();
+            String code = "BC_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
+            long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                    .param("c", code).param("n", "BC " + code).query(Long.class).single();
+            for (String k : new String[] {"approvals.view", "approvals.belowCost"}) {
+                jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+            }
+            Session admin = loginAs(code, p.branchId());
+            long chat = UniqueCodes.nextLong(11_000_000_000L, 11_000_000_000L + 1_000_000_000L);
+            start(chat, link(admin.cookie()));
+            long c = customer(p.branchId());
+
+            // Narx 50,00 < partiya tannarxi 100,00 (QQSsiz) → Direktor yoki approvals.belowCost tasdigʻi
+            long cheap = jdbc.sql("""
+                    INSERT INTO product (code, name, unit_id, search_text, vat_rate)
+                    SELECT :c, :n, id, lower(:n), 0 FROM unit WHERE short_name = 'dona' RETURNING id""")
+                    .param("c", UniqueCodes.productCode()).param("n", "TG Past " + UniqueCodes.hex(6)).query(Long.class).single();
+            long doc = jdbc.sql("""
+                    INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
+                    VALUES (:n, :b, :d, (SELECT min(id) FROM employee), 'APPROVED') RETURNING id""")
+                    .param("n", "NO-TGB-" + UniqueCodes.hex(8)).param("b", p.branchId())
+                    .param("d", java.sql.Date.valueOf(today().minusDays(1))).query(Long.class).single();
+            jdbc.sql("""
+                    INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id)
+                    SELECT :p, id, :b, :d, 50, :doc FROM price_type WHERE base""")
+                    .param("p", cheap).param("b", p.branchId()).param("d", java.sql.Date.valueOf(today())).param("doc", doc).update();
+            tx.executeWithoutResult(s -> {
+                long b = ledger.createBatch(cheap, "S-" + cheap, null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+                ledger.post(new DocRef("BQ", cheap, "BQ-TGB-" + cheap), List.of(Move.in(p.main(), b, 50)));
+            });
+            MvcResult r = mvc.perform(post("/api/orders").with(csrf()).cookie(operator).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"warehouseId\":" + p.warehouseId() + ",\"customerId\":" + c
+                                    + ",\"deliveryType\":\"DELIVERY\",\"paymentType\":\"TRANSFER\",\"lines\":[{\"productId\":" + cheap
+                                    + ",\"qty\":2}]}"))
+                    .andExpect(status().isCreated()).andReturn();
+            long order = ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
+            mvc.perform(post("/api/orders/" + order + "/submit").with(csrf()).cookie(operator).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"belowCostReason\":\"NEAR_EXPIRY\"}"))
+                    .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                    .andExpect(jsonPath("$.approvalLevel").value("DIRECTOR"));
+            String button = sentButton(chat, order, 1);
+
+            press(chat, button);
+            assertThat(orderStatus(order)).isEqualTo("QUEUED");
+            assertThat(jdbc.sql("SELECT decided_by FROM sales_order WHERE id = :id").param("id", order).query(Long.class).single())
+                    .isEqualTo(admin.id());
+            verify(bot).edit(eq(chat), eq(77L), contains("✓ Tasdiqlandi"));
+
+            // Oddiy Direktor darajasidagi buyurtma (qarz limiti) — bu huquq bilan tasdiqlanmaydi
+            long plain = submitted(p, c, product(p), operator);
+            press(chat, button("oa", plain));
+            assertThat(orderStatus(plain)).isEqualTo("PENDING_APPROVAL");
+            verify(bot).answer(eq("cb" + chat), contains("huquqi yoʻq"));
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
     /** {@code nth}-tasdiq xabaridagi «Tasdiqlash» tugmasi maʼlumoti (haqiqatda yuborilgan klaviaturadan). */
     private String sentButton(long chat, long order, int nth) {
         org.mockito.ArgumentCaptor<Object> markup = org.mockito.ArgumentCaptor.forClass(Object.class);
