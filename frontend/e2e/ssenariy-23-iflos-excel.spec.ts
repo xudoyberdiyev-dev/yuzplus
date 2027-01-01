@@ -513,20 +513,13 @@ test("Mijozlar (import ustasi): takror/qisqa STIR, nomsiz, manfiy limit — rad;
   await c.dispose();
 });
 
-/**
- * FIXME (A oqim tuzatyapti; tuzatilgach `test.fixme` → `test`): Excel/LibreOffice minglarni uzilmaydigan boʻsh joy (U+00A0) bilan
- * yozadi — ekranda «1 250 000,50» oddiy boʻsh joyli bilan bir xil koʻrinadi, lekin limit qabul qilinmaydi.
- * Qadamlar: 1) «Mijozlar» faylida «Limit» ustuniga `1\u00a0250\u00a0000,50` yoziladi; 2) `/api/counterparties/import/read` →
- * `/import/check?apply=false` — qator ERROR («cMoneyBad») boʻlmasligi kerak; 3) `apply=true` — mijoz yaratiladi, filial shartidagi
- * limit = 1 250 000,50 (tiyinigacha). Nom «Zq-23 …» — «Zz-23» roʻyxatini (ikkita mijoz) buzmaydi.
- */
-test.fixme("Mijozlar (import ustasi): limit «1 250 000,50» uzilmaydigan boʻsh joy (U+00A0) bilan — qabul qilinadi, tiyinigacha", async () => {
+/** Bitta mijozli fayl (limit — `cell`) → tekshirish (xato emas) → yaratish → filial shartidagi limit tiyinigacha `LIMIT`. */
+async function importOneLimit(tin: string, name: string, cell: string) {
   const c = await ceo();
   const i0 = await ids(c);
-  const NB = { tin: "310230023", name: "Zq-23 Dorixona NBSP" };
   const file: Upload = {
-    name: "zz23-mijozlar-nbsp.xlsx",
-    bytes: xlsx([{ name: "Mijozlar", rows: [C_HEAD, [NB.tin, NB.name, "Sinov 23", "", "1\u00a0250\u00a0000,50"]] }]),
+    name: `zz23-mijoz-${tin}.xlsx`,
+    bytes: xlsx([{ name: "Mijozlar", rows: [C_HEAD, [tin, name, "Sinov 23", "", cell]] }]),
   };
   const rows = wizardRows(await readGrid(c, "/api/counterparties/import/read", file), C_FIELDS);
   expect(rows.map((r) => r.row)).toEqual([2]);
@@ -534,14 +527,34 @@ test.fixme("Mijozlar (import ustasi): limit «1 250 000,50» uzilmaydigan boʻsh
   const dry = await c.post<CustomerCheck>("/api/counterparties/import/check?apply=false", body);
   const r = dry.rows.find((x) => x.row === 2);
   expect(r, "2-qator javobda bor").toBeTruthy();
-  expect(r!.status, `U+00A0 li limit — xato emas: ${r!.messages.map((m) => m.key).join(", ")}`).not.toBe("ERROR");
+  expect(r!.status, `limit «${cell}» — xato emas: ${r!.messages.map((m) => m.key).join(", ")}`).not.toBe("ERROR");
   const done = await c.post<CustomerCheck>("/api/counterparties/import/check?apply=true", body);
   expect(done.created, "1 ta mijoz").toBe(1);
   const id = done.rows.find((x) => x.row === 2)?.createdId;
   expect(id, "yaratilgan mijoz").toBeTruthy();
-  const cp = await c.get<{ terms: { branchId: number; creditLimit: string | null }[] }>(`/api/counterparties/${id}`);
-  expect(cents(cp.terms.find((t) => t.branchId === i0.branch)?.creditLimit), "limit — tiyinigacha").toBe(LIMIT);
+  const cp = await c.get<{ tin: string; terms: { branchId: number; creditLimit: string | null }[] }>(`/api/counterparties/${id}`);
+  expect(cp.tin, "STIR").toBe(tin);
+  expect(cents(cp.terms.find((t) => t.branchId === i0.branch)?.creditLimit), `limit «${cell}» — tiyinigacha`).toBe(LIMIT);
   await c.dispose();
+}
+
+/**
+ * Excel/LibreOffice minglarni uzilmaydigan boʻsh joy (U+00A0) bilan yozadi — ekranda oddiy boʻsh joyli «1 250 000,50» bilan bir xil.
+ * Server (CounterpartyImport) U+00A0 ni ham olib tashlaydi — limit tiyinigacha saqlanishi kerak. Nom «Zq-23 …» — «Zz-23» roʻyxatini
+ * (ikkita mijoz) buzmaydi.
+ */
+test("Mijozlar (import ustasi): limit «1 250 000,50» uzilmaydigan boʻsh joy (U+00A0) bilan — qabul qilinadi, tiyinigacha", async () => {
+  await importOneLimit("310230023", "Zq-23 Dorixona NBSP", "1\u00a0250\u00a0000,50");
+});
+
+/**
+ * FIXME — ish/a-import-qator birlashgach yoqiladi (`test.fixme` → `test`): nuqtali minglar «1.250.000,50» (vergul — kasr) hozir
+ * limit sifatida rad etiladi («cMoneyBad»). Qadamlar: 1) «Mijozlar» faylida «Limit» ustuniga `1.250.000,50`; 2) `/import/read` →
+ * `/import/check?apply=false` — qator ERROR boʻlmasligi kerak; 3) `apply=true` — mijoz yaratiladi, filial shartidagi
+ * limit = 1 250 000,50 (tiyinigacha).
+ */
+test.fixme("Mijozlar (import ustasi): limit «1.250.000,50» nuqtali minglar bilan — qabul qilinadi, tiyinigacha", async () => {
+  await importOneLimit("310230024", "Zq-23 Dorixona nuqtali", "1.250.000,50");
 });
 
 test("Qoldiq va qarz fayli — iflos: har xato oʻz qatorida (qiymati bilan), boʻsh qatorlar xato emas; yaratish rad — hech narsa yozilmaydi", async () => {
