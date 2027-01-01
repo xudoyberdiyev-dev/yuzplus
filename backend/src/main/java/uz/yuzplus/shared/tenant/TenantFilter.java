@@ -51,6 +51,7 @@ public class TenantFilter extends OncePerRequestFilter implements Ordered {
         boolean previousUnresolved = TenantContext.unresolved();
         HttpSession session = request.getSession(false);
         // sessiyada kompaniya yoʻq — DEFAULT faqat oʻrinbosar (xato jurnali uni kompaniyaga yozmaydi, SystemErrors)
+        // YUZPLUS_COMPANY atributisiz eski (SA0 dan oldingi) sessiyalar ham shu yerga tushadi: xatolari platforma jurnaliga yoziladi
         boolean noCompany = !((session == null ? null : session.getAttribute(SESSION_ATTR)) instanceof Long);
         TenantContext.set(resolve(request));
         TenantContext.setUnresolved(noCompany);

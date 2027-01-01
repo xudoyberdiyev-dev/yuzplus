@@ -316,7 +316,16 @@ public class SystemErrors {
     /** Har kuni 08:10 (Toshkent): oxirgi 24 soatda xato bo'lsa — Telegram'ga xulosa (soni va turlari, shaxsiy maʼlumotsiz); eskilarini tozalash. */
     @Scheduled(cron = "0 10 8 * * *", zone = "Asia/Tashkent")
     void dailySummary() {
-        tenants.forEachActive("SystemErrors.dailySummary", () -> sendDailySummary(false));
+        try {
+            // birorta kompaniya yiqilsa forEachActive (qolganlarini bajarib) birinchi xatoni qayta tashlaydi — rejali ish xatosi
+            // sifatida yoziladi; platforma jurnali (tozalash + xulosa) baribir ishlashi shart
+            tenants.forEachActive("SystemErrors.dailySummary", () -> sendDailySummary(false));
+        } finally {
+            platformDailySummary();
+        }
+    }
+
+    private void platformDailySummary() {
         try {
             TenantContext.runPlatform(() -> sendDailySummary(true));
         } catch (RuntimeException e) {

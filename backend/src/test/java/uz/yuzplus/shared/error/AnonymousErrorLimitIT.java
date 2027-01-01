@@ -58,6 +58,14 @@ class AnonymousErrorLimitIT {
             s.setAttribute("YUZPLUS_PLATFORM_SESSION_KEY", "sinov-kalit");
             return "ok";
         }
+
+        /** Kompaniyaga kirgan sessiyani taqlid qiladi: sessiyada kompaniya id si (kirishda yoziladigan atribut). */
+        @GetMapping(PREFIX + "kirish/kompaniya")
+        @PreAuthorize("permitAll()")
+        String companyLogin(HttpServletRequest request) {
+            request.getSession(true).setAttribute(uz.yuzplus.shared.tenant.TenantFilter.SESSION_ATTR, Tenant.DEFAULT.companyId());
+            return "ok";
+        }
     }
 
     @Autowired
@@ -71,6 +79,9 @@ class AnonymousErrorLimitIT {
 
     @Autowired
     Tenants tenants;
+
+    @Autowired
+    org.springframework.security.crypto.password.PasswordEncoder encoder;
 
     @BeforeEach
     @AfterEach
@@ -163,6 +174,44 @@ class AnonymousErrorLimitIT {
         assertThat(rows("NOT anonymous")).as("super admin xatosi — kontekstli, har biri alohida").isEqualTo(3);
         assertThat(rows("anonymous")).isZero();
         assertThat(companyOneRows()).as("super admin xatosi 1-kompaniya jurnaliga tushmaydi").isZero();
+    }
+
+    /** Musbat holat: haqiqiy kompaniya sessiyasi (sessiyada kompaniya bor) — xato oʻsha kompaniya jurnalida, platformada emas. */
+    @Test
+    void companySessionErrorGoesToCompanyJournal() throws Exception {
+        MvcResult login = mvc.perform(get(PREFIX + "kirish/kompaniya")).andExpect(status().isOk()).andReturn();
+        Cookie session = sessionCookie(login);
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(get(PREFIX + "9").cookie(session).with(user("sinov"))).andExpect(status().isInternalServerError());
+        }
+        assertThat(companyOneRows()).as("kompaniya sessiyasi xatosi — kompaniya jurnalida").isEqualTo(3);
+        assertThat(rows("true")).as("platforma jurnaliga tushmaydi").isZero();
+    }
+
+    /** Musbat holat: mobil (haydovchi) token — kompaniyani token oʻzi belgilaydi, xato kompaniya jurnalida, platformada emas. */
+    @Test
+    void mobileTokenErrorGoesToCompanyJournal() throws Exception {
+        String loginName = "xj" + uz.yuzplus.UniqueCodes.hex(8);
+        String password = "Boshlangich-123";
+        TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password)
+                SELECT :login, 'Sinov Haydovchi', id, :hash, 'ACTIVE', false FROM role WHERE code = 'DRIVER'""")
+                .param("login", loginName)
+                .param("hash", encoder.encode(password))
+                .update());
+        String json = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/mobile/auth/login")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + loginName + "\",\"password\":\"" + password + "\",\"device\":\"Sinov telefon\"}"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String token = com.jayway.jsonpath.JsonPath.read(json, "$.token");
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(get(PREFIX + "10").header("Authorization", "Bearer " + token)).andExpect(status().isInternalServerError());
+        }
+        assertThat(companyOneRows()).as("mobil token xatosi — kompaniya jurnalida").isEqualTo(2);
+        assertThat(rows("true")).as("platforma jurnaliga tushmaydi").isZero();
     }
 
     private static Cookie sessionCookie(MvcResult r) {

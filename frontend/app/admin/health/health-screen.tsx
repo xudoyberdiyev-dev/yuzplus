@@ -191,6 +191,9 @@ function HealthBody({ h, stale }: { h: PlatformHealth; stale: boolean }) {
                         <Link href={`/admin/companies/${e.companyId}`} className="text-link hover:underline">
                           {e.companyName ?? `#${e.companyId}`}
                         </Link>
+                      ) : e.companies === 0 ? (
+                        // faqat platforma jurnalidagi guruh (kirishsiz, super admin, kontekstsiz rejali ish) — «0 ta kompaniya» emas
+                        <span className="text-text-secondary">{t("healthNoCompany")}</span>
                       ) : (
                         t("healthNCompanies", { n: e.companies })
                       )}
