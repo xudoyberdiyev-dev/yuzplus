@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -66,6 +67,27 @@ class EndpointAuthorizationTest {
     private static final Set<String> PLATFORM_OPEN = Set.of("PlatformController#login", "PlatformController#confirm", "PlatformController#logout",
             "PlatformAccessController#invite", "PlatformAccessController#accept", "PlatformAccessController#forgot", "PlatformAccessController#reset");
 
+    private static final String PLATFORM_CAN = "@platformAdmins\\.can\\('[a-z]+(?:\\.[a-z]+)+'\\)";
+
+    /**
+     * Ruxsat ifodasining TOʻLIQ shakli: {@code @platformAdmins.inSession()} yoki bitta/bir nechta (faqat {@code or} bilan)
+     * {@code @platformAdmins.can('soha.amal')}. Qisman moslik yetmaydi: {@code @platformAdmins.can('x.y') or permitAll()} oʻtmaydi.
+     */
+    private static final Pattern PLATFORM_RULE = Pattern.compile("@platformAdmins\\.inSession\\(\\)|" + PLATFORM_CAN + "(?: or " + PLATFORM_CAN + ")*");
+
+    @Test
+    void platformRulePatternMatchesWholeExpression() {
+        assertThat(List.of("@platformAdmins.inSession()", "@platformAdmins.can('staff.manage')",
+                        "@platformAdmins.can('settings.manage') or @platformAdmins.can('companies.create')"))
+                .allMatch(r -> PLATFORM_RULE.matcher(r).matches());
+        assertThat(List.of("", "permitAll()", "isAuthenticated()", "@platformAdmins.can('staff.manage') or permitAll()",
+                        "@platformAdmins.can('staff.manage') or true", "@platformAdmins.can('staff.manage') or @platformAdmins.inSession()",
+                        "@platformAdmins.inSession() or isAuthenticated()", "@platformAdmins.inSession() == false", "!@platformAdmins.inSession()",
+                        "permitAll() or @platformAdmins.can('staff.manage')", "@platformAdmins.can('')", "@platformAdmins.can(#p)",
+                        "@platformAdmins.can('staff.manage')\n or permitAll()", "@platformAdmins.boshqa()"))
+                .noneMatch(r -> PLATFORM_RULE.matcher(r).matches());
+    }
+
     /** {@code /api/platform} ostidagi har metod ruxsatni platforma seansi orqali tekshiradi ({@code @platformAdmins.…}) yoki aniq ochiq roʻyxatda. */
     @Test
     void platformEndpointsUsePlatformAdminsExpression() throws Exception {
@@ -93,13 +115,13 @@ class EndpointAuthorizationTest {
                     if (!rule.equals("permitAll()")) {
                         wrong.add(id + " → " + rule);
                     }
-                } else if (!rule.startsWith("@platformAdmins.")) {
+                } else if (!PLATFORM_RULE.matcher(rule).matches()) {
                     wrong.add(id + " → " + rule);
                 }
             }
         }
         assertThat(endpoints).as("platforma controllerlari topilmadi").isGreaterThan(50);
-        assertThat(wrong).as("platforma metodining ruxsat ifodasi @platformAdmins.… emas").isEmpty();
+        assertThat(wrong).as("platforma metodining ruxsat ifodasi toʻliq @platformAdmins.inSession() / can('…') shaklida emas").isEmpty();
         assertThat(seenOpen).as("PLATFORM_OPEN roʻyxati eskirgan").isEqualTo(PLATFORM_OPEN);
     }
 

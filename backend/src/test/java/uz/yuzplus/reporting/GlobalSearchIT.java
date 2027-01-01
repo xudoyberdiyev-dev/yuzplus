@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,8 +42,7 @@ class GlobalSearchIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Qidiruv sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -81,7 +79,6 @@ class GlobalSearchIT {
     @Test
     void searchesProductsCounterpartiesAndEmployeesByPermission() throws Exception {
         long b = branch();
-        var rnd = ThreadLocalRandom.current();
         String tag = "zq" + Long.toString(UniqueCodes.nextLong(1_000_000L, 9_999_999L));
         String productName = "Kordiamin " + tag;
         String code = Long.toString(UniqueCodes.nextLong(10_000_000L, 99_999_999L));
@@ -137,7 +134,6 @@ class GlobalSearchIT {
     void searchesPaymentDocumentsWithinBranch() throws Exception {
         long b = branch();
         long other = branch();
-        var rnd = ThreadLocalRandom.current();
         String tag = Long.toString(UniqueCodes.nextLong(100_000L, 999_999L));
         String customer = "Dori Dunyo " + tag;
         long customerId = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, search_text) VALUES (:t, :n, true, :s) RETURNING id")
