@@ -177,6 +177,7 @@ public class Employees {
         // Bloklangan xodimning ochiq sessiyalari darhol tugatiladi.
         companySessions(e.login(), true);
         revokeMobileTokens(e.id());
+        unlinkTelegram(id);
         audit.record(AuditEntry.of("employee.block", "employee", id)
                 .change(Map.of("status", e.status()), Map.of("status", "BLOCKED"))
                 .withReason(reason.strip()));

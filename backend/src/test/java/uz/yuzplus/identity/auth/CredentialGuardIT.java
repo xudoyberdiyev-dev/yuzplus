@@ -235,6 +235,21 @@ class CredentialGuardIT {
         assertThat(telegramLinks(self)).isZero();
     }
 
+    @Test
+    void telegramLinkEndsWhenBlocked() throws Exception {
+        String dir = uniq("tg-bd");
+        employee(dir, "DIRECTOR", null);
+        Cookie d = login(dir);
+        long op = employee(uniq("tg-bo"), "OPERATOR", branch());
+
+        linkTelegram(op);
+        mvc.perform(json(post("/api/employees/" + op + "/block"), d, "{\"reason\":\"Sinov\"}"))
+                .andExpect(status().isOk());
+        assertThat(telegramLinks(op)).isZero();
+        mvc.perform(post("/api/employees/" + op + "/unblock").with(csrf()).cookie(d)).andExpect(status().isOk());
+        assertThat(telegramLinks(op)).isZero();
+    }
+
     private void linkTelegram(long employeeId) {
         long chat = UniqueCodes.nextLong(7_000_000_000L, 7_000_000_000L + 1_000_000_000L);
         jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id, username) VALUES (:e, :c, 'sinov')")
