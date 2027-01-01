@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 final class CashModels {
 
@@ -33,7 +34,9 @@ final class CashModels {
             @Schema(nullable = true, description = "Bo'sh bo'lsa — bugun") LocalDate opDate,
             @Schema(nullable = true, description = "Kimdan / kimga (ixtiyoriy)") @Size(max = 200) String party,
             @Schema(nullable = true) @Size(max = 500) String note,
-            @Schema(nullable = true, description = "Asos hujjat № (ixtiyoriy)") @Size(max = 40) String baseNo) {}
+            @Schema(nullable = true, description = "Asos hujjat № (ixtiyoriy)") @Size(max = 40) String baseNo),
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     /** KO/BO tarixi (prototip MoneyOpDoc «Tarix»): audit jurnalidan. */
     record CashOpHistoryEvent(Instant at, @Schema(nullable = true) String employee, String action, @Schema(nullable = true) String reason) {}
@@ -54,7 +57,9 @@ final class CashModels {
             @NotNull(message = "{validation.required}") Long toAccountId,
             @NotBlank(message = "{validation.required}") @Size(max = 24) String amount,
             @Schema(nullable = true, description = "Bo'sh bo'lsa — bugun") LocalDate transferDate,
-            @Schema(nullable = true) @Size(max = 500) String note) {}
+            @Schema(nullable = true) @Size(max = 500) String note),
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record Transfer(long id, String number, long branchId, long fromAccountId, String fromAccount, long toAccountId, String toAccount,
             LocalDate transferDate, String amount, @Schema(nullable = true) String note, TransferStatus status, String createdBy, Instant createdAt,

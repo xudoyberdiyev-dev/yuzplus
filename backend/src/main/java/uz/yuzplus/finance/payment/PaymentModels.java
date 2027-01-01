@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 final class PaymentModels {
 
@@ -26,7 +27,9 @@ final class PaymentModels {
             @Schema(nullable = true) @Size(max = 500) String note,
             @Schema(nullable = true, description = "To'lov topshiriqnomasi № (bank)") @Size(max = 30) String payOrderNo,
             @Schema(nullable = true, description = "Bank sanasi") LocalDate bankDate,
-            @Schema(nullable = true, description = "Terminal cheki raqami") @Size(max = 30) String checkNo) {}
+            @Schema(nullable = true, description = "Terminal cheki raqami") @Size(max = 30) String checkNo,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     /** Bank / terminal rekvizitlari (bo'sh satr — null). */
     record BankRefs(String payOrderNo, LocalDate bankDate, String checkNo) {
@@ -99,7 +102,9 @@ final class PaymentModels {
             @Schema(nullable = true) @Size(max = 500) String note,
             @Schema(nullable = true, description = "To'lov topshiriqnomasi № (bank)") @Size(max = 30) String payOrderNo,
             @Schema(nullable = true, description = "Bank sanasi") LocalDate bankDate,
-            @Schema(nullable = true, description = "Terminal cheki raqami") @Size(max = 30) String checkNo) {}
+            @Schema(nullable = true, description = "Terminal cheki raqami") @Size(max = 30) String checkNo,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record SupplierPaymentSummary(long id, String number, long branchId, long supplierId, String supplier, long accountId, String account,
             String accountKind, LocalDate paymentDate, String amount, SupplierPaymentStatus status, String createdBy, Instant createdAt) {}

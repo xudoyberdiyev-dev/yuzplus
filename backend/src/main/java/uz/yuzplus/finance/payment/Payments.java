@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,6 +35,7 @@ import uz.yuzplus.finance.payment.PaymentModels.PaymentStatus;
 import uz.yuzplus.finance.payment.PaymentModels.PaymentSummary;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -54,6 +56,7 @@ class Payments implements CustomerPayments {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
+    private final ClientRequests clientRequests;
     private final PartyLedger parties;
     private final MoneyLedger money;
     private final Accounts accounts;
@@ -64,8 +67,9 @@ class Payments implements CustomerPayments {
     private final ClientZoneScope zoneScope;
 
     Payments(JdbcClient jdbc, PartyLedger parties, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit,
-            Clock clock, ClientZoneScope zoneScope) {
+            Clock clock, ClientZoneScope zoneScope, ClientRequests clientRequests) {
         this.zoneScope = zoneScope;
+        this.clientRequests = clientRequests;
         this.jdbc = jdbc;
         this.parties = parties;
         this.money = money;
@@ -214,16 +218,26 @@ class Payments implements CustomerPayments {
 
     @Transactional
     long create(Actor actor, PaymentRequest r) {
-        return insert(actor, check(actor, r), PaymentSource.MANUAL, null);
+        // Takror (javob yoʻqolgan) — oʻsha qoralama, yangisi yaratilmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_PAYMENT, r.clientRequestId(), actor.employeeId());
+        if (again.isPresent()) {
+            return again.get();
+        }
+        return insert(actor, check(actor, r), PaymentSource.MANUAL, null, r.clientRequestId());
     }
 
     private long insert(Actor actor, Checked c, PaymentSource source, String sourceRef) {
+        return insert(actor, c, source, sourceRef, null);
+    }
+
+    private long insert(Actor actor, Checked c, PaymentSource source, String sourceRef, UUID clientRequestId) {
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", c.branchId()).query(String.class).single();
         String number = numbers.next(DocumentPrefix.MT, branchCode).toString();
         long id = jdbc.sql("""
                 INSERT INTO customer_payment (number, branch_id, customer_id, account_id, payment_date, amount, source, source_ref, note, created_by,
-                                              pay_order_no, bank_date, check_no)
-                VALUES (:n, :b, :c, :a, :d, :amt, :src, :ref, :note, :by, :pon, :bd, :chk) RETURNING id""")
+                                              pay_order_no, bank_date, check_no, client_request_id)
+                VALUES (:n, :b, :c, :a, :d, :amt, :src, :ref, :note, :by, :pon, :bd, :chk, :crid) RETURNING id""")
+                .param("crid", clientRequestId)
                 .param("pon", c.refs().payOrderNo())
                 .param("bd", c.refs().bankDate() == null ? null : Date.valueOf(c.refs().bankDate()))
                 .param("chk", c.refs().checkNo())

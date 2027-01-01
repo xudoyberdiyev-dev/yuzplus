@@ -7,6 +7,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,6 +24,7 @@ import uz.yuzplus.finance.cash.CashModels.OpStatus;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
@@ -44,6 +47,7 @@ class CashOps {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
+    private final ClientRequests clientRequests;
     private final MoneyLedger money;
     private final Accounts accounts;
     private final CashierGuard cashiers;
@@ -55,8 +59,9 @@ class CashOps {
     private final Features features;
 
     CashOps(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit, Clock clock,
-            Notifications notifications, SystemSettings settings, Features features) {
+            Notifications notifications, SystemSettings settings, Features features, ClientRequests clientRequests) {
         this.features = features;
+        this.clientRequests = clientRequests;
         this.notifications = notifications;
         this.settings = settings;
         this.jdbc = jdbc;
@@ -110,6 +115,11 @@ class CashOps {
         if (!actor.canAccessBranch(r.branchId())) {
             throw YuzplusException.notFound("error.notFound");
         }
+        // Takror (javob yoʻqolgan) — oʻsha operatsiya, ikkinchi kirim/chiqim yozilmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CASH_OP, r.clientRequestId(), actor.employeeId());
+        if (again.isPresent()) {
+            return again.get();
+        }
         Accounts.Account acc = accounts.find(r.accountId())
                 .filter(a -> a.branchId() == r.branchId() && a.active())
                 .orElseThrow(() -> YuzplusException.badRequest("payment.accountUnknown"));
@@ -132,7 +142,7 @@ class CashOps {
         boolean needsApproval = r.direction() == Direction.OUT && (acc.kind() == Accounts.Kind.CASH || features.isOn(Feature.NEW_FEATURES))
                 && exceedsApprovalLimit(amount);
         long id = insert(actor, acc, r.direction(), r.itemId(), amount, date, blank(r.party()), blank(r.note()), blank(r.baseNo()), OpSource.MANUAL,
-                needsApproval ? OpStatus.PENDING : OpStatus.POSTED);
+                needsApproval ? OpStatus.PENDING : OpStatus.POSTED, r.clientRequestId());
         if (!needsApproval) {
             post(id);
         } else {
@@ -178,13 +188,19 @@ class CashOps {
 
     private long insert(Actor actor, Accounts.Account acc, Direction dir, long itemId, Money amount, LocalDate date, String party, String note,
             String baseNo, OpSource source, OpStatus status) {
+        return insert(actor, acc, dir, itemId, amount, date, party, note, baseNo, source, status, null);
+    }
+
+    private long insert(Actor actor, Accounts.Account acc, Direction dir, long itemId, Money amount, LocalDate date, String party, String note,
+            String baseNo, OpSource source, OpStatus status, UUID clientRequestId) {
         DocumentPrefix prefix = acc.kind() == Accounts.Kind.CASH ? DocumentPrefix.KO : DocumentPrefix.BO;
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", acc.branchId()).query(String.class).single();
         String number = numbers.next(prefix, branchCode).toString();
         long id = jdbc.sql("""
                 INSERT INTO cash_op (number, doc_type, branch_id, account_id, op_date, direction, expense_item_id, amount, party, note, base_no,
-                                     source, status, created_by, posted_at)
-                VALUES (:n, :t, :b, :a, :d, :dir, :i, :amt, :p, :note, :base, :src, :s, :by, CASE WHEN :s = 'POSTED' THEN now() END) RETURNING id""")
+                                     source, status, created_by, posted_at, client_request_id)
+                VALUES (:n, :t, :b, :a, :d, :dir, :i, :amt, :p, :note, :base, :src, :s, :by, CASE WHEN :s = 'POSTED' THEN now() END, :crid) RETURNING id""")
+                .param("crid", clientRequestId)
                 .param("n", number)
                 .param("t", prefix.name())
                 .param("b", acc.branchId())
