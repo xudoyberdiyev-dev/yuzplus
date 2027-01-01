@@ -20,12 +20,15 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   image:
     name: Image (${{ matrix.name }})
     runs-on: ubuntu-latest
+    # GHCR'ga joylash huquqi faqat image job'ida
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
