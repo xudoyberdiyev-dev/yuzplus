@@ -48,11 +48,17 @@ public class TenantFilter extends OncePerRequestFilter implements Ordered {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Tenant previous = TenantContext.current().orElse(null);
+        boolean previousUnresolved = TenantContext.unresolved();
+        HttpSession session = request.getSession(false);
+        // sessiyada kompaniya yoʻq — DEFAULT faqat oʻrinbosar (xato jurnali uni kompaniyaga yozmaydi, SystemErrors)
+        boolean noCompany = !((session == null ? null : session.getAttribute(SESSION_ATTR)) instanceof Long);
         TenantContext.set(resolve(request));
+        TenantContext.setUnresolved(noCompany);
         try {
             chain.doFilter(request, response);
         } finally {
             TenantContext.set(previous);
+            TenantContext.setUnresolved(previousUnresolved);
         }
     }
 
