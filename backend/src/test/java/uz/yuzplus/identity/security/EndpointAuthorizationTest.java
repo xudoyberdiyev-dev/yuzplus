@@ -76,6 +76,9 @@ class EndpointAuthorizationTest {
         int endpoints = 0;
         for (BeanDefinition bd : scanner.findCandidateComponents("uz.yuzplus")) {
             Class<?> type = ClassUtils.forName(bd.getBeanClassName(), getClass().getClassLoader());
+            if (!shipped(type)) {
+                continue;
+            }
             RequestMapping classMapping = AnnotatedElementUtils.findMergedAnnotation(type, RequestMapping.class);
             String[] prefixes = classMapping == null || classMapping.path().length == 0 ? new String[] {""} : classMapping.path();
             PreAuthorize classRule = AnnotatedElementUtils.findMergedAnnotation(type, PreAuthorize.class);
@@ -101,6 +104,12 @@ class EndpointAuthorizationTest {
         assertThat(endpoints).as("platforma controllerlari topilmadi").isGreaterThan(50);
         assertThat(wrong).as("platforma metodining ruxsat ifodasi @platformAdmins.… emas").isEmpty();
         assertThat(seenOpen).as("PLATFORM_OPEN roʻyxati eskirgan").isEqualTo(PLATFORM_OPEN);
+    }
+
+    /** Faqat dasturga kiradigan (main) klasslar: test yordamchi controllerlari (masalan, AnonymousErrorLimitIT) skanerda koʻrinadi, lekin chiqarilmaydi. */
+    private static boolean shipped(Class<?> type) {
+        return type.getProtectionDomain().getCodeSource().getLocation()
+                .equals(uz.yuzplus.YuzplusApplication.class.getProtectionDomain().getCodeSource().getLocation());
     }
 
     private static boolean underPlatform(String[] prefixes, String[] paths) {

@@ -2,6 +2,7 @@ package uz.yuzplus.shared.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -26,7 +27,7 @@ class SystemErrorsTest {
         IllegalStateException e = new IllegalStateException("kutilmagan");
 
         assertThat(handler.unexpected(e, request).getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-        verify(errors).record(eq("POST"), eq("/api/orders/15/pick/start"), eq(e));
+        verify(errors).record(eq("POST"), eq("/api/orders/{id}/pick/start"), eq(e), eq(false));
     }
 
     @Test
@@ -35,7 +36,32 @@ class SystemErrorsTest {
         GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
         IllegalStateException e = new IllegalStateException("kutilmagan");
         handler.unexpected(e, new MockHttpServletRequest("POST", "/api/platform/invite/abcSECRET123/accept"));
-        verify(errors).record(eq("POST"), eq("/api/platform/invite/REDACTED/accept"), eq(e));
+        verify(errors).record(eq("POST"), eq("/api/platform/invite/{id}/accept"), eq(e), eq(false));
+    }
+
+    /** Jurnalga yoʻl andozasi yoziladi: soʻrov qismi, segment parametri, raqam/UUID/token yoʻq — takrorlar birlashadi. */
+    @Test
+    void recordedPathIsTemplate() {
+        SystemErrors errors = mock(SystemErrors.class);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
+        IllegalStateException e = new IllegalStateException("kutilmagan");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/api/customers/3f2b6c1e-8a4d-4f7e-9b2a-1c3d5e7f9a0b/docs/AbCdEf0123456789xyz;jsessionid=S1");
+        request.setQueryString("phone=998901234567&token=t");
+        handler.unexpected(e, request);
+        verify(errors).record(eq("GET"), eq("/api/customers/{id}/docs/{id}"), eq(e), eq(false));
+    }
+
+    /** Kirgan foydalanuvchi (soʻrovda principal) — {@code authenticated=true}, chegarasiz yoziladi. */
+    @Test
+    void authenticatedRequestIsMarked() {
+        SystemErrors errors = mock(SystemErrors.class);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
+        IllegalStateException e = new IllegalStateException("kutilmagan");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/orders/7");
+        request.setUserPrincipal(() -> "operator");
+        handler.unexpected(e, request);
+        verify(errors).record(eq("GET"), eq("/api/orders/{id}"), eq(e), eq(true));
     }
 
     @Test
@@ -43,12 +69,12 @@ class SystemErrorsTest {
         SystemErrors errors = mock(SystemErrors.class);
         GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
         handler.unexpected(new ResponseStatusException(HttpStatus.NOT_FOUND), new MockHttpServletRequest("GET", "/api/yoq"));
-        verify(errors, never()).record(any(), any(), any());
+        verify(errors, never()).record(any(), any(), any(), anyBoolean());
     }
 
     @Test
     void summaryHasCountsTypesAndMaskedIds() {
-        var s = new SystemErrors.SystemErrorStatus(Instant.now(), 3, 5,
+        var s = new SystemErrors.SystemErrorStatus(Instant.now(), 3, 5, 0,
                 List.of(new SystemErrors.SystemErrorGroup("java.lang.IllegalStateException", "/api/orders/15/pick/start", 2),
                         new SystemErrors.SystemErrorGroup("org.springframework.dao.DataIntegrityViolationException", "/api/receipts", 1)),
                 List.of());
@@ -56,7 +82,14 @@ class SystemErrorsTest {
         assertThat(text).startsWith("⚠️ 100+: oxirgi 24 soatda 3 ta server xatosi (7 kunda 5).")
                 .contains("• 2 × IllegalStateException — /api/orders/{id}/pick/start")
                 .contains("• 1 × DataIntegrityViolationException — /api/receipts")
-                .doesNotContain("/15/");
+                .doesNotContain("/15/")
+                .doesNotContain("Kirishsiz");
+    }
+
+    @Test
+    void summaryShowsAnonymousSeparately() {
+        var s = new SystemErrors.SystemErrorStatus(Instant.now(), 0, 0, 240, List.of(), List.of());
+        assertThat(SystemErrors.summaryText(s)).contains("Kirishsiz soʻrovlarda: 240 ta urinish").contains("1-kompaniya");
     }
 
     /** XV-12: xom xato matni (SQL boʻlagi, STIR/telefon) saqlanmaydi — faqat tur, SQLState, cheklov nomi, kod joyi. */

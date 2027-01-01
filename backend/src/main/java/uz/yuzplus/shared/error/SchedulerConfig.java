@@ -31,7 +31,7 @@ class SchedulerConfig {
         scheduler.setErrorHandler(e -> {
             String job = jobName(e);
             log.error("Rejali vazifa xatosi: {}", job, e);
-            errors.record("SCHEDULED", job, e);
+            errors.recordScheduled(job, e);
         });
         return scheduler;
     }

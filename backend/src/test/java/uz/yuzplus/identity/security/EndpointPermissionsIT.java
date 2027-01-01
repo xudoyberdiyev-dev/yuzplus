@@ -24,6 +24,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.error.SystemErrors;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.UniqueCodes;
 
 /** P1: panel rollari (Haydovchi, Yig'uvchi, Markirovkachi) katalog, narx, mijoz va eksport API'larini ololmaydi; qobiq API'lari ishlaydi. */
@@ -151,7 +153,7 @@ class EndpointPermissionsIT {
     @Test
     void systemStatusForSecuritySettingsOnly() throws Exception {
         String path = "/api/p4-sinov/" + UUID.randomUUID();
-        systemErrors.record("GET", path, new IllegalStateException("sinov"));
+        TenantContext.runAs(Tenant.DEFAULT, () -> systemErrors.record("GET", path, new IllegalStateException("sinov"), true));
         long b = branch();
         mvc.perform(get("/api/settings/system-status").cookie(loginAs("DIRECTOR", b)))
                 .andExpect(status().isOk())

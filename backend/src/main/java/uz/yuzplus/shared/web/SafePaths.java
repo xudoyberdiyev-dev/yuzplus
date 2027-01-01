@@ -40,4 +40,44 @@ public final class SafePaths {
         }
         return URI.matcher(uri).replaceAll("$1$2REDACTED");
     }
+
+    /** Marshrutdagi oddiy (literal) segment: kichik lotin harflari, nuqta, chiziqcha — 40 belgigacha. */
+    private static final Pattern LITERAL_SEGMENT = Pattern.compile("[a-z][a-z.-]{0,39}");
+
+    /**
+     * Xato jurnali uchun yoʻl ANDOZASI: soʻrov qismi ({@code ?…}, {@code #…}) va segment parametrlari ({@code ;jsessionid=…})
+     * olib tashlanadi; marshrut literaliga oʻxshamagan har bir segment (raqam, UUID, token, hujjat raqami, kodlangan matn,
+     * katta harf yoki 40 belgidan uzun) {@code {id}} ga almashtiriladi. Natijada yoʻlda sir yoki shaxsiy maʼlumot qolmaydi va
+     * bir xil marshrutdagi xatolar bitta andozaga birlashadi: {@code /api/orders/123/lines} → {@code /api/orders/{id}/lines}.
+     */
+    public static String pathTemplate(String uri) {
+        if (uri == null) {
+            return null;
+        }
+        String path = safeUri(uri); // bir martalik havola qiymati literalga oʻxshasa ham (kichik harfli token) — REDACTED → {id}
+        int cut = indexOfAny(path, '?', '#');
+        if (cut >= 0) {
+            path = path.substring(0, cut);
+        }
+        String[] segments = path.split("/", -1);
+        StringBuilder sb = new StringBuilder(path.length());
+        for (int i = 0; i < segments.length; i++) {
+            if (i > 0) {
+                sb.append('/');
+            }
+            String seg = segments[i];
+            int semi = seg.indexOf(';');
+            if (semi >= 0) {
+                seg = seg.substring(0, semi);
+            }
+            sb.append(seg.isEmpty() || LITERAL_SEGMENT.matcher(seg).matches() ? seg : "{id}");
+        }
+        return sb.toString();
+    }
+
+    private static int indexOfAny(String s, char a, char b) {
+        int i = s.indexOf(a);
+        int j = s.indexOf(b);
+        return i < 0 ? j : j < 0 ? i : Math.min(i, j);
+    }
 }
