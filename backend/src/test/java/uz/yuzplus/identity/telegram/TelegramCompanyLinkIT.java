@@ -167,7 +167,7 @@ class TelegramCompanyLinkIT {
                 .isZero();
 
         // Poyga: kod bloklashdan oldin berilgan (bazaga toʻgʻridan-toʻgʻri)
-        String code = UniqueCodes.hex(24);
+        String code = UniqueCodes.hex(12) + UniqueCodes.hex(12);
         jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, now() + interval '15 minutes')")
                 .param("c", code).param("e", emp).update();
         long chat = UniqueCodes.nextLong(8_600_000_000L, 8_600_000_000L + 1_000_000_000L);
