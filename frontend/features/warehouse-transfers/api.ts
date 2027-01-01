@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { createOrUpdateDraft, useOwnDraft } from "@/lib/client-request";
+import { createOrUpdateDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
 import { parseQuantity } from "@/lib/format";
 
 export type WarehouseTransferSummary = components["schemas"]["WarehouseTransferSummary"];
@@ -116,9 +116,13 @@ export function useCreateWarehouseTransfer() {
   );
 }
 
-export function useUpdateWarehouseTransfer() {
+/** `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. */
+export function useUpdateWarehouseTransfer(version: number | undefined) {
+  const own = useOwnDraft(version);
   return useOkMutation((v: { id: number; body: WarehouseTransferRequest }) =>
-    unwrap(api.PUT("/api/warehouse-transfers/{id}", { params: { path: { id: v.id } }, body: v.body })),
+    updateOwnDraft(own.current, (expectedVersion) =>
+      unwrap(api.PUT("/api/warehouse-transfers/{id}", { params: { path: { id: v.id } }, body: { ...v.body, expectedVersion } })),
+    ),
   );
 }
 

@@ -139,7 +139,7 @@ class BelowCostApprovalIT {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, vat_rate)
                 SELECT :c, :n, id, lower(:n), :v FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .param("v", vat)
                 .query(Long.class)

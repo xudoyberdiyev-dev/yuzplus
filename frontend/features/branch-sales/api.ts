@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { createOrUpdateDraft, useOwnDraft } from "@/lib/client-request";
+import { createOrUpdateDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
 
 export type BranchSaleSummary = components["schemas"]["BranchSaleSummary"];
 export type BranchSaleDetail = components["schemas"]["BranchSaleDetail"];
@@ -85,9 +85,13 @@ export function useCreateBranchSale() {
   );
 }
 
-export function useUpdateBranchSale() {
+/** `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. */
+export function useUpdateBranchSale(version: number | undefined) {
+  const own = useOwnDraft(version);
   return useFsMutation((v: { id: number; body: BranchSaleRequest }) =>
-    unwrap(api.PUT("/api/branch-sales/{id}", { params: { path: { id: v.id } }, body: v.body })),
+    updateOwnDraft(own.current, (expectedVersion) =>
+      unwrap(api.PUT("/api/branch-sales/{id}", { params: { path: { id: v.id } }, body: { ...v.body, expectedVersion } })),
+    ),
   );
 }
 

@@ -142,7 +142,7 @@ class EmployeeAdminIT {
         // S1: «Nazoratdagi» koʻrinishi — id indeks bilan taqqoslanadi; raqam boʻlmagan entity_id xato bermaydi
         long ctrlProduct = jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, controlled) SELECT id, :c, 'Nazorat S1', true FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO audit_log (action, entity_type, entity_id, branch_id)

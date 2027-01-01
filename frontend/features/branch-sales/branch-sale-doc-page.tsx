@@ -230,7 +230,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
       />
       {tab === "doc" && editable ? (
         <QtyScaleGate>
-          <OkDraftForm doc={doc} onState={setDraft} kind="FS" />
+          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} kind="FS" />
         </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">

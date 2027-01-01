@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { createOrUpdateDraft, useOwnDraft } from "@/lib/client-request";
+import { createOrUpdateDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
 import { parseQuantity, qtyText } from "@/lib/format";
 
 export type ZoneTransferSummary = components["schemas"]["ZoneTransferSummary"];
@@ -139,9 +139,13 @@ export function useCreateZoneTransferDraft() {
   );
 }
 
-export function useUpdateZoneTransferDraft() {
+/** `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. */
+export function useUpdateZoneTransferDraft(version: number | undefined) {
+  const own = useOwnDraft(version);
   return useZkMutation((v: { id: number; body: ZoneTransferRequest }) =>
-    unwrap(api.PUT("/api/zone-transfers/{id}", { params: { path: { id: v.id } }, body: v.body })),
+    updateOwnDraft(own.current, (expectedVersion) =>
+      unwrap(api.PUT("/api/zone-transfers/{id}", { params: { path: { id: v.id } }, body: { ...v.body, expectedVersion } })),
+    ),
   );
 }
 

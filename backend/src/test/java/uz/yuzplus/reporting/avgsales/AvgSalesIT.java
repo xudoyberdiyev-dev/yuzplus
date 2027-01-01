@@ -93,7 +93,7 @@ class AvgSalesIT {
         return jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, manufacturer_id, per_pack) SELECT id, :c, :n, :m, :pp FROM unit ORDER BY id LIMIT 1
                 RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name + " " + uid()).param("m", maker).param("pp", perPack)
                 .query(Long.class).single();
     }
@@ -378,7 +378,7 @@ class AvgSalesIT {
                 .param("n", "Kilogramm AS " + uid()).query(Long.class).single();
         long sugar = jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, manufacturer_id, per_pack) VALUES (:u, :c, :n, :m, 10) RETURNING id""")
-                .param("u", kg).param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("u", kg).param("c", UniqueCodes.productCode())
                 .param("n", "Shakar KS5 " + uid()).param("m", mk).query(Long.class).single();
         MvcResult frac = mvc.perform(post("/api/avg-sales/order-list.xlsx").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lines\":[{\"productId\":" + sugar + ",\"qty\":1500}]}").cookie(director.cookie()))

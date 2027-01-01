@@ -109,7 +109,7 @@ public class TripExpenses {
         }
         // Takror (javob yoʻqolgan) — ikkinchi avans berilmaydi; reys shu orada yakunlangan boʻlsa ham oʻsha natija
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.TRIP_ADVANCE, clientRequestId, actor.employeeId(),
-                ClientRequests.fields("trip_id", tripId, "amount", amount.amount()));
+                ClientRequests.fields("trip_id", tripId, "amount", amount.amount(), "note", ClientRequests.exact(blank(note))));
         if (again.isPresent()) {
             long account = jdbc.sql("SELECT c.account_id FROM trip_advance a JOIN cash_op c ON c.id = a.cash_op_id WHERE a.id = :a")
                     .param("a", again.get()).query(Long.class).single();
@@ -160,15 +160,14 @@ public class TripExpenses {
             throw YuzplusException.badRequest("trip.expenseNoteRequired");
         }
         Instant spent = e.spentAt() == null || e.spentAt().isAfter(Instant.now().plusSeconds(300)) ? Instant.now() : e.spentAt();
-        boolean fuel = e.kind() == Kind.FUEL;
         long id = jdbc.sql("""
                 INSERT INTO trip_expense (trip_id, driver_id, branch_id, kind, amount, source, note, liters, price, odometer, lat, lng, spent_at,
                                           client_uuid, created_by)
                 VALUES (:t, :d, :b, :k, :a, :s, :n, :l, :p, :o, :lat, :lng, :at, :u, :by) RETURNING id""")
                 .param("t", tripId).param("d", t.driverId()).param("b", t.branchId()).param("k", e.kind().name()).param("a", e.amount().amount()).param("s", e.source().name()).param("n", note)
-                .param("l", fuel && e.liters() != null && e.liters().signum() > 0 ? e.liters() : null)
-                .param("p", fuel && e.price() != null && e.price().isPositive() ? e.price().amount() : null)
-                .param("o", e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null)
+                .param("l", liters(e))
+                .param("p", price(e))
+                .param("o", odometer(e))
                 .param("lat", e.lat()).param("lng", e.lng())
                 .param("at", java.sql.Timestamp.from(spent)).param("u", e.clientUuid()).param("by", actor.employeeId())
                 .query(Long.class).single();
@@ -177,10 +176,30 @@ public class TripExpenses {
         return id;
     }
 
-    /** Takroriy {@code clientUuid} (oflayn navbat, qayta bosish, parallel) — oʻsha xarajat; reysi, turi, summasi yoki manbasi boshqa — 409. */
+    /**
+     * Takroriy {@code clientUuid} (oflayn navbat, qayta bosish, parallel) — oʻsha xarajat; mazmuni
+     * boshqa (reys, tur, summa, manba, izoh, litr, narx, odometr) — 409. Joylashuv va vaqt solishtirilmaydi: qayta bosishda yangidan olinadi.
+     */
     private Optional<Long> replayExpense(Actor actor, Long tripId, NewExpense e) {
         return clientRequests.replay(ClientRequests.Doc.TRIP_EXPENSE, e.clientUuid(), actor.employeeId(), ClientRequests.fields("trip_id",
-                ClientRequests.exact(tripId), "kind", e.kind(), "amount", e.amount() == null ? null : e.amount().amount(), "source", e.source()));
+                ClientRequests.exact(tripId), "kind", e.kind(), "amount", e.amount() == null ? null : e.amount().amount(), "source", e.source(),
+                "note", ClientRequests.exact(blank(e.note())), "liters", ClientRequests.exact(liters(e)), "price", ClientRequests.exact(price(e)),
+                "odometer", ClientRequests.exact(odometer(e))));
+    }
+
+    // Saqlanadigan koʻrinish — yozish va takrorni solishtirish uchun bitta joyda
+
+    /** Litr — faqat yoqilgʻida; ustun NUMERIC(10, 2) kabi yaxlitlanadi. */
+    private static BigDecimal liters(NewExpense e) {
+        return e.kind() == Kind.FUEL && e.liters() != null && e.liters().signum() > 0 ? e.liters().setScale(2, java.math.RoundingMode.HALF_UP) : null;
+    }
+
+    private static BigDecimal price(NewExpense e) {
+        return e.kind() == Kind.FUEL && e.price() != null && e.price().isPositive() ? e.price().amount() : null;
+    }
+
+    private static Integer odometer(NewExpense e) {
+        return e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null;
     }
 
     /** Chek rasmi (hisob-kitobgacha) — reys orqali (eski yo'l). */
@@ -545,16 +564,15 @@ public class TripExpenses {
             throw YuzplusException.badRequest("trip.expenseNoteRequired");
         }
         Instant spent = e.spentAt() == null || e.spentAt().isAfter(Instant.now().plusSeconds(300)) ? Instant.now() : e.spentAt();
-        boolean fuel = e.kind() == Kind.FUEL;
         long id = jdbc.sql("""
                 INSERT INTO trip_expense (trip_id, driver_id, branch_id, kind, amount, source, note, liters, price, odometer, lat, lng, spent_at,
                                           client_uuid, created_by)
                 VALUES (NULL, :d, :b, :k, :a, 'OWN', :n, :l, :p, :o, :lat, :lng, :at, :u, :d) RETURNING id""")
                 .param("d", actor.employeeId()).param("b", actor.branchId()).param("k", e.kind().name()).param("a", e.amount().amount())
                 .param("n", note)
-                .param("l", fuel && e.liters() != null && e.liters().signum() > 0 ? e.liters() : null)
-                .param("p", fuel && e.price() != null && e.price().isPositive() ? e.price().amount() : null)
-                .param("o", e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null)
+                .param("l", liters(e))
+                .param("p", price(e))
+                .param("o", odometer(e))
                 .param("lat", e.lat()).param("lng", e.lng())
                 .param("at", java.sql.Timestamp.from(spent)).param("u", e.clientUuid())
                 .query(Long.class).single();
