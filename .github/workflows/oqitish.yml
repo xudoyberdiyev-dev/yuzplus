@@ -116,7 +116,6 @@ jobs:
         with:
           name: oqitish-shots
           path: /tmp/oqitish
-          include-hidden-files: true
           if-no-files-found: error
           retention-days: 3
       - name: Loglar
@@ -135,15 +134,30 @@ jobs:
         with:
           name: oqitish-shots
           path: ${{ runner.temp }}/oqitish
-      - name: Suratlarni oqitish-shots branch’iga
+      # Artifact — faqat maʼlumot: undan yangi boʻsh papkaga faqat *.jpg va manifest.json (oddiy fayllar) olinadi,
+      # git sozlamasi/hook ishlatilmaydi; token faqat push qadamida.
+      - name: Suratlarni yangi repoga yigʻish (tokensiz)
         env:
-          GH_TOKEN: ${{ github.token }}
           OQ_DIR: ${{ runner.temp }}/oqitish
         run: |
           test -d "$OQ_DIR" || exit 1
-          du -sh "$OQ_DIR"; find "$OQ_DIR" -name '*.jpg' | wc -l
+          NEW=$(mktemp -d)
           cd "$OQ_DIR"
-          git init -q -b oqitish-shots
-          git add -A
-          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "oqitish: skrinshotlar ${GITHUB_SHA::8}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" oqitish-shots
+          find . -type f \( -name '*.jpg' -o -name 'manifest.json' \) -not -path '*/.git/*' -print0 \
+            | xargs -0 -r cp --parents -t "$NEW"
+          n=$(find "$NEW" -type f | wc -l)
+          echo "fayllar: $n"; du -sh "$NEW"
+          [ "$n" -gt 0 ] || { echo "Artifact’da surat yoʻq"; exit 1; }
+          cd "$NEW"
+          g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+          g init -q -b oqitish-shots
+          g add -A
+          g -c user.name=github-actions -c user.email=actions@github.com commit -qm "oqitish: skrinshotlar ${GITHUB_SHA::8}"
+          echo "OQ_REPO=$NEW" >> "$GITHUB_ENV"
+      - name: Suratlarni oqitish-shots branch’iga
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$OQ_REPO"
+          git -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+            push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" oqitish-shots
