@@ -144,17 +144,33 @@ function sameMoney(a: string | null | undefined, b: string | null | undefined): 
   return x !== null && y !== null && x === y;
 }
 
+/** Qaytgan qatorlar: sotuv qatori → jami miqdor (0 tashlanadi; bir qator bir necha marta boʻlsa — server kabi yigʻiladi). */
+function returnedMap(lines: readonly { saleLineId: number; qty: number }[]): Map<number, number> {
+  const m = new Map<number, number>();
+  for (const l of lines) if (l.qty > 0) m.set(l.saleLineId, (m.get(l.saleLineId) ?? 0) + l.qty);
+  return m;
+}
+
+function sameReturned(a: readonly { saleLineId: number; qty: number }[], b: readonly { saleLineId: number; qty: number }[] | null | undefined): boolean {
+  if (!b) return false;
+  const x = returnedMap(a);
+  const y = returnedMap(b);
+  if (x.size === 0 || x.size !== y.size) return false;
+  for (const [id, q] of x) if (y.get(id) !== q) return false;
+  return true;
+}
+
 /**
  * Soʻrov uzilib qayta yuborilgan: server birinchisini allaqachon qabul qilgan va natija aynan shu amalniki
- * (tur, naqd summa, online summa va usul) — muvaffaqiyat. Aks holda (boshqa summa, boshqa natija, bekat topilmadi) — xato koʻrsatiladi.
- * «Qisman» takror deb hisoblanmaydi: server qaytarilgan qatorlarni bermaydi, solishtirib boʻlmaydi — asl xato koʻrinadi.
+ * (tur, naqd summa, online summa va usul; «Qisman»da — qaytgan qatorlar va miqdorlari ham) — muvaffaqiyat.
+ * Aks holda (boshqa summa/miqdor, boshqa natija, bekat topilmadi, server qaytgan qatorlarni bermagan) — xato koʻrsatiladi.
  */
 export function isDuplicateOutcome(a: OutcomeAction, trip: TripDetail | null): boolean {
   if (trip === null || trip.id !== a.tripId) return false;
   const s = trip.stops.find((x) => x.id === a.stopId);
   if (!s || s.outcome !== OUTCOME_OF[a.kind]) return false;
   if (a.kind === "undeliver") return true;
-  if (a.kind === "partial") return false;
+  if (a.kind === "partial" && !sameReturned(a.lines, s.returned)) return false;
   if (!sameMoney(a.cash, s.cashCollected)) return false;
   if (!sameMoney(a.online, s.online?.amount)) return false;
   const online = moneyTiyin(a.online);

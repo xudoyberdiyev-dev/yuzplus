@@ -74,7 +74,12 @@ final class TripModels {
             @Schema(nullable = true, description = "HD5: online to'lov (tasdiq holati bilan)") TripPayments.StopOnline online,
             @Schema(nullable = true, description = "HD4: «Toʻliq qarzga» so'rovi holati: PENDING, APPROVED, REJECTED") String debtRequest,
             @Schema(nullable = true, description = "HV-9: mijoz nuqtasi — kenglik (HT-3)") String lat,
-            @Schema(nullable = true, description = "HV-9: mijoz nuqtasi — uzunlik (HT-3)") String lng) {}
+            @Schema(nullable = true, description = "HV-9: mijoz nuqtasi — uzunlik (HT-3)") String lng,
+            @Schema(nullable = true, description = "Qisman yetkazishda qaytgan qatorlar (sotuv qatori → miqdor); qaytarish yoʻq — null."
+                    + " Mobil navbat uzilgan soʻrovni takror yuborganda natijani aniq solishtiradi") List<ReturnedQty> returned) {}
+
+    /** Qisman yetkazishda qaytgan miqdor: sotuv qatori id → jami qaytgan miqdor. */
+    record ReturnedQty(long saleLineId, int qty) {}
 
     record TripSummary(long id, String number, long branchId, LocalDate tripDate, TripStatus status, String vehicle,
             String driver, int orders, int places, String total, Instant createdAt,

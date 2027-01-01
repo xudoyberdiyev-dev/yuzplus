@@ -25920,6 +25920,12 @@ export interface components {
             /** Format: int64 */
             saleLineId: number;
         };
+        ReturnedQty: {
+            /** Format: int32 */
+            qty: number;
+            /** Format: int64 */
+            saleLineId: number;
+        };
         ReturnsRow: {
             amount: string;
             /** @description Mahsulot kodi yoki mijoz STIR (REASON va DAY da yo'q) */
@@ -28200,6 +28206,8 @@ export interface components {
             returnNumber?: string;
             /** @description QM summasi (QQS bilan) */
             returnTotal?: string;
+            /** @description Qisman yetkazishda qaytgan qatorlar (sotuv qatori → miqdor); qaytarish yoʻq — null. Mobil navbat uzilgan soʻrovni takror yuborganda natijani aniq solishtiradi */
+            returned?: components["schemas"]["ReturnedQty"][];
             /** Format: int32 */
             seq: number;
             /** @description Mijoz imzosi olinganmi (ixtiyoriy) */

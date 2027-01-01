@@ -2994,7 +2994,10 @@ class OrderIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stops[0].outcome").value("PARTIAL"))
                 .andExpect(jsonPath("$.stops[0].returnNumber", matchesPattern("QM-[A-Z]{3}-\\d{6}")))
-                .andExpect(jsonPath("$.stops[0].returnTotal").value("2000.00"));
+                .andExpect(jsonPath("$.stops[0].returnTotal").value("2000.00"))
+                .andExpect(jsonPath("$.stops[0].returned.length()").value(1))
+                .andExpect(jsonPath("$.stops[0].returned[0].saleLineId").value(saleLine))
+                .andExpect(jsonPath("$.stops[0].returned[0].qty").value(2));
         assertThat(statusOf(o)).isEqualTo("DELIVERED");
         mvc.perform(get("/api/orders/" + o).cookie(keeper))
                 .andExpect(jsonPath("$.documents.waybillNumber", matchesPattern("NK-[A-Z]{3}-\\d{6}")))
@@ -3064,6 +3067,13 @@ class OrderIT {
                         .query(String.class).single())
                 .isEqualTo("3000.00");
         send(post(path), driverSession, two + "}").andExpect(jsonPath("$.code").value("trip.stopDone"));
+        // Uzilgan soʻrov takrori (409) dan keyin mobil navbat reysni qayta oʻqiydi: qaytgan qatorlar va naqd — solishtirish uchun
+        mvc.perform(get("/api/trips/mine").cookie(driverSession))
+                .andExpect(jsonPath("$.id").value(trip))
+                .andExpect(jsonPath("$.stops[0].outcome").value("PARTIAL"))
+                .andExpect(jsonPath("$.stops[0].cashCollected").value("1000.00"))
+                .andExpect(jsonPath("$.stops[0].returned[0].saleLineId").value(saleLine))
+                .andExpect(jsonPath("$.stops[0].returned[0].qty").value(2));
         assertThatThrownBy(() -> jdbc.sql("UPDATE sales_return SET total = 1 WHERE order_id = :o").param("o", o).update())
                 .hasMessageContaining("faqat qo");
 
