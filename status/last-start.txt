@@ -1,1 +1,1 @@
-▶️ 100+: 06:05 sessiya boshlandi — reja: CI beqarorligi (test mahsulot kodi toʻqnashuvi), xavfsizlik sohasi «super admin», sinovchi ssenariysi (3.01 maʼlumot kiritish yoʻli); faqat xato tuzatish
+▶️ 100+: 11:05 sessiya boshlandi — reja: qolgan pul va ombor hujjatlarini takroriy yuborishdan himoyalash (avans hisobi, kamomad, filial toʻlovi, kassa yopish, hisobdan chiqarish, koʻchirishlar, mobil toʻlov), xato jurnali, xavfsizlik sohasi «integratsiya kalitlari va webhook»
