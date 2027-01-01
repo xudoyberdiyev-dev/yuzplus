@@ -1483,7 +1483,8 @@ class Orders {
                 notifications.notify("approvals.belowCost", h.branchId(), List.of(), m);
             }
             // V5-5: Telegram bogʻlagan tasdiqlovchilarga — inline «Tasdiqlash / Rad etish» (tranzaksiya yakunlangach)
-            telegram.ifAvailable(tg -> tg.approvalRequest(id, h.branchId(),
+            long submission = submission(id).orElseThrow();
+            telegram.ifAvailable(tg -> tg.approvalRequest(id, h.branchId(), submission,
                     ev.belowCost() ? List.of("approvals.director", "approvals.belowCost")
                             : ev.level() == ApprovalLevel.DIRECTOR ? List.of("approvals.director") : List.of("approvals.branch", "approvals.director"),
                     telegramText(id, shown)));
@@ -1586,15 +1587,32 @@ class Orders {
 
     /** V5-5: Telegram tugmasidan — joriy xodim (SecurityContext) ruxsatlari bilan, API bilan bir xil yoʻl. */
     @Transactional
-    void approveFromTelegram(Actor actor, long id, java.util.Set<String> permissions) {
+    void approveFromTelegram(Actor actor, long id, long submission, java.util.Set<String> permissions) {
+        requireSubmission(actor, id, submission);
         approve(actor, id, permissions.contains("approvals.branch"), permissions.contains("approvals.director"),
                 permissions.contains("approvals.belowCost"));
     }
 
     @Transactional
-    void rejectFromTelegram(Actor actor, long id, String reason, java.util.Set<String> permissions) {
+    void rejectFromTelegram(Actor actor, long id, String reason, long submission, java.util.Set<String> permissions) {
+        requireSubmission(actor, id, submission);
         reject(actor, id, reason, permissions.contains("approvals.branch"), permissions.contains("approvals.director"),
                 permissions.contains("approvals.belowCost"));
+    }
+
+    /** Yuborilish belgisi: {@code submitted_at} mikrosekundda (bazadagi aniqlik, yaxlitlashsiz); yuborilmagan boʻlsa — boʻsh. */
+    private java.util.Optional<Long> submission(long id) {
+        return jdbc.sql("""
+                SELECT CAST(extract(epoch FROM submitted_at) * 1000000 AS BIGINT) FROM sales_order WHERE id = :id AND submitted_at IS NOT NULL""")
+                .param("id", id).query(Long.class).optional();
+    }
+
+    /** Qator qulflangach: tugma aynan joriy yuborilishga tegishli boʻlsin (qulf tranzaksiya oxirigacha turadi). */
+    private void requireSubmission(Actor actor, long id, long expected) {
+        requireStatus(lock(id, actor), OrderStatus.PENDING_APPROVAL);
+        if (submission(id).filter(s -> s == expected).isEmpty()) {
+            throw YuzplusException.conflict("telegram.orderChanged");
+        }
     }
 
     /** Muallifga (o'zi qaror qilmagan bo'lsa) — bildirishnoma; ruxsat kaliti yo'q, faqat aniq xodim. */
@@ -1619,6 +1637,7 @@ class Orders {
                 .param("id", id)
                 .update();
         audit.record(AuditEntry.of("order.returnToDraft", "sales_order", id));
+        telegram.ifAvailable(tg -> tg.approvalClosed(id, h.number() + "\n" + texts.get("telegram.orderReturned")));
     }
 
     /**
@@ -1659,6 +1678,9 @@ class Orders {
         events.publishEvent(new uz.yuzplus.sales.OrderCancelled(id, h.number(), reason.strip()));
         audit.record(AuditEntry.of("order.cancel", "sales_order", id)
                 .change(Map.of("status", h.status().name()), Map.of("status", OrderStatus.CANCELLED.name())).withReason(reason.strip()));
+        if (h.status() == OrderStatus.PENDING_APPROVAL) {
+            telegram.ifAvailable(tg -> tg.approvalClosed(id, h.number() + "\n" + texts.get("telegram.orderCancelled")));
+        }
     }
 
     /** Sof yig'ilgan (yig'ilgan − qaytarilgan): saqlash zonasi, jo'natish zonasi, partiya, miqdor. */

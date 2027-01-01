@@ -188,6 +188,12 @@ class TelegramApprovalIT {
         return JsonPath.read(r.getResponse().getContentAsString(), "$.code");
     }
 
+    /** Joriy yuborishga tegishli tugma maʼlumoti. */
+    private String button(String action, long order) {
+        return action + ":" + order + ":" + jdbc.sql("SELECT CAST(extract(epoch FROM submitted_at) * 1000000 AS BIGINT) FROM sales_order WHERE id = :id")
+                .param("id", order).query(Long.class).optional().orElse(0L);
+    }
+
     private String orderStatus(long order) {
         return jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", order).query(String.class).single();
     }
@@ -227,9 +233,9 @@ class TelegramApprovalIT {
         verify(bot, never()).send(eq(oChat), contains("Tasdiq kerak"), any());
 
         // Huquqi yoʻq / bogʻlanmagan / sirsiz — tasdiqlanmaydi
-        press(mChat, "oa:" + order);
-        press(oChat, "oa:" + order);
-        press(oChat + 9, "oa:" + order);
+        press(mChat, button("oa", order));
+        press(oChat, button("oa", order));
+        press(oChat + 9, button("oa", order));
         mvc.perform(post("/api/telegram/webhook").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"callback_query\":{\"id\":\"x\",\"from\":{\"id\":" + dChat + "},\"data\":\"oa:" + order + "\"}}"))
                 .andExpect(status().isForbidden());
@@ -240,7 +246,7 @@ class TelegramApprovalIT {
         verify(bot).answer(eq("cb" + mChat), contains("huquqi yoʻq"));
 
         // Direktor tasdiqlaydi → Navbatga; audit — kanal Telegram; xabar tahrirlanadi
-        press(dChat, "oa:" + order);
+        press(dChat, button("oa", order));
         assertThat(orderStatus(order)).isEqualTo("QUEUED");
         assertThat(jdbc.sql("SELECT decided_by FROM sales_order WHERE id = :id").param("id", order).query(Long.class).single())
                 .isEqualTo(director.id());
@@ -248,13 +254,13 @@ class TelegramApprovalIT {
                 .param("id", String.valueOf(order)).query(Long.class).single()).isEqualTo(1);
         verify(bot).edit(eq(dChat), eq(55L), contains("✓ Tasdiqlandi — Sinov DIRECTOR"));
         // Ikkinchi bosish — idempotent
-        press(dChat, "oa:" + order);
+        press(dChat, button("oa", order));
         verify(bot, timeout(1000).times(1)).answer(eq("cb" + dChat), contains("allaqachon"));
         assertThat(orderStatus(order)).isEqualTo("QUEUED");
 
         // Rad etish — standart sabab
         long order2 = submitted(p, c, a, operator);
-        press(dChat, "or:" + order2);
+        press(dChat, button("or", order2));
         assertThat(orderStatus(order2)).isEqualTo("REJECTED");
         assertThat(jdbc.sql("SELECT decision_reason FROM sales_order WHERE id = :id").param("id", order2).query(String.class).single())
                 .isEqualTo(TelegramApprovals.STANDARD_REJECT);
@@ -279,7 +285,7 @@ class TelegramApprovalIT {
                     INSERT INTO platform.maintenance (starts_at, ends_at, message_latn, created_by)
                     SELECT now() - interval '1 minute', now() + interval '30 minutes', 'Texnik', min(id) FROM platform.account""").update();
             maintenance.invalidate();
-            press(dChat, "oa:" + order);
+            press(dChat, button("oa", order));
             press(dChat, "ka:" + Long.MAX_VALUE);
             start(dChat + 1, code);
             assertThat(orderStatus(order)).isEqualTo("PENDING_APPROVAL");
@@ -293,7 +299,74 @@ class TelegramApprovalIT {
             jdbc.sql("DELETE FROM platform.maintenance").update();
             maintenance.invalidate();
         }
-        press(dChat, "oa:" + order);
+        press(dChat, button("oa", order));
         assertThat(orderStatus(order)).isEqualTo("QUEUED");
+    }
+
+    /** Har yuborish — oʻz tugmasi: qayta yuborilgan buyurtmada faqat oxirgi xabar tugmasi ishlaydi. */
+    @Test
+    void buttonBelongsToItsSubmission() throws Exception {
+        java.util.concurrent.atomic.AtomicLong messageIds = new java.util.concurrent.atomic.AtomicLong(100);
+        when(bot.enabled()).thenReturn(true);
+        when(bot.send(anyLong(), any(), any())).thenAnswer(i -> Optional.of(messageIds.incrementAndGet()));
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId()).cookie();
+        Session director = loginAs("DIRECTOR", null);
+        long c = customer(p.branchId());
+        long a = product(p);
+        long chat = UniqueCodes.nextLong(9_000_000_000L, 9_000_000_000L + 1_000_000_000L);
+        start(chat, link(director.cookie()));
+
+        long order = submitted(p, c, a, operator);
+        String first = sentButton(chat, order, 1);
+        assertThat(first).isEqualTo(button("oa", order));
+        long firstMessage = storedMessage(order, chat, 0);
+
+        mvc.perform(post("/api/orders/" + order + "/return").with(csrf()).cookie(operator)).andExpect(status().isOk());
+        verify(bot, timeout(5000)).edit(eq(chat), eq(firstMessage), contains("Qoralamaga qaytarildi"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/orders/" + order).with(csrf()).cookie(operator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"warehouseId\":" + p.warehouseId() + ",\"customerId\":" + c
+                                + ",\"deliveryType\":\"DELIVERY\",\"paymentType\":\"TRANSFER\",\"lines\":[{\"productId\":" + a + ",\"qty\":300}]}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/orders/" + order + "/submit").with(csrf()).cookie(operator))
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        String second = sentButton(chat, order, 2);
+        assertThat(second).isNotEqualTo(first);
+        long secondMessage = storedMessage(order, chat, firstMessage);
+
+        // Avvalgi xabar tugmalari va belgisiz tugma — ikkala amalda ham rad, holat oʻzgarmaydi
+        press(chat, first);
+        press(chat, first.replace("oa:", "or:"));
+        press(chat, "oa:" + order);
+        press(chat, "or:" + order);
+        verify(bot, times(4)).answer(eq("cb" + chat), contains("Buyurtma oʻzgargan"));
+        assertThat(orderStatus(order)).isEqualTo("PENDING_APPROVAL");
+
+        press(chat, second);
+        assertThat(orderStatus(order)).isEqualTo("QUEUED");
+        verify(bot).edit(eq(chat), eq(secondMessage), contains("✓ Tasdiqlandi"));
+    }
+
+    /** {@code nth}-tasdiq xabaridagi «Tasdiqlash» tugmasi maʼlumoti (haqiqatda yuborilgan klaviaturadan). */
+    private String sentButton(long chat, long order, int nth) {
+        org.mockito.ArgumentCaptor<Object> markup = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(bot, timeout(5000).times(nth)).send(eq(chat), contains("Tasdiq kerak"), markup.capture());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("oa:" + order + ":\\d+").matcher(String.valueOf(markup.getValue()));
+        assertThat(m.find()).isTrue();
+        return m.group();
+    }
+
+    /** Fon oqimi yozgan xabar raqami ({@code previous} dan farqli boʻlguncha kutiladi). */
+    private long storedMessage(long order, long chat, long previous) throws InterruptedException {
+        for (int i = 0; i < 100; i++) {
+            Optional<Long> id = jdbc.sql("SELECT message_id FROM telegram_approval_message WHERE order_id = :o AND chat_id = :c")
+                    .param("o", order).param("c", chat).query(Long.class).optional();
+            if (id.isPresent() && id.get() != previous) {
+                return id.get();
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("xabar raqami yozilmadi");
     }
 }
