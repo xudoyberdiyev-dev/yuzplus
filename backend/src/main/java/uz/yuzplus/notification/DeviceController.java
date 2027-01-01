@@ -77,9 +77,10 @@ class DeviceController {
                     null));
             return;
         }
-        // Xodimga koʻpi bilan MAX_DEVICES ta qurilma: eng eski ishlatilgani oʻchadi (hozirgisi doim qoladi)
+        // Xodimga koʻpi bilan MAX_DEVICES ta qurilma: eng eski ishlatilgani oʻchadi (hozirgisi doim qoladi;
+        // tashqi employee_id — parallel boshqa xodimga oʻtgan token oʻchmasin)
         jdbc.sql("""
-                DELETE FROM device_token WHERE id IN (
+                DELETE FROM device_token WHERE employee_id = :e AND id IN (
                     SELECT id FROM device_token WHERE employee_id = :e
                     ORDER BY (token = :t) DESC, active DESC, last_seen_at DESC, id DESC OFFSET :max)""")
                 .param("e", me).param("t", r.token()).param("max", MAX_DEVICES).update();
