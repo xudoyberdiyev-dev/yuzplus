@@ -1,0 +1,61 @@
+{
+  "login": "driver.1",
+  "items": [
+    {
+      "file": "01-bosh.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Haydovchi paneli",
+      "kind": "sahifa"
+    },
+    {
+      "file": "02-messages.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "03-driver.jpg",
+      "path": "/driver",
+      "menu": "Reysim",
+      "title": "Haydovchi paneli",
+      "kind": "sahifa"
+    },
+    {
+      "file": "04-profile.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "sahifa"
+    },
+    {
+      "file": "05-bosh-telefon.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Haydovchi paneli",
+      "kind": "telefon"
+    },
+    {
+      "file": "06-messages-telefon.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "telefon"
+    },
+    {
+      "file": "07-driver-telefon.jpg",
+      "path": "/driver",
+      "menu": "Reysim",
+      "title": "Haydovchi paneli",
+      "kind": "telefon"
+    },
+    {
+      "file": "08-profile-telefon.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "telefon"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "login": "marker.1",
+  "items": [
+    {
+      "file": "01-bosh.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Markirovkachi paneli",
+      "kind": "sahifa"
+    },
+    {
+      "file": "02-messages.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "03-marking.jpg",
+      "path": "/marking",
+      "menu": "Markirovka",
+      "title": "Markirovkachi paneli",
+      "kind": "sahifa"
+    },
+    {
+      "file": "04-profile.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "sahifa"
+    },
+    {
+      "file": "05-bosh-amal.jpg",
+      "path": "/",
+      "menu": "Markirovkani boshlash — oldin",
+      "title": "Markirovkachi paneli",
+      "kind": "amal"
+    },
+    {
+      "file": "06-bosh-amal.jpg",
+      "path": "/",
+      "menu": "Markirovkani boshlash",
+      "title": "Markirovkachi paneli",
+      "kind": "amal"
+    },
+    {
+      "file": "07-bosh-telefon.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Markirovkachi paneli",
+      "kind": "telefon"
+    },
+    {
+      "file": "08-messages-telefon.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "telefon"
+    },
+    {
+      "file": "09-marking-telefon.jpg",
+      "path": "/marking",
+      "menu": "Markirovka",
+      "title": "Markirovkachi paneli",
+      "kind": "telefon"
+    },
+    {
+      "file": "10-profile-telefon.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "telefon"
+    }
+  ]
+}
