@@ -16,11 +16,9 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +36,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.UniqueCodes;
 
 /** QY: tasdiq oqimi, YB qarzi (KR ga qo'llanadi), bonus partiya, summa ruxsati, tekshiruvlar, kirimni bekor qilish, himoya, parallel. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -69,13 +68,12 @@ class SupplierReturnIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'QY sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(400_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -93,8 +91,8 @@ class SupplierReturnIT {
 
     private long supplier(long branchId, Integer days) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "YB " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L)))
+                .param("n", "YB " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         if (days != null) {
@@ -111,7 +109,7 @@ class SupplierReturnIT {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, controlled)
                 SELECT :c, :n, id, lower(:n), :ctl FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .param("ctl", controlled)
                 .query(Long.class)
@@ -119,7 +117,7 @@ class SupplierReturnIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "qy" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "qy" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -172,11 +170,11 @@ class SupplierReturnIT {
 
     private Posted postedReceipt(Place p, long sup, long product, int qty, int bonus, String price, Cookie purchaser, Cookie keeper,
             Cookie manager) throws Exception {
-        String line = "{\"productId\":" + product + ",\"batchNumber\":\"QY-" + UUID.randomUUID().toString().substring(0, 5)
+        String line = "{\"productId\":" + product + ",\"batchNumber\":\"QY-" + UniqueCodes.hex(5)
                 + "\",\"expiryDate\":\"2028-06-30\",\"zoneId\":" + p.main() + ",\"qty\":" + qty + ",\"bonusQty\":" + bonus + ",\"price\":\""
                 + price + "\"}";
         String doc = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + sup + ",\"receiptDate\":\"" + today()
-                + "\",\"invoiceNumber\":\"F-QY-" + UUID.randomUUID().toString().substring(0, 6) + "\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[" + line + "]}";
+                + "\",\"invoiceNumber\":\"F-QY-" + UniqueCodes.hex(6) + "\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[" + line + "]}";
         long r = id(send(post("/api/receipts"), purchaser, doc).andExpect(status().isCreated()).andReturn());
         long lineId = jdbc.sql("SELECT id FROM receipt_line WHERE receipt_id = :r").param("r", r).query(Long.class).single();
         send(post("/api/receipts/" + r + "/accept"), keeper,
@@ -345,7 +343,7 @@ class SupplierReturnIT {
         long approver = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :l, 'Parallel', id, :b, 'x', false FROM role WHERE code = 'BRANCH_MANAGER' RETURNING id""")
-                .param("l", "qyp" + UUID.randomUUID().toString().substring(0, 8))
+                .param("l", "qyp" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .query(Long.class)
                 .single();
@@ -378,5 +376,77 @@ class SupplierReturnIT {
         assertThat(ok).as("xatolar: %s", errors).isEqualTo(2);
         assertThat(bal(p.main(), kr.batch())).isEqualTo(2);
         assertThat(debt(p.branchId(), sup)).isEqualByComparingTo(before.subtract(new BigDecimal("800.00")));
+    }
+
+    /** Bir kalitli 4 ta parallel soʻrov: hammasi 201 (500 yoʻq), hammasi bitta hujjat id si. */
+    private long parallelSame(String url, Cookie who, String body, String idPath) throws Exception {
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        try {
+            var go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<MvcResult>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return send(post(url), who, body).andReturn();
+                }));
+            }
+            go.countDown();
+            Set<Long> ids = new java.util.HashSet<>();
+            for (var f : fs) {
+                MvcResult r = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+                ids.add(((Number) JsonPath.read(r.getResponse().getContentAsString(), idPath)).longValue());
+            }
+            assertThat(ids).hasSize(1);
+            return ids.iterator().next();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    private static String keyed(String body, String key) {
+        return body.substring(0, body.length() - 1) + ",\"clientRequestId\":\"" + key + "\"}";
+    }
+
+    /** «Uzilgan soʻrov»: QY qayta yuborilsa — oʻsha hujjat; tovar va YB qarzi bir marta; mazmun boshqa yoki begona xodim — 409. */
+    @Test
+    void retriedReturnWithSameKeyIsPostedOnce() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long prod = product("QY takror", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Posted kr = postedReceipt(p, sup, prod, 10, 0, "100", purchaser, keeper, manager);
+        BigDecimal before = debt(p.branchId(), sup);
+        String key = java.util.UUID.randomUUID().toString();
+        String body = keyed(qy(kr.receiptId(), p.main(), "QUALITY", null, ln(kr.batch(), 6)), key);
+
+        // Rahbar — darhol oʻtkaziladi; takrorda qoldiq (4) yetmasa ham rad etilmaydi: oʻsha hujjat
+        long qy = id(send(post("/api/supplier-returns"), manager, body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("POSTED")).andReturn());
+        send(post("/api/supplier-returns"), manager, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) qy));
+        send(post("/api/supplier-returns"), manager, body.replace("\"qty\":6", "\"qty\":2")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.ref.id").value((int) qy));
+        send(post("/api/supplier-returns"), manager, body.replace("QUALITY", "DAMAGED")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        // Izoh ham solishtiriladi: boshqa izoh — 409; faqat boʻsh joy — izohsiz bilan bir xil
+        send(post("/api/supplier-returns"), manager, body.replace("\"note\":null", "\"note\":\"Qadoq ezilgan\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed")).andExpect(jsonPath("$.ref.id").value((int) qy));
+        send(post("/api/supplier-returns"), manager, body.replace("\"note\":null", "\"note\":\"  \"")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) qy));
+        send(post("/api/supplier-returns"), purchaser, body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(bal(p.main(), kr.batch())).isEqualTo(4);
+        assertThat(debt(p.branchId(), sup)).isEqualByComparingTo(before.subtract(new BigDecimal("600")));
+
+        long par = parallelSame("/api/supplier-returns", manager,
+                keyed(qy(kr.receiptId(), p.main(), "QUALITY", null, ln(kr.batch(), 1)), java.util.UUID.randomUUID().toString()), "$.id");
+        assertThat(par).isNotEqualTo(qy);
+        assertThat(bal(p.main(), kr.batch())).isEqualTo(3);
+        assertThat(debt(p.branchId(), sup)).isEqualByComparingTo(before.subtract(new BigDecimal("700")));
+        assertThat(jdbc.sql("SELECT count(*) FROM supplier_return WHERE receipt_id = :r").param("r", kr.receiptId()).query(Long.class).single())
+                .isEqualTo(2);
     }
 }

@@ -17,7 +17,9 @@ import uz.yuzplus.shared.tenant.Tenants;
  * ({@code YUZPLUS_TELEGRAM_CHAT_ID} — faqat egasi) xabar yuboradi; tuzalganda «✅ tuzaldi». Bot tokeni yoʻq boʻlsa — jim (faqat log).
  *
  * <ul>
- *   <li>Server xatolari (5xx): oxirgi N daqiqada chegaradan koʻp ({@code system_error} jurnali).</li>
+ *   <li>Server xatolari (5xx): oxirgi N daqiqada chegaradan koʻp ({@code system_error} jurnali; kirishsiz soʻrov xatolari —
+ *   alohida, yuqori chegara bilan 🟠, 🔴 ga qoʻshilmaydi; birlashtirilgan takrorlar {@code occurrences} orqali sanaladi; 🟠 6 soatda
+ *   koʻpi bilan bir marta, «tuzaldi» — 2 ta ketma-ket toza tekshiruvdan keyin).</li>
  *   <li>Baza javob bermayapti (soʻrov xatosi).</li>
  *   <li>Baza hajmi chegaraning 85% idan oshdi (chegara {@code YUZPLUS_DB_SIZE_LIMIT_MB} berilganda; 0 — oʻchiq).</li>
  * </ul>
@@ -40,13 +42,18 @@ class HealthAlerts {
     private final boolean enabled;
     private final int windowMinutes;
     private final long errorsThreshold;
+    private final long anonymousErrorsThreshold;
     private final long dbSizeLimitMb;
     private final int dbSizePercent;
     private final AlertLatch latch = new AlertLatch();
+    /** Kirishsiz xatolar 🟠: «tuzaldi» uchun ketma-ket toza tekshiruvlar va qayta xabar oraligʻi. */
+    static final int ANON_CLEAN_CHECKS = 2;
+    static final long ANON_COOLDOWN_MILLIS = 6 * 3_600_000L;
 
     HealthAlerts(JdbcClient jdbc, SystemErrors errors, Tenants tenants, @Value("${yuzplus.monitoring.enabled:true}") boolean enabled,
             @Value("${yuzplus.monitoring.window-minutes:10}") int windowMinutes,
             @Value("${yuzplus.monitoring.errors-threshold:10}") long errorsThreshold,
+            @Value("${yuzplus.monitoring.anonymous-errors-threshold:100}") long anonymousErrorsThreshold,
             @Value("${yuzplus.monitoring.db-size-limit-mb:0}") long dbSizeLimitMb,
             @Value("${yuzplus.monitoring.db-size-percent:85}") int dbSizePercent) {
         this.jdbc = jdbc;
@@ -55,6 +62,7 @@ class HealthAlerts {
         this.enabled = enabled;
         this.windowMinutes = windowMinutes;
         this.errorsThreshold = errorsThreshold;
+        this.anonymousErrorsThreshold = anonymousErrorsThreshold;
         this.dbSizeLimitMb = dbSizeLimitMb;
         this.dbSizePercent = dbSizePercent;
     }
@@ -99,6 +107,17 @@ class HealthAlerts {
             if (count.failed() == 0 || over) {
                 latch.update("errors", over, errorsText, "✅ 100+: server xatolari odatdagi holatga qaytdi.").ifPresent(out::add);
             }
+            // Kirishsiz soʻrov xatolari alohida (har kim chaqira oladi — 🔴 ga qoʻshilmaydi), yuqori chegara bilan 🟠
+            boolean anonOver = count.anonymous() >= anonymousErrorsThreshold;
+            if (count.failed() == 0 || anonOver) {
+                // Yoqilib-oʻchib spam boʻlmasin: «tuzaldi» — 2 ta ketma-ket toza tekshiruvdan keyin, 🟠 — 6 soatda koʻpi bilan bir marta
+                latch.updateDebounced("anonymous", anonOver, "🟠 100+: oxirgi " + windowMinutes + " daqiqada kirishsiz soʻrovlarda "
+                                + count.anonymous() + " ta server xatosi (urinishlar; chegara " + anonymousErrorsThreshold
+                                + "). Hujum yoki kirish sahifasi xatosi boʻlishi mumkin. Yozuvlar 1-kompaniya (texnik) jurnalida "
+                                + "(system_error, anonymous) — boshqa kompaniyalarning «Tizim holati» da koʻrinmaydi.",
+                        "✅ 100+: kirishsiz soʻrovlardagi server xatolari odatdagi holatga qaytdi.", ANON_CLEAN_CHECKS,
+                        ANON_COOLDOWN_MILLIS, System.currentTimeMillis()).ifPresent(out::add);
+            }
             if (dbSizeLimitMb > 0) {
                 long limit = dbSizeLimitMb * dbSizePercent / 100;
                 latch.update("disk", sizeMb >= limit,
@@ -110,21 +129,26 @@ class HealthAlerts {
         return out;
     }
 
-    /** Oxirgi oynadagi 5xx: jami va sanab boʻlmagan kompaniyalar soni. */
-    record ErrorCount(long total, int failed) {}
+    /** Oxirgi oynadagi 5xx (urinishlar, {@code SUM(occurrences)}): kirgan/ichki, kirishsiz va sanab boʻlmagan kompaniyalar soni. */
+    record ErrorCount(long total, long anonymous, int failed) {}
 
     /** Oxirgi oynadagi 5xx — barcha faol kompaniyalar boʻyicha jami (har biri oʻz kontekstida; testlar uchun ochiq). */
     ErrorCount recentErrors() {
         long total = 0;
+        long anonymous = 0;
         int failed = 0;
         List<String> causes = new ArrayList<>();
         for (Tenant t : tenants.active()) {
             try {
-                total += TenantContext.callAs(t, () -> jdbc.sql(
-                                "SELECT count(*) FROM system_error WHERE occurred_at > now() - make_interval(mins => :m)")
+                long[] c = TenantContext.callAs(t, () -> jdbc.sql("""
+                                SELECT coalesce(sum(occurrences) FILTER (WHERE NOT anonymous), 0) AS n,
+                                       coalesce(sum(occurrences) FILTER (WHERE anonymous), 0) AS a
+                                FROM system_error WHERE occurred_at > now() - make_interval(mins => :m)""")
                         .param("m", windowMinutes)
-                        .query(Long.class)
+                        .query((rs, n) -> new long[] {rs.getLong("n"), rs.getLong("a")})
                         .single());
+                total += c[0];
+                anonymous += c[1];
             } catch (RuntimeException e) {
                 failed++;
                 causes.add(t.companyId() + ":" + e.getClass().getSimpleName());
@@ -133,6 +157,6 @@ class HealthAlerts {
         if (failed > 0) {
             log.warn("Monitoring: {} ta kompaniyada server xatolari sanalmadi: {}", failed, causes);
         }
-        return new ErrorCount(total, failed);
+        return new ErrorCount(total, anonymous, failed);
     }
 }

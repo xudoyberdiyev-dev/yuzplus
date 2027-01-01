@@ -56,7 +56,7 @@ import {
   type MigrationMode,
   type SheetPlan,
 } from "./api";
-import { emptySection, mergeSection, type Issue, type SectionSummary } from "./migration-model";
+import { checkIssues, emptySection, mergeSection, type Issue, type SectionSummary } from "./migration-model";
 import { guessSheet, OPENING_KINDS, SHEET_KINDS, type SheetGuess, type SheetKind } from "./sheet-kind";
 import { FileLink } from "@/components/ui/file-link";
 
@@ -270,18 +270,14 @@ export function MigrationWizard() {
             if (product) {
               const r = await unwrap(api.POST("/api/products/import/check", { params: { query: { apply: false } }, body: { rows } }));
               add({ ...emptySection("PRODUCTS"), rows: rows.length, ok: r.ok, warn: r.warn, error: r.error });
-              for (const row of r.rows)
-                for (const m of row.messages)
-                  issues.push({ file: fname, sheet: sh.name, row: sh.header + row.row, tone: m.tone, message: msg(m, "p") });
+              issues.push(...checkIssues(fname, sh.name, r.rows, (m) => msg(m, "p")));
             } else {
               const r = await unwrap(
                 api.POST("/api/counterparties/import/check", { params: { query: { apply: false } }, body: { role, rows } }),
               );
               const existing = r.rows.filter((x) => x.existingId != null).length;
               add({ ...emptySection(sh.kind), rows: rows.length, ok: r.ok, warn: r.warn, error: r.error, existing });
-              for (const row of r.rows)
-                for (const m of row.messages)
-                  issues.push({ file: fname, sheet: sh.name, row: sh.header + row.row, tone: m.tone, message: msg(m, "c") });
+              issues.push(...checkIssues(fname, sh.name, r.rows, (m) => msg(m, "c")));
             }
           }
         }

@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +23,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.error.SystemErrors;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.UniqueCodes;
 
 /** P1: panel rollari (Haydovchi, Yig'uvchi, Markirovkachi) katalog, narx, mijoz va eksport API'larini ololmaydi; qobiq API'lari ishlaydi. */
 @SpringBootTest
@@ -60,20 +62,19 @@ class EndpointPermissionsIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300000000 + rnd.nextInt(99999999)))
+                .param("t", String.valueOf(UniqueCodes.nextInt(300000000, 300000000 + 99999999)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Cookie loginAs(String role, long branchId) throws Exception {
-        String login = "ep" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ep" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -150,7 +151,7 @@ class EndpointPermissionsIT {
     @Test
     void systemStatusForSecuritySettingsOnly() throws Exception {
         String path = "/api/p4-sinov/" + UUID.randomUUID();
-        systemErrors.record("GET", path, new IllegalStateException("sinov"));
+        TenantContext.runAs(Tenant.DEFAULT, () -> systemErrors.record("GET", path, new IllegalStateException("sinov"), true));
         long b = branch();
         mvc.perform(get("/api/settings/system-status").cookie(loginAs("DIRECTOR", b)))
                 .andExpect(status().isOk())

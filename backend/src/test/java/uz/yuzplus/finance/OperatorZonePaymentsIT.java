@@ -9,8 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * OK2 operator zonasi ({@code clients.zoneOnly}): «Toʻlovlar» sharhi (MT + YT) va global qidiruvdagi MT — faqat oʻz zonasidagi
@@ -47,20 +46,19 @@ class OperatorZonePaymentsIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Zona toʻlov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(700_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "zp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "zp" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :login, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -83,10 +81,10 @@ class OperatorZonePaymentsIT {
     }
 
     private long counterparty(boolean customer) {
-        String name = (customer ? "Dorixona zp " : "Taʼminotchi zp ") + UUID.randomUUID().toString().substring(0, 6);
+        String name = (customer ? "Dorixona zp " : "Taʼminotchi zp ") + UniqueCodes.hex(6);
         return jdbc.sql("""
                 INSERT INTO counterparty (tin, name, is_customer, is_supplier, search_text) VALUES (:t, :n, :c, :s, lower(:n)) RETURNING id""")
-                .param("t", String.valueOf(450_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(450_000_000L, 450_000_000L + 99_999_999L)))
                 .param("n", name)
                 .param("c", customer)
                 .param("s", !customer)
@@ -102,7 +100,7 @@ class OperatorZonePaymentsIT {
     }
 
     private String mt(long branch, long customer, long account, long by) {
-        String n = "MT-ZP-" + UUID.randomUUID().toString().substring(0, 8);
+        String n = "MT-ZP-" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO customer_payment (number, branch_id, customer_id, account_id, payment_date, amount, created_by)
                 VALUES (:n, :b, :c, :a, CURRENT_DATE, 1000.00, :e)""")
@@ -115,14 +113,14 @@ class OperatorZonePaymentsIT {
     void zoneRestrictedOperatorSeesOnlyOwnZonePayments() throws Exception {
         long b = branch();
         long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
-                .param("n", "Oʻz zona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", "Oʻz zona " + UniqueCodes.hex(6)).query(Long.class).single();
         long other = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
-                .param("n", "Begona zona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", "Begona zona " + UniqueCodes.hex(6)).query(Long.class).single();
         long cIn = customer(b, own);
         long cOut = customer(b, other);
         long supplier = counterparty(false);
         long account = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
-                .param("b", b).param("c", "ZP" + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("b", b).param("c", "ZP" + UniqueCodes.hex(6)).query(Long.class).single();
 
         Session boss = loginAs("DIRECTOR", b);
         String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_PAY", "OPERATOR", "clients.zoneOnly", "payments.view",
@@ -135,7 +133,7 @@ class OperatorZonePaymentsIT {
                 .update();
         String nIn = mt(b, cIn, account, boss.id());
         String nOut = mt(b, cOut, account, boss.id());
-        String yt = "YT-ZP-" + UUID.randomUUID().toString().substring(0, 8);
+        String yt = "YT-ZP-" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO supplier_payment (number, branch_id, supplier_id, account_id, payment_date, amount, status, created_by)
                 VALUES (:n, :b, :s, :a, CURRENT_DATE, 700, 'PENDING', :e)""")

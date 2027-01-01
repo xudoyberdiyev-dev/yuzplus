@@ -192,3 +192,23 @@ export function docSteps(kind: PayKind, status: "DRAFT" | "PENDING" | "POSTED" |
     state: i < cur ? ("done" as const) : i === cur ? ("cur" as const) : ("next" as const),
   }));
 }
+
+/**
+ * Takroriy yuborish: shu formada yaratilgan qoralamani qayta yozmasdan olish mumkinmi. Faqat yuborilayotgan maʼlumot yaratilgandagi
+ * bilan AYNAN bir xil boʻlsa (javob yoʻqolgan, xodim oʻzgartirmay qayta bosdi); aks holda `null` — qoralama joriy forma bilan
+ * yangilanadi (PUT), ekrandagidan boshqa summa jimgina oʻtmaydi.
+ */
+export function reuseCreated<D>(created: { doc: D; body: string } | null, sent: string): D | null {
+  return created && created.body === sent ? created.doc : null;
+}
+
+/** Serverdagi hujjat xodim tasdiqlagan hujjatning oʻzimi (kontragent, hisob, sana, summa). Farq qilsa — «oʻtkazildi» deb aytilmaydi. */
+type PaymentKey = { partyId: number; accountId: number; paymentDate: string; amount: string };
+export function samePayment(now: PaymentKey, shown: PaymentKey): boolean {
+  return (
+    now.partyId === shown.partyId &&
+    now.accountId === shown.accountId &&
+    now.paymentDate === shown.paymentDate &&
+    cents(now.amount) === cents(shown.amount)
+  );
+}

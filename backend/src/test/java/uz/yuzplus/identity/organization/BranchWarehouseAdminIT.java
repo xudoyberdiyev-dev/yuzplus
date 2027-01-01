@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Boshqaruv → Filiallar, Omborlar va zonalar: qo'shish, tahrirlash, nofaol qilish, filial doirasi, audit.
@@ -51,7 +51,7 @@ class BranchWarehouseAdminIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = role.toLowerCase().replace('_', '-') + UUID.randomUUID().toString().substring(0, 6);
+        String login = role.toLowerCase().replace('_', '-') + UniqueCodes.hex(6);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -80,9 +80,8 @@ class BranchWarehouseAdminIT {
 
     /** Bazada hali yo'q tasodifiy 3 harfli filial kodi (boshqa testlar ham filial yaratadi — to'qnashuv 409 bermasin). */
     private String code() {
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
         while (true) {
-            String c = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+            String c = UniqueCodes.letters(3);
             if (!jdbc.sql("SELECT EXISTS (SELECT 1 FROM branch WHERE code = :c)").param("c", c).query(Boolean.class).single()) {
                 return c;
             }
@@ -90,7 +89,7 @@ class BranchWarehouseAdminIT {
     }
 
     private static String tin() {
-        return String.valueOf(300_000_000L + (long) (Math.random() * 99_999_999L));
+        return String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L));
     }
 
     private static long id(MvcResult r) throws Exception {

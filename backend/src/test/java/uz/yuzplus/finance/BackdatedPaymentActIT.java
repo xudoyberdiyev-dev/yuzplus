@@ -13,8 +13,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Sinovchi (18-ssenariy, XATO): 31.12 ochiq qolgan kassaga kassir 01.01 dan keyin «Toʻlov sanasi = 31.12» bilan MT kiritadi.
@@ -52,13 +51,12 @@ class BackdatedPaymentActIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'MT sana sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -66,14 +64,14 @@ class BackdatedPaymentActIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
 
     private Cookie loginAs(String role, long branchId) throws Exception {
-        String login = "yp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "yp" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -108,7 +106,7 @@ class BackdatedPaymentActIT {
         long c = customer();
         Cookie cashier = loginAs("CASHIER", b);
         long k = ((Number) JsonPath.read(json(cashier, get("/api/money-accounts").param("branchId", "" + b)), "$[0].id")).longValue();
-        long doc = ThreadLocalRandom.current().nextLong(1_000_000L, 9_000_000L);
+        long doc = UniqueCodes.nextLong(1_000_000L, 9_000_000L);
         jdbc.sql("""
                 INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (:at, :b, :c, 'CUSTOMER', 5000.00, :d, 'SV', :i, :n)""")

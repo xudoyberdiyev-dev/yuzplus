@@ -9,8 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.text.SearchText;
+import uz.yuzplus.UniqueCodes;
 
 /** Ctrl+K qidiruv: lotin/kirill farqsiz, STIR bo'yicha aniq, guruhlar ruxsat bo'yicha, qisqa so'rov — bo'sh. */
 @SpringBootTest
@@ -43,20 +42,19 @@ class GlobalSearchIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Qidiruv sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Cookie login(String role, long branchId, String fullName) throws Exception {
-        String login = "qs" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "qs" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, :name, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -81,17 +79,16 @@ class GlobalSearchIT {
     @Test
     void searchesProductsCounterpartiesAndEmployeesByPermission() throws Exception {
         long b = branch();
-        var rnd = ThreadLocalRandom.current();
-        String tag = "zq" + Long.toString(rnd.nextLong(1_000_000L, 9_999_999L));
+        String tag = "zq" + Long.toString(UniqueCodes.nextLong(1_000_000L, 9_999_999L));
         String productName = "Kordiamin " + tag;
-        String code = Long.toString(rnd.nextLong(10_000_000L, 99_999_999L));
+        String code = UniqueCodes.productCode();
         jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, search_text) SELECT id, :c, :n, :s FROM unit ORDER BY id LIMIT 1""")
                 .param("c", code)
                 .param("n", productName)
                 .param("s", SearchText.of(productName, code))
                 .update();
-        String tin = Long.toString(rnd.nextLong(200_000_000L, 299_999_999L));
+        String tin = Long.toString(UniqueCodes.nextLong(200_000_000L, 299_999_999L));
         String customer = "Shifo " + tag;
         jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, search_text) VALUES (:t, :n, true, :s)")
                 .param("t", tin)
@@ -137,11 +134,10 @@ class GlobalSearchIT {
     void searchesPaymentDocumentsWithinBranch() throws Exception {
         long b = branch();
         long other = branch();
-        var rnd = ThreadLocalRandom.current();
-        String tag = Long.toString(rnd.nextLong(100_000L, 999_999L));
+        String tag = Long.toString(UniqueCodes.nextLong(100_000L, 999_999L));
         String customer = "Dori Dunyo " + tag;
         long customerId = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, search_text) VALUES (:t, :n, true, :s) RETURNING id")
-                .param("t", Long.toString(rnd.nextLong(200_000_000L, 299_999_999L)))
+                .param("t", Long.toString(UniqueCodes.nextLong(200_000_000L, 299_999_999L)))
                 .param("n", customer)
                 .param("s", SearchText.of(customer))
                 .query(Long.class)

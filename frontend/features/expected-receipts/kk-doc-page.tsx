@@ -25,6 +25,7 @@ import { useWarehouses, zoneLabel } from "@/features/organization/api";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard } from "@/features/warehouse-transfers/transfer-doc-page";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDateTime, formatMoney, formatQuantity, parseQuantity, qtyText } from "@/lib/format";
 import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -79,6 +80,10 @@ function View({ doc }: { doc: KkDetail }) {
   const cancel = useCancelExpectedReceipt();
   const close = useCloseExpectedReceipt();
   const receive = useReceiveExpectedReceipt();
+  const receiveRequest = useClientRequestId();
+  // Joriy kalit qaysi kirimlar roʻyxati ustida ochilgan (pastda startReceive)
+  const receiptIds = doc.receipts.map((r) => r.id).join(",");
+  const [keyReceipts, setKeyReceipts] = useState(receiptIds);
   const upload = useUploadKkFile();
   const warehouses = useWarehouses("all");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -111,6 +116,11 @@ function View({ doc }: { doc: KkDetail }) {
   ];
 
   const startReceive = () => {
+    // Javobi yoʻqolgan qabul aslida yozilgan (kirim roʻyxatda paydo boʻldi) — qolganini qabul qilish yangi hujjat, yangi kalit
+    if (receiptIds !== keyReceipts) {
+      receiveRequest.renew();
+      setKeyReceipts(receiptIds);
+    }
     const init: Record<number, RecvRow> = {};
     for (const l of remaining)
       init[l.id] = {
@@ -140,9 +150,10 @@ function View({ doc }: { doc: KkDetail }) {
     if (!zone) return setRecvError(td("errZone"));
     if (lines.length === 0) return setRecvError(td("errNothing"));
     receive.mutate(
-      { id: doc.id, body: { lines } },
+      { id: doc.id, body: { lines, clientRequestId: receiveRequest.key } },
       {
         onSuccess: (r) => {
+          receiveRequest.renew();
           setDlg(null);
           toast({ tone: "success", title: td("received"), description: r.receiptNumber });
         },

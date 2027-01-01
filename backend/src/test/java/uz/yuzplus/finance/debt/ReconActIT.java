@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Akt sverka hujjati: tuzish, holatlar, filial doirasi va ruxsatlar. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -43,13 +42,12 @@ class ReconActIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Qarz sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -58,7 +56,7 @@ class ReconActIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "dq" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "dq" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -86,8 +84,8 @@ class ReconActIT {
 
     private long party(boolean supplier) {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, :c, :s) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Kontragent " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Kontragent " + UniqueCodes.hex(6))
                 .param("c", !supplier)
                 .param("s", supplier)
                 .query(Long.class)
@@ -303,7 +301,7 @@ class ReconActIT {
 
     private long zone(long b, String name) {
         return jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
-                .param("n", name + " " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", name + " " + UniqueCodes.hex(6)).query(Long.class).single();
     }
 
     private void inZone(long c, long b, long z) {
@@ -352,7 +350,7 @@ class ReconActIT {
         inZone(cIn, b, own);
         inZone(cOut, b, foreign);
         LocalDate t = today();
-        long doc = 9_700_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        long doc = 9_700_000L + UniqueCodes.nextLong(9_000L) * 10;
         entry(b, cIn, "CUSTOMER", "SV", doc + 1, "1000.00", t, null, null);
         entry(b, cOut, "CUSTOMER", "SV", doc + 2, "2000.00", t, null, null);
         entry(b, cNone, "CUSTOMER", "SV", doc + 3, "3000.00", t, null, null);
@@ -436,7 +434,7 @@ class ReconActIT {
         inZone(cIn, b, own);
         inZone(cOut, b, foreign);
         LocalDate t = today();
-        long doc = 9_800_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        long doc = 9_800_000L + UniqueCodes.nextLong(9_000L) * 10;
         entry(b, cIn, "CUSTOMER", "SV", doc + 1, "1000.00", t, null, null);
         entry(b, cOut, "CUSTOMER", "SV", doc + 2, "2000.00", t, null, null);
         entry(b, cNone, "CUSTOMER", "SV", doc + 3, "3000.00", t, null, null);

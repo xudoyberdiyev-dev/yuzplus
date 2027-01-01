@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * DH2 · Qarz va undirish: jami/muddati o'tgan qarz (avans FIFO), DSO, 30 kunda kutilayotgan tushum, xavf balli va tavsiya, qarz manbai
@@ -48,13 +47,12 @@ class DebtCollectionReportIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Qarz sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -63,7 +61,7 @@ class DebtCollectionReportIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "dc" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "dc" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -91,8 +89,8 @@ class DebtCollectionReportIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -101,7 +99,7 @@ class DebtCollectionReportIT {
         return jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
                 VALUES (:n, :b, :w, :c, :d, 'DELIVERY', :p, 'DELIVERED', CAST(:a AS NUMERIC), :e) RETURNING id""")
-                .param("n", "BY-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", warehouse).param("c", customer)
+                .param("n", "BY-TST-" + UniqueCodes.hex(8)).param("b", branch).param("w", warehouse).param("c", customer)
                 .param("d", java.sql.Date.valueOf(today())).param("a", total).param("e", createdBy).param("p", payment)
                 .query(Long.class).single();
     }
@@ -109,7 +107,7 @@ class DebtCollectionReportIT {
     /** Sotuv + qarz jurnali (SV, muddat bilan); [sale_id, order_id]. */
     private long[] sale(long branch, long warehouse, long customer, long by, String total, String payment, int dueInDays) {
         long o = order(branch, warehouse, customer, by, total, payment);
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         LocalDate due = today().plusDays(dueInDays);
         long s = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
@@ -134,8 +132,8 @@ class DebtCollectionReportIT {
                 INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number)
                 VALUES (:b, :c, 'CUSTOMER', -CAST(:a AS NUMERIC), 'MT', :id, :n)""")
                 .param("b", branch).param("c", customer).param("a", amount)
-                .param("id", ThreadLocalRandom.current().nextLong(1_000_000, 9_000_000_000L))
-                .param("n", "MT-TST-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("id", UniqueCodes.nextLong(1_000_000, 9_000_000_000L))
+                .param("n", "MT-TST-" + UniqueCodes.hex(8))
                 .update();
     }
 
@@ -143,18 +141,18 @@ class DebtCollectionReportIT {
         return jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :l, :n, id, :b, 'x', false FROM role WHERE code = :r RETURNING id""")
-                .param("l", "dce" + UUID.randomUUID().toString().substring(0, 8)).param("n", name).param("b", branch).param("r", role)
+                .param("l", "dce" + UniqueCodes.hex(8)).param("n", name).param("b", branch).param("r", role)
                 .query(Long.class).single();
     }
 
     /** Buyurtma reysda topshirildi (haydovchi). */
     private void delivered(long branch, long order, long driver) {
         long v = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Damas') RETURNING id")
-                .param("b", branch).param("p", "01A" + (100 + ThreadLocalRandom.current().nextInt(899)) + "AA").query(Long.class).single();
+                .param("b", branch).param("p", "01A" + UniqueCodes.nextInt(100, 100 + 899) + "AA").query(Long.class).single();
         long t = jdbc.sql("""
                 INSERT INTO trip (number, branch_id, vehicle_id, driver_id, trip_date, status, places, created_by)
                 VALUES (:n, :b, :v, :d, :dt, 'DONE', 1, :d) RETURNING id""")
-                .param("n", "RS-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("v", v).param("d", driver)
+                .param("n", "RS-TST-" + UniqueCodes.hex(8)).param("b", branch).param("v", v).param("d", driver)
                 .param("dt", java.sql.Date.valueOf(today()))
                 .query(Long.class).single();
         jdbc.sql("INSERT INTO trip_stop (trip_id, order_id, seq, places, outcome, outcome_at) VALUES (:t, :o, 1, 1, 'DELIVERED', now())")

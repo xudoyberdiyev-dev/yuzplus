@@ -13,8 +13,6 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +28,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /** BG1 B1: qoldiqdagi partiya raqami/sanalarini tahrirlash — sabab majburiy, tarix, audit, ruxsat, filial doirasi, bazadagi himoya. */
 @SpringBootTest
@@ -59,41 +58,40 @@ class BatchEditIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'B1 sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(700_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private long stocked(long branch, String name) {
-        Warehouses.Warehouse w = tx.execute(s -> warehouses.create(branch, "B1 ombor " + UUID.randomUUID().toString().substring(0, 4), null, Set.of()));
+        Warehouses.Warehouse w = tx.execute(s -> warehouses.create(branch, "B1 ombor " + UniqueCodes.hex(4), null, Set.of()));
         long zone = w.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id();
         long p = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .query(Long.class)
                 .single();
-        long b = tx.execute(s -> ledger.createBatch(p, "OLD-" + UUID.randomUUID().toString().substring(0, 6), LocalDate.of(2026, 1, 1),
+        long b = tx.execute(s -> ledger.createBatch(p, "OLD-" + UniqueCodes.hex(6), LocalDate.of(2026, 1, 1),
                 LocalDate.of(2028, 6, 1), Money.of("1000.00"), false, "BQ", null));
         tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 1, "BQ-B1T-000001"), List.of(Move.in(zone, b, 7))));
         return b;
     }
 
     private void stockIn(long branch, long batch, int qty) {
-        Warehouses.Warehouse w = tx.execute(s -> warehouses.create(branch, "B1 ombor " + UUID.randomUUID().toString().substring(0, 4), null, Set.of()));
+        Warehouses.Warehouse w = tx.execute(s -> warehouses.create(branch, "B1 ombor " + UniqueCodes.hex(4), null, Set.of()));
         long zone = w.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id();
         tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 1, "BQ-B1T-000002"), List.of(Move.in(zone, batch, qty))));
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "be" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "be" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")

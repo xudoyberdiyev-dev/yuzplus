@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   NO_EXPIRY,
   formatDate,
@@ -8,6 +8,8 @@ import {
   formatMoney,
   formatQuantity,
   parseQuantity,
+  tashkentIsoDate,
+  todayTashkentIso,
 } from "./format";
 
 describe("formatMoney", () => {
@@ -109,5 +111,26 @@ describe("KS4 hasExpiry", () => {
 describe("formatDateTimeSeconds", () => {
   it("Toshkent vaqtida sekund bilan", () => {
     expect(formatDateTimeSeconds(new Date("2026-11-25T11:32:10Z"))).toBe("25.11.2026, 16:32:10");
+  });
+});
+
+describe("todayTashkentIso — «bugun» Toshkent kuni (UTC emas)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("UTC 19:30 — Toshkentda ertangi kun boshlangan", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T19:30:00Z"));
+    expect(todayTashkentIso()).toBe("2027-01-01");
+  });
+
+  it("UTC 18:59 — Toshkentda hali oʻsha kun", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T18:59:00Z"));
+    expect(todayTashkentIso()).toBe("2026-12-31");
+  });
+
+  it("tashkentIsoDate berilgan lahza uchun", () => {
+    expect(tashkentIsoDate(new Date("2026-10-04T19:00:00Z"))).toBe("2026-10-05");
+    expect(tashkentIsoDate(new Date("2026-10-04T18:59:59Z"))).toBe("2026-10-04");
   });
 });

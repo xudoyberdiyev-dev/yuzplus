@@ -12,8 +12,6 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestRoles;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** V2-M3 Buxgalteriya paneli: oy summalari (kirim, YB qaytarishi, sotuv, mijoz qaytarishi), faktura navbati, filial devori, tannarx. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -47,13 +46,12 @@ class AccountingSummaryIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Buxgalteriya sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -62,7 +60,7 @@ class AccountingSummaryIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "bx" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bx" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -85,12 +83,12 @@ class AccountingSummaryIT {
     }
 
     private static String rnd() {
-        return UUID.randomUUID().toString().substring(0, 8);
+        return UniqueCodes.hex(8);
     }
 
     private long party(boolean supplier) {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, :c, :s) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .param("n", "Kontragent " + rnd())
                 .param("c", !supplier)
                 .param("s", supplier)
@@ -100,7 +98,7 @@ class AccountingSummaryIT {
 
     private long product() {
         return jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, :n FROM unit ORDER BY id LIMIT 1 RETURNING id")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", "Paracetamol " + rnd())
                 .query(Long.class)
                 .single();
@@ -214,7 +212,10 @@ class AccountingSummaryIT {
         salesReturn(b, wz[0], cust, who.id(), s1, o1, d, "112000.00");
         // Fakturalar: shu oyda 1 yuborilgan + 1 kutilayotgan (hozir — muddati oʻtmagan), oldingi oyda 1 kutilayotgan (eski), bekor qilingan buyurtmaniki — koʻrinmaydi
         invoiceTask(b, o1, at(d, 10), who.id());
-        invoiceTask(b, o2, Timestamp.from(java.time.Instant.now().minusSeconds(60)), null);
+        // «Hozir»dan 1 daqiqa oldin, lekin oy boshidan erta emas: oy 1-kuni 00:00:00–00:00:59 Toshkentda ham shu oyga tushsin
+        java.time.Instant monthStart = d.atStartOfDay(TASHKENT).toInstant();
+        java.time.Instant recent = java.time.Instant.now().minusSeconds(60);
+        invoiceTask(b, o2, Timestamp.from(recent.isBefore(monthStart) ? monthStart : recent), null);
         // Oldingi oy oxiridan bir kun oldin: oy 1-kuni 00:00–09:00 da ham «1 kundan eski» boʻlib qolsin (31.12 09:00 → 01.01 00:30 — 15,5 soat)
         invoiceTask(b, o3, at(prev.minusDays(1), 9), null);
         invoiceTask(b, order(b, wz[0], cust, who.id(), "CANCELLED"), at(d, 12), null);

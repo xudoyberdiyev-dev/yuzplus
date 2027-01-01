@@ -2,6 +2,7 @@ package uz.yuzplus.shared.excel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
 class ExcelTextTest {
@@ -135,5 +136,27 @@ class ExcelTextTest {
             row.createCell(2).setCellValue(31234567890123d);
             assertThat(ExcelText.cell(row.getCell(2), fmt)).isEqualTo("31234567890123");
         }
+    }
+
+    @Test
+    void numberOneParserForAllImports() {
+        assertThat(ExcelText.number("1.250.000,50")).isEqualByComparingTo("1250000.50");
+        assertThat(ExcelText.number("1 250 000,50")).isEqualByComparingTo("1250000.50");
+        assertThat(ExcelText.number("1\u00a0250\u00a0000,50")).isEqualByComparingTo("1250000.50");
+        assertThat(ExcelText.number("1\u202f250\u202f000,50")).isEqualByComparingTo("1250000.50");
+        assertThat(ExcelText.number("1,250,000.50")).isEqualByComparingTo("1250000.50");
+        assertThat(ExcelText.number("1250000.5")).isEqualByComparingTo("1250000.50");
+        assertThat(ExcelText.number("1.250.000")).isEqualByComparingTo("1250000");
+        assertThat(ExcelText.number("12,5")).isEqualByComparingTo("12.5");
+        assertThat(ExcelText.number("5 000 000 soʻm")).isEqualByComparingTo("5000000");
+        assertThat(ExcelText.number("(5)")).isEqualByComparingTo("-5");
+        assertThat(ExcelText.number("-5")).isEqualByComparingTo("-5");
+        assertThat(ExcelText.number("0")).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(ExcelText.number(null)).isNull();
+        assertThat(ExcelText.number("")).isNull();
+        assertThat(ExcelText.number(" \u00a0")).isNull();
+        assertThat(ExcelText.number("abc")).isNull();
+        assertThat(ExcelText.number("1.2.3,4,5")).isNull();
+        assertThat(ExcelText.number("12345678901234567")).isNull();
     }
 }

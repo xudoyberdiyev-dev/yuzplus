@@ -22,17 +22,21 @@ concurrency:
 
 jobs:
   backend-test:
-    # 26.12: bitta job 25 daqiqa chegarasiga urilardi — testlar 2 ta parallel shard’ga boʻlingan
+    # 26.12: bitta job 25 daqiqa chegarasiga urilardi — testlar parallel shard’larga boʻlingan (01.01.2027 dan 3 ta:
+    # 2 ta shard’da biri ~20 daq edi va chegaradan oshib bekor qilindi; AvgSalesIT — oxirgi shard’da yolgʻiz)
     # (build.gradle.kts: -PshardCount/-PshardIndex, klass nomi xeshi). Har shard toʻliq `build` (kompilyatsiya
     # -Werror, bootJar) va oʻz testlarini bajaradi; OpenAPI tavsifi (OpenApiSpecExportIT) doim 0-shard’da.
-    name: Backend testlar (${{ matrix.shard }}/2)
+    # Shard soni — YAGONA MANBA: quyidagi `matrix.shard` roʻyxati (0..N−1 ketma-ket). N boshqa joyda yozilmaydi:
+    # job nomi va -PshardCount `strategy.job-total` dan, agregat job esa shard artifact’laridagi "count" dan oladi.
+    # Shard sonini oʻzgartirish = faqat shu roʻyxat (+ kerak boʻlsa build.gradle.kts dagi qoʻlda biriktirilgan klasslar).
+    name: Backend testlar (${{ matrix.shard }}/${{ strategy.job-total }})
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1]
+        shard: [0, 1, 2]
     defaults:
       run:
         working-directory: backend
@@ -44,10 +48,10 @@ jobs:
           java-version: "25"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Build va testlar (Testcontainers + PostgreSQL 18)
-        run: ./gradlew --no-daemon build -PshardCount=2 -PshardIndex=${{ matrix.shard }}
+        run: ./gradlew --no-daemon build -PshardCount=${{ strategy.job-total }} -PshardIndex=${{ matrix.shard }}
       - name: Test soni
         if: ${{ !cancelled() }}
-        run: python3 ../scripts/ci-test-shards.py summary . ${{ matrix.shard }} build/shard-summary
+        run: python3 ../scripts/ci-test-shards.py summary . ${{ matrix.shard }} build/shard-summary ${{ strategy.job-total }}
       - name: Shard natijasi (artifact)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -83,8 +87,9 @@ jobs:
           path: backend/build/reports/tests
 
   backend:
-    # Agregat: eski check nomi («Backend (Java 25, Gradle)») saqlanadi; ikkala shard yashil boʻlishi va
-    # har test klassi aynan bir marta (oʻz shard’ida) bajarilgani tekshiriladi.
+    # Agregat: eski check nomi («Backend (Java 25, Gradle)») saqlanadi; barcha shard’lar yashil boʻlishi va
+    # har test klassi aynan bir marta (oʻz shard’ida) bajarilgani tekshiriladi. Bu job’da `strategy` konteksti yoʻq —
+    # kutilgan shard soni har shard summary.json idagi "count" (= strategy.job-total) dan olinadi, hammasida bir xil boʻlishi shart.
     name: Backend (Java 25, Gradle)
     if: ${{ always() && github.event_name != 'schedule' }}
     needs: backend-test

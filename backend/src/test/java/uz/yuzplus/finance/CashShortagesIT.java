@@ -19,7 +19,6 @@ import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +30,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * KASSA-KAM: kassa kamomadlari hisoboti — oy chegarasi (close_date, Toshkent ish kuni), jami = tasdiqlangan kunlar yigʻindisi
@@ -57,20 +57,19 @@ class CashShortagesIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Kamomad sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(610_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(610_000_000L, 610_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "kk" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "kk" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Kassir ' || :login, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -90,8 +89,8 @@ class CashShortagesIT {
 
     private long kassa(long branch, long cashier) {
         return jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name, cashier_id) VALUES (:b, 'CASH', :c, :n, :e) RETURNING id")
-                .param("b", branch).param("c", "KK" + UUID.randomUUID().toString().substring(0, 8))
-                .param("n", "Kassa " + UUID.randomUUID().toString().substring(0, 4)).param("e", cashier)
+                .param("b", branch).param("c", "KK" + UniqueCodes.hex(8))
+                .param("n", "Kassa " + UniqueCodes.hex(4)).param("e", cashier)
                 .query(Long.class).single();
     }
 

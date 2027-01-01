@@ -13,8 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +30,7 @@ import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /** Telegramni ulash 2-kompaniyadan boshlab: kod «c<id>-…» koʻrinishida beriladi va /start orqali shu kompaniyada ulanadi. */
 @SpringBootTest(properties = {"yuzplus.telegram.webhook-secret=tg-test-secret", "yuzplus.telegram.bot-username=yuzplus_test_bot"})
@@ -63,7 +62,7 @@ class TelegramCompanyLinkIT {
     @Test
     void secondCompanyCodeLinks() throws Exception {
         when(bot.enabled()).thenReturn(true);
-        long id = 9_400_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_400_000, 9_400_000 + 99_999);
         Tenant b = new Tenant(id, Tenant.schemaFor(id));
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'TG B', :s, 'ACTIVE')")
                 .param("i", id).param("s", b.schema()).update();
@@ -71,7 +70,7 @@ class TelegramCompanyLinkIT {
         tenants.invalidate();
         try {
             TenantMigrations.migrateCompany(flyway.getConfiguration(), b);
-            String login = "tgb" + UUID.randomUUID().toString().substring(0, 8);
+            String login = "tgb" + UniqueCodes.hex(8);
             TenantContext.runAs(b, () -> {
                 jdbc.sql("INSERT INTO company (name) VALUES ('TG B')").update();
                 jdbc.sql("""
@@ -89,7 +88,7 @@ class TelegramCompanyLinkIT {
             String code = JsonPath.read(r.getResponse().getContentAsString(), "$.code");
             assertThat(code).startsWith("c" + id + "-");
 
-            long chat = 7_500_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+            long chat = UniqueCodes.nextLong(7_500_000_000L, 7_500_000_000L + 1_000_000_000L);
             // Boshqa yuboruvchidan (shaxsiy chat) — jim eʼtiborsiz, kod amalda qoladi
             mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
                     .contentType(MediaType.APPLICATION_JSON)

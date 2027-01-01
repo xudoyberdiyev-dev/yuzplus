@@ -14,6 +14,7 @@ const doc = (over: Partial<WarehouseTransferDetail>): WarehouseTransferDetail =>
   lines: [],
   status: "DRAFT",
   totalQty: 100,
+  version: 0,
   shortageQty: 0,
   ...over,
 });

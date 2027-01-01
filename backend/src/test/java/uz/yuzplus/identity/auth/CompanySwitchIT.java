@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +28,7 @@ import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA0-3: {@code POST /api/auth/company} — kompaniyani almashtirish: yangi seans yangi kompaniyada (eski seans va eski kompaniya
@@ -288,7 +287,7 @@ class CompanySwitchIT {
     }
 
     private Tenant company(String name) {
-        long id = 9_600_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_600_000, 9_600_000 + 99_999);
         Tenant t = new Tenant(id, Tenant.schemaFor(id));
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, :n, :s, 'ACTIVE')")
                 .param("i", id).param("n", name).param("s", t.schema()).update();
@@ -300,7 +299,7 @@ class CompanySwitchIT {
     }
 
     private String employeeInDefault(String role) {
-        String login = "csw" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "csw" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'A Direktor', id, :h, false FROM role WHERE code = :r""")
@@ -328,13 +327,12 @@ class CompanySwitchIT {
     /** 1-kompaniyada noyob nomli filial. */
     private String branchInDefault() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Almash ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING name""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(String.class)
                 .optional()
                 .orElseGet(this::branchInDefault);

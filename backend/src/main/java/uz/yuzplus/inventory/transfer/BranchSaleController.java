@@ -1,6 +1,7 @@
 package uz.yuzplus.inventory.transfer;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -140,8 +141,10 @@ class BranchSaleController {
     @PostMapping("/{id}/send")
     @PreAuthorize("hasAuthority('transfer.send')")
     @Operation(summary = "Jo'natish", description = "Tovar chiqadi, HF raqami beriladi, xaridor filial qarzi oshadi; hujjat «Yo'lda».")
-    BranchSaleDetail send(@PathVariable long id, Authentication auth) {
-        sales.send(actor(), id);
+    BranchSaleDetail send(@PathVariable long id,
+            @Parameter(description = "Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi") @RequestParam(required = false) Long expectedVersion,
+            Authentication auth) {
+        sales.send(actor(), id, expectedVersion);
         return detail(id, auth);
     }
 

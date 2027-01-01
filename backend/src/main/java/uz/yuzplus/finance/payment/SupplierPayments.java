@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,7 @@ import uz.yuzplus.finance.payment.PaymentModels.SupplierPaymentSummary;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -48,8 +50,10 @@ class SupplierPayments {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
+    private final ClientRequests clientRequests;
     private final PartyLedger parties;
     private final MoneyLedger money;
+    private final AdvanceOffsets offsets;
     private final Accounts accounts;
     private final CashierGuard cashiers;
     private final DocumentSequenceService numbers;
@@ -58,8 +62,10 @@ class SupplierPayments {
     private final Notifications notifications;
 
     SupplierPayments(JdbcClient jdbc, PartyLedger parties, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit,
-            Clock clock, Notifications notifications) {
+            Clock clock, Notifications notifications, ClientRequests clientRequests, AdvanceOffsets offsets) {
+        this.offsets = offsets;
         this.notifications = notifications;
+        this.clientRequests = clientRequests;
         this.jdbc = jdbc;
         this.parties = parties;
         this.money = money;
@@ -164,13 +170,22 @@ class SupplierPayments {
 
     @Transactional
     long create(Actor actor, SupplierPaymentRequest r) {
+        // Takror (javob yoʻqolgan) — oʻsha hujjat, yangisi yaratilmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.SUPPLIER_PAYMENT, r.clientRequestId(), actor.employeeId(),
+                BankRefs.withNote(ClientRequests.fields("branch_id", r.branchId(), "supplier_id", r.supplierId(), "account_id", r.accountId(),
+                        "amount", ClientRequests.amount(r.amount()), "payment_date", r.paymentDate()),
+                        BankRefs.of(r.payOrderNo(), r.bankDate(), r.checkNo()), r.note()));
+        if (again.isPresent()) {
+            return again.get();
+        }
         Checked c = check(actor, r);
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", c.branchId()).query(String.class).single();
         String number = numbers.next(DocumentPrefix.YT, branchCode).toString();
         long id = jdbc.sql("""
                 INSERT INTO supplier_payment (number, branch_id, supplier_id, account_id, payment_date, amount, note, created_by,
-                                              pay_order_no, bank_date, check_no)
-                VALUES (:n, :b, :s, :a, :d, :amt, :note, :by, :pon, :bd, :chk) RETURNING id""")
+                                              pay_order_no, bank_date, check_no, client_request_id)
+                VALUES (:n, :b, :s, :a, :d, :amt, :note, :by, :pon, :bd, :chk, :crid) RETURNING id""")
+                .param("crid", r.clientRequestId())
                 .param("pon", c.refs().payOrderNo())
                 .param("bd", c.refs().bankDate() == null ? null : Date.valueOf(c.refs().bankDate()))
                 .param("chk", c.refs().checkNo())
@@ -341,6 +356,7 @@ class SupplierPayments {
         }
         if (h.status() == SupplierPaymentStatus.POSTED) {
             parties.lockParty(h.branchId(), h.supplierId(), Side.SUPPLIER);
+            offsets.requireAdvanceUnused(DOC_TYPE, h.id(), h.branchId(), h.supplierId(), Side.SUPPLIER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             record Row(String type, Long id, BigDecimal amount) {}
             List<Row> rows = jdbc.sql("""

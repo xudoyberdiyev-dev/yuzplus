@@ -99,6 +99,17 @@ function parts(date: Date): Record<string, string> {
   return Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
 }
 
+/** Sana Toshkent kuni boʻyicha, ISO `YYYY-MM-DD` (UTC emas: 00:00–05:00 da UTC hali kechagi kun). */
+export function tashkentIsoDate(date: Date): string {
+  const p = parts(date);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** Bugungi sana Toshkent vaqtida (`YYYY-MM-DD`) — «bugun» uchun yagona manba. */
+export function todayTashkentIso(): string {
+  return tashkentIsoDate(new Date());
+}
+
 /** → "04.10.2026" (Asia/Tashkent) */
 /** KS4: muddatsiz partiya («Partiya va muddat» moduli oʻchiq kompaniya) — bazada 9999-12-31, ekranda «—». */
 export const NO_EXPIRY = "9999-12-31";

@@ -3,6 +3,7 @@ package uz.yuzplus.identity.company;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.telegram.BotToken;
 import uz.yuzplus.shared.telegram.TelegramNotifier;
 
 /**
@@ -22,7 +23,7 @@ interface PlatformTelegram {
     /** Xabar ostidagi inline tugma (havola). */
     record Button(String text, String url) {}
 
-    /** Bot tokeni berilganmi. */
+    /** Bot tokeni berilgan va koʻrinishi toʻgʻrimi. */
     boolean configured();
 
     /** Joriy kompaniya ({@code TenantContext}) xodimiga oddiy matn; chaqiruvchi shu kompaniya ulanishida (tranzaksiyada) boʻlishi kerak. */
@@ -41,7 +42,7 @@ interface PlatformTelegram {
         Bot(TelegramNotifier notifier, JdbcClient jdbc, @Value("${yuzplus.telegram.bot-token:}") String token) {
             this.notifier = notifier;
             this.jdbc = jdbc;
-            this.configured = token != null && !token.isBlank();
+            this.configured = !BotToken.clean(token).isEmpty();
         }
 
         @Override

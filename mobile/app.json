@@ -10,6 +10,7 @@
     "android": {
       "package": "uz.yuzplus.haydovchi",
       "versionCode": 1,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#123C3A",
         "foregroundImage": "./assets/android-icon-foreground.png",

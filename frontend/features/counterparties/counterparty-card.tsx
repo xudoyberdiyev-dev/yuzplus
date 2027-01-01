@@ -22,7 +22,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { useMe } from "@/features/auth/session";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { cn } from "@/lib/cn";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, todayTashkentIso } from "@/lib/format";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
 import { Select } from "@/components/ui/select";
@@ -53,7 +53,7 @@ import { ProductsTab, ReconTab } from "./card-extra-tabs";
 import { CustomerCodesTab } from "./codes-tab";
 import { cents } from "./overview-model";
 
-const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(new Date());
+const todayIso = todayTashkentIso;
 
 const BASE_TABS = ["general", "licenses", "terms", "contracts"] as const;
 type Tab = (typeof BASE_TABS)[number] | DocSection | "recon" | "products" | "codes" | "history" | "comments";
@@ -178,7 +178,7 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
   const [branch, setBranch] = useState<number | null>(null);
   const branches = summary.data?.branches ?? [];
   const sel = branches.find((b) => b.branchId === branch) ?? branches.find((b) => b.hasTerms) ?? branches[0];
-  const ctrl = c.licenses.some((l) => l.controlledAllowed && (!l.validUntil || l.validUntil >= new Date().toISOString().slice(0, 10)));
+  const ctrl = c.licenses.some((l) => l.controlledAllowed && (!l.validUntil || l.validUntil >= todayIso()));
   const best =
     c.licenses
       .map((l) => l.validUntil)

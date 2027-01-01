@@ -13,8 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * V2-M2 «Masʼul menejer»: bitta mijozga va ommaviy biriktirish, filial doirasi, faol xodim tekshiruvi, audit, ruxsat va kalit,
@@ -50,13 +49,12 @@ class CounterpartyManagerIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Masʼul sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -67,7 +65,7 @@ class CounterpartyManagerIT {
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password, status, blocked_reason)
                 SELECT :login, 'Xodim ' || :login, id, :b, 'x', false, :s, CASE WHEN :s = 'BLOCKED' THEN 'sinov' END
                 FROM role WHERE code = :role RETURNING id""")
-                .param("login", "mg" + UUID.randomUUID().toString().substring(0, 8))
+                .param("login", "mg" + UniqueCodes.hex(8))
                 .param("b", branch)
                 .param("s", status)
                 .param("role", role)
@@ -76,7 +74,7 @@ class CounterpartyManagerIT {
     }
 
     private Cookie loginAs(String role, long branchId) throws Exception {
-        String login = "mm" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "mm" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -99,8 +97,8 @@ class CounterpartyManagerIT {
 
     private long customer(long branch, String tag, Long zone) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(400_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + tag + " " + UUID.randomUUID().toString().substring(0, 4))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + tag + " " + UniqueCodes.hex(4))
                 .query(Long.class)
                 .single();
         jdbc.sql("UPDATE counterparty SET search_text = lower(name) WHERE id = :id").param("id", id).update();
@@ -113,7 +111,7 @@ class CounterpartyManagerIT {
         return jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, created_by)
                 VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', :e) RETURNING id""")
-                .param("n", "BY-MG-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "BY-MG-" + UniqueCodes.hex(8))
                 .param("b", branch).param("w", warehouse).param("c", customer).param("e", by)
                 .query(Long.class)
                 .single();
@@ -155,8 +153,8 @@ class CounterpartyManagerIT {
         long warehouse = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", a)
                 .query(Long.class).single();
         long zone = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", a)
-                .param("n", "Zona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
-        String tag = "mg" + UUID.randomUUID().toString().substring(0, 6);
+                .param("n", "Zona " + UniqueCodes.hex(6)).query(Long.class).single();
+        String tag = "mg" + UniqueCodes.hex(6);
         long c1 = customer(a, tag, zone);
         long c2 = customer(a, tag, null);
         long c3 = customer(b, tag, null);
@@ -188,7 +186,7 @@ class CounterpartyManagerIT {
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, created_by,
                                          manager_employee_id)
                 VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', :e, :m) RETURNING id""")
-                .param("n", "BY-MG-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "BY-MG-" + UniqueCodes.hex(8))
                 .param("b", a).param("w", warehouse).param("c", c2).param("e", eA).param("m", eB)
                 .query(Long.class)
                 .single();

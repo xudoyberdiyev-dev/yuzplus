@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * DH4 · Ombor salomatligi: ombor qiymati tannarxda, tezlik guruhlari (90 kunlik sotuv), o'lik tovar, aylanish, FEFO bo'yicha muddatigacha
@@ -48,13 +47,12 @@ class StockHealthReportIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Ombor sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -63,7 +61,7 @@ class StockHealthReportIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "sh" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "sh" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -91,15 +89,15 @@ class StockHealthReportIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
 
     private long product(String name) {
         return jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, :n FROM unit ORDER BY id LIMIT 1 RETURNING id")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999))).param("n", name)
+                .param("c", UniqueCodes.productCode()).param("n", name)
                 .query(Long.class).single();
     }
 
@@ -123,13 +121,13 @@ class StockHealthReportIT {
         long o = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
                 VALUES (:n, :b, :w, :c, :d, 'DELIVERY', 'TRANSFER', 'DRAFT', 1, :e) RETURNING id""")
-                .param("n", "BY-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", warehouse).param("c", customer)
+                .param("n", "BY-TST-" + UniqueCodes.hex(8)).param("b", branch).param("w", warehouse).param("c", customer)
                 .param("d", java.sql.Date.valueOf(today())).param("e", by)
                 .query(Long.class).single();
         long ol = jdbc.sql("INSERT INTO sales_order_line (order_id, line_no, product_id, qty) VALUES (:o, 1, :p, :q) RETURNING id")
                 .param("o", o).param("p", product).param("q", qty).query(Long.class).single();
         jdbc.sql("UPDATE sales_order SET status = 'DELIVERED' WHERE id = :o").param("o", o).update();
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long s = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total, created_by)
                 VALUES (:n, :i, :o, :b, :w, :c, :d, 1, 0, 0, :e) RETURNING id""")

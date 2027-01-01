@@ -20,6 +20,7 @@ import { ZONE_LABELS, zoneLabel as zoneTypeLabel } from "@/features/organization
 import { searchSuppliers, useReceipts } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
@@ -276,6 +277,7 @@ export function CreateForm({
   const me = useMe();
   const selectedBranch = useBranchStore((s) => s.branchId);
   const create = useCreateSupplierReturn();
+  const request = useClientRequestId();
   const seen = useRef(new Map<string, string>());
   const [supplier, setSupplier] = useState<string | null>(preset?.supplierId ? String(preset.supplierId) : null);
   const [supplierLabel, setSupplierLabel] = useState(preset?.supplierName ?? "");
@@ -372,9 +374,10 @@ export function CreateForm({
     if (picked.error) return setError(lineError(picked.error));
     if (picked.lines.length === 0) return setError(t("form.noLines"));
     create.mutate(
-      { receiptId: Number(receiptId), zoneId: zone.id, reason, note: note.trim(), lines: picked.lines },
+      { receiptId: Number(receiptId), zoneId: zone.id, reason, note: note.trim(), lines: picked.lines, clientRequestId: request.key },
       {
         onSuccess: (d) => {
+          request.renew();
           toast({
             tone: "success",
             title: d.status === "PENDING" ? t("form.sent") : t("form.done"),

@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -51,6 +50,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SERT: roʻyxat (tablar, filtrlar, qidiruv, tartib), yuklash va almashtirish tarixi, bonus partiya, ruxsat va filial, kalit/modul,
@@ -102,13 +102,13 @@ class CertificateIT {
     }
 
     private static String rnd(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+        return prefix + UniqueCodes.hex(8).toUpperCase(java.util.Locale.ROOT);
     }
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
         var r = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + r.nextInt(26)) + (char) ('A' + r.nextInt(26)) + (char) ('A' + r.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Sert sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -125,14 +125,14 @@ class CertificateIT {
     private long product(String name) {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999))).param("n", name)
+                .param("c", UniqueCodes.productCode()).param("n", name)
                 .query(Long.class).single();
     }
 
     private Doc receipt(Place at, long product, String series, LocalDate day) {
         long employee = employee("WAREHOUSE_MANAGER", at.branch(), rnd("sr").toLowerCase(java.util.Locale.ROOT));
         long supplier = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(400_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).param("n", rnd("Yetkazuvchi "))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L))).param("n", rnd("Yetkazuvchi "))
                 .query(Long.class).single();
         String number = rnd("KR-SRT-");
         long receipt = jdbc.sql("""

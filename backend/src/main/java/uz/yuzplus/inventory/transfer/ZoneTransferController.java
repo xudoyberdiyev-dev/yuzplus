@@ -1,6 +1,7 @@
 package uz.yuzplus.inventory.transfer;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -108,8 +109,10 @@ class ZoneTransferController {
     @PreAuthorize("hasAuthority('transfer.zk')")
     @Operation(summary = "Qoralamani o'tkazish",
             description = "Darhol o'tkaziladi. Karantindan sotuvga ochiq zonaga — transfer.quar ruxsati bo'lmasa «Tasdiqda» holatiga o'tadi.")
-    ZoneTransferDetail submit(@PathVariable long id, Authentication auth) {
-        transfers.submit(actor(), id, canApprove(auth));
+    ZoneTransferDetail submit(@PathVariable long id,
+            @Parameter(description = "Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi") @RequestParam(required = false) Long expectedVersion,
+            Authentication auth) {
+        transfers.submit(actor(), id, canApprove(auth), expectedVersion);
         return detail(id);
     }
 

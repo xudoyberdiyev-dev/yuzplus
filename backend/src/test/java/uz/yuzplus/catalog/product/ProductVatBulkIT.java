@@ -9,8 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** BG1 N2: amaldagi QQS stavkasini barcha mahsulotlarga qoʻllash — ozodlar oʻzgarmaydi, eskirgan stavka 409, ruxsat, audit. */
 @SpringBootTest
@@ -41,7 +40,7 @@ class ProductVatBulkIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "vbk" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "vbk" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = :role""")
@@ -64,7 +63,7 @@ class ProductVatBulkIT {
     }
 
     private long product(BigDecimal vat, boolean exempt) {
-        String code = String.valueOf(ThreadLocalRandom.current().nextInt(90_000_000, 99_999_999));
+        String code = String.valueOf(UniqueCodes.nextInt(90_000_000, 99_999_999));
         return jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, vat_rate, vat_exempt) SELECT id, :c, :n, :v, :e FROM unit ORDER BY id LIMIT 1
                 RETURNING id""")

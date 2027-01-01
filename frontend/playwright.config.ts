@@ -12,15 +12,16 @@ process.env.E2E_RUN_DAY ??= tashkentDay();
  * CI e2e ikki parallel guruhga boʻlingan (26.12: bitta job 25 daqiqa chegarasiga yaqinlashdi). Har guruh oʻz toza bazasida
  * `first-run` va `roles-chain` dan boshlaydi (kompaniya, CEO paroli, rol xodimlari), keyin:
  *  - `zanjir` — sinovchi ssenariylari (`ssenariy-*`, bir-biriga bogʻliq, alifbo tartibida) va `zv-role-sweep` (vaqt muvozanati uchun);
- *  - `boshqa` — qolgan hamma fayllar (ssenariylar maʼlumotiga bogʻliq emas), 15-ssenariy («3-yanvar kuni»), 16-ssenariy (BQ qayta tahrir) va 18-ssenariy (yil chegarasi; uchalasiga faqat `first-run`
+ *  - `boshqa` — qolgan hamma fayllar (ssenariylar maʼlumotiga bogʻliq emas), 15-ssenariy («3-yanvar kuni»), 16-ssenariy (BQ qayta tahrir), 18-ssenariy (yil chegarasi) 19-ssenariy (ikki xodim bir vaqtda) va 20-ssenariy (uzilgan soʻrov), 21-ssenariy (xatoni tuzatish), 23-ssenariy (iflos Excel) (hammasiga faqat `first-run`
  *    kerak, filiali alohida; vaqt zaxirasi eng katta guruh — «zanjir» va «pul» uzaymaydi);
  *  - `pul` — 8-ssenariy («Pul nazorati»): fon tekshiruvini (har 15 daqiqada) kutadi — «zanjir» 25 daqiqadan oshmasligi uchun alohida
- *    (oʻz xodimlari va maʼlumotini yaratadi, faqat `first-run` kerak).
+ *    (oʻz xodimlari va maʼlumotini yaratadi, faqat `first-run` kerak); 22-ssenariy (uzilgan soʻrov, 2-qism) ham shu yerda — «boshqa»
+ *    guruhida xodimlar chegarasi (40) tugagan.
  * `E2E_GROUP` berilmasa (mahalliy) — hamma fayl, avvalgidek.
  */
 const BASE_FILES = /\/(first-run|roles-chain)\.spec\.ts$/;
-const CHAIN_FILES = /\/(ssenariy-(?!15-|16-|18-)[^/]*|zv-role-sweep)\.spec\.ts$/;
-const MONEY_FILES = /\/ssenariy-8-pul-nazorati\.spec\.ts$/;
+const CHAIN_FILES = /\/(ssenariy-(?!15-|16-|18-|19-|20-|21-|22-|23-)[^/]*|zv-role-sweep)\.spec\.ts$/;
+const MONEY_FILES = /\/ssenariy-(8-pul-nazorati|22-uzilgan-sorov-2)\.spec\.ts$/;
 const FIRST_RUN = /\/first-run\.spec\.ts$/;
 const group = process.env.E2E_GROUP;
 if (group !== undefined && group !== "" && group !== "zanjir" && group !== "boshqa" && group !== "pul") {
@@ -28,7 +29,7 @@ if (group !== undefined && group !== "" && group !== "zanjir" && group !== "bosh
 }
 const groupMatch: RegExp[] | undefined =
   group === "zanjir" ? [BASE_FILES, CHAIN_FILES] : group === "pul" ? [FIRST_RUN, MONEY_FILES] : undefined;
-const groupIgnore: RegExp[] | undefined = group === "boshqa" ? [CHAIN_FILES] : group === "zanjir" ? [MONEY_FILES] : undefined;
+const groupIgnore: RegExp[] | undefined = group === "boshqa" ? [CHAIN_FILES, MONEY_FILES] : group === "zanjir" ? [MONEY_FILES] : undefined;
 
 export default defineConfig({
   testDir: "./e2e",

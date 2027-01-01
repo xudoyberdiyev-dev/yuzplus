@@ -15051,6 +15051,11 @@ export interface components {
             accountId: number;
             /** @description Summa, masalan «300000.00» */
             amount: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             note?: string;
         };
         /** @description Roʻyxat (eng yangi birinchi, koʻpi bilan 500) va tur boʻyicha koʻrilmaganlar soni */
@@ -16334,6 +16339,11 @@ export interface components {
         };
         BranchPaymentRequest: {
             amount: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             fromAccountId: number;
             note?: string;
@@ -16437,6 +16447,8 @@ export interface components {
             totalQty: number;
             /** @description Faqat prices.cost ruxsati bilan */
             vatTotal?: string;
+            /** Format: int64 */
+            version: number;
         };
         BranchSaleLine: {
             /** @description Faqat prices.cost ruxsati bilan */
@@ -16480,6 +16492,16 @@ export interface components {
             total: number;
         };
         BranchSaleRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
+            /**
+             * Format: int64
+             * @description Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi
+             */
+            expectedVersion?: number;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["BranchSaleLineRequest"][];
@@ -16761,6 +16783,11 @@ export interface components {
             baseNo?: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** @enum {string} */
             direction: "IN" | "OUT";
             /** Format: int64 */
@@ -18174,6 +18201,11 @@ export interface components {
             reason: string;
         };
         CustomerReturnRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             lines: components["schemas"]["CustomerReturnLineRequest"][];
             note: string;
             /** Format: int64 */
@@ -18988,6 +19020,11 @@ export interface components {
             total: number;
         };
         ExpectedReceiptRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             contract?: string;
             /**
              * Format: date
@@ -20241,6 +20278,11 @@ export interface components {
             zoneId: number;
         };
         KkReceiveRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             lines: components["schemas"]["KkReceiveLineRequest"][];
         };
         KkReceiveResult: {
@@ -22022,6 +22064,11 @@ export interface components {
             amount?: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             counterpartyId: number;
             note?: string;
@@ -23281,6 +23328,11 @@ export interface components {
             branchId: number;
             /** @description Terminal cheki raqami */
             checkNo?: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             customerId: number;
             note?: string;
@@ -25134,6 +25186,11 @@ export interface components {
             refPrice: string;
         };
         ReceiptRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: date */
             discountDate?: string;
             /** @enum {string} */
@@ -25863,6 +25920,12 @@ export interface components {
             /** Format: int64 */
             saleLineId: number;
         };
+        ReturnedQty: {
+            /** Format: int32 */
+            qty: number;
+            /** Format: int64 */
+            saleLineId: number;
+        };
         ReturnsRow: {
             amount: string;
             /** @description Mahsulot kodi yoki mijoz STIR (REASON va DAY da yo'q) */
@@ -26493,6 +26556,11 @@ export interface components {
             amount: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             employeeId: number;
             note?: string;
@@ -26524,6 +26592,11 @@ export interface components {
             amount: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             employeeId: number;
             reason: string;
@@ -27047,6 +27120,11 @@ export interface components {
             branchId: number;
             /** @description Terminal cheki raqami */
             checkNo?: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             note?: string;
             /** @description To'lov topshiriqnomasi № (bank) */
             payOrderNo?: string;
@@ -27187,6 +27265,11 @@ export interface components {
             reason: string;
         };
         SupplierReturnRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             lines: components["schemas"]["SupplierReturnLineRequest"][];
             note: string;
             /** @enum {string} */
@@ -27435,6 +27518,8 @@ export interface components {
             path: string;
         };
         SystemErrorStatus: {
+            /** Format: int64 */
+            anonymous24h: number;
             /** Format: int64 */
             last24h: number;
             /** Format: int64 */
@@ -27829,6 +27914,11 @@ export interface components {
             amount: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             fromAccountId: number;
             note?: string;
@@ -28116,6 +28206,8 @@ export interface components {
             returnNumber?: string;
             /** @description QM summasi (QQS bilan) */
             returnTotal?: string;
+            /** @description Qisman yetkazishda qaytgan qatorlar (sotuv qatori → miqdor); qaytarish yoʻq — null. Mobil navbat uzilgan soʻrovni takror yuborganda natijani aniq solishtiradi */
+            returned?: components["schemas"]["ReturnedQty"][];
             /** Format: int32 */
             seq: number;
             /** @description Mijoz imzosi olinganmi (ixtiyoriy) */
@@ -28663,6 +28755,8 @@ export interface components {
             toZone?: components["schemas"]["ZoneRef"];
             /** Format: int64 */
             totalQty: number;
+            /** Format: int64 */
+            version: number;
         };
         WarehouseTransferLine: {
             /** Format: int64 */
@@ -28703,6 +28797,16 @@ export interface components {
             total: number;
         };
         WarehouseTransferRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
+            /**
+             * Format: int64
+             * @description Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi
+             */
+            expectedVersion?: number;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["WarehouseTransferLineRequest"][];
@@ -28930,6 +29034,11 @@ export interface components {
         };
         WriteOffRequest: {
             actNo: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             commission: string;
             lines: components["schemas"]["WriteOffLineRequest"][];
             note: string;
@@ -29080,6 +29189,8 @@ export interface components {
             to: components["schemas"]["ZoneRef"];
             /** Format: int64 */
             totalQty: number;
+            /** Format: int64 */
+            version: number;
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
@@ -29120,6 +29231,16 @@ export interface components {
             reason: string;
         };
         ZoneTransferRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
+            /**
+             * Format: int64
+             * @description Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi
+             */
+            expectedVersion?: number;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["ZoneTransferLineRequest"][];
@@ -30744,7 +30865,10 @@ export interface operations {
     };
     send_2: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi */
+                expectedVersion?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -48897,7 +49021,10 @@ export interface operations {
     };
     send: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi */
+                expectedVersion?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -49664,7 +49791,10 @@ export interface operations {
     };
     submit: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi */
+                expectedVersion?: number;
+            };
             header?: never;
             path: {
                 id: number;

@@ -19,8 +19,8 @@ describe("KK — YB faylidan qatorlar", () => {
     ];
     const rows = importRows(grid, 1, { name: 0, qty: 1 });
     expect(rows.map((r) => [r.row, r.name, r.qty, r.barcode])).toEqual([
-      [1, "Paratsetamol", "10", ""],
-      [3, "Ibuprofen", "5", ""],
+      [2, "Paratsetamol", "10", ""],
+      [4, "Ibuprofen", "5", ""],
     ]);
   });
 

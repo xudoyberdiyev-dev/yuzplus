@@ -38,6 +38,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestTenants;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Mahsulotlar .xlsx: import (tekshiruv → yozish, hammasi yoki hech narsa) va eksport. */
 @SpringBootTest
@@ -66,7 +67,7 @@ class ProductExcelIT {
     Products products;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "xls" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "xls" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = :role""")
@@ -105,8 +106,8 @@ class ProductExcelIT {
     @Test
     void importValidatesThenApplies() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
-        String code = String.valueOf(10_000_000 + (int) (Math.random() * 89_999_999));
+        String tag = UniqueCodes.hex(6);
+        String code = UniqueCodes.productCode();
         String[] header = {"Kod", "Nomi", "Ishlab chiqaruvchi", "Kategoriya", "Birlik", "Shtrix-kod", "QQS", "Markirovkali", "Min"};
         MockMultipartFile bad = xlsx(new String[][] {
             header,
@@ -168,7 +169,7 @@ class ProductExcelIT {
                 .andExpect(jsonPath("$.code").value("import.badHeader"));
         mvc.perform(get("/api/products/import-template").cookie(admin)).andExpect(status().isOk());
         // Yaroqsiz fayldan keyin bayroq boʻshaydi — keyingi import oʻtadi
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         MockMultipartFile next = xlsx(new String[][] {{"Nomi", "Birlik", "Shtrix-kod"}, {"Keyin " + tag, "dona", "KYN-" + tag}});
         mvc.perform(multipart("/api/products/import").file(next).param("apply", "true").with(csrf()).cookie(admin))
                 .andExpect(status().isOk())
@@ -178,7 +179,7 @@ class ProductExcelIT {
     @Test
     void barcodeLimitsAreRowErrors() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         StringBuilder many = new StringBuilder();
         for (int i = 0; i <= ProductImport.MAX_BARCODES_PER_ROW; i++) {
             many.append("LIM").append(tag).append('-').append(i).append(' ');
@@ -222,7 +223,7 @@ class ProductExcelIT {
 
     @Test
     void wholeImportTakesOneNameLock() throws Exception {
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         int n = 30;
         String[][] rows = new String[n + 1][];
         rows[0] = new String[] {"Nomi", "Ishlab chiqaruvchi", "Birlik", "Shtrix-kod"};
@@ -278,7 +279,7 @@ class ProductExcelIT {
     @Test
     void concurrentImportFailsFastWithImportInProgress() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         MockMultipartFile file = xlsx(new String[][] {
             {"Nomi", "Birlik", "Shtrix-kod"}, {"Band A " + tag, "dona", "BNDA-" + tag}, {"Band B " + tag, "dona", "BNDB-" + tag}});
         ExecutorService pool = TestTenants.pool(1);
@@ -341,7 +342,7 @@ class ProductExcelIT {
     @Test
     void previewDoesNotBlockSingleCreateButApplyDoes() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         byte[] bytes = xlsx(new String[][] {{"Nomi", "Birlik", "Shtrix-kod"}, {"Oldin A " + tag, "dona", "OLDA-" + tag}}).getBytes();
         ExecutorService pool = TestTenants.pool(1);
         try {
@@ -388,7 +389,7 @@ class ProductExcelIT {
     @Test
     void secondLegacyImportIsRejectedImmediately() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         MockMultipartFile file = xlsx(new String[][] {{"Nomi", "Birlik", "Shtrix-kod"}, {"Navbat " + tag, "dona", "NVB-" + tag}});
         ExecutorService pool = TestTenants.pool(1);
         try {
@@ -442,7 +443,7 @@ class ProductExcelIT {
     @Test
     void inactiveMakerOrCategoryNameIsRowError() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         String maker = "Nofaol Zavod " + tag;
         String cat = "Nofaol Kat " + tag;
         jdbc.sql("INSERT INTO manufacturer (name, active) VALUES (:n, false)").param("n", maker.toUpperCase(Locale.ROOT)).update();

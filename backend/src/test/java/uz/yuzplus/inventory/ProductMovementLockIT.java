@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Mahsulot shakli: kod o'zgarishi va ombor harakati bo'lsa qulf (filial/ombor yaratiladi — sozlash testlaridan keyin ishlaydi). */
 @SpringBootTest
@@ -43,7 +44,7 @@ class ProductMovementLockIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "prd" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "prd" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = :role""")
@@ -78,7 +79,7 @@ class ProductMovementLockIT {
     }
 
     private static String uniq() {
-        return UUID.randomUUID().toString().substring(0, 6);
+        return UniqueCodes.hex(6);
     }
 
     private String body(String name, Long manufacturerId, String barcode) {
@@ -105,12 +106,11 @@ class ProductMovementLockIT {
                 .andExpect(jsonPath("$.codeHistory", hasSize(1)));
         // Ombor harakati paydo bo'ladi
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
         long br = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Mahsulot sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
-                .param("c", "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)))
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("c", UniqueCodes.letters(3))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .single();
         long wh = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", br).query(Long.class).single();

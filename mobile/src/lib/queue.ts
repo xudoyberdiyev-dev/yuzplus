@@ -4,9 +4,9 @@ import { ApiError } from "./api";
 import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, wipeLocal, type LocalIo, type OrphanTarget } from "./owned-list";
 import { atomicIo, type RawFs } from "./local-io";
 import { isQueueFile, TMP_SUFFIX, type OwnerAccess } from "./owner-core";
-import { hasPendingFor, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
+import { hasPendingFor, onRejected, sendChecked, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
 import { getMe } from "./session";
-import { addDriverExpense, addExpense, deliver, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
+import { addDriverExpense, addExpense, deliver, myTrip, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
 
 export { SessionGoneError };
 
@@ -209,7 +209,18 @@ export async function discardOrphanItems(targets: readonly OrphanTarget[]): Prom
   notify();
 }
 
+/** Takror yuborishni aniqlash uchun (queue-core.acceptedBefore). */
+const duplicateDeps = {
+  problem: (e: unknown) => (e instanceof ApiError ? e.problem : null),
+  fetchTrip: myTrip,
+  isNetwork: isNetworkError,
+};
+
 async function send(a: Queued, alive: () => boolean): Promise<void> {
+  await sendChecked(a, () => sendOnce(a, alive), duplicateDeps);
+}
+
+async function sendOnce(a: Queued, alive: () => boolean): Promise<void> {
   if (a.kind === "photo") await uploadPhoto(a.tripId, a.stopId, a.uri, a.signature, a.receipt ?? false);
   if (a.kind === "deliver") await deliver(a.tripId, a.stopId, { cash: a.cash, online: a.online ?? null, onlineMethod: a.onlineMethod ?? null });
   if (a.kind === "undeliver") await undeliver(a.tripId, a.stopId, a.reason);
@@ -268,8 +279,14 @@ export async function flush(): Promise<void> {
           setFlags({ offline: true });
           return "stop";
         }
-        if (e instanceof ApiError && e.problem.status === 401) return "stop"; // sessiya tugagan — egasi qayta kirguncha qoladi
+        // 401 (sessiya tugagan) va qulf toʻqnashuvi — navbatda qoladi; yoʻldan chiqqan reysning GPS nuqtasi — jim tashlanadi
+        const decision = onRejected(next, e instanceof ApiError ? e.problem : null);
+        if (decision === "stop") return "stop";
         if (!alive()) return "stop";
+        if (decision === "drop") {
+          changed = true;
+          return "done";
+        }
         // Rad etilgan yozuv avval xatolar fayliga yoziladi, keyin navbatdan chiqadi (oraliqda ilova yopilsa yoʻqolmaydi)
         const kept = await failed.append(
           { action: next, detail: e instanceof ApiError ? (e.problem.detail ?? e.problem.code ?? String(e.problem.status)) : String(e), employeeId: next.employeeId },
@@ -305,7 +322,7 @@ export async function sendOutcome(action: QueuedAction, direct: () => Promise<un
     return false;
   }
   try {
-    await direct();
+    await sendChecked(action, direct, duplicateDeps);
     setFlags({ offline: false });
     return true;
   } catch (e) {

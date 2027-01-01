@@ -9,8 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * DH3 · Pul oqimi prognozi: hozirgi pul, mijoz tushumi (muddat × to'lov intizomi; muddati o'tgani — bir haftada), ta'minotchiga to'lov,
@@ -47,13 +46,12 @@ class CashFlowReportIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Pul sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -62,7 +60,7 @@ class CashFlowReportIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "cf" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "cf" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -90,8 +88,8 @@ class CashFlowReportIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -108,7 +106,7 @@ class CashFlowReportIT {
     }
 
     private static long id() {
-        return ThreadLocalRandom.current().nextLong(1_000_000, 9_000_000_000L);
+        return UniqueCodes.nextLong(1_000_000, 9_000_000_000L);
     }
 
     @Test
@@ -117,10 +115,10 @@ class CashFlowReportIT {
         Session director = loginAs("DIRECTOR", b);
         Cookie purchaser = loginAs("PURCHASER", b).cookie();
         jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name, balance) VALUES (:b, 'CASH', :c, 'Kassa', 1000000.00)")
-                .param("b", b).param("c", "T-" + UUID.randomUUID().toString().substring(0, 8)).update();
+                .param("b", b).param("c", "T-" + UniqueCodes.hex(8)).update();
         long a = customer();
         long s = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, 'Grand Pharm sinov', true) RETURNING id")
-                .param("t", String.valueOf(600_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).query(Long.class).single();
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L))).query(Long.class).single();
         // A: 400.000 (10 kun kechikkan) dan 200.000 to'langan; 600.000 — 5 kundan keyin. Intizom 200.000 / 1.000.000 = 0,2
         long sv1 = id();
         ledger(b, a, "CUSTOMER", "400000.00", -10, "SV", sv1, null, null);

@@ -16,5 +16,6 @@ qoʻllangan bazalarda bunday fayl qoʻshilsa, Flyway uni qoʻllamaydi (yoki teks
 | V189 | band edi (kirish himoyasi), V191 ga koʻchirilgan — ishlatilmaydi |
 | V193 | band edi, develop’ga kelmagan — ishlatilmaydi |
 | V194 | band edi, develop’ga kelmagan — ishlatilmaydi |
+| V208 | band edi (xato jurnali — kirishsiz belgi), V210 ga koʻchirilgan — ishlatilmaydi |
 
 Platforma (`P`) raqamlari ketma-ket (P1–P27); keyingi raqamlar boshqaruvchi beradi.

@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Mahsulotlar: kod, qidiruv (lotin/kirill, kod, shtrix-kod), tahrirlash, kod tarixi, nofaol qilish, ruxsatlar. */
 @SpringBootTest
@@ -47,7 +48,7 @@ class ProductIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "prd" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "prd" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -83,7 +84,7 @@ class ProductIT {
     }
 
     private static String uniq() {
-        return UUID.randomUUID().toString().substring(0, 6);
+        return UniqueCodes.hex(6);
     }
 
     private String body(String name, Long manufacturerId, String barcode) {
@@ -99,13 +100,12 @@ class ProductIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -286,6 +286,37 @@ class ProductIT {
                 .andExpect(jsonPath("$.rows", hasSize(0)));
     }
 
+    /** Bir xil kod bilan parallel yaratish: bittasi yaratiladi, qolganlari tushunarli 409 oladi (UNIQUE xatosi emas). */
+    @Test
+    void parallelCreateWithSameCodeGivesOneProductAndCodeTaken() throws Exception {
+        Cookie admin = loginAs("ADMIN");
+        String tag = uniq();
+        String code = UniqueCodes.productCode();
+        java.util.List<String> bodies = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            bodies.add(body("Parallel kod " + i + " " + tag, null, null).replaceFirst("\\{", "{\"code\":\"" + code + "\","));
+        }
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+        for (String b : bodies) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                var response = mvc.perform(json(post("/api/products"), admin, b)).andReturn().getResponse();
+                return response.getStatus() == 201 ? "201"
+                        : response.getStatus() + " " + com.jayway.jsonpath.JsonPath.read(response.getContentAsString(), "$.code");
+            }));
+        }
+        start.countDown();
+        java.util.List<String> results = new java.util.ArrayList<>();
+        for (var f : futures) {
+            results.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+        assertThat(results).containsExactlyInAnyOrder("201", "409 product.codeTaken", "409 product.codeTaken", "409 product.codeTaken");
+        assertThat(jdbc.sql("SELECT count(*) FROM product WHERE code = :c").param("c", code).query(Long.class).single()).isEqualTo(1);
+    }
+
     @Test
     void codeChangeIsHistoricalAndUnique() throws Exception {
         Cookie admin = loginAs("ADMIN");
@@ -294,7 +325,7 @@ class ProductIT {
         long b = id(mvc.perform(json(post("/api/products"), admin, body("Kod B " + tag, null, null))).andExpect(status().isCreated()).andReturn());
         String oldCode = jdbc.sql("SELECT code FROM product WHERE id = :id").param("id", a).query(String.class).single();
         String bCode = jdbc.sql("SELECT code FROM product WHERE id = :id").param("id", b).query(String.class).single();
-        String newCode = String.valueOf(10_000_000 + (int) (Math.random() * 89_999_999));
+        String newCode = UniqueCodes.productCode();
 
         mvc.perform(json(put("/api/products/" + a + "/code"), admin, "{\"code\":\"" + bCode + "\",\"reason\":\"Sinov\"}"))
                 .andExpect(status().isConflict())

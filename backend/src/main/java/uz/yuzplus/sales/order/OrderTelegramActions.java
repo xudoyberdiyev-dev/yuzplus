@@ -34,13 +34,13 @@ class OrderTelegramActions implements TelegramOrderActions {
     }
 
     @Override
-    public void approve(long orderId) {
-        orders.approveFromTelegram(actor(), orderId, permissions());
+    public void approve(long orderId, long submission) {
+        orders.approveFromTelegram(actor(), orderId, submission, permissions());
     }
 
     @Override
-    public void reject(long orderId, String reason) {
-        orders.rejectFromTelegram(actor(), orderId, reason, permissions());
+    public void reject(long orderId, String reason, long submission) {
+        orders.rejectFromTelegram(actor(), orderId, reason, submission, permissions());
     }
 
     @Override

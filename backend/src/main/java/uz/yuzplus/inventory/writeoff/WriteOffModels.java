@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import uz.yuzplus.inventory.ZoneType;
 
 /** HC (hisobdan chiqarish) API shakllari. Pul — satr; tannarx faqat prices.cost ruxsati bilan (aks holda null). */
@@ -36,7 +37,9 @@ final class WriteOffModels {
             @Size(max = 64) String actNo,
             @Size(max = 500) String commission,
             @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull WriteOffLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull WriteOffLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record WriteOffRejectRequest(@NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 

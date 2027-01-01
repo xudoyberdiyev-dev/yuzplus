@@ -45,6 +45,8 @@ export function NewExpenseV2() {
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
+  // Forma davomida bitta kalit: qayta bosishda server oʻsha xarajatni qaytaradi (ikkinchisi yozilmaydi)
+  const [clientUuid] = useState(() => Crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -99,7 +101,7 @@ export function NewExpenseV2() {
       lat: at?.lat ?? null,
       lng: at?.lng ?? null,
       spentAt: new Date().toISOString(),
-      clientUuid: Crypto.randomUUID(),
+      clientUuid,
     };
     try {
       await enqueue({ kind: "driverExpense", tripId: chosenTrip, stopId: null, expense: body, uris: photos });

@@ -11,8 +11,6 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Mijozlar / YB qarzi: muddat guruhlari, avans FIFO, filial doirasi va ruxsatlar. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -44,13 +43,12 @@ class DebtIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Qarz sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -59,7 +57,7 @@ class DebtIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "dq" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "dq" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -87,8 +85,8 @@ class DebtIT {
 
     private long party(boolean supplier) {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, :c, :s) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Kontragent " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Kontragent " + UniqueCodes.hex(6))
                 .param("c", !supplier)
                 .param("s", supplier)
                 .query(Long.class)
@@ -130,7 +128,7 @@ class DebtIT {
         entry(other, c2, "CUSTOMER", "SV", 9_400_007L, "5000.00", t.minusDays(40), null, null);
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, credit_limit) VALUES (:c, :b, 10000)").param("c", c1).param("b", b).update();
         // Hudud (kartochkadan) va masʼul operator (filial shartidan) — prototip Receivables filtrlari
-        long region = jdbc.sql("INSERT INTO region (name) VALUES (:n) RETURNING id").param("n", "Hudud " + UUID.randomUUID().toString().substring(0, 6))
+        long region = jdbc.sql("INSERT INTO region (name) VALUES (:n) RETURNING id").param("n", "Hudud " + UniqueCodes.hex(6))
                 .query(Long.class).single();
         jdbc.sql("UPDATE counterparty SET region_id = :r WHERE id = :c").param("r", region).param("c", c1).update();
         Session op = loginAs("OPERATOR", b);
@@ -144,7 +142,7 @@ class DebtIT {
                     INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total,
                                              created_by)
                     VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', :st, 1000, :e)""")
-                    .param("n", "BY-DQ-" + UUID.randomUUID().toString().substring(0, 8)).param("b", b).param("w", wh).param("c", c1)
+                    .param("n", "BY-DQ-" + UniqueCodes.hex(8)).param("b", b).param("w", wh).param("c", c1)
                     .param("st", st).param("e", op.id()).update();
         }
 
@@ -295,7 +293,7 @@ class DebtIT {
         long r = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, due_date, owner_id, created_by)
                 VALUES (:n, :b, :w, :s, :d, 'CASH', :due, :e, :e) RETURNING id""")
-                .param("n", "KR-DQ-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "KR-DQ-" + UniqueCodes.hex(8))
                 .param("b", b).param("w", w).param("s", s).param("d", t.minusDays(20)).param("due", t.minusDays(2)).param("e", purchaser.id())
                 .query(Long.class).single();
         entry(b, s, "SUPPLIER", "KR", r, "8000.00", t.minusDays(2), null, null);
@@ -359,8 +357,8 @@ class DebtIT {
                 .param("s", supplier)
                 .param("a", amount)
                 .param("t", type)
-                .param("i", ThreadLocalRandom.current().nextLong(1_000_000, 9_000_000_000L))
-                .param("n", type + "-TST-" + UUID.randomUUID().toString().substring(0, 6))
+                .param("i", UniqueCodes.nextLong(1_000_000, 9_000_000_000L))
+                .param("n", type + "-TST-" + UniqueCodes.hex(6))
                 .update();
     }
 
@@ -439,7 +437,7 @@ class DebtIT {
         jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m1.id()).param("c", c1).update();
         jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m2.id()).param("c", c3).update();
         LocalDate t = today();
-        long doc = 9_480_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        long doc = 9_480_000L + UniqueCodes.nextLong(9_000L) * 10;
         entry(b, c1, "CUSTOMER", "SV", doc + 1, "3000.00", t.minusDays(40), null, null);
         entry(b, c2, "CUSTOMER", "SV", doc + 2, "2000.00", t.minusDays(20), null, null);
         entry(b, c3, "CUSTOMER", "SV", doc + 3, "1000.00", t.minusDays(5), null, null);
@@ -497,7 +495,7 @@ class DebtIT {
     @Test
     void zoneRestrictedOperatorSeesOnlyOwnZoneDebtsAndActs() throws Exception {
         long b = branch();
-        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        String sfx = UniqueCodes.hex(6);
         long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
                 .param("n", "Oʻz zona " + sfx).query(Long.class).single();
         long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
@@ -510,7 +508,7 @@ class DebtIT {
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
                 .param("c", cOut).param("b", b).param("z", foreign).update();
         LocalDate t = today();
-        long doc = 9_490_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        long doc = 9_490_000L + UniqueCodes.nextLong(9_000L) * 10;
         entry(b, cIn, "CUSTOMER", "SV", doc + 1, "1000.00", t.minusDays(10), null, null);
         entry(b, cOut, "CUSTOMER", "SV", doc + 2, "2000.00", t.minusDays(10), null, null);
         entry(b, cNone, "CUSTOMER", "SV", doc + 3, "3000.00", t.minusDays(10), null, null);

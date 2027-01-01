@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,6 +25,7 @@ import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
+import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.purchasing.receipt.ReceiptModels.AcceptLine;
@@ -44,6 +46,7 @@ import uz.yuzplus.purchasing.receipt.ReceiptModels.ReceiptSummary;
 import uz.yuzplus.purchasing.receipt.ReceiptModels.Resolution;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.CompanyModule;
 import uz.yuzplus.shared.feature.Expiry;
@@ -55,6 +58,7 @@ import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.shared.text.NumberList;
 import uz.yuzplus.shared.text.SearchText;
 
 /**
@@ -72,6 +76,7 @@ class Receipts {
     private final JdbcClient jdbc;
     private final SystemSettings settings;
     private final StockLedger stock;
+    private final StockReservations reservations;
     private final PartyLedger parties;
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
@@ -85,10 +90,14 @@ class Receipts {
 
     /** MK1: kirim bekor qilinsa — uning markirovka kodlari ham bekor qilinadi. */
     private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+    private final ClientRequests clientRequests;
 
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
             SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features,
-            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes) {
+            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes, ClientRequests clientRequests,
+            StockReservations reservations) {
+        this.reservations = reservations;
+        this.clientRequests = clientRequests;
         this.markingCodes = markingCodes;
         this.features = features;
         this.qtyScales = qtyScales;
@@ -424,6 +433,10 @@ class Receipts {
     @Transactional
     long create(Actor actor, ReceiptRequest r, boolean pricesVisible, boolean softCheck, Long expectedReceiptId) {
         Place place = place(actor, r.warehouseId());
+        Optional<Long> again = replay(actor, r, pricesVisible, expectedReceiptId);
+        if (again.isPresent()) {
+            return again.get();
+        }
         checkSupplier(r.supplierId(), place.branchId());
         checkHeader(r);
         checkDuplicateInvoice(null, place.branchId(), r.supplierId(), r.facturaNumber(), r.invoiceNumber(), expectedReceiptId);
@@ -432,8 +445,9 @@ class Receipts {
         String number = numbers.next(DocumentPrefix.KR, place.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, prepaid, from_bonus, due_date,
-                                     created_by)
-                VALUES (:n, :b, :w, :s, :d, :pt, :pp, :fb, :due, :by) RETURNING id""")
+                                     created_by, client_request_id)
+                VALUES (:n, :b, :w, :s, :d, :pt, :pp, :fb, :due, :by, :crid) RETURNING id""")
+                .param("crid", r.clientRequestId())
                 .param("n", number)
                 .param("b", place.branchId())
                 .param("w", r.warehouseId())
@@ -451,6 +465,67 @@ class Receipts {
         audit.record(AuditEntry.of("receipt.create", "receipt", id).change(null, Map.of("number", number, "lines", r.lines().size())));
         ackSimilar(id, similar, r.duplicateReason());
         return id;
+    }
+
+    /**
+     * Takror (javob yoʻqolgan) — oʻsha kirim: ikkinchi qoralama yaratilmaydi va xodimga oʻzining birinchi urinishi haqida «oʻxshash
+     * kirim bor» deyilmaydi. Pulga yoki tovarga taʼsir qiladigan maydon yoki qator farq qilsa — 409 (zona — faqat qoralamada: qabulda
+     * oʻzgartirilishi mumkin; narx — faqat koʻradigan xodimda).
+     */
+    private Optional<Long> replay(Actor actor, ReceiptRequest r, boolean pricesVisible, Long expectedReceiptId) {
+        if (r.clientRequestId() == null) {
+            return Optional.empty();
+        }
+        Map<String, Object> head = ClientRequests.fields("warehouse_id", r.warehouseId(), "supplier_id", r.supplierId(), "receipt_date",
+                r.receiptDate(), "invoice_number", ClientRequests.exact(blankToNull(r.invoiceNumber())), "factura_number",
+                ClientRequests.exact(blankToNull(r.facturaNumber())), "invoice_date", ClientRequests.exact(r.invoiceDate()), "payment_type",
+                r.paymentType(), "prepaid", r.prepaid(), "from_bonus", fromBonus(r), "discount_kind", ClientRequests.exact(r.discountKind()),
+                "discount_value", blankToNull(r.discountValue()) == null ? ClientRequests.exact(null) : ClientRequests.amount(r.discountValue()),
+                "discount_date", ClientRequests.exact(r.discountDate()), "note", ClientRequests.exact(blankToNull(r.note())),
+                "expected_receipt_id", ClientRequests.exact(expectedReceiptId));
+        if (!r.prepaid() && !fromBonus(r)) {
+            // Toʻlov kuni: kiritilgani — aynan; kiritilmagan — saqlangani ham qoʻlda kiritilmagan
+            head.put(r.dueDate() == null ? "due_manual" : "due_date", r.dueDate() == null ? Boolean.FALSE : r.dueDate());
+        }
+        Optional<Long> found = clientRequests.replay(ClientRequests.Doc.RECEIPT, r.clientRequestId(), actor.employeeId(), head);
+        found.ifPresent(id -> {
+            // Holat va qatorlar — BITTA soʻrovda (bitta koʻrinish): alohida oʻqilsa, parallel qabul ikki oʻqish orasida tugasa, «qoralama»
+            // holati bilan qabulda oʻzgargan zona solishtirilib yolgʻon 409 chiqardi
+            List<ReplayLine> rows = jdbc.sql("""
+                    SELECT r.status = 'DRAFT' AS draft, l.line_no, l.product_id, l.batch_number, l.produced_on, l.expiry_date, l.qty, l.bonus_qty,
+                           l.price, l.zone_id
+                    FROM receipt r LEFT JOIN receipt_line l ON l.receipt_id = r.id WHERE r.id = :id ORDER BY l.line_no""")
+                    .param("id", id)
+                    .query((rs, n) -> {
+                        boolean d = rs.getBoolean("draft");
+                        if (rs.getObject("line_no") == null) {
+                            return new ReplayLine(d, null);
+                        }
+                        return new ReplayLine(d, lineKey(rs.getLong("product_id"), rs.getString("batch_number"),
+                                rs.getDate("produced_on") == null ? null : rs.getDate("produced_on").toLocalDate(), rs.getDate("expiry_date").toLocalDate(),
+                                rs.getInt("qty"), rs.getInt("bonus_qty"), pricesVisible ? rs.getBigDecimal("price") : null)
+                                + "|" + (d ? rs.getLong("zone_id") : ""));
+                    })
+                    .list();
+            boolean draft = rows.getFirst().draft();
+            List<String> stored = rows.stream().map(ReplayLine::key).filter(Objects::nonNull).toList();
+            List<String> sent = normalized(r.lines()).stream()
+                    .map(l -> lineKey(l.productId(), l.batchNumber(), l.producedOn(), l.expiryDate() == null ? Expiry.NONE : l.expiryDate(), l.qty(),
+                            l.bonusQty(), pricesVisible && l.price() != null ? Money.of(l.price()).amount() : null)
+                            + "|" + (draft ? l.zoneId() : ""))
+                    .toList();
+            if (!sent.equals(stored)) {
+                throw clientRequests.changed(ClientRequests.Doc.RECEIPT, id);
+            }
+        });
+        return found;
+    }
+
+    /** Takror solishtirish qatori: hujjat holati (shu soʻrovdagi) va qator kaliti ({@code null} — qatorsiz hujjat). */
+    record ReplayLine(boolean draft, String key) {}
+
+    private static String lineKey(long productId, String batch, LocalDate produced, LocalDate expiry, int qty, int bonusQty, BigDecimal price) {
+        return productId + "|" + batch + "|" + produced + "|" + expiry + "|" + qty + "|" + bonusQty + "|" + (price == null ? "" : new Money(price));
     }
 
     @Transactional
@@ -909,6 +984,13 @@ class Receipts {
         // MK2: qoldiq va kodlar oʻzgaradi — markirovkadagi «kodsiz qoldiq» qulfi (qoldiq qulflaridan oldin)
         markingCodes.lockUncodedForReceipt(id);
         if (h.status() != ReceiptStatus.DRAFT) {
+            // Qoldiq qulfi tekshiruvlardan OLDIN: parallel buyurtma yoki harakat tekshiruv bilan yozuv orasiga tushmaydi
+            List<String> reserving = reservations.lockAndFindReserving(jdbc.sql("""
+                    SELECT batch_id FROM receipt_line WHERE receipt_id = :id AND batch_id IS NOT NULL
+                    UNION SELECT bonus_batch_id FROM receipt_line WHERE receipt_id = :id AND bonus_batch_id IS NOT NULL""")
+                    .param("id", id)
+                    .query(Long.class)
+                    .list());
             boolean used = jdbc.sql("""
                     SELECT EXISTS (SELECT 1 FROM stock_move m
                                    WHERE m.batch_id IN (SELECT batch_id FROM receipt_line WHERE receipt_id = :id AND batch_id IS NOT NULL
@@ -921,6 +1003,9 @@ class Receipts {
                     .single();
             if (used) {
                 throw YuzplusException.conflict("receipt.batchUsed");
+            }
+            if (!reserving.isEmpty()) {
+                throw YuzplusException.conflict("receipt.batchReserved", NumberList.of(reserving));
             }
             // Partiyalarning joriy qoldig'i (shu hujjat harakatlari yig'indisi) — teskari harakatlar bilan nolga tushiriladi.
             List<Move> reverse = jdbc.sql("""
@@ -1147,7 +1232,7 @@ class Receipts {
                         : null)
                 .list()
                 .stream()
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .toList();
     }
 }

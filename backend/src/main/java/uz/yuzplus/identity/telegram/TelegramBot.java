@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import uz.yuzplus.shared.telegram.BotToken;
 
 /** V5-5: Telegram Bot API mijoz (sendMessage, editMessageText, answerCallbackQuery). Token berilmagan boʻlsa — hech narsa yuborilmaydi. */
 @Component
@@ -33,14 +34,10 @@ class TelegramBot {
     private final String token;
     private final JsonMapper json;
 
-    /** Bot API token koʻrinishi: {@code <raqamli id>:<maxfiy qism>}. */
-    private static final java.util.regex.Pattern TOKEN_FORMAT = java.util.regex.Pattern.compile("^\\d{5,}:[A-Za-z0-9_-]{30,}$");
-
     TelegramBot(@Value("${yuzplus.telegram.bot-token:}") String token, JsonMapper json) {
-        String t = token == null ? "" : token.strip();
-        if (!t.isEmpty() && !TOKEN_FORMAT.matcher(t).matches()) {
+        String t = BotToken.clean(token);
+        if (t.isEmpty() && token != null && !token.isBlank()) {
             log.warn("Telegram bot tokeni notoʻgʻri koʻrinishda — bot oʻchiq. YUZPLUS_TELEGRAM_BOT_TOKEN qiymatini tekshiring.");
-            t = "";
         }
         this.token = t;
         this.json = json;

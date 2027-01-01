@@ -16,6 +16,7 @@ const doc = (over: Partial<ZoneTransferDetail>): ZoneTransferDetail => ({
   lines: [],
   status: "PENDING",
   totalQty: 10,
+  version: 0,
   ...over,
 });
 

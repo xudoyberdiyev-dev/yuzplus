@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { closedDraft, createOrUpdateDraft, type OwnDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
 import { parseQuantity } from "@/lib/format";
 
 export type WarehouseTransferSummary = components["schemas"]["WarehouseTransferSummary"];
@@ -104,17 +105,43 @@ function useOkMutation<T>(fn: (v: T) => Promise<WarehouseTransferDetail>) {
 }
 
 export function useCreateWarehouseTransfer() {
-  return useOkMutation((body: WarehouseTransferRequest) => unwrap(api.POST("/api/warehouse-transfers", { body })));
-}
-
-export function useUpdateWarehouseTransfer() {
-  return useOkMutation((v: { id: number; body: WarehouseTransferRequest }) =>
-    unwrap(api.PUT("/api/warehouse-transfers/{id}", { params: { path: { id: v.id } }, body: v.body })),
+  const own = useOwnDraft();
+  return useOkMutation((body: WarehouseTransferRequest) =>
+    createOrUpdateDraft(
+      own.current,
+      () => unwrap(api.POST("/api/warehouse-transfers", { body })),
+      (id, expectedVersion) =>
+        unwrap(api.PUT("/api/warehouse-transfers/{id}", { params: { path: { id } }, body: { ...body, expectedVersion } })),
+    ),
   );
 }
 
+/**
+ * `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. `shared` — sahifa bilan
+ * umumiy (joʻnatish/koʻchirish ham oʻsha versiyani yuboradi); boʻlmasa — oʻziniki.
+ */
+export function useUpdateWarehouseTransfer(version: number | undefined, shared?: { readonly current: OwnDraft }) {
+  const local = useOwnDraft(version);
+  const own = shared ?? local;
+  return useOkMutation((v: { id: number; body: WarehouseTransferRequest }) =>
+    updateOwnDraft(own.current, (expectedVersion) =>
+      unwrap(api.PUT("/api/warehouse-transfers/{id}", { params: { path: { id: v.id } }, body: { ...v.body, expectedVersion } })),
+    ),
+  );
+}
+
+/** `expectedVersion` — xodim koʻrgan qoralama versiyasi: orada hamkasb oʻzgartirgan boʻlsa server 409 beradi, eskisi joʻnatilmaydi. */
 export function useSendWarehouseTransfer() {
-  return useOkMutation((id: number) => unwrap(api.POST("/api/warehouse-transfers/{id}/send", { params: { path: { id } } })));
+  const qc = useQueryClient();
+  return useOkMutation((v: { id: number; expectedVersion: number }) =>
+    unwrap(
+      api.POST("/api/warehouse-transfers/{id}/send", { params: { path: { id: v.id }, query: { expectedVersion: v.expectedVersion } } }),
+    ).catch(async (e: unknown) => {
+      // Hamkasb versiyasi ekranga kelsin — qayta bosish eski versiya bilan yana 409 bermasin
+      if (closedDraft(e)) await qc.invalidateQueries({ queryKey: ["warehouse-transfers", "one", v.id] });
+      throw e;
+    }),
+  );
 }
 
 export function useReceiveWarehouseTransfer() {

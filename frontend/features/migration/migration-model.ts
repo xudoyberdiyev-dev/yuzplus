@@ -12,6 +12,19 @@ export interface Issue {
   message: string;
 }
 
+/**
+ * Katalog tekshiruvi (`/api/products|counterparties/import/check`) natijasi → muammolar. `row` — soʻrovdagi qator raqami, u
+ * `records` / `dataRows` dan keladi va allaqachon Excel qatori (sarlavha va boʻsh qatorlar sanalgan) — unga sarlavha qoʻshilmaydi.
+ */
+export function checkIssues<M extends { tone: Tone }>(
+  file: string,
+  sheet: string,
+  rows: { row: number; messages: M[] }[],
+  text: (m: M) => string,
+): Issue[] {
+  return rows.flatMap((r) => r.messages.map((m) => ({ file, sheet, row: r.row, tone: m.tone, message: text(m) })));
+}
+
 /** Boʻlim kartasi: qatorlar holati va (qoldiq/qarz uchun) jami. */
 export interface SectionSummary {
   kind: SheetKind;

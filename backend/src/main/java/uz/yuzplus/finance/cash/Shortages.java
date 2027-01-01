@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -19,6 +21,7 @@ import uz.yuzplus.finance.cash.CashModels.OpSource;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -51,9 +54,11 @@ class Shortages implements DriverShortages {
     private final AuditLog audit;
     private final Notifications notifications;
     private final CustodyJournal custody;
+    private final ClientRequests clientRequests;
 
     Shortages(JdbcClient jdbc, CashOps ops, Accounts accounts, CashierGuard cashiers, AuditLog audit, Notifications notifications,
-            CustodyJournal custody) {
+            CustodyJournal custody, ClientRequests clientRequests) {
+        this.clientRequests = clientRequests;
         this.custody = custody;
         this.jdbc = jdbc;
         this.ops = ops;
@@ -73,7 +78,7 @@ class Shortages implements DriverShortages {
         Accounts.Account acc = cashAccount(branchId, accountId);
         String employee = employeeName(employeeId);
         CashOps.Posted ko = ops.system(actor, acc, Direction.OUT, ITEM_OUT, amount, employee, tripNumber + " · " + note, OpSource.SHORTAGE);
-        long id = insert(branchId, employeeId, Kind.SHORTAGE, amount, tripId, acceptId, ko.id(), note, actor.employeeId());
+        long id = insert(branchId, employeeId, Kind.SHORTAGE, amount, tripId, acceptId, ko.id(), note, actor.employeeId(), null);
         Money next = move(branchId, employeeId, amount);
         // V2-M4-2: kassaga tushmagan farq — haydovchi javobgarligida qoladi
         custody.move(actor, branchId, CustodyJournal.Event.DRIVER_SHORTAGE, CustodyJournal.Party.cashbox(acc.id()), CustodyJournal.Party.driver(employeeId),
@@ -86,12 +91,18 @@ class Shortages implements DriverShortages {
     }
 
     @Transactional
-    String repay(Actor actor, long branchId, long employeeId, long accountId, Money amount, String note) {
+    String repay(Actor actor, long branchId, long employeeId, long accountId, Money amount, String note, UUID clientRequestId) {
         if (!actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
         if (!amount.isPositive()) {
             throw YuzplusException.badRequest("payment.amountInvalid");
+        }
+        String n = CashOps.blank(note);
+        // Takror (javob yoʻqolgan) — oʻsha KO: kamomad va kassa ikki marta oʻzgarmaydi
+        Optional<Long> again = replay(actor, clientRequestId, Kind.REPAID, branchId, employeeId, amount, n);
+        if (again.isPresent()) {
+            return repaidOp(again.get(), accountId);
         }
         Accounts.Account acc = cashAccount(branchId, accountId);
         cashiers.check(acc.id());
@@ -100,9 +111,8 @@ class Shortages implements DriverShortages {
             throw YuzplusException.conflict("shortage.exceedsBalance", balance.format());
         }
         String employee = employeeName(employeeId);
-        String n = CashOps.blank(note);
         CashOps.Posted ko = ops.system(actor, acc, Direction.IN, ITEM_IN, amount, employee, n, OpSource.SHORTAGE);
-        long id = insert(branchId, employeeId, Kind.REPAID, amount, null, null, ko.id(), n, actor.employeeId());
+        long id = insert(branchId, employeeId, Kind.REPAID, amount, null, null, ko.id(), n, actor.employeeId(), clientRequestId);
         Money next = move(branchId, employeeId, Money.ZERO.minus(amount));
         custody.move(actor, branchId, CustodyJournal.Event.SHORTAGE_REPAID, CustodyJournal.Party.driver(employeeId), CustodyJournal.Party.cashbox(acc.id()),
                 amount, CustodyJournal.Ref.NONE, ko.number());
@@ -112,7 +122,7 @@ class Shortages implements DriverShortages {
     }
 
     @Transactional
-    void writeOff(Actor actor, long branchId, long employeeId, Money amount, String reason) {
+    void writeOff(Actor actor, long branchId, long employeeId, Money amount, String reason, UUID clientRequestId) {
         if (!actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
@@ -123,11 +133,15 @@ class Shortages implements DriverShortages {
         if (why == null) {
             throw YuzplusException.badRequest("shortage.reasonRequired");
         }
+        // Takror (javob yoʻqolgan) — allaqachon hisobdan chiqarilgan
+        if (replay(actor, clientRequestId, Kind.WRITTEN_OFF, branchId, employeeId, amount, why).isPresent()) {
+            return;
+        }
         Money balance = lockBalance(branchId, employeeId);
         if (amount.compareTo(balance) > 0) {
             throw YuzplusException.conflict("shortage.exceedsBalance", balance.format());
         }
-        long id = insert(branchId, employeeId, Kind.WRITTEN_OFF, amount, null, null, null, why, actor.employeeId());
+        long id = insert(branchId, employeeId, Kind.WRITTEN_OFF, amount, null, null, null, why, actor.employeeId(), clientRequestId);
         Money next = move(branchId, employeeId, Money.ZERO.minus(amount));
         custody.move(actor, branchId, CustodyJournal.Event.SHORTAGE_WRITTEN_OFF, CustodyJournal.Party.driver(employeeId), CustodyJournal.Party.loss(branchId),
                 amount, CustodyJournal.Ref.NONE, why);
@@ -178,6 +192,25 @@ class Shortages implements DriverShortages {
         return new ShortageOverview(balances, entries);
     }
 
+    private Optional<Long> replay(Actor actor, UUID clientRequestId, Kind kind, long branchId, long employeeId, Money amount, String note) {
+        return clientRequests.replay(ClientRequests.Doc.EMPLOYEE_SHORTAGE, clientRequestId, actor.employeeId(),
+                ClientRequests.fields("branch_id", branchId, "employee_id", employeeId, "kind", kind, "amount", amount.amount(), "note",
+                        ClientRequests.exact(note)));
+    }
+
+    /** Takror «Qaytardi»: oʻsha KO raqami; kassa boshqa boʻlsa — 409 (kassa jurnalda emas, KO da). */
+    private String repaidOp(long shortageId, long accountId) {
+        record Op(String number, long accountId) {}
+        Op op = jdbc.sql("SELECT c.number, c.account_id FROM employee_shortage s JOIN cash_op c ON c.id = s.cash_op_id WHERE s.id = :id")
+                .param("id", shortageId)
+                .query((rs, n) -> new Op(rs.getString("number"), rs.getLong("account_id")))
+                .single();
+        if (op.accountId() != accountId) {
+            throw clientRequests.changed(ClientRequests.Doc.EMPLOYEE_SHORTAGE, shortageId);
+        }
+        return op.number();
+    }
+
     private Accounts.Account cashAccount(long branchId, long accountId) {
         return accounts.find(accountId)
                 .filter(a -> a.branchId() == branchId && a.active() && a.kind() == Accounts.Kind.CASH)
@@ -189,10 +222,13 @@ class Shortages implements DriverShortages {
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
-    private long insert(long branchId, long employeeId, Kind kind, Money amount, Long tripId, Long acceptId, Long cashOpId, String note, long by) {
+    private long insert(long branchId, long employeeId, Kind kind, Money amount, Long tripId, Long acceptId, Long cashOpId, String note, long by,
+            UUID clientRequestId) {
         return jdbc.sql("""
-                INSERT INTO employee_shortage (branch_id, employee_id, kind, amount, trip_id, trip_cash_accept_id, cash_op_id, note, created_by)
-                VALUES (:b, :e, :k, :a, :t, :ta, :c, :n, :by) RETURNING id""")
+                INSERT INTO employee_shortage (branch_id, employee_id, kind, amount, trip_id, trip_cash_accept_id, cash_op_id, note, created_by,
+                                               client_request_id)
+                VALUES (:b, :e, :k, :a, :t, :ta, :c, :n, :by, :crid) RETURNING id""")
+                .param("crid", clientRequestId)
                 .param("b", branchId).param("e", employeeId).param("k", kind.name()).param("a", amount.amount())
                 .param("t", tripId).param("ta", acceptId).param("c", cashOpId).param("n", note).param("by", by)
                 .query(Long.class).single();

@@ -1,6 +1,7 @@
 package uz.yuzplus.inventory.transfer;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -99,8 +100,9 @@ class WarehouseTransferController {
     @PostMapping("/{id}/send")
     @PreAuthorize("hasAuthority('transfer.send')")
     @Operation(summary = "Jo'natish", description = "Tovar manba zonadan chiqadi, hujjat «Yo'lda».")
-    WarehouseTransferDetail send(@PathVariable long id) {
-        transfers.send(actor(), id);
+    WarehouseTransferDetail send(@PathVariable long id,
+            @Parameter(description = "Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi") @RequestParam(required = false) Long expectedVersion) {
+        transfers.send(actor(), id, expectedVersion);
         return detail(id);
     }
 

@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * V1Y-1: mahsulotning ixtiyoriy «Xalqaro nomi (MNN)» maydoni — yaratish/tahrirlash, ro'yxat va qidiruv (mahsulotlar, «O'rtacha sotuv»,
@@ -51,7 +52,7 @@ class ProductMnnIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "mnn" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "mnn" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -79,7 +80,7 @@ class ProductMnnIT {
     }
 
     private static String uniq() {
-        return UUID.randomUUID().toString().substring(0, 6);
+        return UniqueCodes.hex(6);
     }
 
     private String body(String name, String mnn) {
@@ -96,13 +97,12 @@ class ProductMnnIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -240,7 +240,7 @@ class ProductMnnIT {
         mvc.perform(get("/api/products").param("q", "ibuprofenum" + tag).cookie(c)).andExpect(jsonPath("$.total").value(1));
 
         // .xlsx import: «MNN» sarlavhasi
-        String code = String.valueOf(10_000_000 + (int) (Math.random() * 89_999_999));
+        String code = UniqueCodes.productCode();
         MockMultipartFile file = xlsx(new String[][] {
             {"Kod", "Nomi", "Birlik", "Shtrix-kod", "MNN"},
             {code, "Mnn X " + tag, "dona", "IT-X" + tag, "Diclofenacum" + tag},

@@ -3,9 +3,14 @@ package uz.yuzplus.notification;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,7 +67,86 @@ class AssistantConfig {
             log.info("AI yordamchi: kalit yoʻq — qoʻllanma boʻyicha soxta javob");
             return new FakeAssistantProvider();
         }
+        // tekshiruv va provayder bir xil (strip qilingan) manzilni oladi — tekshirilgan va ishlatiladigan manzil farq qilmasin
+        String url = baseUrl == null ? null : baseUrl.strip();
+        if (!allowedBaseUrl(url)) {
+            // kalit tashqi (ichki emas) https manzilgagina yuboriladi; notoʻgʻri sozlama — AI oʻchiq, qoʻllanma boʻyicha javob
+            log.error("AI yordamchi: YUZPLUS_AI_BASE_URL rad etildi — faqat https va tashqi (ichki/lokal emas) manzil. Soxta javob ishlatiladi");
+            return new FakeAssistantProvider();
+        }
         log.info("AI yordamchi: Anthropic, model {}", model);
-        return new AnthropicAssistantProvider(baseUrl, apiKey.strip(), model, Duration.ofMillis(timeoutMs), json);
+        return new AnthropicAssistantProvider(url, apiKey.strip(), model, Duration.ofMillis(timeoutMs), json);
+    }
+
+    /**
+     * AI provayder manzili: faqat {@code https}, xost bor, foydalanuvchi qismi (user:parol@) yoʻq; xost {@code localhost} yoki
+     * ichki/maxsus IP literal emas (127.*, 10.*, 172.16–31.*, 192.168.*, 169.254.*, 0.0.0.0, 100.64/10, IPv6 ::1, fc00::/7, fe80::/10,
+     * IPv4-mapped). API kalit ichki xizmatga (masalan, bulut metadata manziliga) yuborilmasin.
+     */
+    static boolean allowedBaseUrl(String baseUrl) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            return false;
+        }
+        URI uri;
+        try {
+            uri = new URI(baseUrl.strip());
+        } catch (URISyntaxException e) {
+            return false;
+        }
+        String host = uri.getHost();
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || host.isEmpty() || uri.getRawUserInfo() != null) {
+            return false;
+        }
+        String h = host.toLowerCase(Locale.ROOT);
+        if (h.endsWith(".")) {
+            h = h.substring(0, h.length() - 1);
+        }
+        if (h.isEmpty() || h.equals("localhost") || h.endsWith(".localhost")) {
+            return false;
+        }
+        if (h.startsWith("[") && h.endsWith("]")) {
+            h = h.substring(1, h.length() - 1);
+        }
+        boolean ipv6 = h.indexOf(':') >= 0;
+        if (!ipv6 && !h.matches("[0-9.]+") && !h.matches("(.*\\.)?0x[0-9a-f]*(\\..*)?")) {
+            return true; // domen nomi (DNS soʻralmaydi)
+        }
+        if (!ipv6 && !h.matches("(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}")) {
+            return false; // 127.1, 2130706433, 0x7f.0.0.1 kabi gʻalati raqamli yozuv
+        }
+        InetAddress ip;
+        try {
+            ip = InetAddress.getByName(h); // faqat IP literal — tarmoqqa chiqmaydi
+        } catch (java.net.UnknownHostException e) {
+            return false;
+        }
+        return publicAddress(ip);
+    }
+
+    private static boolean publicAddress(InetAddress ip) {
+        if (ip.isLoopbackAddress() || ip.isSiteLocalAddress() || ip.isLinkLocalAddress() || ip.isAnyLocalAddress() || ip.isMulticastAddress()) {
+            return false;
+        }
+        byte[] b = ip.getAddress();
+        if (ip instanceof Inet6Address) {
+            if ((b[0] & 0xfe) == 0xfc) {
+                return false; // fc00::/7 — unique local
+            }
+            boolean mapped = true;
+            for (int i = 0; i < 10; i++) {
+                mapped &= b[i] == 0;
+            }
+            if (mapped && (b[10] == (byte) 0xff && b[11] == (byte) 0xff || b[10] == 0 && b[11] == 0)) {
+                try {
+                    return publicAddress(InetAddress.getByAddress(new byte[] {b[12], b[13], b[14], b[15]}));
+                } catch (java.net.UnknownHostException e) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        int a0 = b[0] & 0xff;
+        int a1 = b[1] & 0xff;
+        return a0 != 0 && !(a0 == 100 && a1 >= 64 && a1 <= 127);
     }
 }

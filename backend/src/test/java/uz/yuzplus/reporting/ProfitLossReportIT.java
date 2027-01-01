@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * DH1 · Foyda va zarar: joriy oy ustuni (savdo/qaytarish QQSsiz, sof tannarx, xarajat guruhlari — tizim moddasi nomi bo'yicha, kamomad va
@@ -48,13 +47,12 @@ class ProfitLossReportIT {
 
     private long branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Foyda sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -63,7 +61,7 @@ class ProfitLossReportIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "pl" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "pl" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -91,8 +89,8 @@ class ProfitLossReportIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -101,7 +99,7 @@ class ProfitLossReportIT {
         return jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
                 VALUES (:n, :b, :w, :c, :d, 'DELIVERY', 'CASH', 'DELIVERED', CAST(:a AS NUMERIC), :e) RETURNING id""")
-                .param("n", "BY-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", warehouse).param("c", customer)
+                .param("n", "BY-TST-" + UniqueCodes.hex(8)).param("b", branch).param("w", warehouse).param("c", customer)
                 .param("d", java.sql.Date.valueOf(today())).param("a", total).param("e", createdBy)
                 .query(Long.class).single();
     }
@@ -109,7 +107,7 @@ class ProfitLossReportIT {
     /** Sotuv (QQS to'lamaydigan filial — tannarx cost_total dan); [sale_id, order_id]. */
     private long[] sale(long branch, long warehouse, long customer, long by, String total, String vat, String cost) {
         long o = order(branch, warehouse, customer, by, total);
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long s = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total, created_by)
                 VALUES (:n, :i, :o, :b, :w, :c, :d, CAST(:a AS NUMERIC), CAST(:v AS NUMERIC), CAST(:k AS NUMERIC), :e) RETURNING id""")
@@ -124,7 +122,7 @@ class ProfitLossReportIT {
                 INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, return_date, total, vat_total, cost_total,
                                           reason, created_by)
                 VALUES (:n, :s, :o, :b, :w, :c, :d, CAST(:a AS NUMERIC), CAST(:v AS NUMERIC), CAST(:k AS NUMERIC), 'Sinov', :e)""")
-                .param("n", "QM-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("s", sale[0]).param("o", sale[1])
+                .param("n", "QM-TST-" + UniqueCodes.hex(8)).param("s", sale[0]).param("o", sale[1])
                 .param("b", branch).param("w", warehouse).param("c", customer).param("d", java.sql.Date.valueOf(today()))
                 .param("a", total).param("v", vat).param("k", cost).param("e", by)
                 .update();
@@ -132,7 +130,7 @@ class ProfitLossReportIT {
 
     private long account(long branch) {
         return jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
-                .param("b", branch).param("c", "T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("b", branch).param("c", "T-" + UniqueCodes.hex(8))
                 .query(Long.class).single();
     }
 
@@ -142,7 +140,7 @@ class ProfitLossReportIT {
 
     private long customItem() {
         return jdbc.sql("INSERT INTO expense_item (direction, name) VALUES ('EXPENSE', :n) RETURNING id")
-                .param("n", "Reklama " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", "Reklama " + UniqueCodes.hex(6)).query(Long.class).single();
     }
 
     private void op(long branch, long account, long item, String amount, String status, long by) {
@@ -151,7 +149,7 @@ class ProfitLossReportIT {
                                      posted_at, cancel_reason)
                 VALUES (:n, 'KO', :b, :a, :d, 'OUT', :i, CAST(:amt AS NUMERIC), :s, :by, CASE WHEN :s = 'POSTED' THEN now() END,
                         CASE WHEN :s IN ('CANCELLED', 'REJECTED') THEN 'Sinov' END)""")
-                .param("n", "KO-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("a", account)
+                .param("n", "KO-TST-" + UniqueCodes.hex(8)).param("b", branch).param("a", account)
                 .param("d", java.sql.Date.valueOf(today())).param("i", item).param("amt", amount).param("s", status).param("by", by)
                 .update();
     }
@@ -186,11 +184,11 @@ class ProfitLossReportIT {
 
         // CH2: taʼminotchi chegirmasi (BNS) — maʼlumot qatori, sof foydaga qoʻshilmaydi
         long sup = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, 'Bonus YB', true) RETURNING id")
-                .param("t", String.valueOf(600_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).query(Long.class).single();
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L))).query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO supplier_bonus_ledger (branch_id, supplier_id, amount, doc_type, doc_id, doc_number)
                 VALUES (:b, :s, 70000.00, 'BNS', :id, 'BNS-TST')""")
-                .param("b", b).param("s", sup).param("id", ThreadLocalRandom.current().nextLong(1_000_000, 9_000_000_000L)).update();
+                .param("b", b).param("s", sup).param("id", UniqueCodes.nextLong(1_000_000, 9_000_000_000L)).update();
 
         mvc.perform(get(URL).cookie(cashier)).andExpect(status().isForbidden());
         mvc.perform(get(URL).param("branchId", "" + b).param("months", "3").cookie(director.cookie()))

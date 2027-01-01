@@ -19,6 +19,7 @@ import { useWarehouses, useWarehouseOptions } from "@/features/organization/api"
 import { searchProducts } from "@/features/prices/api";
 import { searchSuppliers } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatMoney, formatQuantity, parseQuantity } from "@/lib/format";
 import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
@@ -77,6 +78,7 @@ function Form({ doc }: { doc: KkDetail | null }) {
   const router = useRouter();
   const warehouses = useWarehouses();
   const save = useSaveExpectedReceipt();
+  const { key: requestId } = useClientRequestId();
   const prices = kkPricesVisible(me.data);
   const seen = useRef(new Map<string, { name: string; code: string }>());
   const [warehouseId, setWarehouseId] = useState(doc ? String(doc.warehouseId) : "");
@@ -188,7 +190,7 @@ function Form({ doc }: { doc: KkDetail | null }) {
       })),
     };
     save.mutate(
-      { id: doc?.id, body },
+      { id: doc?.id, body: doc ? body : { ...body, clientRequestId: requestId } },
       {
         onSuccess: (d) => (
           toast({ tone: "success", title: tf("saved"), description: d.number }),

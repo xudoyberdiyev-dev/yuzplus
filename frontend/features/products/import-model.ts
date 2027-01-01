@@ -164,12 +164,15 @@ export function profileFromMap<K extends string>(map: Mapping<K>, headers: strin
   return out;
 }
 
-/** Sarlavhadan keyingi boʻsh boʻlmagan qatorlar; `i` — 1 dan (prototip «Qator» ustuni). */
+/**
+ * Sarlavhadan keyingi boʻsh boʻlmagan qatorlar; `i` — Excel’dagi haqiqiy qator raqami (1 dan, sarlavha va boʻsh qatorlar ham
+ * sanaladi) — «{r}-qator» xabari va jadvaldagi № fayldagi qatorga mos (qoldiq/qarz importi kabi). `hdr` — sarlavha qatori (1 dan).
+ */
 export function dataRows(grid: string[][], hdr: number): { i: number; cells: string[] }[] {
   return grid
+    .map((cells, k) => ({ i: k + 1, cells }))
     .slice(hdr)
-    .filter((r) => r.some((c) => String(c ?? "").trim() !== ""))
-    .map((cells, k) => ({ i: k + 1, cells }));
+    .filter(({ cells }) => cells.some((c) => String(c ?? "").trim() !== ""));
 }
 
 export type Fix<K extends string = FieldKey> = Record<number, Partial<Record<K, string>>>;

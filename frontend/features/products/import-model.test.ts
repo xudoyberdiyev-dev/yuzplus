@@ -69,13 +69,21 @@ describe("import-model", () => {
     expect(profileFromMap({ name: 1, maker: 2, code: -1 }, h)).toEqual({ name: "Nom", maker: "Zavod" });
   });
 
-  it("boʻsh qatorlar tashlanadi, tuzatishlar ustidan yoziladi", () => {
+  it("boʻsh qatorlar tashlanadi, raqam — Excel qatori, tuzatishlar ustidan yoziladi", () => {
     const grid = [["Hisobot"], ["Nom", "Kod"], ["A", "1"], ["", ""], ["B", "2"]];
-    expect(dataRows(grid, 2).map((r) => r.i)).toEqual([1, 2]);
-    expect(records(grid, 2, { name: 0, code: 1 }, { 2: { code: "9" } })).toEqual([
-      { row: 1, values: { name: "A", code: "1" } },
-      { row: 2, values: { name: "B", code: "9" } },
+    expect(dataRows(grid, 2).map((r) => r.i)).toEqual([3, 5]);
+    expect(records(grid, 2, { name: 0, code: 1 }, { 5: { code: "9" } })).toEqual([
+      { row: 3, values: { name: "A", code: "1" } },
+      { row: 5, values: { name: "B", code: "9" } },
     ]);
+  });
+
+  it("3-qatori boʻsh fayl: keyingi qatorlar raqami siljimaydi", () => {
+    const grid = [["Nom", "Kod"], ["A", "1"], [], [" ", "\u00a0"], ["B", "2"], ["C", "3"]];
+    expect(dataRows(grid, 1).map((r) => r.i)).toEqual([2, 5, 6]);
+    expect(dataRows(grid, 1).find((r) => r.i === 5)?.cells).toEqual(["B", "2"]);
+    expect(dataRows([["Nom"]], 1)).toEqual([]);
+    expect(dataRows([], 1)).toEqual([]);
   });
 
   it("CSV va ustun harfi", () => {

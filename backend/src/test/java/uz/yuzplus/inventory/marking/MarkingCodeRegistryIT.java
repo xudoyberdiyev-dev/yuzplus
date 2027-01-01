@@ -21,7 +21,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +43,7 @@ import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * MK1: kirimdagi markirovka kodlari reyestri — skaner va fayl (xatolar roʻyxati, fayl yiqilmaydi), takror, boshqa mahsulot,
@@ -92,13 +92,12 @@ class MarkingCodeRegistryIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'MK sinov ' || :c, 'MChJ', :t FROM company ORDER BY id LIMIT 1 ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(400_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -114,8 +113,8 @@ class MarkingCodeRegistryIT {
 
     private long supplier() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "YB " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L)))
+                .param("n", "YB " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -132,7 +131,7 @@ class MarkingCodeRegistryIT {
 
     /** Toʻgʻri EAN-13 («2» — ichki prefiks, boshqa testlar bilan toʻqnashmaydi). */
     private static String ean() {
-        String body = "2" + String.format("%011d", ThreadLocalRandom.current().nextLong(100_000_000_000L));
+        String body = "2" + String.format("%011d", UniqueCodes.nextLong(100_000_000_000L));
         return body + check(body);
     }
 
@@ -142,7 +141,7 @@ class MarkingCodeRegistryIT {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, marked)
                 SELECT :c, :n, id, lower(:n), true FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -162,7 +161,7 @@ class MarkingCodeRegistryIT {
     private record Login(Cookie cookie, long employeeId) {}
 
     private Login loginAs(String role, Long branchId) throws Exception {
-        String login = "mk" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "mk" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -230,7 +229,7 @@ class MarkingCodeRegistryIT {
     }
 
     private long draft(Place p, Cookie purchaser, long product, String batch, int qty, int bonus) throws Exception {
-        String u = UUID.randomUUID().toString().substring(0, 6);
+        String u = UniqueCodes.hex(6);
         String body = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + supplier() + ",\"receiptDate\":\"" + today()
                 + "\",\"invoiceNumber\":\"F-MK-" + u + "\",\"facturaNumber\":\"HF-MK-" + u + "\",\"duplicateReason\":\"IT sinov\""
                 + ",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[{\"productId\":" + product + ",\"batchNumber\":\"" + batch
@@ -254,8 +253,8 @@ class MarkingCodeRegistryIT {
     @Test
     void scannerAndFileWithErrorListDuplicatesAndPermissions() throws Exception {
         Place p = place();
-        Product a = product("MK Amoksitsillin " + UUID.randomUUID().toString().substring(0, 4));
-        Product other = product("MK Boshqa " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Amoksitsillin " + UniqueCodes.hex(4));
+        Product other = product("MK Boshqa " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "AM-1", 3);
@@ -327,7 +326,7 @@ class MarkingCodeRegistryIT {
     void branchScopeOnReceiptAndCodeStock() throws Exception {
         Place p = place();
         Place q = place();
-        Product a = product("MK Filial " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Filial " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login otherKeeper = loginAs("WAREHOUSE_MANAGER", q.branchId());
@@ -355,7 +354,7 @@ class MarkingCodeRegistryIT {
     @Test
     void parallelSameCodeIsStoredOnce() throws Exception {
         Place p = place();
-        Product a = product("MK Parallel " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Parallel " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login k1 = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login k2 = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -397,7 +396,7 @@ class MarkingCodeRegistryIT {
     @Test
     void markingWarnsButNeverStopsAndShipsRegisteredCode() throws Exception {
         Place p = place();
-        Product a = product("MK Markirovka " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Markirovka " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login marker = loginAs("MARKER", p.branchId());
@@ -409,12 +408,12 @@ class MarkingCodeRegistryIT {
         long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
         long customer = jdbc.sql("INSERT INTO counterparty (name, tin, is_customer) VALUES (:n, :t, true) RETURNING id")
                 .param("n", "Dorixona " + UUID.randomUUID())
-                .param("t", String.valueOf(310_000_000L + ThreadLocalRandom.current().nextLong(9_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(310_000_000L, 310_000_000L + 9_999_999L)))
                 .query(Long.class).single();
         long order = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, created_by)
                 VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', 'DRAFT', :e) RETURNING id""")
-                .param("n", "BY-MK-" + UUID.randomUUID().toString().substring(0, 8)).param("b", p.branchId()).param("w", p.warehouseId())
+                .param("n", "BY-MK-" + UniqueCodes.hex(8)).param("b", p.branchId()).param("w", p.warehouseId())
                 .param("c", customer).param("e", marker.employeeId()).query(Long.class).single();
         long line = jdbc.sql("INSERT INTO sales_order_line (order_id, line_no, product_id, qty) VALUES (:o, 1, :p, 3) RETURNING id")
                 .param("o", order).param("p", a.id()).query(Long.class).single();
@@ -469,7 +468,7 @@ class MarkingCodeRegistryIT {
     @Test
     void otherCompanyDoesNotSeeCodes() throws Exception {
         Place p = place();
-        Product a = product("MK Kompaniya " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Kompaniya " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "KM-1", 2);
@@ -477,7 +476,7 @@ class MarkingCodeRegistryIT {
         add(doc, keeper.cookie(), unit(a.gtin(), serial)).andExpect(status().isCreated());
 
         CompanyProvisioner.Created b = provisioner.create("MK izolyatsiya", null, CompanyProvisioner.Industry.PHARMA,
-                "MK Direktor " + UUID.randomUUID().toString().substring(0, 6), null);
+                "MK Direktor " + UniqueCodes.hex(6), null);
         Tenant tb = new Tenant(b.companyId(), b.schema());
         try {
             assertThat(TenantContext.callAs(tb, () -> jdbc.sql("SELECT count(*) FROM marking_code").query(Long.class).single())).isZero();
@@ -511,7 +510,7 @@ class MarkingCodeRegistryIT {
     @Test
     void draftRejectedRemoveWithReasonAndCancelVoidsCodes() throws Exception {
         Place p = place();
-        Product a = product("MK Bekor " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Bekor " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login manager = loginAs("BRANCH_MANAGER", p.branchId());
@@ -546,7 +545,7 @@ class MarkingCodeRegistryIT {
                 .query(Long.class).single()).isEqualTo(2L);
 
         // Markirovka majburiy boʻlmagan mahsulot — kod kiritilmaydi
-        Product plain = product("MK Oddiy " + UUID.randomUUID().toString().substring(0, 4));
+        Product plain = product("MK Oddiy " + UniqueCodes.hex(4));
         jdbc.sql("UPDATE product SET marked = false WHERE id = :p").param("p", plain.id()).update();
         long docPlain = receipt(p, purchaser.cookie(), keeper.cookie(), plain.id(), "NM-1", 2);
         add(docPlain, keeper.cookie(), unit(plain.gtin(), serial()))
@@ -576,12 +575,12 @@ class MarkingCodeRegistryIT {
     private long markingOrder(Place p, Product a, long batch, Login marker, int qty) {
         long customer = jdbc.sql("INSERT INTO counterparty (name, tin, is_customer) VALUES (:n, :t, true) RETURNING id")
                 .param("n", "Dorixona " + UUID.randomUUID())
-                .param("t", String.valueOf(310_000_000L + ThreadLocalRandom.current().nextLong(9_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(310_000_000L, 310_000_000L + 9_999_999L)))
                 .query(Long.class).single();
         long order = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, created_by)
                 VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', 'DRAFT', :e) RETURNING id""")
-                .param("n", "BY-MK-" + UUID.randomUUID().toString().substring(0, 8)).param("b", p.branchId()).param("w", p.warehouseId())
+                .param("n", "BY-MK-" + UniqueCodes.hex(8)).param("b", p.branchId()).param("w", p.warehouseId())
                 .param("c", customer).param("e", marker.employeeId()).query(Long.class).single();
         long line = jdbc.sql("INSERT INTO sales_order_line (order_id, line_no, product_id, qty) VALUES (:o, 1, :p, :q) RETURNING id")
                 .param("o", order).param("p", a.id()).param("q", qty).query(Long.class).single();
@@ -604,7 +603,7 @@ class MarkingCodeRegistryIT {
     void orderCancelReturnsCodeAndForeignOrShippedCodeOnlyWarns() throws Exception {
         Place p = place();
         Place q = place();
-        Product a = product("MK Qaytish " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qaytish " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login marker = loginAs("MARKER", p.branchId());
@@ -660,7 +659,7 @@ class MarkingCodeRegistryIT {
     @Test
     void fileWith5000CodesIsFastAndCountsInFileDuplicates() throws Exception {
         Place p = place();
-        Product a = product("MK Katta fayl " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Katta fayl " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BIG-1", 4999);
@@ -692,7 +691,7 @@ class MarkingCodeRegistryIT {
     void codeStockSearchEscapesLikeAndDuplicateHidesForeignReceipt() throws Exception {
         Place p = place();
         Place q = place();
-        String tag = UUID.randomUUID().toString().substring(0, 4);
+        String tag = UniqueCodes.hex(4);
         Product a = product("MK 100% " + tag);
         Product b = product("MK 1000 " + tag);
         Login purchaser = loginAs("PURCHASER", p.branchId());
@@ -725,7 +724,7 @@ class MarkingCodeRegistryIT {
     @Test
     void postedReceiptRemovesOnlyInStockCodeWithReasonAndKeepsStock() throws Exception {
         Place p = place();
-        Product a = product("MK Oʻtkazilgan " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Oʻtkazilgan " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login manager = loginAs("BRANCH_MANAGER", p.branchId());
@@ -767,7 +766,7 @@ class MarkingCodeRegistryIT {
     @Test
     void codeStockCountsMarkedButUnsoldCodesOnStockSide() throws Exception {
         Place p = place();
-        String tag = UUID.randomUUID().toString().substring(0, 4);
+        String tag = UniqueCodes.hex(4);
         Product a = product("MK Joʻnatish " + tag);
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -795,7 +794,7 @@ class MarkingCodeRegistryIT {
     void importChecksReceiptBeforeReadingFile() throws Exception {
         Place p = place();
         Place q = place();
-        Product a = product("MK Fayl tartibi " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Fayl tartibi " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login otherKeeper = loginAs("WAREHOUSE_MANAGER", q.branchId());
@@ -815,7 +814,7 @@ class MarkingCodeRegistryIT {
     @Test
     void receiptCodesSearchByCodeFilterByStatusAndPages() throws Exception {
         Place p = place();
-        Product a = product("MK Sahifa " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Sahifa " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SH-1", 5);
@@ -863,7 +862,7 @@ class MarkingCodeRegistryIT {
     @Test
     void codeStockFindsProductByCodeAndCountsCancelledSaleOnlyAfterReturn() throws Exception {
         Place p = place();
-        String tag = UUID.randomUUID().toString().substring(0, 4);
+        String tag = UniqueCodes.hex(4);
         Product a = product("MK Qaytgan sotuv " + tag);
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -884,7 +883,7 @@ class MarkingCodeRegistryIT {
         mvc.perform(get("/api/marking/code-stock").param("q", tag).cookie(keeper.cookie()))
                 .andExpect(jsonPath(sel).value(org.hamcrest.Matchers.contains(1)));
         // Sotuv bekor qilindi («Yetkazilmadi»), tovar hali yoʻlda qaytmoqda — qoldiq tomonda emas
-        String u = UUID.randomUUID().toString().substring(0, 8);
+        String u = UniqueCodes.hex(8);
         long sale = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
                                   status, created_by, cancelled_by, cancelled_at, cancel_reason)
@@ -911,7 +910,7 @@ class MarkingCodeRegistryIT {
         long order2 = markingOrder(p, a, batch, marker2, 1);
         jdbc.sql("UPDATE marking_code SET status = 'SHIPPED_CUSTOMER', order_id = :o WHERE gtin = :g AND serial = :s")
                 .param("o", order2).param("g", a.gtin()).param("s", s2).update();
-        String u2 = UUID.randomUUID().toString().substring(0, 8);
+        String u2 = UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
                                   status, created_by)
@@ -925,7 +924,7 @@ class MarkingCodeRegistryIT {
     @Test
     void parallelFilesWithSameCodesInOppositeOrderBothFinish() throws Exception {
         Place p = place();
-        Product a = product("MK Teskari tartib " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Teskari tartib " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login k1 = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login k2 = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -971,7 +970,7 @@ class MarkingCodeRegistryIT {
     @Test
     void bonusUnitsCodesGoToBonusBatchAndEachBatchIsCapped() throws Exception {
         Place p = place();
-        Product a = product("MK Bonus " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Bonus " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         long doc = bonusReceipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BN-1", 3, 1);
@@ -1019,7 +1018,7 @@ class MarkingCodeRegistryIT {
     @Test
     void bonusFileImportSplitsByBatch() throws Exception {
         Place p = place();
-        Product a = product("MK Bonus fayl " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Bonus fayl " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         long doc = bonusReceipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BF-1", 10, 1);
@@ -1038,7 +1037,7 @@ class MarkingCodeRegistryIT {
     @Test
     void parallelScansOnBonusReceiptNeverOverfillABatch() throws Exception {
         Place p = place();
-        Product a = product("MK Bonus parallel " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Bonus parallel " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login k1 = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login k2 = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -1081,7 +1080,7 @@ class MarkingCodeRegistryIT {
     @Test
     void orderFileImportShipsRegisteredCodesInAnyOrder() throws Exception {
         Place p = place();
-        Product a = product("MK Buyurtma fayli " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Buyurtma fayli " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login marker = loginAs("MARKER", p.branchId());
@@ -1106,7 +1105,7 @@ class MarkingCodeRegistryIT {
 
     /** Takrorlanmaydigan quti (SSCC) kodi: GS1 nazorat raqami bilan. */
     private static String sscc() {
-        String body = "0478001" + String.format("%010d", ThreadLocalRandom.current().nextLong(10_000_000_000L));
+        String body = "0478001" + String.format("%010d", UniqueCodes.nextLong(10_000_000_000L));
         int sum = 0;
         for (int i = 0; i < body.length(); i++) {
             int d = body.charAt(i) - '0';
@@ -1134,8 +1133,8 @@ class MarkingCodeRegistryIT {
     void strictModeRejectsUnregisteredBeyondUncodedStockAndForeignWarnsOnlyWhenOff() throws Exception {
         Place p = place();
         Place q = place();
-        Product a = product("MK Qatʼiy " + UUID.randomUUID().toString().substring(0, 4));
-        Product plain = product("MK Kodsiz " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qatʼiy " + UniqueCodes.hex(4));
+        Product plain = product("MK Kodsiz " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login purchaserQ = loginAs("PURCHASER", q.branchId());
@@ -1222,7 +1221,7 @@ class MarkingCodeRegistryIT {
     void strictModeRejectsReturnedForeignAndReserveCodesAndBoxes() throws Exception {
         Place p = place();
         Place q = place();
-        Product a = product("MK Qatʼiy qaytgan " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qatʼiy qaytgan " + UniqueCodes.hex(4));
         jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -1275,7 +1274,7 @@ class MarkingCodeRegistryIT {
     @Test
     void strictModeFileImportPreviewAndApply() throws Exception {
         Place p = place();
-        Product a = product("MK Qatʼiy fayl " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qatʼiy fayl " + UniqueCodes.hex(4));
         jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -1318,7 +1317,7 @@ class MarkingCodeRegistryIT {
     @Test
     void strictSettingWithoutNewFeaturesKeepsMk1Behaviour() throws Exception {
         Place p = place();
-        Product a = product("MK Qatʼiy kalitsiz " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qatʼiy kalitsiz " + UniqueCodes.hex(4));
         jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -1347,7 +1346,7 @@ class MarkingCodeRegistryIT {
     void strictModeFinishRechecksCodesAcceptedWhileOff() throws Exception {
         Place p = place();
         Place q = place();
-        Product a = product("MK Qatʼiy yakun " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qatʼiy yakun " + UniqueCodes.hex(4));
         jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -1418,7 +1417,7 @@ class MarkingCodeRegistryIT {
     @Test
     void strictModeReceiptCodeAddAndCancelTakeUncodedLock() throws Exception {
         Place p = place();
-        Product a = product("MK Qatʼiy kirim qulf " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qatʼiy kirim qulf " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login manager = loginAs("BRANCH_MANAGER", p.branchId());
@@ -1439,7 +1438,7 @@ class MarkingCodeRegistryIT {
     @Test
     void strictModeParallelMarkersNeverShareCodeOrLastUncodedUnit() throws Exception {
         Place p = place();
-        Product a = product("MK Qatʼiy parallel " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Qatʼiy parallel " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         // Qoldiq 3: 2 tasi kod bilan, 1 tasi kodsiz
@@ -1487,7 +1486,7 @@ class MarkingCodeRegistryIT {
     void codeBalanceByBranchAndStatusWithExcelAndBranchScope() throws Exception {
         Place p = place();
         Place q = place();
-        String tag = UUID.randomUUID().toString().substring(0, 4);
+        String tag = UniqueCodes.hex(4);
         Product a = product("=MK Balans " + tag);
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
@@ -1560,7 +1559,7 @@ class MarkingCodeRegistryIT {
     void inventoryCountByCodeComparesWithRegistryAndNeverTouchesStock() throws Exception {
         Place p = place();
         Place q = place();
-        Product a = product("MK Sanoq " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Sanoq " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login purchaserQ = loginAs("PURCHASER", q.branchId());
@@ -1576,7 +1575,7 @@ class MarkingCodeRegistryIT {
         add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
         add(docQ, keeperQ.cookie(), unit(a.gtin(), sq)).andExpect(status().isCreated());
         // Shu filialning boshqa ombori
-        Warehouses.Warehouse w2 = tx.execute(t -> warehouses.create(p.branchId(), "MK ombor 2 " + UUID.randomUUID().toString().substring(0, 4),
+        Warehouses.Warehouse w2 = tx.execute(t -> warehouses.create(p.branchId(), "MK ombor 2 " + UniqueCodes.hex(4),
                 null, Set.of()));
         Place p2 = new Place(p.branchId(), w2.id(), w2.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id(),
                 w2.zones().stream().filter(z -> z.type() == ZoneType.RECEIVING).findFirst().orElseThrow().id());
@@ -1651,7 +1650,7 @@ class MarkingCodeRegistryIT {
     @Test
     void blindCountHidesExpectedAndMissingCodesWithoutOpenCount() throws Exception {
         Place p = place();
-        Product a = product("MK Koʻr " + UUID.randomUUID().toString().substring(0, 4));
+        Product a = product("MK Koʻr " + UniqueCodes.hex(4));
         Login purchaser = loginAs("PURCHASER", p.branchId());
         Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Login manager = loginAs("BRANCH_MANAGER", p.branchId());

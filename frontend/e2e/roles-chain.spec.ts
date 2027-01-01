@@ -272,8 +272,9 @@ test("CEO: Import ustasi — CSV dan mahsulotlar (xato qator oʻtkazib yuborilad
   await page.getByRole("button", { name: "Moslashtirishni saqlash" }).click();
   await expect(page.getByText(/profili saqlandi/)).toBeVisible();
   await page.getByRole("button", { name: "Keyingi qadam" }).click();
-  await expect(page.locator("tr[data-row='2']")).toContainText("IKPU 17 ta raqam boʻlishi kerak");
-  await expect(page.locator("tr[data-row='1']")).toContainText("Yangi · kod avtomatik");
+  // № — Excel qatori (sarlavha 2-qatorda)
+  await expect(page.locator("tr[data-row='4']")).toContainText("IKPU 17 ta raqam boʻlishi kerak");
+  await expect(page.locator("tr[data-row='3']")).toContainText("Yangi · kod avtomatik");
   await page.getByRole("button", { name: "Keyingi qadam" }).click();
   await expect(page.getByText("1 ta mahsulot yaratiladi, 1 ta xato qator oʻtkazib yuboriladi")).toBeVisible();
   await page.getByRole("button", { name: "1 ta mahsulotni yaratish" }).click();
@@ -1121,8 +1122,8 @@ test("CEO: Mijozlar — Excelʼdan yuklash (faylda takror STIR oʻtkazib yuboril
   await page.getByRole("button", { name: "Keyingi qadam" }).click();
   await expect(page.getByText("Nom boʻyicha avtomatik moslashtirildi: 6 / 9 maydon")).toBeVisible();
   await page.getByRole("button", { name: "Keyingi qadam" }).click();
-  await expect(page.locator("tr[data-row='2']")).toContainText("Faylda takror STIR — 1-qator bilan bir xil");
-  await expect(page.locator("tr[data-row='1']")).toContainText("Yangi mijoz");
+  await expect(page.locator("tr[data-row='3']")).toContainText("Faylda takror STIR — 2-qator bilan bir xil");
+  await expect(page.locator("tr[data-row='2']")).toContainText("Yangi mijoz");
   await page.getByRole("button", { name: "Keyingi qadam" }).click();
   await expect(page.getByText("1 ta mijoz yaratiladi, 1 ta xato qator oʻtkazib yuboriladi")).toBeVisible();
   await page.getByRole("button", { name: "1 ta mijozni yaratish" }).click();

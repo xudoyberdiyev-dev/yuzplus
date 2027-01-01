@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,6 +29,8 @@ import uz.yuzplus.catalog.product.ProductImport.Tone;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
+import uz.yuzplus.shared.money.Money;
 
 /**
  * Kontragentlar import ustasi (prototip `ImportWizard`, turlari «cust» va «sup»): fayl o'qish va moslashtirish profili —
@@ -162,10 +166,9 @@ public class CounterpartyImport {
             }
             String limit = null;
             if (customer && !v.get("limit").isEmpty()) {
-                String l = v.get("limit").replaceAll("[\\s\\u00a0]", "").replace(",", ".");
-                if (l.matches("^\\d{1,16}(\\.\\d{1,2})?$")) {
-                    limit = l;
-                } else {
+                // Qoldiq/qarz importi bilan bitta tahlilchi: «1.250.000,50», «1 250 000,50» (U+00A0 ham), «1,250,000.50»
+                limit = creditLimit(v.get("limit"));
+                if (limit == null) {
                     msgs.add(err("cMoneyBad", "f", "limit", "t", v.get("limit")));
                 }
             }
@@ -326,5 +329,14 @@ public class CounterpartyImport {
                 .flatMap(x -> x.messages().stream().map(m -> new ProductImport.RowMessage(x.row(), m)))
                 .toList();
         return new ProductImport.Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs, Map.of());
+    }
+
+    /** Kredit limiti: {@link ExcelText#number} — manfiy emas, koʻpi bilan 2 kasr xonasi, {@link Money#LIMIT} dan kichik; aks holda {@code null}. */
+    static String creditLimit(String raw) {
+        BigDecimal n = ExcelText.number(raw);
+        if (n == null || n.signum() < 0 || n.stripTrailingZeros().scale() > 2 || n.compareTo(Money.LIMIT) >= 0) {
+            return null;
+        }
+        return n.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 }

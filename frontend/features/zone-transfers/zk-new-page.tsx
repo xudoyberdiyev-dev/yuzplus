@@ -3,7 +3,7 @@
 import { CalendarClock, Check, Layers, Send, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DocumentHeader } from "@/components/ui/document-header";
@@ -21,9 +21,10 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { KIND_PAGE } from "@/features/transfers/model";
 import { fefo } from "@/features/warehouse-transfers/doc-model";
-import { AutosaveNote } from "@/features/warehouse-transfers/ok-draft-form";
+import { AutosaveNote, DraftStoppedAlert, type StoppedDraft } from "@/features/warehouse-transfers/ok-draft-form";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { parseZkPreset } from "@/features/stock/expiry-actions";
+import { autosaveDelay, closedDraft, useClientRequestId, useOwnDraft } from "@/lib/client-request";
 import { formatDate, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -76,8 +77,12 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const me = useMe();
   const warehouses = useWarehouses();
   const branches = useBranchList();
+  // Kalit yangilanmaydi: sahifa hujjatga oʻtguncha kiritilgan oʻzgarish ham ikkinchi qoralama emas, oʻshani yangilaydi
+  const { key: requestId } = useClientRequestId();
   const createDraft = useCreateZoneTransferDraft();
-  const updateDraft = useUpdateZoneTransferDraft();
+  // Avtosaqlash va koʻchirish — bitta versiya: koʻchirish xodim koʻrgan (oxirgi saqlangan) qoralama ustiga
+  const own = useOwnDraft(doc?.version);
+  const updateDraft = useUpdateZoneTransferDraft(doc?.version, own);
   const submitDraft = useSubmitZoneTransfer();
   const cancelDraft = useCancelZoneTransfer();
   const busy = createDraft.isPending || updateDraft.isPending;
@@ -91,6 +96,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
     doc ? Object.fromEntries(doc.lines.map((l) => [l.batchId, String(l.qty)])) : (preset?.lines ?? {}),
   );
   const [error, setError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<StoppedDraft | null>(null);
   const [dlg, setDlg] = useState<"submit" | "cancel" | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(() =>
     doc
@@ -133,21 +139,32 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const key = zkDraftKey(draft);
   const dirty = key !== null && key !== savedKey;
 
+  // Ketma-ket avtosaqlash xatolari: har biri keyingi urinishni kechiktiradi (aloqa yoʻqda soniyasiga soʻrov yogʻilmasin)
+  const fails = useRef(0);
   useEffect(() => {
-    if (!dirty || busy) return;
+    if (!dirty || busy || stopped) return;
     const d = draft;
     const k = key;
     const h = setTimeout(() => {
       if (!d || !k) return;
       setSave("saving");
-      const ok = () => (setSavedKey(k), setSave("saved"), setSavedAt(now()), setError(null));
-      const fail = (e: unknown) => (setSave("error"), setError(describeError(e).message ?? t("saveFailed")));
+      const ok = () => ((fails.current = 0), setSavedKey(k), setSave("saved"), setSavedAt(now()), setError(null));
+      const fail = (e: unknown) => (
+        (fails.current += 1),
+        setSave("error"),
+        setStopped(closedDraft(e)),
+        setError(describeError(e).message ?? t("saveFailed"))
+      );
       if (doc) updateDraft.mutate({ id: doc.id, body: d }, { onSuccess: ok, onError: fail });
-      else createDraft.mutate(d, { onSuccess: (r) => (ok(), router.replace(`/zone-transfers/${r.id}`)), onError: fail });
-    }, 800);
+      else
+        createDraft.mutate(
+          { ...d, clientRequestId: requestId },
+          { onSuccess: (r) => (ok(), router.replace(`/zone-transfers/${r.id}`)), onError: fail },
+        );
+    }, autosaveDelay(fails.current));
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat kalit oʻzgarganda
-  }, [key, dirty, busy]);
+  }, [key, dirty, busy, stopped]);
 
   if (me.data && !can(me.data, TRANSFER_ZK)) return <ForbiddenState />;
 
@@ -164,12 +181,18 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
 
   // mutateAsync: muvaffaqiyatdan keyin hujjat holati oʻzgaradi va bu sahifa koʻrinish sahifasiga almashadi (unmount) —
   // `mutate(..., { onSuccess })` chaqiruv qaytmasligi mumkin, vaʼda esa har doim bajariladi.
-  const fail = (e: unknown) => (setDlg(null), setError(describeError(e).message ?? t("saveFailed")));
+  const fail = (e: unknown) => {
+    setDlg(null);
+    // Hamkasb orada oʻzgartirgan yoki qoralama emas — forma eski qatorlarda qolmasin: avtosaqlash kabi toʻxtaydi, «Hujjatni ochish»
+    const closed = closedDraft(e);
+    if (closed) setStopped(closed);
+    setError(describeError(e).message ?? t("saveFailed"));
+  };
 
   const submit = () =>
     doc
       ? submitDraft
-          .mutateAsync(doc.id)
+          .mutateAsync({ id: doc.id, expectedVersion: own.current.version })
           .then((d) => toast({ tone: "success", title: d.status === "PENDING" ? t("form.sent") : t("form.moved"), description: d.number }))
           .catch(fail)
       : undefined;
@@ -263,7 +286,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
                 ]}
               />
             ) : null}
-            <Button icon={toApproval ? Send : Check} loading={submitDraft.isPending} disabled={!doc || saving} onClick={check}>
+            <Button icon={toApproval ? Send : Check} loading={submitDraft.isPending} disabled={!doc || saving || !!stopped} onClick={check}>
               {toApproval ? t("form.sendForApproval") : t("form.move")}
             </Button>
           </>
@@ -278,7 +301,9 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
           {tn("bDraft")}
         </Alert>
       )}
-      {error ? (
+      {stopped ? (
+        <DraftStoppedAlert stopped={stopped} title={t("form.errorTitle")} base="/zone-transfers" />
+      ) : error ? (
         <Alert tone="danger" title={t("form.errorTitle")}>
           {error}
         </Alert>

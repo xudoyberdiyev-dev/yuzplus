@@ -76,7 +76,7 @@ class HealthAlertsIT {
     }
 
     private HealthAlerts alerts(long threshold, long sizeLimitMb) {
-        return new HealthAlerts(jdbc, errors, tenants, true, 10, threshold, sizeLimitMb, 85);
+        return new HealthAlerts(jdbc, errors, tenants, true, 10, threshold, 100, sizeLimitMb, 85);
     }
 
     private static List<String> check(HealthAlerts alerts) {
@@ -133,7 +133,7 @@ class HealthAlertsIT {
     void companyCountFailureIsNotDbDownAndKeepsErrorsOpen() {
         String marker = "mon-it-" + UUID.randomUUID();
         FixedTenants fixed = new FixedTenants(List.of(Tenant.DEFAULT));
-        HealthAlerts alerts = new HealthAlerts(jdbc, errors, fixed, true, 10, recent() + 3, 0, 85);
+        HealthAlerts alerts = new HealthAlerts(jdbc, errors, fixed, true, 10, recent() + 3, 100, 0, 85);
         try {
             for (int i = 0; i < 3; i++) {
                 jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/x', 'java.lang.IllegalStateException', :m)")
@@ -159,12 +159,107 @@ class HealthAlertsIT {
         }
     }
 
+    /** Kompaniya kontekstisiz (rejali vazifa, NONE) kirgan/ichki xato ham 1-kompaniya jurnaliga tushadi va monitoring uni sanaydi. */
+    @Test
+    void contextlessRecordIsStoredAndCounted() {
+        String marker = "/api/mon-kirishsiz-" + UUID.randomUUID();
+        HealthAlerts alerts = alerts(recent() + 2, 0);
+        errors.resetContextlessLimit();
+        try {
+            bare(() -> {
+                errors.record("GET", marker, new IllegalStateException("maxfiy-matn"), true);
+                return null;
+            });
+            bare(() -> {
+                TenantContext.runAs(Tenant.NONE, () -> errors.recordScheduled(marker, new IllegalStateException("maxfiy-matn")));
+                return null;
+            });
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker).query(Long.class).single())
+                    .as("1-kompaniya jurnalida").isEqualTo(2);
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p AND message LIKE '%maxfiy-matn%'")
+                    .param("p", marker).query(Long.class).single()).as("xom xato matni yozilmaydi").isZero();
+            assertThat(check(alerts)).singleElement().asString().startsWith("🔴").contains("server xatosi");
+        } finally {
+            jdbc.sql("DELETE FROM system_error WHERE path = :p").param("p", marker).update();
+        }
+    }
+
+    /**
+     * Kirishsiz soʻrovlar 1-kompaniya jurnalini cheksiz toʻldira olmaydi: bir xil (metod, yoʻl, istisno) takrori daqiqada bitta
+     * yozuv, turli yoʻllar — daqiqada koʻpi bilan {@link ContextlessErrorLimit#DEFAULT_MAX} ta. Kompaniya kontekstidagi yozuv cheklanmaydi.
+     */
+    @Test
+    void contextlessRecordsAreLimited() {
+        String marker = "/api/mon-chegara-" + UUID.randomUUID();
+        errors.resetContextlessLimit();
+        jdbc.sql("DELETE FROM system_error WHERE path = '*'").update();
+        try {
+            bare(() -> {
+                for (int i = 0; i < 5; i++) {
+                    errors.record("GET", marker, new IllegalStateException("takror"), false);
+                }
+                for (int i = 0; i < ContextlessErrorLimit.DEFAULT_MAX + 10; i++) {
+                    errors.record("POST", marker + "/x" + i, new IllegalStateException("koʻp"), false);
+                }
+                return null;
+            });
+            assertThat(countLike(marker)).as("takror birlashadi, jami daqiqalik chegaradan oshmaydi")
+                    .isEqualTo(ContextlessErrorLimit.DEFAULT_MAX);
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker).query(Long.class).single())
+                    .as("bir xil takror — bitta yozuv").isEqualTo(1);
+            bare(() -> {
+                for (int i = 0; i < 3; i++) {
+                    TenantContext.runAs(Tenant.DEFAULT, () -> errors.record("GET", marker + "/kirgan", new IllegalStateException("k"), true));
+                }
+                return null;
+            });
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker + "/kirgan").query(Long.class).single())
+                    .as("kirgan foydalanuvchi yozuvi cheklanmaydi").isEqualTo(3);
+            assertThat(jdbc.sql("SELECT occurrences FROM system_error WHERE path = :p").param("p", marker).query(Integer.class).single())
+                    .as("takrorlar sanaladi").isEqualTo(5);
+            assertThat(jdbc.sql("SELECT coalesce(sum(occurrences), 0) FROM system_error WHERE path = '*' AND anonymous").query(Long.class).single())
+                    .as("chegaradan ortiqlar (11 ta) yigʻma yozuvda sanaladi").isEqualTo(11);
+        } finally {
+            errors.resetContextlessLimit();
+            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p OR path = '*'").param("p", marker + "%").update();
+        }
+    }
+
+    /** Kirishsiz 30 ta turli yoʻl xatosi 🔴 chaqirmaydi (alohida sanaladi); oʻz chegarasidan oshsa — faqat 🟠 «kirishsiz». */
+    @Test
+    void anonymousErrorsDoNotRaiseRedAlert() {
+        String marker = "/api/mon-anonim-" + UUID.randomUUID();
+        long anonBefore = bare(alerts(Long.MAX_VALUE, 0)::recentErrors).anonymous();
+        HealthAlerts alerts = new HealthAlerts(jdbc, errors, tenants, true, 10, recent() + 1, anonBefore + 20, 0, 85);
+        errors.resetContextlessLimit();
+        try {
+            bare(() -> {
+                for (int i = 0; i < 30; i++) {
+                    errors.record("GET", marker + "/p" + i, new IllegalStateException("x"), false);
+                }
+                return null;
+            });
+            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p AND anonymous").param("p", marker + "%")
+                    .query(Long.class).single()).isEqualTo(30);
+            List<String> out = check(alerts);
+            assertThat(out).noneMatch(t -> t.startsWith("🔴"));
+            assertThat(out).singleElement().asString().startsWith("🟠").contains("kirishsiz");
+        } finally {
+            errors.resetContextlessLimit();
+            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p").param("p", marker + "%").update();
+        }
+    }
+
+    private long countLike(String prefix) {
+        return jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p").param("p", prefix + "%").query(Long.class).single();
+    }
+
     /** Haqiqiy uzilish (platforma soʻrovining oʻzi yiqiladi) — «baza javob bermayapti» hali ham ketadi. */
     @Test
     void realDbOutageStillAlerts() {
         DriverManagerDataSource dead = new DriverManagerDataSource("jdbc:postgresql://127.0.0.1:1/yoq?connectTimeout=2", "x", "x");
         JdbcClient deadJdbc = JdbcClient.create(dead);
-        HealthAlerts alerts = new HealthAlerts(deadJdbc, errors, new Tenants(deadJdbc), true, 10, 1, 1, 85);
+        HealthAlerts alerts = new HealthAlerts(deadJdbc, errors, new Tenants(deadJdbc), true, 10, 1, 100, 1, 85);
         assertThat(check(alerts)).singleElement().asString().startsWith("🔴").contains("baza javob bermayapti");
         assertThat(check(alerts)).isEmpty();
     }

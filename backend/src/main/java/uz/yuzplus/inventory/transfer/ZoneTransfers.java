@@ -13,6 +13,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.StockDocReplay;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
@@ -29,6 +30,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneTransferSummary;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
@@ -50,8 +52,11 @@ public class ZoneTransfers {
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
     private final Notifications notifications;
+    private final StockDocReplay replay;
 
-    ZoneTransfers(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications) {
+    ZoneTransfers(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications,
+            StockDocReplay replay) {
+        this.replay = replay;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.audit = audit;
@@ -122,12 +127,12 @@ public class ZoneTransfers {
     Optional<ZoneTransferDetail> find(long id, Actor actor) {
         record HeadRow(long id, String number, long branchId, long warehouseId, String warehouse, ZoneRef from, ZoneRef to, String status,
                 boolean needsApproval, String note, String createdBy, Timestamp createdAt, String postedBy, Timestamp postedAt,
-                String rejectedBy, Timestamp rejectedAt, String rejectReason, String cancelledBy, Timestamp cancelledAt) {}
+                String rejectedBy, Timestamp rejectedAt, String rejectReason, String cancelledBy, Timestamp cancelledAt, long version) {}
         Optional<HeadRow> head = jdbc.sql("""
                 SELECT t.id, t.number, t.branch_id, t.warehouse_id, w.name AS warehouse,
                        fz.id AS from_id, fz.name AS from_name, fz.type AS from_type, tz.id AS to_id, tz.name AS to_name, tz.type AS to_type,
                        t.status, t.needs_approval, t.note, cb.full_name AS created_by, t.created_at, pb.full_name AS posted_by, t.posted_at,
-                       rb.full_name AS rejected_by, t.rejected_at, t.reject_reason, xb.full_name AS cancelled_by, t.cancelled_at
+                       rb.full_name AS rejected_by, t.rejected_at, t.reject_reason, xb.full_name AS cancelled_by, t.cancelled_at, t.version
                 FROM zone_transfer t
                 JOIN warehouse w ON w.id = t.warehouse_id
                 JOIN zone fz ON fz.id = t.from_zone_id
@@ -145,7 +150,7 @@ public class ZoneTransfers {
                         rs.getString("status"), rs.getBoolean("needs_approval"), rs.getString("note"), rs.getString("created_by"),
                         rs.getTimestamp("created_at"), rs.getString("posted_by"), rs.getTimestamp("posted_at"), rs.getString("rejected_by"),
                         rs.getTimestamp("rejected_at"), rs.getString("reject_reason"), rs.getString("cancelled_by"),
-                        rs.getTimestamp("cancelled_at")))
+                        rs.getTimestamp("cancelled_at"), rs.getLong("version")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()));
         if (head.isEmpty()) {
@@ -165,7 +170,7 @@ public class ZoneTransfers {
         return Optional.of(new ZoneTransferDetail(h.id(), h.number(), h.branchId(), h.warehouseId(), h.warehouse(), h.from(), h.to(),
                 Status.valueOf(h.status()), h.needsApproval(), h.note(), h.createdBy(), h.createdAt().toInstant(), h.postedBy(),
                 instant(h.postedAt()), h.rejectedBy(), instant(h.rejectedAt()), h.rejectReason(), h.cancelledBy(),
-                instant(h.cancelledAt()), totalQty, lines));
+                instant(h.cancelledAt()), totalQty, h.version(), lines));
     }
 
     /** Zonadagi partiyalar — ko'chirish uchun tanlash (bo'sh = qoldiq − faol zahira). */
@@ -194,6 +199,14 @@ public class ZoneTransfers {
     /** Yaratish: tasdiq kerak bo'lmasa yoki xodimda transfer.quar bo'lsa — darhol o'tkaziladi. */
     @Transactional
     long create(Actor actor, ZoneTransferRequest r, boolean canApprove) {
+        Optional<Long> again = replay(actor, r);
+        if (again.isPresent()) {
+            // Kalit bilan faqat qoralama yaratilgan (/drafts) — tovar koʻchmagan: «koʻchirildi» deb qaytmaydi
+            if ("DRAFT".equals(jdbc.sql("SELECT status FROM zone_transfer WHERE id = :id").param("id", again.get()).query(String.class).single())) {
+                throw YuzplusException.conflict("request.changed", number(again.get())).withRef("zone_transfer", again.get());
+            }
+            return again.get();
+        }
         Route route = route(actor, r);
         long id = insertHead(actor, route, r, "PENDING");
         String number = number(id);
@@ -220,12 +233,16 @@ public class ZoneTransfers {
                 .sorted(Map.Entry.comparingByKey())
                 .map(e -> new ZoneTransferLineRequest(e.getKey(), e.getValue()))
                 .toList();
-        return create(actor, new ZoneTransferRequest(fromZoneId, quarantineZoneId, note, lines), true);
+        return create(actor, new ZoneTransferRequest(fromZoneId, quarantineZoneId, note, lines, null, null), true);
     }
 
     /** Qoralama (prototip TransferDoc — avtomatik saqlanadi): tovar joyida qoladi, qoldiq yetishi qulfsiz tekshiriladi. */
     @Transactional
     long createDraft(Actor actor, ZoneTransferRequest r) {
+        Optional<Long> again = replay(actor, r);
+        if (again.isPresent()) {
+            return again.get();
+        }
         Route route = route(actor, r);
         long id = insertHead(actor, route, r, "DRAFT");
         insertLines(id, r.lines());
@@ -240,6 +257,16 @@ public class ZoneTransfers {
     void update(Actor actor, long id, ZoneTransferRequest r) {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
+        if (r.expectedVersion() != null && r.expectedVersion() != h.version()) {
+            // Javobi yoʻqolgan PUT takrori: saqlangan mazmun aynan shu — oʻzgartirmay muvaffaqiyat (javobda hozirgi versiya)
+            if (r.fromZoneId() == h.fromZoneId() && r.toZoneId() == h.toZoneId()
+                    && replay.sameContent(ClientRequests.Doc.ZONE_TRANSFER, id, r.note(), r.lines(), ZoneTransferLineRequest::batchId,
+                            ZoneTransferLineRequest::qty)) {
+                return;
+            }
+            // Qoralama orada (boshqa xodim yoki oyna) oʻzgargan — uning tahriri jimgina yoʻqolmasin
+            throw YuzplusException.conflict("draft.changedElsewhere", h.number()).withRef("zone_transfer", id);
+        }
         Route route = route(actor, r);
         if (route.from().branchId() != h.branchId()) {
             throw YuzplusException.badRequest("transfer.zk.otherBranch");
@@ -263,9 +290,13 @@ public class ZoneTransfers {
 
     /** Qoralamani o'tkazish: tasdiq kerak bo'lmasa yoki xodimda transfer.quar bo'lsa — darhol, aks holda «Tasdiqda». */
     @Transactional
-    void submit(Actor actor, long id, boolean canApprove) {
+    void submit(Actor actor, long id, boolean canApprove, Long expectedVersion) {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
+        if (expectedVersion != null && expectedVersion != h.version()) {
+            // Hamkasb orada oʻzgartirgan qoralama — ekrandagi eski mazmun deb joʻnatilmasin
+            throw YuzplusException.conflict("draft.changedBeforeSend", h.number()).withRef("zone_transfer", id);
+        }
         ZoneInfo from = zone(actor, h.fromZoneId());
         ZoneInfo to = zone(actor, h.toZoneId());
         if (!from.warehouseActive()) {
@@ -305,6 +336,14 @@ public class ZoneTransfers {
         audit.record(AuditEntry.of("transfer.zk.cancel", "zone_transfer", id).change(null, Map.of("number", h.number())), actor);
     }
 
+    /** Takror (javob yoʻqolgan) — shu kalitli ZK: tovar ikki marta koʻchmaydi, ikkinchi qoralama yaratilmaydi. */
+    private Optional<Long> replay(Actor actor, ZoneTransferRequest r) {
+        zone(actor, r.fromZoneId());
+        return replay.find(ClientRequests.Doc.ZONE_TRANSFER, r.clientRequestId(), actor,
+                ClientRequests.fields("from_zone_id", r.fromZoneId(), "to_zone_id", r.toZoneId()), r.note(), r.lines(),
+                ZoneTransferLineRequest::batchId, ZoneTransferLineRequest::qty);
+    }
+
     private record Route(ZoneInfo from, ZoneInfo to, boolean approval) {}
 
     private Route route(Actor actor, ZoneTransferRequest r) {
@@ -334,8 +373,9 @@ public class ZoneTransfers {
     private long insertHead(Actor actor, Route route, ZoneTransferRequest r, String status) {
         String number = numbers.next(DocumentPrefix.ZK, route.from().branchCode()).toString();
         return jdbc.sql("""
-                INSERT INTO zone_transfer (number, branch_id, warehouse_id, from_zone_id, to_zone_id, needs_approval, note, status, created_by)
-                VALUES (:n, :b, :w, :f, :t, :a, :note, :s, :by) RETURNING id""")
+                INSERT INTO zone_transfer (number, branch_id, warehouse_id, from_zone_id, to_zone_id, needs_approval, note, status, created_by,
+                                           client_request_id)
+                VALUES (:n, :b, :w, :f, :t, :a, :note, :s, :by, :crid) RETURNING id""")
                 .param("n", number)
                 .param("b", route.from().branchId())
                 .param("w", route.from().warehouseId())
@@ -345,6 +385,7 @@ public class ZoneTransfers {
                 .param("note", blankToNull(r.note()))
                 .param("s", status)
                 .param("by", actor.employeeId())
+                .param("crid", r.clientRequestId())
                 .query(Long.class)
                 .single();
     }
@@ -409,7 +450,7 @@ public class ZoneTransfers {
 
     private record LineQty(long batchId, int qty) {}
 
-    private record Head(long id, String number, long branchId, long fromZoneId, long toZoneId, Status status) {}
+    private record Head(long id, String number, long branchId, long fromZoneId, long toZoneId, Status status, long version) {}
 
     private void doPost(Actor actor, long id, String number, long fromZone, long toZone) {
         List<LineQty> lines = lines(id);
@@ -479,10 +520,10 @@ public class ZoneTransfers {
     }
 
     private Head lock(long id, Actor actor) {
-        return jdbc.sql("SELECT id, number, branch_id, from_zone_id, to_zone_id, status FROM zone_transfer WHERE id = :id FOR UPDATE")
+        return jdbc.sql("SELECT id, number, branch_id, from_zone_id, to_zone_id, status, version FROM zone_transfer WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("from_zone_id"),
-                        rs.getLong("to_zone_id"), Status.valueOf(rs.getString("status"))))
+                        rs.getLong("to_zone_id"), Status.valueOf(rs.getString("status")), rs.getLong("version")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -496,7 +537,7 @@ public class ZoneTransfers {
 
     private static void require(Head h, Status status) {
         if (h.status() != status) {
-            throw YuzplusException.conflict("transfer.zk.notDraft", h.status().name());
+            throw YuzplusException.conflict("transfer.zk.notDraft", h.status().name()).withRef("zone_transfer", h.id());
         }
     }
 

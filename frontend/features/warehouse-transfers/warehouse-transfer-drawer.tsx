@@ -121,10 +121,13 @@ function View({ doc, onClose }: { doc: WarehouseTransferDetail; onClose: () => v
                 icon={Truck}
                 loading={send.isPending}
                 onClick={() =>
-                  send.mutate(doc.id, {
-                    onSuccess: (d) => toast({ tone: "success", title: t("view.sentToast"), description: d.number }),
-                    onError: fail,
-                  })
+                  send.mutate(
+                    { id: doc.id, expectedVersion: doc.version },
+                    {
+                      onSuccess: (d) => toast({ tone: "success", title: t("view.sentToast"), description: d.number }),
+                      onError: fail,
+                    },
+                  )
                 }
               >
                 {t("view.send")}

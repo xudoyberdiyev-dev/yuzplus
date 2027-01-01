@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,7 @@ import uz.yuzplus.finance.TripMoney;
 import uz.yuzplus.finance.TripMoney.Kind;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
@@ -75,8 +77,10 @@ public class TripExpenses {
     private final TripMoney money;
     private final AuditLog audit;
     private final uz.yuzplus.shared.settings.SystemSettings settings;
+    private final ClientRequests clientRequests;
 
-    TripExpenses(JdbcClient jdbc, TripMoney money, AuditLog audit, uz.yuzplus.shared.settings.SystemSettings settings) {
+    TripExpenses(JdbcClient jdbc, TripMoney money, AuditLog audit, uz.yuzplus.shared.settings.SystemSettings settings, ClientRequests clientRequests) {
+        this.clientRequests = clientRequests;
         this.settings = settings;
         this.jdbc = jdbc;
         this.money = money;
@@ -98,10 +102,21 @@ public class TripExpenses {
 
     /** Kassir haydovchiga avans beradi: reys «Rejalashtirilgan», «Yo'lda» yoki «Qaytish kutilmoqda». */
     @Transactional
-    TripMoneyView issueAdvance(Actor actor, long tripId, long accountId, Money amount, String note) {
+    TripMoneyView issueAdvance(Actor actor, long tripId, long accountId, Money amount, String note, UUID clientRequestId) {
         TripRef t = lockTrip(tripId);
         if (!actor.canAccessBranch(t.branchId())) {
             throw YuzplusException.notFound("error.notFound");
+        }
+        // Takror (javob yoʻqolgan) — ikkinchi avans berilmaydi; reys shu orada yakunlangan boʻlsa ham oʻsha natija
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.TRIP_ADVANCE, clientRequestId, actor.employeeId(),
+                ClientRequests.fields("trip_id", tripId, "amount", amount.amount(), "note", ClientRequests.exact(blank(note))));
+        if (again.isPresent()) {
+            long account = jdbc.sql("SELECT c.account_id FROM trip_advance a JOIN cash_op c ON c.id = a.cash_op_id WHERE a.id = :a")
+                    .param("a", again.get()).query(Long.class).single();
+            if (account != accountId) {
+                throw clientRequests.changed(ClientRequests.Doc.TRIP_ADVANCE, again.get());
+            }
+            return view(actor, tripId, true);
         }
         if (t.status() == TripModels.TripStatus.DONE || t.status() == TripModels.TripStatus.CANCELLED) {
             throw YuzplusException.conflict("trip.advanceClosed");
@@ -112,7 +127,9 @@ public class TripExpenses {
         String n = blank(note);
         TripMoney.Posted ko = money.issueAdvance(actor, t.branchId(), accountId, t.driverId(), t.number(), amount, n);
         long id = jdbc.sql("""
-                INSERT INTO trip_advance (trip_id, amount, cash_op_id, note, created_by) VALUES (:t, :a, :c, :n, :by) RETURNING id""")
+                INSERT INTO trip_advance (trip_id, amount, cash_op_id, note, created_by, client_request_id)
+                VALUES (:t, :a, :c, :n, :by, :crid) RETURNING id""")
+                .param("crid", clientRequestId)
                 .param("t", tripId).param("a", amount.amount()).param("c", ko.id()).param("n", n).param("by", actor.employeeId())
                 .query(Long.class).single();
         audit.record(AuditEntry.of("trip.advance", "trip", tripId).change(null, Map.of("advance", id, "amount", amount.toString(), "ko", ko.number())));
@@ -124,24 +141,13 @@ public class TripExpenses {
     /** Haydovchi xarajat yozadi (o'z reysi; «Rejalashtirilgan», «Yo'lda», «Qaytish kutilmoqda»). Takroriy {@code clientUuid} — o'sha yozuv. */
     @Transactional
     long addExpense(Actor actor, long tripId, NewExpense e) {
-        if (e.clientUuid() != null) {
-            Long existing = jdbc.sql("SELECT id FROM trip_expense WHERE client_uuid = :u AND trip_id = :t AND created_by = :by")
-                    .param("u", e.clientUuid()).param("t", tripId).param("by", actor.employeeId()).query(Long.class).optional().orElse(null);
-            if (existing != null) {
-                return existing;
-            }
+        Optional<Long> again = replayExpense(actor, tripId, e);
+        if (again.isPresent()) {
+            return again.get();
         }
         TripRef t = lockTrip(tripId);
         if (!actor.canAccessBranch(t.branchId()) || t.driverId() != actor.employeeId()) {
             throw YuzplusException.forbidden("trip.notDriver");
-        }
-        if (e.clientUuid() != null) {
-            // Parallel takror (oflayn navbat) — qulfdan keyin yana tekshiriladi
-            Long again = jdbc.sql("SELECT id FROM trip_expense WHERE client_uuid = :u AND trip_id = :t")
-                    .param("u", e.clientUuid()).param("t", tripId).query(Long.class).optional().orElse(null);
-            if (again != null) {
-                return again;
-            }
         }
         if (t.status() == TripModels.TripStatus.DONE || t.status() == TripModels.TripStatus.CANCELLED) {
             throw YuzplusException.conflict("trip.expenseClosed");
@@ -154,21 +160,46 @@ public class TripExpenses {
             throw YuzplusException.badRequest("trip.expenseNoteRequired");
         }
         Instant spent = e.spentAt() == null || e.spentAt().isAfter(Instant.now().plusSeconds(300)) ? Instant.now() : e.spentAt();
-        boolean fuel = e.kind() == Kind.FUEL;
         long id = jdbc.sql("""
                 INSERT INTO trip_expense (trip_id, driver_id, branch_id, kind, amount, source, note, liters, price, odometer, lat, lng, spent_at,
                                           client_uuid, created_by)
                 VALUES (:t, :d, :b, :k, :a, :s, :n, :l, :p, :o, :lat, :lng, :at, :u, :by) RETURNING id""")
                 .param("t", tripId).param("d", t.driverId()).param("b", t.branchId()).param("k", e.kind().name()).param("a", e.amount().amount()).param("s", e.source().name()).param("n", note)
-                .param("l", fuel && e.liters() != null && e.liters().signum() > 0 ? e.liters() : null)
-                .param("p", fuel && e.price() != null && e.price().isPositive() ? e.price().amount() : null)
-                .param("o", e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null)
+                .param("l", liters(e))
+                .param("p", price(e))
+                .param("o", odometer(e))
                 .param("lat", e.lat()).param("lng", e.lng())
                 .param("at", java.sql.Timestamp.from(spent)).param("u", e.clientUuid()).param("by", actor.employeeId())
                 .query(Long.class).single();
         audit.record(AuditEntry.of("trip.expense", "trip", tripId)
                 .change(null, Map.of("expense", id, "kind", e.kind().name(), "amount", e.amount().toString(), "source", e.source().name())));
         return id;
+    }
+
+    /**
+     * Takroriy {@code clientUuid} (oflayn navbat, qayta bosish, parallel) — oʻsha xarajat; mazmuni
+     * boshqa (reys, tur, summa, manba, izoh, litr, narx, odometr) — 409. Joylashuv va vaqt solishtirilmaydi: qayta bosishda yangidan olinadi.
+     */
+    private Optional<Long> replayExpense(Actor actor, Long tripId, NewExpense e) {
+        return clientRequests.replay(ClientRequests.Doc.TRIP_EXPENSE, e.clientUuid(), actor.employeeId(), ClientRequests.fields("trip_id",
+                ClientRequests.exact(tripId), "kind", e.kind(), "amount", e.amount() == null ? null : e.amount().amount(), "source", e.source(),
+                "note", ClientRequests.exact(blank(e.note())), "liters", ClientRequests.exact(liters(e)), "price", ClientRequests.exact(price(e)),
+                "odometer", ClientRequests.exact(odometer(e))));
+    }
+
+    // Saqlanadigan koʻrinish — yozish va takrorni solishtirish uchun bitta joyda
+
+    /** Litr — faqat yoqilgʻida; ustun NUMERIC(10, 2) kabi yaxlitlanadi. */
+    private static BigDecimal liters(NewExpense e) {
+        return e.kind() == Kind.FUEL && e.liters() != null && e.liters().signum() > 0 ? e.liters().setScale(2, java.math.RoundingMode.HALF_UP) : null;
+    }
+
+    private static BigDecimal price(NewExpense e) {
+        return e.kind() == Kind.FUEL && e.price() != null && e.price().isPositive() ? e.price().amount() : null;
+    }
+
+    private static Integer odometer(NewExpense e) {
+        return e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null;
     }
 
     /** Chek rasmi (hisob-kitobgacha) — reys orqali (eski yo'l). */
@@ -518,12 +549,9 @@ public class TripExpenses {
     /** Reyssiz xarajat: haydovchining o'zi, filiali — xodimniki; manba faqat «o'z pulidan». Takroriy {@code clientUuid} — o'sha yozuv. */
     @Transactional
     long addNoTripExpense(Actor actor, NewExpense e) {
-        if (e.clientUuid() != null) {
-            Long existing = jdbc.sql("SELECT id FROM trip_expense WHERE client_uuid = :u AND driver_id = :d")
-                    .param("u", e.clientUuid()).param("d", actor.employeeId()).query(Long.class).optional().orElse(null);
-            if (existing != null) {
-                return existing;
-            }
+        Optional<Long> again = replayExpense(actor, null, e);
+        if (again.isPresent()) {
+            return again.get();
         }
         if (e.source() != Source.OWN) {
             throw YuzplusException.badRequest("trip.expenseNoTripSource");
@@ -535,25 +563,16 @@ public class TripExpenses {
         if (e.kind() == Kind.OTHER && note == null) {
             throw YuzplusException.badRequest("trip.expenseNoteRequired");
         }
-        // Xodimni qulflash — bir xil clientUuid parallel kelsa takrorlanmasin
-        jdbc.sql("SELECT id FROM employee WHERE id = :d FOR UPDATE").param("d", actor.employeeId()).query(Long.class).single();
-        if (e.clientUuid() != null) {
-            Long again = jdbc.sql("SELECT id FROM trip_expense WHERE client_uuid = :u").param("u", e.clientUuid()).query(Long.class).optional().orElse(null);
-            if (again != null) {
-                return again;
-            }
-        }
         Instant spent = e.spentAt() == null || e.spentAt().isAfter(Instant.now().plusSeconds(300)) ? Instant.now() : e.spentAt();
-        boolean fuel = e.kind() == Kind.FUEL;
         long id = jdbc.sql("""
                 INSERT INTO trip_expense (trip_id, driver_id, branch_id, kind, amount, source, note, liters, price, odometer, lat, lng, spent_at,
                                           client_uuid, created_by)
                 VALUES (NULL, :d, :b, :k, :a, 'OWN', :n, :l, :p, :o, :lat, :lng, :at, :u, :d) RETURNING id""")
                 .param("d", actor.employeeId()).param("b", actor.branchId()).param("k", e.kind().name()).param("a", e.amount().amount())
                 .param("n", note)
-                .param("l", fuel && e.liters() != null && e.liters().signum() > 0 ? e.liters() : null)
-                .param("p", fuel && e.price() != null && e.price().isPositive() ? e.price().amount() : null)
-                .param("o", e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null)
+                .param("l", liters(e))
+                .param("p", price(e))
+                .param("o", odometer(e))
                 .param("lat", e.lat()).param("lng", e.lng())
                 .param("at", java.sql.Timestamp.from(spent)).param("u", e.clientUuid())
                 .query(Long.class).single();

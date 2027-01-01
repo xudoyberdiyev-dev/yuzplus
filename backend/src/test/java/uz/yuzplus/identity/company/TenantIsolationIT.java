@@ -13,7 +13,6 @@ import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +30,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA0-4 izolyatsiya (reja 6-boʻlim, eng muhim): yangi kompaniya (B) yaratiladi; 1-kompaniyada (A) noyob belgili xodimlar.
@@ -85,7 +85,7 @@ class TenantIsolationIT {
 
     @Test
     void secondCompanySeesNothingOfTheFirst() throws Exception {
-        String marker = "IZOLYATSIYA" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String marker = "IZOLYATSIYA" + UniqueCodes.hex(8).toUpperCase();
         // A (1-kompaniya): belgili xodimlar (ism va login) — xodimlar roʻyxati, chat, audit, hisobotlar orqali koʻrinishi mumkin
         long aEmployee = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
@@ -96,7 +96,7 @@ class TenantIsolationIT {
         // KS2: qurilish va «boshqa» sohasi hali tayyor emas (partiya muddati ixtiyoriy — KS4)
         assertThatThrownBy(() -> provisioner.create("B", null, CompanyProvisioner.Industry.BUILDING, "B Direktor", null))
                 .isInstanceOf(YuzplusException.class);
-        String bName = "Ikkinchi" + UUID.randomUUID().toString().substring(0, 8);
+        String bName = "Ikkinchi" + UniqueCodes.hex(8);
         CompanyProvisioner.Created b = provisioner.create("B izolyatsiya", "123456789", CompanyProvisioner.Industry.PHARMA,
                 bName, null);
         Tenant tb = new Tenant(b.companyId(), b.schema());

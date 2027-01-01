@@ -117,6 +117,111 @@ export function hasPendingFor(queue: Queued[], tripId: number, stopId: number): 
   return queue.some((q) => q.tripId === tripId && q.stopId === stopId && q.kind !== "point");
 }
 
+/** Bekat natijasi amallari («Yetkazildi», «Qisman», «Yetkazilmadi»). */
+export type OutcomeAction = Extract<QueuedAction, { kind: "deliver" | "partial" | "undeliver" }>;
+
+const OUTCOME_OF: Record<OutcomeAction["kind"], string> = { deliver: "DELIVERED", partial: "PARTIAL", undeliver: "UNDELIVERED" };
+
+export function isOutcomeAction(a: QueuedAction): a is OutcomeAction {
+  return a.kind === "deliver" || a.kind === "partial" || a.kind === "undeliver";
+}
+
+/** Server «Bu manzil uchun natija allaqachon belgilangan» (409 trip.stopDone) deb rad etdimi. */
+export function isStopDone(problem: { status: number; code?: string } | null | undefined): boolean {
+  return problem?.status === 409 && problem.code === "trip.stopDone";
+}
+
+/** Pul satrini butun tiyinga (float’siz): null/boʻsh — 0; notoʻgʻri yozuv — null (solishtirib boʻlmaydi). */
+export function moneyTiyin(v: string | null | undefined): bigint | null {
+  if (v === null || v === undefined || v.trim() === "") return 0n;
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(v.trim());
+  return m ? BigInt(m[1]) * 100n + BigInt((m[2] ?? "0").padEnd(2, "0")) : null;
+}
+
+function sameMoney(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = moneyTiyin(a);
+  const y = moneyTiyin(b);
+  return x !== null && y !== null && x === y;
+}
+
+/** Qaytgan qatorlar: sotuv qatori → jami miqdor (0 tashlanadi; bir qator bir necha marta boʻlsa — server kabi yigʻiladi). */
+function returnedMap(lines: readonly { saleLineId: number; qty: number }[]): Map<number, number> {
+  const m = new Map<number, number>();
+  for (const l of lines) if (l.qty > 0) m.set(l.saleLineId, (m.get(l.saleLineId) ?? 0) + l.qty);
+  return m;
+}
+
+function sameReturned(a: readonly { saleLineId: number; qty: number }[], b: readonly { saleLineId: number; qty: number }[] | null | undefined): boolean {
+  if (!b) return false;
+  const x = returnedMap(a);
+  const y = returnedMap(b);
+  if (x.size === 0 || x.size !== y.size) return false;
+  for (const [id, q] of x) if (y.get(id) !== q) return false;
+  return true;
+}
+
+/**
+ * Soʻrov uzilib qayta yuborilgan: server birinchisini allaqachon qabul qilgan va natija aynan shu amalniki
+ * (tur, naqd summa, online summa va usul; «Qisman»da — qaytgan qatorlar va miqdorlari ham) — muvaffaqiyat.
+ * Aks holda (boshqa summa/miqdor, boshqa natija, bekat topilmadi, server qaytgan qatorlarni bermagan) — xato koʻrsatiladi.
+ */
+export function isDuplicateOutcome(a: OutcomeAction, trip: TripDetail | null): boolean {
+  if (trip === null || trip.id !== a.tripId) return false;
+  const s = trip.stops.find((x) => x.id === a.stopId);
+  if (!s || s.outcome !== OUTCOME_OF[a.kind]) return false;
+  if (a.kind === "undeliver") return true;
+  if (a.kind === "partial" && !sameReturned(a.lines, s.returned)) return false;
+  if (!sameMoney(a.cash, s.cashCollected)) return false;
+  if (!sameMoney(a.online, s.online?.amount)) return false;
+  const online = moneyTiyin(a.online);
+  return online === 0n || (a.onlineMethod ?? null) === (s.online?.method ?? null);
+}
+
+/** {@link acceptedBefore} bogʻliqliklari: reysni qayta oʻqish va tarmoq xatosini ajratish. */
+export type DuplicateDeps = {
+  problem(e: unknown): { status: number; code?: string } | null;
+  fetchTrip(): Promise<TripDetail | null>;
+  isNetwork(e: unknown): boolean;
+};
+
+/**
+ * Xato «allaqachon belgilangan» (409) va server natijasi shu amalniki boʻlsa — true. Reysni oʻqish tarmoq sababli
+ * uzilsa yoki sessiya tugagan boʻlsa (401) — shu xato otiladi (navbatga qoladi); boshqa xato (500 va h.k.) — false (asl 409 koʻrinadi).
+ */
+export async function acceptedBefore(a: QueuedAction, e: unknown, d: DuplicateDeps): Promise<boolean> {
+  if (!isOutcomeAction(a) || !isStopDone(d.problem(e))) return false;
+  let trip: TripDetail | null;
+  try {
+    trip = await d.fetchTrip();
+  } catch (err) {
+    if (d.isNetwork(err) || d.problem(err)?.status === 401) throw err;
+    return false;
+  }
+  return isDuplicateOutcome(a, trip);
+}
+
+/** Yuborish; takror (allaqachon qabul qilingan) boʻlsa — jim muvaffaqiyat, aks holda asl xato. */
+export async function sendChecked(a: QueuedAction, run: () => Promise<unknown>, d: DuplicateDeps): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    if (await acceptedBefore(a, e, d)) return;
+    throw e;
+  }
+}
+
+/** Navbatdagi amalni server rad etganda: «stop» — navbatda qoladi, keyingi yuborishda (navbat oraligʻida) qayta urinadi;
+ * «drop» — jim tashlanadi; «reject» — xatolar roʻyxatiga. Tarmoq xatosi bu yerga kelmaydi (alohida ishlanadi). */
+export type RejectDecision = "stop" | "drop" | "reject";
+
+export function onRejected(a: QueuedAction, problem: { status: number; code?: string } | null | undefined): RejectDecision {
+  if (problem?.status === 401) return "stop"; // sessiya tugagan — egasi qayta kirguncha qoladi
+  if (problem?.status === 409 && problem.code === "error.lockConflict") return "stop"; // boshqa xodim ishlayapti — keyinroq qayta
+  // Reys yoʻldan chiqqan (yakunlangan/bekor) — kechikkan GPS nuqta kerak emas, navbatni tiqmasin
+  if (a.kind === "point" && problem?.status === 409 && problem.code === "trip.notInTransit") return "drop";
+  return "reject";
+}
+
 /** Bajarilgan amallarni navbatdan olib tashlash (birinchi kelgan — birinchi ketadi). */
 export function dropFirst(queue: Queued[], id: string): Queued[] {
   return queue.filter((q) => q.id !== id);

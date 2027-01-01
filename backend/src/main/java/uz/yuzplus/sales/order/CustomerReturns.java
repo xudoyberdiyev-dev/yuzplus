@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ import uz.yuzplus.sales.order.CustomerReturnModels.ReturnableSale;
 import uz.yuzplus.sales.order.CustomerReturnModels.Status;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.money.QtyScales;
@@ -61,6 +63,7 @@ class CustomerReturns {
     private static final String VIEW_LINK = "/customer-returns?open=";
 
     private final JdbcClient jdbc;
+    private final ClientRequests clientRequests;
     private final StockLedger stock;
     private final PartyLedger parties;
     private final DocumentSequenceService numbers;
@@ -75,8 +78,9 @@ class CustomerReturns {
 
     CustomerReturns(JdbcClient jdbc, StockLedger stock, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit,
             Notifications notifications, Clock clock, PriceBook prices, SystemSettings settings, QtyScales qtyScales,
-            uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+            uz.yuzplus.shared.security.ClientZoneScope zoneScope, ClientRequests clientRequests) {
         this.jdbc = jdbc;
+        this.clientRequests = clientRequests;
         this.zoneScope = zoneScope;
         this.qtyScales = qtyScales;
         this.stock = stock;
@@ -341,6 +345,26 @@ class CustomerReturns {
 
     @Transactional
     long create(Actor actor, CustomerReturnRequest r, boolean canApprove, boolean canLate) {
+        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
+        // Takror (javob yoʻqolgan) — oʻsha QM, ikkinchisi yaratilmaydi (qarz ikki marta kamaymaydi)
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_RETURN, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("sale_id", r.saleId(), "note", ClientRequests.exact(note)));
+        if (again.isPresent()) {
+            // Qatorlar (sotuv qatori → miqdor, sabab) ham oʻsha boʻlishi shart — boshqasi jimgina qaytmaydi
+            Map<Long, String> stored = new HashMap<>();
+            jdbc.sql("SELECT sale_line_id, qty, reason FROM customer_return_line WHERE customer_return_id = :id")
+                    .param("id", again.get())
+                    .query((rs, i) -> stored.put(rs.getLong("sale_line_id"), rs.getLong("qty") + "|" + rs.getString("reason")))
+                    .list();
+            Map<Long, String> sent = new HashMap<>();
+            for (CustomerReturnLineRequest l : r.lines()) {
+                sent.merge(l.saleLineId(), l.qty() + "|" + l.reason().name(), (x, y) -> x + "," + y);
+            }
+            if (!stored.equals(sent)) {
+                throw clientRequests.changed(ClientRequests.Doc.CUSTOMER_RETURN, again.get());
+            }
+            return again.get();
+        }
         SaleHead sale = saleHead(actor, r.saleId(), true);
         LocalDate today = LocalDate.now(clock.withZone(TASHKENT));
         int limit = returnDays();
@@ -351,8 +375,7 @@ class CustomerReturns {
         if (r.lines().stream().anyMatch(l -> l.reason() == Reason.RECALL)) {
             throw YuzplusException.badRequest("qm.recallReasonManual");
         }
-        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
-        return insert(actor, sale, r.lines(), note, late, null, canApprove);
+        return insert(actor, sale, r.lines(), note, late, null, canApprove, r.clientRequestId());
     }
 
     /**
@@ -372,11 +395,11 @@ class CustomerReturns {
         }
         String n = note.length() > 500 ? note.substring(0, 500) : note;
         // rekolkatsiyada qaytarish muddati qoʻllanmaydi — «kech» belgisi qoʻyilmaydi
-        return Optional.of(insert(actor, sale, req, n, false, recallId, false));
+        return Optional.of(insert(actor, sale, req, n, false, recallId, false, null));
     }
 
     private long insert(Actor actor, SaleHead sale, List<CustomerReturnLineRequest> requested, String note, boolean late, Long recallId,
-            boolean canApprove) {
+            boolean canApprove, UUID clientRequestId) {
         Map<Long, ReturnableLine> avail = lines(sale).stream()
                 .collect(Collectors.toMap(ReturnableLine::saleLineId, l -> l, (a, b) -> a, LinkedHashMap::new));
         Set<Long> seen = new HashSet<>();
@@ -402,8 +425,9 @@ class CustomerReturns {
         String number = numbers.next(DocumentPrefix.QM, sale.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO customer_return (number, branch_id, sale_id, order_id, customer_id, warehouse_id, return_date, note, total, created_by,
-                                             late, recall_id)
-                VALUES (:n, :b, :s, :o, :c, :w, :d, :note, :t, :by, :late, :rq) RETURNING id""")
+                                             late, recall_id, client_request_id)
+                VALUES (:n, :b, :s, :o, :c, :w, :d, :note, :t, :by, :late, :rq, :crid) RETURNING id""")
+                .param("crid", clientRequestId)
                 .param("late", late)
                 .param("rq", recallId)
                 .param("n", number)

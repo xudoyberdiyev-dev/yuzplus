@@ -4,8 +4,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -21,6 +24,7 @@ import org.springframework.web.ErrorResponse;
 import tools.jackson.databind.exc.InvalidFormatException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.PlatformPrincipal;
 import uz.yuzplus.shared.web.SafePaths;
 
 /**
@@ -35,10 +39,23 @@ public class GlobalExceptionHandler {
 
     private final MessageSource messages;
     private final SystemErrors systemErrors;
+    /** Super admin (platforma paneli) — Spring {@code Authentication} emas, sessiya atributi; bean boʻlmasa — hech kim. */
+    private final PlatformPrincipal platform;
 
-    public GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors) {
+    @Autowired
+    public GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors, ObjectProvider<PlatformPrincipal> platform) {
+        // har soʻrovda (RateLimitConfig kabi) — bean yaratish tartibiga bogʻliq emas
+        this(messages, systemErrors, (PlatformPrincipal) r -> platform.getIfAvailable(() -> x -> Optional.empty()).currentAccount(r));
+    }
+
+    GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors) {
+        this(messages, systemErrors, (PlatformPrincipal) r -> Optional.empty());
+    }
+
+    GlobalExceptionHandler(MessageSource messages, SystemErrors systemErrors, PlatformPrincipal platform) {
         this.messages = messages;
         this.systemErrors = systemErrors;
+        this.platform = platform;
     }
 
     @ExceptionHandler(YuzplusException.class)
@@ -111,6 +128,12 @@ public class GlobalExceptionHandler {
             log.warn("Son bazadagi ustunga sigʻmadi: {} {} ({})", request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e.getClass().getName());
             return problem(HttpStatus.BAD_REQUEST, NUMBER_TOO_LARGE);
         }
+        if (lockConflict(e)) {
+            // Deadlock / serializatsiya / qulf kutish vaqti: tranzaksiya bazada butunlay orqaga qaytgan — hech narsa yozilmagan;
+            // foydalanuvchiga 500 emas, «qayta urining» (409). Optimistik (@Version) xato bu yerga tushmaydi — avvalgidek.
+            log.warn("Qulf toʻqnashuvi: {} {} ({})", request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e.getClass().getName());
+            return problem(HttpStatus.CONFLICT, LOCK_CONFLICT);
+        }
         if (e instanceof ErrorResponse er) {
             // Spring MVC'ning standart xatolari: 404, 405, 415, noto'g'ri parametr.
             HttpStatus status = HttpStatus.resolve(er.getStatusCode().value());
@@ -119,8 +142,20 @@ public class GlobalExceptionHandler {
             }
         }
         log.error("Kutilmagan xato", e);
-        systemErrors.record(request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e);
+        // Kirgan foydalanuvchi — Spring Security soʻrov oʻramida principal bor (anonim tokenda null) yoki super admin sessiyasi
+        // (platforma yoʻllari permitAll — principal yoʻq); kirishsiz — chegaralanadi
+        boolean authenticated = request.getUserPrincipal() != null || platformSession(request);
+        systemErrors.record(request.getMethod(), SafePaths.pathTemplate(request.getRequestURI()), e, authenticated);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "error.unexpected");
+    }
+
+    private boolean platformSession(HttpServletRequest request) {
+        try {
+            return platform.currentAccount(request).isPresent();
+        } catch (RuntimeException ex) {
+            // sessiyani oʻqib boʻlmadi (masalan, sessiya bazasi) — kirishsiz deb hisoblanadi, xato javobi buzilmaydi
+            return false;
+        }
     }
 
     public ProblemDetail problem(HttpStatus status, String code, Object... args) {
@@ -141,6 +176,35 @@ public class GlobalExceptionHandler {
             }
         }
         return false;
+    }
+
+    /** Bir vaqtda ishlash tufayli bazadagi qulf toʻqnashuvi — foydalanuvchi bir ozdan keyin qayta urinadi. */
+    static final String LOCK_CONFLICT = "error.lockConflict";
+
+    /** PostgreSQL: 40P01 deadlock_detected, 40001 serialization_failure, 55P03 lock_not_available. */
+    private static final java.util.Set<String> LOCK_SQL_STATES = java.util.Set.of("40P01", "40001", "55P03");
+
+    /**
+     * Sabablar zanjirida pessimistik qulf xatosi (Spring {@code PessimisticLockingFailureException} — {@code CannotAcquireLockException},
+     * {@code CannotSerializeTransactionException}, deadlock; JPA {@code PessimisticLockException}/{@code LockTimeoutException})
+     * yoki 40P01/40001/55P03 SQLSTATE bormi. Optimistik qulf ({@code @Version}) zanjirda boʻlsa — yoʻq (uning ishlovi oʻzgarmaydi).
+     */
+    static boolean lockConflict(Throwable e) {
+        boolean found = false;
+        int depth = 0;
+        for (Throwable t = e; t != null && depth < 32; t = t.getCause() == t ? null : t.getCause(), depth++) {
+            if (t instanceof org.springframework.dao.OptimisticLockingFailureException
+                    || t instanceof jakarta.persistence.OptimisticLockException) {
+                return false;
+            }
+            if (t instanceof org.springframework.dao.PessimisticLockingFailureException
+                    || t instanceof jakarta.persistence.PessimisticLockException
+                    || t instanceof jakarta.persistence.LockTimeoutException
+                    || t instanceof java.sql.SQLException sql && sql.getSQLState() != null && LOCK_SQL_STATES.contains(sql.getSQLState())) {
+                found = true;
+            }
+        }
+        return found;
     }
 
     private static Locale locale() {

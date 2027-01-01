@@ -19,8 +19,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -41,6 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
+import uz.yuzplus.UniqueCodes;
 
 /** BQ1: bitta fayl → tekshirish → qoralamalar → (qayta yuklash — almashtiriladi) → o'tkazish → takror — xato; ruxsatlar. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -69,13 +68,12 @@ class OpeningImportIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'BQ1 sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -92,8 +90,8 @@ class OpeningImportIT {
     private record Product(long id, String code, String name) {}
 
     private Product product() {
-        String code = String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
-        String name = "BQ1 dori " + UUID.randomUUID().toString().substring(0, 8);
+        String code = UniqueCodes.productCode();
+        String name = "BQ1 dori " + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text)
                 SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
@@ -107,10 +105,10 @@ class OpeningImportIT {
     private record Party(long id, String tin) {}
 
     private Party party(boolean supplier) {
-        String tin = String.valueOf(700_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L));
+        String tin = String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L));
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, :c, :s) RETURNING id")
                 .param("t", tin)
-                .param("n", "BQ1 kontragent " + UUID.randomUUID().toString().substring(0, 6))
+                .param("n", "BQ1 kontragent " + UniqueCodes.hex(6))
                 .param("c", !supplier)
                 .param("s", supplier)
                 .query(Long.class)
@@ -121,7 +119,7 @@ class OpeningImportIT {
     private record Account(long id, String name) {}
 
     private Account cash(long branch) {
-        String code = "Q1" + UUID.randomUUID().toString().substring(0, 8);
+        String code = "Q1" + UniqueCodes.hex(8);
         String name = "Kassa " + code;
         long id = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, :n) RETURNING id")
                 .param("b", branch)
@@ -133,7 +131,7 @@ class OpeningImportIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "bqi" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bqi" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -441,7 +439,7 @@ class OpeningImportIT {
     }
 
     private static String code8() {
-        return String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
+        return UniqueCodes.productCode();
     }
 
     private static byte[] refsBook(List<List<String>> goods, List<List<String>> customers) throws Exception {
@@ -462,7 +460,7 @@ class OpeningImportIT {
     void referencesByFileValuesGiveSameResultAsWholeCatalog() throws Exception {
         Place p = place();
         Cookie admin = loginAs("ADMIN", null);
-        String tag = UUID.randomUUID().toString().substring(0, 8);
+        String tag = UniqueCodes.hex(8);
         // Katalogda fayldagidan boshqa mahsulotlar ham bor — natijaga taʼsir qilmaydi
         for (int i = 0; i < 30; i++) {
             product();
@@ -491,7 +489,7 @@ class OpeningImportIT {
         String twinParty = "BQ1 egizak mijoz " + tag;
         for (int i = 0; i < 2; i++) {
             jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, false)")
-                    .param("t", String.valueOf(710_000_000L + ThreadLocalRandom.current().nextLong(89_999_999L)))
+                    .param("t", String.valueOf(UniqueCodes.nextLong(710_000_000L, 710_000_000L + 89_999_999L)))
                     .param("n", twinParty)
                     .update();
         }

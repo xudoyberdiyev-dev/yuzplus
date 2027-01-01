@@ -1,6 +1,6 @@
 import { describe, it, test } from "node:test";
 import assert from "node:assert/strict";
-import { applyQueue, dropFirst, hasPendingFor, sendExpense, Stale, type Queued } from "./queue-core.ts";
+import { acceptedBefore, applyQueue, dropFirst, hasPendingFor, isDuplicateOutcome, isOutcomeAction, isStopDone, moneyTiyin, onRejected, sendChecked, sendExpense, Stale, type Queued } from "./queue-core.ts";
 import { drain, OwnedList, type LocalIo } from "./owned-list.ts";
 import { FORMAT_MARKER } from "./owner-core.ts";
 import type { TripDetail, TripStop } from "./trip-view.ts";
@@ -164,6 +164,224 @@ describe("navbat + sendExpense: chek yiqildi → kirish (reload) → qayta yubor
     assert.deepEqual((files["oflayn-navbat.json"] as Queued[]).map((x) => (x.kind === "expense" ? x.expenseId : null)), [901]);
     await flush();
     assert.equal(created, 1, "chiqim ikkinchi marta yaratilmadi");
+    assert.deepEqual(files["oflayn-navbat.json"], []);
+  });
+});
+
+describe("takror yuborilgan bekat natijasi (409 trip.stopDone)", () => {
+  const done = (outcome: string, extra: Partial<TripStop> = {}) =>
+    ({ ...trip, stops: [{ ...stop(1), outcome, ...extra }, stop(2)] }) as TripDetail;
+  const stopDone = { problem: { status: 409, code: "trip.stopDone" } };
+  const deps = (fetchTrip: () => Promise<TripDetail | null>) => ({
+    problem: (e: unknown) => (e as { problem?: { status: number; code?: string } }).problem ?? null,
+    fetchTrip,
+    isNetwork: (e: unknown) => (e as { network?: boolean }).network === true,
+  });
+
+  test("faqat 409 + trip.stopDone — takror", () => {
+    assert.equal(isStopDone({ status: 409, code: "trip.stopDone" }), true);
+    assert.equal(isStopDone({ status: 409, code: "trip.notInTransit" }), false);
+    assert.equal(isStopDone({ status: 400, code: "trip.stopDone" }), false);
+    assert.equal(isStopDone(null), false);
+  });
+
+  test("pul tiyinda, float’siz: 100 = 100.00 = 100.0; notoʻgʻri yozuv — null", () => {
+    assert.equal(moneyTiyin("100"), 10000n);
+    assert.equal(moneyTiyin("100.0"), 10000n);
+    assert.equal(moneyTiyin("100.00"), 10000n);
+    assert.equal(moneyTiyin(null), 0n);
+    assert.equal(moneyTiyin("1e5"), null);
+    assert.equal(moneyTiyin(""), 0n);
+    assert.equal(moneyTiyin("  "), 0n);
+    assert.equal(moneyTiyin("100.555"), null, "3 xona kasr — notoʻgʻri yozuv");
+    assert.equal(moneyTiyin("100.5"), moneyTiyin("100.50"));
+    assert.equal(moneyTiyin("100.5"), 10050n);
+  });
+
+  test("amalda online yoʻq, serverda online bor — takror emas", () => {
+    assert.equal(
+      isDuplicateOutcome(
+        { kind: "deliver", tripId: 7, stopId: 1, cash: "100", online: null },
+        done("DELIVERED", { cashCollected: "100.00", online: { amount: "50.00", method: "CLICK", status: "PENDING" } }),
+      ),
+      false,
+    );
+  });
+
+  test("natija va summa aynan shu amalniki (yozuvi farqli boʻlsa ham) — muvaffaqiyat", () => {
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "100000" }, done("DELIVERED", { cashCollected: "100000.00" })), true);
+    assert.equal(
+      isDuplicateOutcome(
+        { kind: "deliver", tripId: 7, stopId: 1, cash: null, online: "50.5", onlineMethod: "CLICK" },
+        done("DELIVERED", { online: { amount: "50.50", method: "CLICK", status: "PENDING" } }),
+      ),
+      true,
+    );
+    assert.equal(isDuplicateOutcome({ kind: "undeliver", tripId: 7, stopId: 1, reason: "r" }, done("UNDELIVERED")), true);
+  });
+
+  test("summa, usul yoki natija farqli, «Qisman», bekat/reys topilmadi — xato qoladi", () => {
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "150000" }, done("DELIVERED", { cashCollected: "100000.00" })), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: "100" }, done("DELIVERED")), false);
+    assert.equal(
+      isDuplicateOutcome(
+        { kind: "deliver", tripId: 7, stopId: 1, cash: null, online: "50", onlineMethod: "PAYME" },
+        done("DELIVERED", { online: { amount: "50.00", method: "CLICK", status: "PENDING" } }),
+      ),
+      false,
+    );
+    assert.equal(isDuplicateOutcome({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines: [], cash: null }, done("PARTIAL")), false);
+    assert.equal(
+      isDuplicateOutcome({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines: [{ saleLineId: 5, qty: 2 }], cash: null }, done("PARTIAL")),
+      false,
+      "eski server (qaytgan qatorlar yoʻq) — solishtirib boʻlmaydi",
+    );
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: null }, done("UNDELIVERED")), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 2, cash: null }, done("DELIVERED")), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 8, stopId: 1, cash: null }, done("DELIVERED")), false);
+    assert.equal(isDuplicateOutcome({ kind: "deliver", tripId: 7, stopId: 1, cash: null }, null), false);
+  });
+
+  test("«Qisman» takrori: qaytgan qatorlar va summa aynan shu amalniki — muvaffaqiyat", () => {
+    const partial = (lines: { saleLineId: number; qty: number }[], cash: string | null, extra: { online?: string | null; onlineMethod?: string | null } = {}) =>
+      ({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines, cash, ...extra }) as const;
+    const server = done("PARTIAL", {
+      cashCollected: "1000.00",
+      returnTotal: "2000.00",
+      returned: [
+        { saleLineId: 5, qty: 2 },
+        { saleLineId: 9, qty: 1 },
+      ],
+    });
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 9, qty: 1 }, { saleLineId: 5, qty: 2 }], "1000"), server), true, "tartib farqi — muhim emas");
+    assert.equal(
+      isDuplicateOutcome(partial([{ saleLineId: 5, qty: 1 }, { saleLineId: 9, qty: 1 }, { saleLineId: 5, qty: 1 }], "1000"), server),
+      true,
+      "bir qator ikki marta — server kabi yigʻiladi",
+    );
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }, { saleLineId: 9, qty: 1 }, { saleLineId: 11, qty: 0 }], "1000"), server), true);
+  });
+
+  test("«Qisman» takrori: miqdor, qator, naqd yoki online farqli — xato yashirilmaydi", () => {
+    const partial = (lines: { saleLineId: number; qty: number }[], cash: string | null, extra: { online?: string | null; onlineMethod?: string | null } = {}) =>
+      ({ kind: "partial", tripId: 7, stopId: 1, reason: "r", lines, cash, ...extra }) as const;
+    const server = done("PARTIAL", { cashCollected: "1000.00", returned: [{ saleLineId: 5, qty: 2 }] });
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 3 }], "1000"), server), false, "boshqa miqdor");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 6, qty: 2 }], "1000"), server), false, "boshqa qator");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }, { saleLineId: 9, qty: 1 }], "1000"), server), false, "ortiqcha qator");
+    assert.equal(isDuplicateOutcome(partial([], "1000"), server), false, "qatorsiz");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], "1500"), server), false, "boshqa naqd");
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], null), server), false, "naqd yoʻq, serverda bor");
+    assert.equal(
+      isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], "1000", { online: "500", onlineMethod: "CLICK" }), server),
+      false,
+      "amalda online bor, serverda yoʻq",
+    );
+    assert.equal(
+      isDuplicateOutcome(
+        partial([{ saleLineId: 5, qty: 2 }], "1000", { online: "500", onlineMethod: "PAYME" }),
+        done("PARTIAL", { cashCollected: "1000.00", returned: [{ saleLineId: 5, qty: 2 }], online: { amount: "500.00", method: "CLICK", status: "PENDING" } }),
+      ),
+      false,
+      "boshqa online usul",
+    );
+    assert.equal(
+      isDuplicateOutcome(
+        partial([{ saleLineId: 5, qty: 2 }], "1000", { online: "500", onlineMethod: "CLICK" }),
+        done("PARTIAL", { cashCollected: "1000.00", returned: [{ saleLineId: 5, qty: 2 }], online: { amount: "500.00", method: "CLICK", status: "PENDING" } }),
+      ),
+      true,
+      "aralash toʻlov — aynan shu",
+    );
+    assert.equal(isDuplicateOutcome(partial([{ saleLineId: 5, qty: 2 }], "1000"), done("DELIVERED", { cashCollected: "1000.00" })), false, "boshqa natija");
+  });
+
+  test("faqat natija amallari tekshiriladi", () => {
+    assert.equal(isOutcomeAction({ kind: "photo", tripId: 7, stopId: 1, uri: "f", signature: false }), false);
+    assert.equal(isOutcomeAction({ kind: "undeliver", tripId: 7, stopId: 1, reason: "r" }), true);
+  });
+
+  test("sendChecked: takror — jim muvaffaqiyat; summa farqi — asl 409", async () => {
+    const a = { kind: "deliver" as const, tripId: 7, stopId: 1, cash: "100000" };
+    await sendChecked(a, () => Promise.reject(stopDone), deps(async () => done("DELIVERED", { cashCollected: "100000.00" })));
+    await assert.rejects(
+      sendChecked({ ...a, cash: "150000" }, () => Promise.reject(stopDone), deps(async () => done("DELIVERED", { cashCollected: "100000.00" }))),
+      (e) => e === stopDone,
+    );
+    // Boshqa xato — reys oʻqilmaydi, oʻzi otiladi
+    let fetched = false;
+    const other = { problem: { status: 400, code: "trip.photoRequired" } };
+    await assert.rejects(sendChecked(a, () => Promise.reject(other), deps(async () => ((fetched = true), null))), (e) => e === other);
+    assert.equal(fetched, false);
+  });
+
+  test("acceptedBefore: reysni oʻqish 500 — false (asl 409), tarmoq uzilsa — tarmoq xatosi", async () => {
+    const a = { kind: "deliver" as const, tripId: 7, stopId: 1, cash: null };
+    assert.equal(await acceptedBefore(a, stopDone, deps(() => Promise.reject({ problem: { status: 500 } }))), false);
+    const net = { network: true };
+    await assert.rejects(acceptedBefore(a, stopDone, deps(() => Promise.reject(net))), (e) => e === net);
+    await assert.rejects(sendChecked(a, () => Promise.reject(stopDone), deps(() => Promise.reject({ problem: { status: 500 } }))), (e) => e === stopDone);
+  });
+
+  test("acceptedBefore: reysni oʻqish 401 — 401 otiladi (asl 409 xatolar roʻyxatiga tushmaydi), flush uni «stop» qiladi", async () => {
+    const a = { kind: "deliver" as const, tripId: 7, stopId: 1, cash: null };
+    const gone = { problem: { status: 401, code: "error.unauthorized" } };
+    await assert.rejects(acceptedBefore(a, stopDone, deps(() => Promise.reject(gone))), (e) => e === gone);
+    await assert.rejects(sendChecked(a, () => Promise.reject(stopDone), deps(() => Promise.reject(gone))), (e) => e === gone);
+    assert.equal(onRejected(a, gone.problem), "stop");
+  });
+});
+
+describe("onRejected: rad etilgan navbat amali", () => {
+  const point = { kind: "point" as const, tripId: 7, stopId: 1, point: "DELIVERED" as const, lat: 1, lng: 1, accuracy: null, recordedAt: "" };
+  const deliver = { kind: "deliver" as const, tripId: 7, stopId: 1, cash: null };
+  const lock = { status: 409, code: "error.lockConflict" };
+
+  test("qulf toʻqnashuvi (409 error.lockConflict) — navbatda qoladi, har qanday amal uchun", () => {
+    assert.equal(onRejected(deliver, lock), "stop");
+    assert.equal(onRejected(point, lock), "stop");
+    assert.equal(onRejected({ kind: "photo", tripId: 7, stopId: 1, uri: "f", signature: false }, lock), "stop");
+  });
+
+  test("yoʻldan chiqqan reysning GPS nuqtasi — jim tashlanadi; boshqa amal uchun — xatolar roʻyxatiga", () => {
+    assert.equal(onRejected(point, { status: 409, code: "trip.notInTransit" }), "drop");
+    assert.equal(onRejected(deliver, { status: 409, code: "trip.notInTransit" }), "reject");
+    assert.equal(onRejected(point, { status: 400, code: "trip.notInTransit" }), "reject");
+  });
+
+  test("boshqa 409 va xatolar — xatolar roʻyxatiga", () => {
+    assert.equal(onRejected(deliver, { status: 409, code: "trip.stopDone" }), "reject");
+    assert.equal(onRejected(point, { status: 403, code: "trip.notDriver" }), "reject");
+    assert.equal(onRejected(deliver, null), "reject");
+  });
+});
+
+describe("navbat aylanishi: qulf toʻqnashuvi keyingi yuborishda qayta urinadi, tez aylanmaydi", () => {
+  it("birinchi flush — 1 urinish, element qoladi; ikkinchi flush — yuboriladi", async () => {
+    const files: Record<string, unknown> = { [FORMAT_MARKER]: { "oflayn-navbat.json": 1 } };
+    const io: LocalIo = {
+      read: async <T,>(n: string, f: T) => (n in files ? (structuredClone(files[n]) as T) : f),
+      inspect: async <T,>(n: string) => (n in files ? { state: "ok" as const, value: structuredClone(files[n]) as T } : { state: "missing" as const }),
+      write: async (n: string, v: unknown) => void (files[n] = structuredClone(v)),
+    };
+    const who = async () => 1;
+    const q = new OwnedList<Queued>(io, "oflayn-navbat.json", who);
+    await q.add({ id: "x", at: "", kind: "deliver", tripId: 7, stopId: 1, cash: null });
+    let attempts = 0;
+    let locked = true;
+    const flush = () =>
+      drain(q, who, (x) => x.id, async (item) => {
+        attempts++;
+        const problem = locked ? { status: 409, code: "error.lockConflict" } : null;
+        if (problem) return onRejected(item, problem) === "stop" ? "stop" : "done";
+        return "done";
+      });
+    await flush();
+    assert.equal(attempts, 1, "bitta flush ichida qayta-qayta urinilmaydi");
+    assert.equal((files["oflayn-navbat.json"] as Queued[]).length, 1);
+    locked = false;
+    await flush();
+    assert.equal(attempts, 2);
     assert.deepEqual(files["oflayn-navbat.json"], []);
   });
 });

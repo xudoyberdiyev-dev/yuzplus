@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
-import java.util.UUID;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -28,6 +27,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Import ustasi: fayl o'qish (.xlsx/.csv), qatorlarni tekshirish, xatosizlarini yaratish, moslashtirish profili. */
 @SpringBootTest
@@ -47,7 +47,7 @@ class ProductImportIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "imw" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "imw" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = :role""")
@@ -119,9 +119,9 @@ class ProductImportIT {
     @Test
     void checksRowsThenCreatesOnlyValid() throws Exception {
         Cookie c = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         String ikpu = "12345678901234567";
-        String base = "47" + String.valueOf(1_000_000_000L + (long) (Math.random() * 8_999_999_999L));
+        String base = "47" + String.valueOf(UniqueCodes.nextLong(1_000_000_000L, 1_000_000_000L + 8_999_999_999L));
         int sum = 0;
         for (int i = 0; i < 12; i++) {
             sum += (base.charAt(11 - i) - '0') * (i % 2 == 0 ? 3 : 1);
@@ -181,7 +181,7 @@ class ProductImportIT {
     @Test
     void tooManyBarcodesInRowIsRowError() throws Exception {
         Cookie c = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         StringBuilder bcs = new StringBuilder();
         for (int i = 0; i < ProductImport.MAX_BARCODES_PER_ROW + 5; i++) {
             bcs.append(i == 0 ? "" : ",").append("IT-").append(tag).append('-').append(i);

@@ -371,6 +371,10 @@ test("Tovar BQ: Ombor mudiri «8.000,15» × 40 kiritadi (UI) → Direktor «Oʻ
   await page.goto(`/opening/goods/${goods}`);
   await expect(page.getByText("Qatorlar · 1")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("row", { name: new RegExp(LOT.batch) })).toContainText(money(LOT.cost));
+  // Qatorlar hujjatdan darhol chiziladi, ombor esa alohida soʻrovdan keladi (/api/warehouses): u kelmasdan
+  // «Oʻtkazish» bosilsa muharrir «Omborni tanlang» deydi va hech narsa yubormaydi (CI 53154114972, 1-urinish).
+  // Foydalanuvchi kabi — ombor maydonida nomi koʻringach bosamiz.
+  await expect(page.getByRole("combobox", { name: "Ombor", exact: true })).toContainText(WH, { timeout: 20_000 });
   await page.getByRole("button", { name: "Oʻtkazish", exact: true }).dblclick();
   await expect(page.getByRole("status").getByText("Qoldiq omborga kirdi").first()).toBeVisible({ timeout: 30_000 });
   const doc = await d.get<{ status: string; lines: { cost: string | null; qty: number }[] }>(`/api/opening-balances/${goods}`);

@@ -15,10 +15,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,6 +37,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /** OK: qoralama → jo'natish → qabul (kamomad bilan), zahira, filial doirasi va ruxsatlar, bazadagi himoya, parallel jo'natish. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -73,13 +72,12 @@ class WarehouseTransferIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'ZK sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -99,7 +97,7 @@ class WarehouseTransferIT {
     private long product(String name) {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -108,14 +106,14 @@ class WarehouseTransferIT {
     /** Partiya va zonada boshlang'ich qoldiq. */
     private long stocked(long zone, String name, int qty) {
         long p = product(name);
-        long b = tx.execute(s -> ledger.createBatch(p, "OK-" + UUID.randomUUID().toString().substring(0, 6), null, LocalDate.of(2029, 1, 1),
+        long b = tx.execute(s -> ledger.createBatch(p, "OK-" + UniqueCodes.hex(6), null, LocalDate.of(2029, 1, 1),
                 Money.of("1000.00"), false, "BQ", null));
         tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 1, "BQ-OKT-000001"), List.of(Move.in(zone, b, qty))));
         return b;
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "ok" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ok" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -454,7 +452,7 @@ class WarehouseTransferIT {
         long actor = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :l, 'Parallel', id, :b, 'x', false FROM role WHERE code = 'BRANCH_MANAGER' RETURNING id""")
-                .param("l", "okp" + UUID.randomUUID().toString().substring(0, 8))
+                .param("l", "okp" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .query(Long.class)
                 .single();
@@ -462,7 +460,7 @@ class WarehouseTransferIT {
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             ids.add(transfers.create(a, new WarehouseTransferModels.WarehouseTransferRequest(p.main(), p.target(), null,
-                    List.of(new WarehouseTransferModels.WarehouseTransferLineRequest(b, 3)))));
+                    List.of(new WarehouseTransferModels.WarehouseTransferLineRequest(b, 3)), null, null)));
         }
         ExecutorService pool = uz.yuzplus.TestTenants.pool(8);
         List<Future<Boolean>> results = new ArrayList<>();
