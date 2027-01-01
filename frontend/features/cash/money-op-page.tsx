@@ -34,6 +34,7 @@ import { useExpenseItems } from "@/features/dictionaries/api";
 import { useAccounts, type MoneyAccount } from "@/features/payments/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { useClientRequestId } from "@/lib/client-request";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
@@ -101,6 +102,8 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
   const [party, setParty] = useState("");
   const [baseNo, setBaseNo] = useState("");
   const [note, setNote] = useState("");
+  // Takroriy yuborishdan himoya: javob yoʻqolib xodim qayta bossa — server oʻsha hujjatni qaytaradi (yangi forma — yangi kalit)
+  const { key: requestId } = useClientRequestId();
   const [tried, setTried] = useState(false);
   const [vsOpen, setVsOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -161,7 +164,14 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
       if (kind === "io" && src && dst) {
         const r = await unwrap(
           api.POST("/api/money-transfers", {
-            body: { branchId, fromAccountId: src.id, toAccountId: dst.id, amount, note: note.trim() || undefined },
+            body: {
+              branchId,
+              fromAccountId: src.id,
+              toAccountId: dst.id,
+              amount,
+              note: note.trim() || undefined,
+              clientRequestId: requestId,
+            },
           }),
         );
         toast({
@@ -182,6 +192,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
               party: party.trim() || undefined,
               note: note.trim() || undefined,
               baseNo: baseNo.trim() || undefined,
+              clientRequestId: requestId,
             },
           }),
         );

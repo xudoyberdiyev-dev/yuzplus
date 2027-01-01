@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 /** QM (mijozdan qaytarish) API shakllari. Pul — satr; narx — sotuv narxi (chegirma bilan). Tannarx yuborilmaydi. */
 final class CustomerReturnModels {
@@ -36,7 +37,9 @@ final class CustomerReturnModels {
     record CustomerReturnRequest(
             @NotNull(message = "{validation.required}") Long saleId,
             @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull CustomerReturnLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull CustomerReturnLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record CustomerReturnRejectRequest(@NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 
