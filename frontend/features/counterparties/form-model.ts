@@ -1,3 +1,4 @@
+import { todayTashkentIso } from "@/lib/format";
 import { phoneComplete } from "@/lib/numeric-format";
 // Kontragent shakli (prototip CounterpartyForm): holat, tekshiruv va API soʻroviga aylantirish — sof funksiyalar.
 import type { components } from "@/lib/api/schema";
@@ -168,7 +169,7 @@ export function validateForm(
     const d = parseUzDate(f[until]);
     if (!f[until].trim()) e[until] = "required";
     else if (!d) e[until] = "date";
-    else if (d <= new Date().toISOString().slice(0, 10)) e[until] = "dateOrder";
+    else if (d <= todayTashkentIso()) e[until] = "dateOrder";
   };
   pair("pharmNo", "pharmUntil", true);
   if (f.ctrl) pair("ctrlNo", "ctrlUntil", true);

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import uz.yuzplus.finance.cash.CashModels.TransferStatus;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
@@ -35,6 +37,7 @@ import uz.yuzplus.shared.security.Actor;
 class Transfers {
 
     private final JdbcClient jdbc;
+    private final ClientRequests clientRequests;
     private final MoneyLedger money;
     private final Accounts accounts;
     private final CashierGuard cashiers;
@@ -45,8 +48,9 @@ class Transfers {
     private final Features features;
 
     Transfers(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit, CashOps ops,
-            Notifications notifications, Features features) {
+            Notifications notifications, Features features, ClientRequests clientRequests) {
         this.jdbc = jdbc;
+        this.clientRequests = clientRequests;
         this.money = money;
         this.accounts = accounts;
         this.cashiers = cashiers;
@@ -61,6 +65,13 @@ class Transfers {
     long create(Actor actor, TransferRequest r) {
         if (!actor.canAccessBranch(r.branchId())) {
             throw YuzplusException.notFound("error.notFound");
+        }
+        // Takror (javob yoʻqolgan) — oʻsha oʻtkazma, pul ikki marta koʻchmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.MONEY_TRANSFER, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("branch_id", r.branchId(), "from_account_id", r.fromAccountId(), "to_account_id", r.toAccountId(),
+                        "amount", ClientRequests.amount(r.amount()), "transfer_date", r.transferDate()));
+        if (again.isPresent()) {
+            return again.get();
         }
         if (r.fromAccountId().equals(r.toAccountId())) {
             throw YuzplusException.badRequest("transfer.sameAccount");
@@ -83,8 +94,10 @@ class Transfers {
         boolean needsApproval = features.isOn(Feature.NEW_FEATURES) && ops.exceedsApprovalLimit(amount);
         String number = numbers.next(DocumentPrefix.IO, branchCode).toString();
         long id = jdbc.sql("""
-                INSERT INTO money_transfer (number, branch_id, from_account_id, to_account_id, transfer_date, amount, note, created_by, status)
-                VALUES (:n, :b, :f, :t, :d, :amt, :note, :by, :s) RETURNING id""")
+                INSERT INTO money_transfer (number, branch_id, from_account_id, to_account_id, transfer_date, amount, note, created_by, status,
+                                            client_request_id)
+                VALUES (:n, :b, :f, :t, :d, :amt, :note, :by, :s, :crid) RETURNING id""")
+                .param("crid", r.clientRequestId())
                 .param("n", number)
                 .param("b", r.branchId())
                 .param("f", from.id())

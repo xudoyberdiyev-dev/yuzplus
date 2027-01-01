@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -51,6 +50,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SERT: roʻyxat (tablar, filtrlar, qidiruv, tartib), yuklash va almashtirish tarixi, bonus partiya, ruxsat va filial, kalit/modul,
@@ -102,7 +102,7 @@ class CertificateIT {
     }
 
     private static String rnd(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+        return prefix + UniqueCodes.hex(8).toUpperCase(java.util.Locale.ROOT);
     }
 
     private long branch() {
@@ -125,14 +125,14 @@ class CertificateIT {
     private long product(String name) {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999))).param("n", name)
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999))).param("n", name)
                 .query(Long.class).single();
     }
 
     private Doc receipt(Place at, long product, String series, LocalDate day) {
         long employee = employee("WAREHOUSE_MANAGER", at.branch(), rnd("sr").toLowerCase(java.util.Locale.ROOT));
         long supplier = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(400_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).param("n", rnd("Yetkazuvchi "))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L))).param("n", rnd("Yetkazuvchi "))
                 .query(Long.class).single();
         String number = rnd("KR-SRT-");
         long receipt = jdbc.sql("""
@@ -262,6 +262,70 @@ class CertificateIT {
         mvc.perform(get(URL + "/products").param("q", "sert analgin").cookie(wm)).andExpect(jsonPath("$[*].id", contains((int) p)));
         mvc.perform(get(URL + "/products/" + p + "/batches").cookie(wm)).andExpect(jsonPath("$", hasSize(5)))
                 .andExpect(jsonPath("$[4].batchId").value((int) sold)).andExpect(jsonPath("$[4].qty").value(0));
+    }
+
+    /** BQ hujjati (oʻtkazish yoki bekor qilish holatida) — partiya manbasi. */
+    private long opening(Place at, boolean cancelled) {
+        long by = employee("DIRECTOR", at.branch(), rnd("sr").toLowerCase(java.util.Locale.ROOT));
+        return jdbc.sql("""
+                INSERT INTO opening_balance (number, branch_id, warehouse_id, cutoff_date, status, created_by, posted_by, posted_at,
+                                             cancelled_by, cancelled_at, cancel_reason)
+                VALUES (:n, :b, :w, :d, :s, :e, :e, now(), :x, CASE WHEN :c THEN now() END, CASE WHEN :c THEN 'Xato kiritilgan' END) RETURNING id""")
+                .param("n", rnd("BQ-SRT-")).param("b", at.branch()).param("w", at.warehouse()).param("d", today().minusDays(5))
+                .param("s", cancelled ? "CANCELLED" : "POSTED").param("e", by).param("x", cancelled ? by : null).param("c", cancelled)
+                .query(Long.class).single();
+    }
+
+    /**
+     * Bekor qilingan BQ (va kirim) partiyasi roʻyxatda yoʻq: bekor qilishda qoldiq qaytadi, partiya va nol qoldiq qatori qoladi —
+     * BQ qayta oʻtkazilganda bir partiya takror chiqardi. Tablar soni, dori va partiya tanlovi, kartochka va yuklash ham shunday.
+     */
+    @Test
+    void cancelledSourceBatchesAreHidden() throws Exception {
+        Place w = place(branch());
+        long p = product(rnd("Sert Bekor "));
+        long cancelledDoc = opening(w, true);
+        long old = tx.execute(s -> {
+            long b = ledger.createBatch(p, "QT-1", null, today().plusYears(2), Money.of("1000.00"), false, "BQ", cancelledDoc);
+            ledger.post(new DocRef("BQ", cancelledDoc, "BQ-SRT-X"), List.of(Move.in(w.zone(), b, 10)));
+            ledger.post(new DocRef("BQ", cancelledDoc, "BQ-SRT-X"), List.of(Move.out(w.zone(), b, 10)));
+            return b;
+        });
+        long current = batch(w, p, "QT-1", false, "BQ", opening(w, false), 10);
+        Doc d = receipt(w, p, "QT-2", today());
+        long receiptBatch = batch(w, p, "QT-2", false, "KR", d.line(), 5);
+        long by = employee("DIRECTOR", w.branch(), rnd("sr").toLowerCase(java.util.Locale.ROOT));
+        jdbc.sql("UPDATE receipt SET status = 'CANCELLED', cancelled_by = :e, cancelled_at = now(), cancel_reason = 'Xato' "
+                + "WHERE id = (SELECT receipt_id FROM receipt_line WHERE id = :l)").param("e", by).param("l", d.line()).update();
+        // Bekor qilinganigacha biriktirilgan sertifikat bonusga (asl partiya — bekor qilingan) oʻtmasin
+        long certificate = jdbc.sql("""
+                INSERT INTO product_certificate (number, issuer, issued_on, valid_until, file_name, content_type, size_bytes, sha256, data, created_by)
+                VALUES (:n, 'Markaz', :f, :t, 'eski.pdf', 'application/pdf', 3, :sha, :d, :e) RETURNING id""")
+                .param("n", rnd("ESKI-")).param("f", today().minusDays(10)).param("t", today().plusYears(1))
+                .param("sha", "0".repeat(64)).param("d", new byte[] {1, 2, 3}).param("e", by).query(Long.class).single();
+        jdbc.sql("INSERT INTO batch_certificate (batch_id, certificate_id, created_by) VALUES (:b, :c, :e)")
+                .param("b", old).param("c", certificate).param("e", by).update();
+        long bonus = batch(w, p, "QT-1-B", true, "BQ", null, 2);
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", w.branch());
+
+        list(wm, "inStock", "false").andExpect(jsonPath("$.items[*].batchId", contains((int) current, (int) bonus)))
+                .andExpect(jsonPath("$.total").value(2)).andExpect(jsonPath("$.counts.all").value(2))
+                .andExpect(jsonPath("$.counts.none").value(2)).andExpect(jsonPath("$.counts.ok").value(0));
+        list(wm, "q", "QT-1").andExpect(jsonPath("$.items[*].batchId", contains((int) current, (int) bonus)))
+                .andExpect(jsonPath("$.counts.all").value(2));
+        list(wm, "tab", "OK", "inStock", "false").andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get(URL + "/options").cookie(wm)).andExpect(jsonPath("$.suppliers", hasSize(0)));
+        mvc.perform(get(URL + "/products/" + p + "/batches").cookie(wm)).andExpect(jsonPath("$[*].batchId", contains((int) current, (int) bonus)));
+        card(wm, old).andExpect(status().isNotFound());
+        card(wm, receiptBatch).andExpect(status().isNotFound());
+        card(wm, bonus).andExpect(status().isOk()).andExpect(jsonPath("$.row.status").value("NONE"));
+        send(wm, p, rnd("YG-"), LocalDate.of(2025, 1, 10), today().plusYears(1), pdf("sert.pdf"), old).andExpect(status().isNotFound());
+
+        // Bonus uchun yuklangan sertifikat — amaldagi asl partiyaga yoziladi
+        long c = upload(wm, p, rnd("YG-"), today().plusYears(1), bonus);
+        card(wm, current).andExpect(jsonPath("$.row.certificate.id").value((int) c));
+        card(wm, bonus).andExpect(jsonPath("$.row.certificate.id").value((int) c));
+        list(wm, "inStock", "false").andExpect(jsonPath("$.counts.ok").value(2)).andExpect(jsonPath("$.total").value(2));
     }
 
     @Test

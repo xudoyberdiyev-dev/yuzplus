@@ -18,7 +18,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -44,6 +43,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.UniqueCodes;
 
 /** BQ: qoralama qoldiqqa ta'sir qilmaydi → o'tkazish (partiya + jurnal + qoldiq) → o'zgarmaydi → bekor qilish qoidalari; import. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -81,7 +81,7 @@ class OpeningBalanceIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'BQ sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -100,7 +100,7 @@ class OpeningBalanceIT {
     private record Product(long id, String code) {}
 
     private Product product(String name, boolean controlled) {
-        String code = String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
+        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, controlled)
                 SELECT :c, :n, id, lower(:n), :ctl FROM unit WHERE short_name = 'dona' RETURNING id""")
@@ -113,7 +113,7 @@ class OpeningBalanceIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "bq" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bq" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -281,7 +281,7 @@ class OpeningBalanceIT {
         assertThatThrownBy(() -> jdbc.sql("""
                 INSERT INTO opening_balance (number, branch_id, warehouse_id, cutoff_date, created_by)
                 SELECT 'BQ-T-' || :n, :b, :w, current_date, id FROM employee LIMIT 1""")
-                .param("n", UUID.randomUUID().toString().substring(0, 6)).param("b", p.branchId()).param("w", p.warehouseId()).update())
+                .param("n", UniqueCodes.hex(6)).param("b", p.branchId()).param("w", p.warehouseId()).update())
                 .hasMessageContaining("yakunlangan");
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM opening_lock WHERE branch_id = :b").param("b", p.branchId()).update())
                 .hasMessageContaining("oʻzgartirilmaydi");

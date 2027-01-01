@@ -170,26 +170,26 @@ class HeavyRequestCoverageTest {
     @Test
     void binaryDetection() throws Exception {
         record Probe() {
-            @RequestMapping(path = "/a", produces = "application/pdf")
+            @RequestMapping(path = "/a", method = RequestMethod.GET, produces = "application/pdf")
             void pdf() {}
 
-            @RequestMapping("/b")
+            @RequestMapping(path = "/b", method = RequestMethod.GET)
             ResponseEntity<byte[]> bytes() {
                 return null;
             }
 
-            @RequestMapping("/c")
+            @RequestMapping(path = "/c", method = RequestMethod.GET)
             void out(HttpServletResponse r) {}
 
-            @RequestMapping("/d")
+            @RequestMapping(path = "/d", method = RequestMethod.GET)
             void in(List<MultipartFile> f) {}
 
-            @RequestMapping("/e")
+            @RequestMapping(path = "/e", method = RequestMethod.GET)
             ResponseEntity<StreamingResponseBody> stream() {
                 return null;
             }
 
-            @RequestMapping(path = "/f", produces = "application/json")
+            @RequestMapping(path = "/f", method = RequestMethod.GET, produces = "application/json")
             List<String> json() {
                 return null;
             }

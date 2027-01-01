@@ -159,7 +159,8 @@ class CounterpartyOverview {
                        ls.order_id AS sale_order_id, ls.number AS sale_no, ls.sale_date,
                        lr.id AS receipt_id, lr.number AS receipt_no, lr.receipt_date,
                        (SELECT max((p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date) FROM party_ledger p
-                        WHERE p.counterparty_id = c.id AND p.side = :side AND p.doc_type = :pd
+                        WHERE p.counterparty_id = c.id AND p.side = :side AND p.doc_type = :pd AND p.amount < 0
+                          AND NOT EXISTS (SELECT 1 FROM party_ledger r WHERE r.doc_type = p.doc_type AND r.doc_id = p.doc_id AND r.amount > 0)
                           AND (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)) AS last_pay
                 FROM counterparty c
                 LEFT JOIN region r ON r.id = c.region_id
@@ -242,7 +243,8 @@ class CounterpartyOverview {
                     SELECT (max(occurred_at) AT TIME ZONE 'Asia/Tashkent')::date AS date, abs(sum(amount)) AS amount, min(doc_number) AS number,
                            NULL::bigint AS id
                     FROM party_ledger WHERE branch_id = :b AND counterparty_id = :c AND side = :side AND doc_type = :pd
-                    GROUP BY doc_id ORDER BY max(occurred_at) DESC LIMIT 1""")
+                    -- Bekor qilingan toʻlov (teskari yozuv bilan yigʻindi 0) — oxirgi toʻlov emas
+                    GROUP BY doc_id HAVING sum(amount) < 0 ORDER BY max(occurred_at) DESC LIMIT 1""")
                     .param("b", b.id()).param("c", id).param("side", side.name()).param("pd", customers ? "MT" : "YT")
                     .query((rs, n) -> lastDoc(rs)).optional().orElse(null);
             out.add(new BranchSummary(b.id(), b.code(), b.name(), b.hasTerms(), debt.toString(),

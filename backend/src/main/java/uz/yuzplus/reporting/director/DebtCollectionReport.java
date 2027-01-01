@@ -308,7 +308,9 @@ class DebtCollectionReport {
                         WHERE t.counterparty_id = c.id AND (CAST(:b AS BIGINT) IS NULL OR t.branch_id = :b)) AS days,
                        coalesce(
                          (SELECT max((p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date) FROM party_ledger p
-                          WHERE p.counterparty_id = c.id AND p.side = 'CUSTOMER' AND p.doc_type = 'MT' AND (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)),
+                          WHERE p.counterparty_id = c.id AND p.side = 'CUSTOMER' AND p.doc_type = 'MT' AND p.amount < 0
+                            AND NOT EXISTS (SELECT 1 FROM party_ledger r WHERE r.doc_type = p.doc_type AND r.doc_id = p.doc_id AND r.amount > 0)
+                            AND (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b)),
                          (SELECT min((d.first_at AT TIME ZONE 'Asia/Tashkent')::date) FROM party_doc_balance d
                           WHERE d.counterparty_id = c.id AND d.side = 'CUSTOMER' AND d.own_rows > 0 AND d.open_amount > 0
                             AND (CAST(:b AS BIGINT) IS NULL OR d.branch_id = :b))) AS since

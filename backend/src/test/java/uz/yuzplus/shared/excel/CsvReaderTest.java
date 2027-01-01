@@ -121,8 +121,10 @@ class CsvReaderTest {
         try (ExecutorService pool = Executors.newFixedThreadPool(ExcelUploadGuard.MAX_PARALLEL)) {
             try {
                 for (int i = 0; i < ExcelUploadGuard.MAX_PARALLEL; i++) {
+                    var company = ExcelUploadGuardTest.company(40 + i); // bitta kompaniyaga bitta oʻrin
                     pool.submit(() -> {
-                        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+                        try (var _ = uz.yuzplus.shared.tenant.TenantContext.enter(company);
+                                ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
                             held.countDown();
                             return release.await(30, TimeUnit.SECONDS);
                         }

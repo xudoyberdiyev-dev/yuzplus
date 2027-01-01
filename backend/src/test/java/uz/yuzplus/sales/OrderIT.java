@@ -45,6 +45,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /** BY: qoralama → yuborish (qoldiq, narx, min/max, kredit limiti, muddati o'tgan qarz) → tasdiq darajalari → Navbatda; bekor qilish. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -91,7 +92,7 @@ class OrderIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'BY sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -107,8 +108,8 @@ class OrderIT {
 
     private long customer(long branchId, String limit) {
         long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, address) VALUES (:t, :n, true, 'Chilonzor 5') RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, credit_limit, payment_days) VALUES (:c, :b, :l, 15)")
@@ -128,7 +129,7 @@ class OrderIT {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, min_qty, max_qty)
                 SELECT :c, :n, id, lower(:n), :min, :max FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .param("min", min)
                 .param("max", max)
@@ -163,7 +164,7 @@ class OrderIT {
         long doc = jdbc.sql("""
                 INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
                 VALUES (:n, :b, :d, :e, 'APPROVED') RETURNING id""")
-                .param("n", "NO-T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "NO-T-" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .param("d", java.sql.Date.valueOf(today().minusDays(1)))
                 .param("e", employee())
@@ -181,7 +182,7 @@ class OrderIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "by" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "by" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -432,7 +433,7 @@ class OrderIT {
         send(post("/api/orders"), operator, discounted(p, c, a, 1, "100")).andExpect(status().isBadRequest());
 
         // orders.discount ruxsatisiz — qo'lda chegirma taqiqlanadi, standart chegirma esa qo'yiladi
-        String code = "NODISC" + ThreadLocalRandom.current().nextInt(1_000_000);
+        String code = "NODISC" + UniqueCodes.nextInt(1_000_000);
         long role = jdbc.sql("INSERT INTO role (code, name) VALUES (:c, :c) RETURNING id").param("c", code).query(Long.class).single();
         jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'orders.create'), (:r, 'orders.view')")
                 .param("r", role)
@@ -707,7 +708,7 @@ class OrderIT {
         long noPrice = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, 'BY narxsiz', id, 'by narxsiz' FROM unit WHERE short_name = 'dona'
                 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .query(Long.class)
                 .single();
         Cookie other = loginAs("OPERATOR", p.branchId());
@@ -2272,7 +2273,7 @@ class OrderIT {
                 .andExpect(jsonPath("$.codesMode").value("NONE"))
                 .andExpect(jsonPath("$.lines[0].owner").value("CUSTOMER"))
                 .andExpect(jsonPath("$.lines[0].ownerManual").value(false));
-        String serial = "O26" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        String serial = "O26" + UniqueCodes.nextInt(100_000, 999_999);
         send(post("/api/marking/orders/" + o + "/scan"), marker, mark(eans[0], serial + "A", "LOT-O26-0", "D")).andExpect(status().isOk());
         send(post("/api/marking/orders/" + o + "/scan"), marker, mark(eans[1], serial + "B", "LOT-O26-1", "D")).andExpect(status().isOk());
         String path = "/api/marking/orders/" + o + "/lines/";
@@ -2434,13 +2435,13 @@ class OrderIT {
         long o1 = documenting(p, c, prod, 2, 2, "DELIVERY", operator, keeper, picker);
         long o2 = documenting(p, c, prod, 3, 2, "DELIVERY", operator, keeper, picker);
         long o3 = documenting(p, c, prod, 1, 1, "PICKUP", operator, keeper, picker);
-        String plate = "01" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        String plate = "01" + UniqueCodes.nextInt(100_000, 999_999);
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model, has_refrigerator) VALUES (:b, :p, 'Damas', true) RETURNING id")
                 .param("b", p.branchId()).param("p", plate).query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :l, 'Haydovchi Sinov', id, :b, 'x', false FROM role WHERE code = 'DRIVER'""")
-                .param("l", "drv" + UUID.randomUUID().toString().substring(0, 8)).param("b", p.branchId()).update();
+                .param("l", "drv" + UniqueCodes.hex(8)).param("b", p.branchId()).update();
         long driver = jdbc.sql("SELECT id FROM employee WHERE full_name = 'Haydovchi Sinov' AND branch_id = :b").param("b", p.branchId())
                 .query(Long.class).single();
 
@@ -2543,8 +2544,8 @@ class OrderIT {
         long o3 = documenting(p, c, prod, 1, 2, "DELIVERY", operator, keeper, picker);
         long o4 = documenting(p, c, prod, 1, 1, "PICKUP", operator, keeper, picker);
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Damas') RETURNING id")
-                .param("b", p.branchId()).param("p", "01" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
-        String login = "drv" + UUID.randomUUID().toString().substring(0, 8);
+                .param("b", p.branchId()).param("p", "01" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
+        String login = "drv" + UniqueCodes.hex(8);
         long driver = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :l, 'Haydovchi Tahrir', id, :b, 'x', false FROM role WHERE code = 'DRIVER' RETURNING id""")
@@ -2648,7 +2649,7 @@ class OrderIT {
         long prod = product(p, "BY Chegirma sotuv", "1000", 20, null, null);
         long o1 = documenting(p, c, prod, 2, 2, "DELIVERY", operator, keeper, picker);
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "10" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "10" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o1 + "]}").andExpect(status().isCreated()).andReturn();
         long trip = id(t);
@@ -2674,7 +2675,7 @@ class OrderIT {
         long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
                 .query(Long.class).single();
         long kg = jdbc.sql("INSERT INTO unit (name, short_name, scale) VALUES (:n, 'kg', 3) RETURNING id")
-                .param("n", "Kilogramm KS5 " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", "Kilogramm KS5 " + UniqueCodes.hex(6)).query(Long.class).single();
         // 5,000 kg qoldiq (tannarx 100,00/kg); birlik qoldiq kiritilishidan oldin kg ga oʻtkaziladi
         long prod = product(p, "KS5 Shakar sotuv", "1000.01", 0, null, null);
         jdbc.sql("UPDATE product SET unit_id = :u WHERE id = :p").param("u", kg).param("p", prod).update();
@@ -2685,7 +2686,7 @@ class OrderIT {
         // 1,250 kg: chegirma 5% → 950,0095 → narx 950,01; summa 950,01 × 1,25 = 1 187,5125 → 1 187,51
         long o1 = documenting(p, c, prod, 1250, 1, "DELIVERY", operator, keeper, picker);
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "10" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "10" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o1 + "]}").andExpect(status().isCreated()).andReturn();
         long trip = id(t);
@@ -2725,7 +2726,7 @@ class OrderIT {
         long shipping = zoneOf(p.warehouseId(), "SHIPPING");
         long o1 = documenting(p, c, prod, 2, 2, "DELIVERY", operator, keeper, picker);
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "10" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "10" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o1 + "]}").andExpect(status().isCreated()).andReturn();
         long trip = id(t);
@@ -2957,7 +2958,7 @@ class OrderIT {
         long prod = product(p, "BY Qisman", "1000", 20, null, null);
         long o = documenting(p, c, prod, 5, 1, "DELIVERY", operator, keeper, picker);
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "20" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "20" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o + "]}").andExpect(status().isCreated()).andReturn();
         long trip = id(t);
@@ -3081,7 +3082,7 @@ class OrderIT {
         // Kassa (prototip `Cash`): reys bo'yicha qabul — kam sanalsa izoh majburiy, MT sanalgan summaga yoziladi
         Cookie cashier = loginAs("CASHIER", p.branchId());
         long kassa = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
-                .param("b", p.branchId()).param("c", "K-" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+                .param("b", p.branchId()).param("c", "K-" + UniqueCodes.hex(8)).query(Long.class).single();
         String accept = "/api/trips/" + trip + "/cash/accept";
         send(post(accept), cashier, "{\"accountId\":" + kassa + ",\"received\":\"800\"}")
                 .andExpect(status().isBadRequest())
@@ -3143,7 +3144,7 @@ class OrderIT {
         long doc = jdbc.sql("""
                 INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
                 VALUES (:n, :b, :d, :e, 'APPROVED') RETURNING id""")
-                .param("n", "NO-T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "NO-T-" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .param("d", java.sql.Date.valueOf(today()))
                 .param("e", employee())
@@ -3178,11 +3179,11 @@ class OrderIT {
     void catalogShowsBatchPriceWhenProductHasOnlyReceiptPrice() throws Exception {
         Place p = place();
         Cookie operator = loginAs("OPERATOR", p.branchId());
-        String name = "EQ4 kirim narxi " + UUID.randomUUID().toString().substring(0, 6);
+        String name = "EQ4 kirim narxi " + UniqueCodes.hex(6);
         long a = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text)
                 SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -3195,7 +3196,7 @@ class OrderIT {
         long doc = jdbc.sql("""
                 INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
                 VALUES (:n, :b, :d, :e, 'APPROVED') RETURNING id""")
-                .param("n", "NO-T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "NO-T-" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .param("d", java.sql.Date.valueOf(today()))
                 .param("e", employee())
@@ -3244,7 +3245,7 @@ class OrderIT {
                 .andExpect(jsonPath("$.codesOwner").value("RESERVE"))
                 .andExpect(jsonPath("$.codesOwnerManual").value(true));
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "40" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "40" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o + "]}").andExpect(status().isCreated()).andReturn();
         long trip = id(t);
@@ -3252,7 +3253,7 @@ class OrderIT {
         send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
         send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
         // Sotilgan kodlar (markirovka zanjiri boshqa testlarda) — to'g'ridan-to'g'ri
-        String serial = "Z" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        String serial = "Z" + UniqueCodes.nextInt(100_000, 999_999);
         jdbc.sql("""
                 INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_raw, status, scanned_by,
                                               closed_by, closed_at)
@@ -3336,14 +3337,14 @@ class OrderIT {
         long o = documenting(p, c, prod, 2, 1, "DELIVERY", operator, keeper, picker);
         send(post("/api/orders/" + o + "/codes-owner"), keeper, "{\"owner\":\"RESERVE\"}").andExpect(status().isOk());
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "40" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "40" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o + "]}").andExpect(status().isCreated()).andReturn();
         long trip = id(t);
         long stop = ((Number) JsonPath.read(t.getResponse().getContentAsString(), "$.stops[0].id")).longValue();
         send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
         send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
-        String serial = "G" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        String serial = "G" + UniqueCodes.nextInt(100_000, 999_999);
         jdbc.sql("""
                 INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_raw, status, scanned_by,
                                               closed_by, closed_at)
@@ -3489,7 +3490,7 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT count(*) FROM invoice_task WHERE order_id IN (:o)").param("o", List.of(transfer, cash)).query(Long.class).single())
                 .isZero();
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "50" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         long trip = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + transfer + "," + cash + "]}").andExpect(status().isCreated()).andReturn());
         assertThat(statusOf(transfer)).isEqualTo("LOADING");
@@ -3616,7 +3617,7 @@ class OrderIT {
                 .query(Long.class).single();
         long o = documenting(p, c, prod, qty, 1, "DELIVERY", operator, keeper, picker);
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "30" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "30" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o + "]}").andExpect(status().isCreated()).andReturn();
         long trip = id(t);
@@ -3972,6 +3973,74 @@ class OrderIT {
     }
 
     @Test
+    void customerReturnRetriedWithSameClientRequestIdIsCreatedOnce() throws Exception {
+        // 20-ssenariy: javob yoʻqoldi — xodim qayta bosadi (shu kalit); ikki parallel urinish; begona xodim shu kalit bilan
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Qaytarish takror", "1000", 20, null, null);
+        long o = delivered(p, c, prod, 7, operator, keeper, picker);
+        long sale = jdbc.sql("SELECT id FROM sale WHERE order_id = :o").param("o", o).query(Long.class).single();
+        MvcResult ls = mvc.perform(get("/api/customer-returns/sales/" + sale + "/lines").cookie(operator)).andReturn();
+        long saleLine = ((Number) JsonPath.read(ls.getResponse().getContentAsString(), "$[0].saleLineId")).longValue();
+        String body = "{\"saleId\":" + sale + ",\"lines\":[{\"saleLineId\":" + saleLine + ",\"qty\":2,\"reason\":\"DAMAGED\"}],"
+                + "\"clientRequestId\":\"%s\"}";
+        String key = java.util.UUID.randomUUID().toString();
+
+        long qm = id(send(post("/api/customer-returns"), operator, body.formatted(key)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+        send(post("/api/customer-returns"), operator, body.formatted(key)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) qm))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        // Miqdor tuzatildi (2 → 3) — eski QM jimgina qaytmaydi: 409, yangisi ham yaratilmaydi
+        send(post("/api/customer-returns"), operator, body.replace("\"qty\":2", "\"qty\":3").formatted(key)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.ref.id").value((int) qm));
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE sale_id = :s").param("s", sale).query(Long.class).single()).isEqualTo(1);
+        // Begona xodim shu kalit bilan — hujjat ochilmaydi, yangisi ham yaratilmaydi
+        Cookie other = loginAs("OPERATOR", p.branchId());
+        send(post("/api/customer-returns"), other, body.formatted(key)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+
+        // Qabul — qarz bir marta kamayadi; qabuldan keyingi takror ham oʻsha QM (qarz yana kamaymaydi)
+        send(post("/api/customer-returns/" + qm + "/approve"), keeper, "").andExpect(status().isOk());
+        assertThat(debtOf(c)).isEqualTo("5000.00");
+        send(post("/api/customer-returns"), operator, body.formatted(key)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) qm))
+                .andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(debtOf(c)).isEqualTo("5000.00");
+        assertThat(jdbc.sql("SELECT count(*) FROM stock_move WHERE doc_type = 'QM' AND doc_number = (SELECT number FROM customer_return WHERE id = :q)").param("q", qm).query(Long.class).single())
+                .isEqualTo(1);
+
+        // Parallel: bir kalitli 4 soʻrov — bitta QM, hammasi 201 va oʻsha id (500 yoʻq)
+        String key2 = java.util.UUID.randomUUID().toString();
+        var pool = uz.yuzplus.TestTenants.pool(4);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/customer-returns"), operator, body.formatted(key2)).andReturn();
+            }));
+        }
+        start.countDown();
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        for (var f : futures) {
+            MvcResult r = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(r.getResponse().getStatus()).isEqualTo(201);
+            ids.add(id(r));
+        }
+        pool.shutdown();
+        assertThat(ids).hasSize(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE client_request_id = CAST(:k AS uuid)").param("k", key2)
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE sale_id = :s AND status <> 'REJECTED'").param("s", sale)
+                .query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
     void customerReturnUsesReturnPriceTypeButNeverAboveSalePrice() throws Exception {
         Place p = place();
         long c = customer(p.branchId(), null);
@@ -4118,7 +4187,7 @@ class OrderIT {
         Cookie driverSession = loginAs("DRIVER", p.branchId());
         long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
                 .query(Long.class).single();
-        long prod = product(p, "BY Kamomad " + UUID.randomUUID().toString().substring(0, 4), "1000", qty * cash.length + 5, null, null);
+        long prod = product(p, "BY Kamomad " + UniqueCodes.hex(4), "1000", qty * cash.length + 5, null, null);
         long[] customers = new long[cash.length];
         long[] orders = new long[cash.length];
         for (int i = 0; i < cash.length; i++) {
@@ -4126,7 +4195,7 @@ class OrderIT {
             orders[i] = documenting(p, customers[i], prod, qty, 1, "DELIVERY", operator, keeper, picker);
         }
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "50" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         String ids = java.util.Arrays.stream(orders).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
         long trip = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + ids + "]}").andExpect(status().isCreated()).andReturn());
@@ -4169,7 +4238,7 @@ class OrderIT {
             long o1 = documenting(p, plan[i][0], prod, 1, 1, "DELIVERY", operator, keeper, picker);
             long o2 = documenting(p, plan[i][1], prod, 1, 1, "DELIVERY", operator, keeper, picker);
             long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                    .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                    .param("b", p.branchId()).param("p", "50" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
             trips[i] = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                     + "\",\"orderIds\":[" + o1 + "," + o2 + "]}").andExpect(status().isCreated()).andReturn());
             for (long stop : jdbc.sql("SELECT id FROM trip_stop WHERE trip_id = :t").param("t", trips[i]).query(Long.class).list()) {
@@ -4198,7 +4267,7 @@ class OrderIT {
 
     private long kassa(long branchId) {
         return jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
-                .param("b", branchId).param("c", "K-" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+                .param("b", branchId).param("c", "K-" + UniqueCodes.hex(8)).query(Long.class).single();
     }
 
     private String debt(long customer) {
@@ -4323,8 +4392,8 @@ class OrderIT {
         Place p = place();
         long c = customer(p.branchId(), null);
         Cookie operator = loginAs("OPERATOR", p.branchId());
-        long near = product(p, "FEFO Paratsetamol " + UUID.randomUUID().toString().substring(0, 4), "1000", 0, null, null);
-        long far = product(p, "FEFO Ibuprofen " + UUID.randomUUID().toString().substring(0, 4), "1000", 0, null, null);
+        long near = product(p, "FEFO Paratsetamol " + UniqueCodes.hex(4), "1000", 0, null, null);
+        long far = product(p, "FEFO Ibuprofen " + UniqueCodes.hex(4), "1000", 0, null, null);
         tx.executeWithoutResult(st -> {
             long b1 = ledger.createBatch(near, "PR-2291", null, today().plusDays(40), Money.of("100"), false, "BQ", null);
             long b2 = ledger.createBatch(near, "PR-3000", null, today().plusDays(400), Money.of("100"), false, "BQ", null);
@@ -4695,7 +4764,7 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE employee_id = :e AND kind = 'trip.assigned'").param("e", ct.driver())
                         .query(Long.class).single())
                 .isEqualTo(1);
-        String token = "ExponentPushToken[t" + UUID.randomUUID().toString().substring(0, 8) + "]";
+        String token = "ExponentPushToken[t" + UniqueCodes.hex(8) + "]";
         send(post("/api/devices"), ct.driverSession(), "{\"token\":\"" + token + "\",\"platform\":\"ANDROID\"}").andExpect(status().isNoContent());
         send(post("/api/devices"), ct.driverSession(), "{\"token\":\"abc\",\"platform\":\"ANDROID\"}").andExpect(status().isBadRequest());
         assertThat(jdbc.sql("SELECT employee_id FROM device_token WHERE token = :t AND active").param("t", token).query(Long.class).single())
@@ -5030,7 +5099,7 @@ class OrderIT {
             orders[i] = documenting(p, customers[i], prod, 2, 1, "DELIVERY", operator, keeper, picker);
         }
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "60" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "60" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         long trip = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + orders[0] + "," + orders[1] + "," + orders[2] + "]}").andExpect(status().isCreated()).andReturn());
         String t = "/api/trips/" + trip;
@@ -5136,7 +5205,7 @@ class OrderIT {
                 .query(Long.class).single();
         long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
                 .query(Long.class).single();
-        long prod = product(p, "BY HD " + UUID.randomUUID().toString().substring(0, 4), "1000", 10, null, null);
+        long prod = product(p, "BY HD " + UniqueCodes.hex(4), "1000", 10, null, null);
         long c1 = customer(p.branchId(), null);
         long c2 = customer(p.branchId(), null);
         long c3 = customer(p.branchId(), null);
@@ -5147,7 +5216,7 @@ class OrderIT {
         jdbc.sql("UPDATE counterparty_branch_terms SET credit_limit = 500 WHERE counterparty_id = :c").param("c", c2).update();
         jdbc.sql("UPDATE sales_order SET payment_type = 'CASH' WHERE id = :o").param("o", o3).update();
         long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
-                .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+                .param("b", p.branchId()).param("p", "50" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
         long trip = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
                 + "\",\"orderIds\":[" + o1 + "," + o2 + "," + o3 + "]}").andExpect(status().isCreated()).andReturn());
         long[] stops = new long[3];
@@ -5264,7 +5333,7 @@ class OrderIT {
         send(post("/api/trips/online/" + on1 + "/confirm"), cashier, "{\"accountId\":" + kassa(p.branchId()) + "}")
                 .andExpect(jsonPath("$.code").value("payment.onlineAccountRequired"));
         long terminal = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'TERMINAL', :c, 'Terminal') RETURNING id")
-                .param("b", p.branchId()).param("c", "T-" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+                .param("b", p.branchId()).param("c", "T-" + UniqueCodes.hex(8)).query(Long.class).single();
         // Parallel: ikki kassir bir vaqtda tasdiqlaydi — faqat bitta MT
         var pool = uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
@@ -5342,7 +5411,7 @@ class OrderIT {
         Cookie operator = loginAs("OPERATOR", p.branchId());
         Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Cookie picker = loginAs("PICKER", p.branchId());
-        long prod = product(p, "BY ET " + UUID.randomUUID().toString().substring(0, 4), "1000", 20, null, null);
+        long prod = product(p, "BY ET " + UniqueCodes.hex(4), "1000", 20, null, null);
         long c = customer(p.branchId(), null);
         long o = documenting(p, c, prod, 2, 10, "DELIVERY", operator, keeper, picker);
         String base = "/api/box-labels/" + o;

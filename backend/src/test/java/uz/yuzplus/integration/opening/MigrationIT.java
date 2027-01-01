@@ -16,8 +16,6 @@ import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -34,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * KOʻCH-2: {@code POST /api/migration/runs} — varaq turlari, BQ1 tekshiruvi, hech narsa yaratilmaydi, run saqlanadi (fayl matni emas),
@@ -56,7 +55,7 @@ class MigrationIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "koch" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "koch" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, NULL, :hash, false FROM role WHERE code = :role""")
@@ -134,7 +133,7 @@ class MigrationIT {
     @Test
     void checkRecognisesSheetsWritesNothingAndKeepsHistory() throws Exception {
         Cookie director = loginAs("DIRECTOR");
-        String marker = String.valueOf(ThreadLocalRandom.current().nextInt(1_000_000, 9_999_999));
+        String marker = String.valueOf(UniqueCodes.nextInt(1_000_000, 9_999_999));
         byte[] cards = cards(marker);
         long products = count("SELECT count(*) FROM product");
         long parties = count("SELECT count(*) FROM counterparty");
@@ -207,7 +206,7 @@ class MigrationIT {
         Cookie admin = loginAs("ADMIN");
         Cookie accountant = loginAs("ACCOUNTANT");
         Cookie keeper = loginAs("WAREHOUSE_MANAGER");
-        byte[] cards = cards("R" + ThreadLocalRandom.current().nextInt(100_000));
+        byte[] cards = cards("R" + UniqueCodes.nextInt(100_000));
         jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
         try {
             start(accountant, file("a.xlsx", cards)).andExpect(status().isForbidden());

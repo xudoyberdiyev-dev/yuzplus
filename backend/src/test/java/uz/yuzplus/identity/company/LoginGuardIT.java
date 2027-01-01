@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +31,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /** Kirish himoyasi: platforma Egasi logini, urinishlar cheklovi kalitlari, kirish maʼlumotlarini boshqarish huquqi, ilova kodi. */
 @SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-lg-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026"})
@@ -198,7 +198,7 @@ class LoginGuardIT {
     @Test
     void staffEditorNeedsAllTargetPermissions() throws Exception {
         long b = branch();
-        String code = "LG_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "LG_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "LG " + code).query(Long.class).single();
         for (String k : new String[] {"staff.view", "staff.edit"}) {
@@ -378,7 +378,7 @@ class LoginGuardIT {
 
     /** Eski (tekshiruvdan oldingi) bogʻlanish: hisob boshqa kompaniyada ham aʼzo. */
     private long linkOtherCompany(long accountId) {
-        long cid = 900_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long cid = UniqueCodes.nextInt(900_000, 900_000 + 99_999);
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'LG eski', :s, 'SUSPENDED')")
                 .param("i", cid).param("s", "c_" + cid).update();
         jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, :c, 1)")
@@ -433,7 +433,7 @@ class LoginGuardIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ORDER BY id LIMIT 1 ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branchIn);
@@ -477,6 +477,6 @@ class LoginGuardIT {
     }
 
     private static String uniq(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 6);
+        return prefix + UniqueCodes.hex(6);
     }
 }

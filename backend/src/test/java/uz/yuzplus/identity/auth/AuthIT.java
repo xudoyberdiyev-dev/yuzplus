@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Kirish, sessiya (Spring Session JDBC), CSRF, bloklangan xodim, birinchi kirishda parol almashtirish. */
 @SpringBootTest
@@ -39,7 +39,7 @@ class AuthIT {
     PasswordEncoder encoder;
 
     private String newEmployee(String status, boolean mustChange) {
-        String login = "u" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "u" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password)
                 SELECT :login, 'Sinov Xodim', id, :hash, :status, :must FROM role WHERE code = 'OPERATOR'""")

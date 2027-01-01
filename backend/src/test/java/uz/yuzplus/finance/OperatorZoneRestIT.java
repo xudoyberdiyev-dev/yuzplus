@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * OK2 operator zonasi ({@code clients.zoneOnly}) — qolgan joylar: global qidiruvdagi kontragentlar (shart faqat zoneOnly ga
@@ -55,14 +55,14 @@ class OperatorZoneRestIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Zona qoldiq ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(700_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "zr" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "zr" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :login, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -102,11 +102,11 @@ class OperatorZoneRestIT {
     }
 
     private String tin() {
-        return String.valueOf(460_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L));
+        return String.valueOf(UniqueCodes.nextLong(460_000_000L, 460_000_000L + 99_999_999L));
     }
 
     private long counterparty(boolean customer, boolean supplier) {
-        String name = "Kontragent zr " + UUID.randomUUID().toString().substring(0, 6);
+        String name = "Kontragent zr " + UniqueCodes.hex(6);
         return jdbc.sql("""
                 INSERT INTO counterparty (tin, name, is_customer, is_supplier, search_text) VALUES (:t, :n, :c, :s, lower(:n)) RETURNING id""")
                 .param("t", tin())
@@ -124,7 +124,7 @@ class OperatorZoneRestIT {
 
     private long newZone(long branch, String name) {
         return jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", branch)
-                .param("n", name + " " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("n", name + " " + UniqueCodes.hex(6)).query(Long.class).single();
     }
 
     private void own(long zone, Session op, Session boss) {
@@ -173,7 +173,7 @@ class OperatorZoneRestIT {
     }
 
     private void ledger(long branch, long counterparty, String type, String amount) {
-        long docId = 900_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L);
+        long docId = UniqueCodes.nextLong(900_000_000L, 900_000_000L + 99_999_999L);
         jdbc.sql("""
                 INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (:b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), CURRENT_DATE - 5, :t, :i, :n)""")
@@ -235,11 +235,11 @@ class OperatorZoneRestIT {
 
         // Karta «Toʻlovlar» yorligʻi mijoz kontekstida — qatʼiy: sobiq mijoz (endi sof taʼminotchi) MT lari koʻrinmaydi
         long account = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
-                .param("b", w.branch()).param("c", "ZR" + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("b", w.branch()).param("c", "ZR" + UniqueCodes.hex(6)).query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO customer_payment (number, branch_id, customer_id, account_id, payment_date, amount, created_by)
                 VALUES (:n, :b, :c, :a, CURRENT_DATE, 1000.00, :e)""")
-                .param("n", "MT-ZR-" + UUID.randomUUID().toString().substring(0, 8)).param("b", w.branch()).param("c", w.supplier())
+                .param("n", "MT-ZR-" + UniqueCodes.hex(8)).param("b", w.branch()).param("c", w.supplier())
                 .param("a", account).param("e", w.boss().id())
                 .update();
         mvc.perform(get("/api/counterparties/" + w.supplier() + "/documents").cookie(s).param("role", "CUSTOMER").param("section", "PAYMENTS"))
@@ -336,11 +336,11 @@ class OperatorZoneRestIT {
         String b = String.valueOf(w.branch());
         // Begona zona mijozining oʻtkazilgan toʻlovi va qarzi
         long acct = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
-                .param("b", w.branch()).param("c", "ZA" + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("b", w.branch()).param("c", "ZA" + UniqueCodes.hex(6)).query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO customer_payment (number, branch_id, customer_id, account_id, payment_date, amount, status, created_by, posted_by, posted_at)
                 VALUES (:n, :b, :c, :a, CURRENT_DATE, 300.00, 'POSTED', :e, :e, now())""")
-                .param("n", "MT-ZA-" + UUID.randomUUID().toString().substring(0, 8)).param("b", w.branch()).param("c", w.cOut())
+                .param("n", "MT-ZA-" + UniqueCodes.hex(8)).param("b", w.branch()).param("c", w.cOut())
                 .param("a", acct).param("e", w.boss().id())
                 .update();
         ledger(w.branch(), w.cOut(), "SV", "900.00");
@@ -374,7 +374,7 @@ class OperatorZoneRestIT {
                     approval_level, approval_reasons, total, created_by, submitted_at)
                 VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'CASH', 'PENDING_APPROVAL', 'BRANCH', 'Limitdan oshadi', 100.00, :e, now())
                 RETURNING id""")
-                .param("n", "BY-ZR-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("n", "BY-ZR-" + UniqueCodes.hex(8))
                 .param("b", branch).param("w", warehouse).param("c", customer).param("e", by)
                 .query(Long.class)
                 .single();

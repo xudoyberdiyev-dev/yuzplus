@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Profil (prototip Profile): faol sessiyalarim (qurilma, joriysi), boshqalarini tugatish, mening harakatlarim. */
 @SpringBootTest
@@ -38,7 +38,7 @@ class ProfileSessionsIT {
     PasswordEncoder encoder;
 
     private String employee() {
-        String login = "sess" + UUID.randomUUID().toString().substring(0, 6);
+        String login = "sess" + UniqueCodes.hex(6);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sessiya Sinov', id, :hash, false FROM role WHERE code = 'OPERATOR'""")

@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * XH-3 / XH-5: kirish himoyasi — IP boʻyicha cheklov (koʻp loginga parol terish), oson parol rad etiladi, yangi qurilmadan
@@ -58,7 +58,7 @@ class LoginProtectionIT {
     }
 
     private String newEmployee(String role) {
-        String login = "k" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "k" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password, branch_id)
                 SELECT :login, 'Kirish Sinov', r.id, :hash, 'ACTIVE', false, :b
@@ -97,7 +97,7 @@ class LoginProtectionIT {
         String ip = "203.0.113.77";
         String good = newEmployee("OPERATOR");
         // 10 xil (mavjud boʻlmagan) login × 3 urinish = 30 — login boʻyicha cheklovga (5) yetmaydi, IP boʻyicha yetadi
-        String prefix = "yoq" + UUID.randomUUID().toString().substring(0, 6);
+        String prefix = "yoq" + UniqueCodes.hex(6);
         for (int i = 0; i < 30; i++) {
             mvc.perform(loginRequest(prefix + (i % 10), "Notogri-parol-1", ip, "Sinov/1.0"))
                     .andExpect(status().isUnauthorized());

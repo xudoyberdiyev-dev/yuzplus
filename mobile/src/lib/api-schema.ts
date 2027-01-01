@@ -16761,6 +16761,11 @@ export interface components {
             baseNo?: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** @enum {string} */
             direction: "IN" | "OUT";
             /** Format: int64 */
@@ -18174,6 +18179,11 @@ export interface components {
             reason: string;
         };
         CustomerReturnRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             lines: components["schemas"]["CustomerReturnLineRequest"][];
             note: string;
             /** Format: int64 */
@@ -23281,6 +23291,11 @@ export interface components {
             branchId: number;
             /** @description Terminal cheki raqami */
             checkNo?: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             customerId: number;
             note?: string;
@@ -27047,6 +27062,11 @@ export interface components {
             branchId: number;
             /** @description Terminal cheki raqami */
             checkNo?: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             note?: string;
             /** @description To'lov topshiriqnomasi № (bank) */
             payOrderNo?: string;
@@ -27435,6 +27455,8 @@ export interface components {
             path: string;
         };
         SystemErrorStatus: {
+            /** Format: int64 */
+            anonymous24h: number;
             /** Format: int64 */
             last24h: number;
             /** Format: int64 */
@@ -27829,6 +27851,11 @@ export interface components {
             amount: string;
             /** Format: int64 */
             branchId: number;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             fromAccountId: number;
             note?: string;

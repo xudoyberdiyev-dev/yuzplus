@@ -35,8 +35,11 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
     static final String KEY_ATTR = "YUZPLUS_PLATFORM_SESSION_KEY";
     /** SA1-3: harakatsizlik chegarasi — shundan keyin seans yaroqsiz (UI 1 daqiqa oldin ogohlantiradi). */
     static final int IDLE_MINUTES = 30;
+    /** Seansning mutlaq umri — faol ishlatilsa ham shundan keyin qayta kirish (parol + 2FA) kerak. */
+    static final int MAX_SESSION_HOURS = 12;
     /** Faol seans sharti ({@code x} — {@code platform_admin_session}). */
-    static final String SESSION_ALIVE = "x.ended_at IS NULL AND x.last_seen_at > now() - interval '" + IDLE_MINUTES + " minutes'";
+    static final String SESSION_ALIVE = "x.ended_at IS NULL AND x.last_seen_at > now() - interval '" + IDLE_MINUTES + " minutes'"
+            + " AND x.created_at > now() - interval '" + MAX_SESSION_HOURS + " hours'";
     static final int BACKUP_CODES = 10;
     private static final String BACKUP_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 

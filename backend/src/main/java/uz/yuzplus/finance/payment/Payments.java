@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,6 +35,7 @@ import uz.yuzplus.finance.payment.PaymentModels.PaymentStatus;
 import uz.yuzplus.finance.payment.PaymentModels.PaymentSummary;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -54,6 +56,7 @@ class Payments implements CustomerPayments {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
+    private final ClientRequests clientRequests;
     private final PartyLedger parties;
     private final MoneyLedger money;
     private final Accounts accounts;
@@ -64,8 +67,9 @@ class Payments implements CustomerPayments {
     private final ClientZoneScope zoneScope;
 
     Payments(JdbcClient jdbc, PartyLedger parties, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit,
-            Clock clock, ClientZoneScope zoneScope) {
+            Clock clock, ClientZoneScope zoneScope, ClientRequests clientRequests) {
         this.zoneScope = zoneScope;
+        this.clientRequests = clientRequests;
         this.jdbc = jdbc;
         this.parties = parties;
         this.money = money;
@@ -207,22 +211,35 @@ class Payments implements CustomerPayments {
         if (date.isAfter(today())) {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
+        PaymentDateFloor.check(jdbc, r.branchId(), "CUSTOMER_DEBT", date);
         String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
         return new Checked(r.branchId(), r.customerId(), acc.id(), date, amount, note, BankRefs.of(r.payOrderNo(), r.bankDate(), r.checkNo()));
     }
 
     @Transactional
     long create(Actor actor, PaymentRequest r) {
-        return insert(actor, check(actor, r), PaymentSource.MANUAL, null);
+        // Takror (javob yoʻqolgan) — oʻsha qoralama, yangisi yaratilmaydi
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_PAYMENT, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("branch_id", r.branchId(), "customer_id", r.customerId(), "account_id", r.accountId(), "amount",
+                        ClientRequests.amount(r.amount()), "payment_date", r.paymentDate()));
+        if (again.isPresent()) {
+            return again.get();
+        }
+        return insert(actor, check(actor, r), PaymentSource.MANUAL, null, r.clientRequestId());
     }
 
     private long insert(Actor actor, Checked c, PaymentSource source, String sourceRef) {
+        return insert(actor, c, source, sourceRef, null);
+    }
+
+    private long insert(Actor actor, Checked c, PaymentSource source, String sourceRef, UUID clientRequestId) {
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", c.branchId()).query(String.class).single();
         String number = numbers.next(DocumentPrefix.MT, branchCode).toString();
         long id = jdbc.sql("""
                 INSERT INTO customer_payment (number, branch_id, customer_id, account_id, payment_date, amount, source, source_ref, note, created_by,
-                                              pay_order_no, bank_date, check_no)
-                VALUES (:n, :b, :c, :a, :d, :amt, :src, :ref, :note, :by, :pon, :bd, :chk) RETURNING id""")
+                                              pay_order_no, bank_date, check_no, client_request_id)
+                VALUES (:n, :b, :c, :a, :d, :amt, :src, :ref, :note, :by, :pon, :bd, :chk, :crid) RETURNING id""")
+                .param("crid", clientRequestId)
                 .param("pon", c.refs().payOrderNo())
                 .param("bd", c.refs().bankDate() == null ? null : Date.valueOf(c.refs().bankDate()))
                 .param("chk", c.refs().checkNo())
@@ -306,6 +323,8 @@ class Payments implements CustomerPayments {
     private void doPost(Actor actor, Head h, List<PaymentAllocationRequest> manual) {
         // Bir mijozning (filialda) to'lovlari ketma-ket taqsimlanadi
         parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
+        // Qoralama BQ dan oldin tuzilgan boʻlishi mumkin — oʻtkazishda ham (qulfdan keyin)
+        PaymentDateFloor.check(jdbc, h.branchId(), "CUSTOMER_DEBT", h.date());
         List<Allocator.Doc> docs = parties.openDocs(h.branchId(), h.customerId(), Side.CUSTOMER).stream()
                 .filter(d -> d.open().isPositive())
                 .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
@@ -332,8 +351,9 @@ class Payments implements CustomerPayments {
         }
         PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
         for (Allocator.Part p : res.parts()) {
-            parties.record(self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(p.amount()), null, "Toʻlov → " + p.doc().number(),
-                    new PartyLedger.DocRef(p.doc().type(), p.doc().id(), p.doc().number()));
+            // Jurnal — hujjat sanasi bilan (kassa money_move.move_date kabi): orqa sanali MT o'z davri akt sverkasiga tushadi
+            parties.recordDated(h.date(), self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(p.amount()), null,
+                    "Toʻlov → " + p.doc().number(), new PartyLedger.DocRef(p.doc().type(), p.doc().id(), p.doc().number()));
             jdbc.sql("INSERT INTO customer_payment_alloc (payment_id, doc_type, doc_id, doc_number, amount) VALUES (:p, :t, :i, :n, :a)")
                     .param("p", h.id())
                     .param("t", p.doc().type())
@@ -343,7 +363,7 @@ class Payments implements CustomerPayments {
                     .update();
         }
         if (res.advance().isPositive()) {
-            parties.record(self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(res.advance()), null, "Avans");
+            parties.recordDated(h.date(), self, h.branchId(), h.customerId(), Side.CUSTOMER, Money.ZERO.minus(res.advance()), null, "Avans", null);
         }
         money.post(h.accountId(), h.date(), h.amount(), new MoneyLedger.DocRef(DOC_TYPE, h.id(), h.number()), "MT");
         jdbc.sql("""
@@ -370,6 +390,7 @@ class Payments implements CustomerPayments {
             parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             // Har yozuv teskarisi bilan: taqsimotlar o'z hujjatiga qaytadi, avans yopiladi
+            // Teskari yozuv — bekor qilingan kun (now()), kassa storno (today()) va sotuv/BQ bekor qilish kabi: yopilgan davr o'zgarmaydi
             jdbc.sql("""
                     SELECT applies_doc_type, applies_doc_id, sum(amount) AS amt FROM party_ledger
                     WHERE doc_type = :t AND doc_id = :i GROUP BY applies_doc_type, applies_doc_id HAVING sum(amount) <> 0""")

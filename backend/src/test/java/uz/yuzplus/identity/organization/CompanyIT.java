@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Prototip AdminOrg «Kompaniya»: guruh nomi va tizim holati; tahrirlash — company.edit, audit bilan. */
 @SpringBootTest
@@ -40,7 +40,7 @@ class CompanyIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "co" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "co" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :hash, false FROM role WHERE code = :role""")

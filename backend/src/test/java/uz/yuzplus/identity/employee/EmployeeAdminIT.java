@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * Xodimni bloklash (sessiyasi tugaydi), blokdan chiqarish, vaqtinchalik parol, audit jurnali.
@@ -69,7 +69,7 @@ class EmployeeAdminIT {
     }
 
     private static String uniq(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 6);
+        return prefix + UniqueCodes.hex(6);
     }
 
     @Test
@@ -142,7 +142,7 @@ class EmployeeAdminIT {
         // S1: «Nazoratdagi» koʻrinishi — id indeks bilan taqqoslanadi; raqam boʻlmagan entity_id xato bermaydi
         long ctrlProduct = jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, controlled) SELECT id, :c, 'Nazorat S1', true FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO audit_log (action, entity_type, entity_id, branch_id)

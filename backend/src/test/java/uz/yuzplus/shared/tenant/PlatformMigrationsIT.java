@@ -3,7 +3,6 @@ package uz.yuzplus.shared.tenant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.UUID;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -13,6 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA0-2: platforma sxemasi (P1–P3), pg_trgm → ext, 1-kompaniya roʻyxati va «100+ ID» hisoblar sinxroni (takror
@@ -57,7 +57,7 @@ class PlatformMigrationsIT {
 
     @Test
     void companyOneSyncIsIdempotentAndFollowsEmployee() {
-        String login = "sa" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "sa" + UniqueCodes.hex(8);
         long emp = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'SA0 Sinov', id, 'hash-1', false FROM role WHERE code = 'PICKER' RETURNING id""")
@@ -89,7 +89,7 @@ class PlatformMigrationsIT {
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash)
                 SELECT :l, 'SA0 Bir', id, 'h' FROM role WHERE code = 'PICKER'""")
-                .param("l", "sb" + UUID.randomUUID().toString().substring(0, 8)).update();
+                .param("l", "sb" + UniqueCodes.hex(8)).update();
         jdbc.sql("CREATE SCHEMA c_9901").update();
         try {
             TenantMigrations.migrateCompany(flyway.getConfiguration(), t);

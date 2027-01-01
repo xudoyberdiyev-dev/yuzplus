@@ -36426,6 +36426,11 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "direction" : {
             "type" : "string",
             "enum" : [ "IN", "OUT" ]
@@ -39862,6 +39867,11 @@
       "CustomerReturnRequest" : {
         "type" : "object",
         "properties" : {
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "lines" : {
             "type" : "array",
             "items" : {
@@ -52015,6 +52025,11 @@
             "maxLength" : 30,
             "minLength" : 0
           },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "customerId" : {
             "type" : "integer",
             "format" : "int64"
@@ -61019,6 +61034,11 @@
             "maxLength" : 30,
             "minLength" : 0
           },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "note" : {
             "type" : "string",
             "maxLength" : 500,
@@ -62852,6 +62872,11 @@
           "branchId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
           },
           "fromAccountId" : {
             "type" : "integer",

@@ -59,11 +59,12 @@ class Certificates {
     private static final List<String> TYPES = List.of(FileSignatures.PDF, FileSignatures.JPEG, FileSignatures.PNG);
 
     /**
-     * {@code o} — bonus partiya {@code b} ning asl partiyasi: shu kirim qatoridan yoki shu dorining bir xil raqamli («-B» siz) partiyasi.
+     * {@code o} — bonus partiya {@code b} ning asl partiyasi: shu kirim qatoridan yoki shu dorining bir xil raqamli («-B» siz) amaldagi
+     * partiyasi.
      */
     private static final String SAME_LINE = "(o.source_type = 'KR' AND b.source_type = 'KR' AND o.source_id = b.source_id)";
     private static final String ORIGINAL = " (b.bonus AND NOT o.bonus AND o.product_id = b.product_id AND (" + SAME_LINE
-            + " OR b.number_key IN (o.number_key || '-B', o.number_key))) ";
+            + " OR b.number_key IN (o.number_key || '-B', o.number_key)) AND" + live("o") + ") ";
 
     /**
      * Partiya {@code b} ning amaldagi sertifikati: bonus boʻlsa — avval asl partiyaniki, boʻlmasa oʻziniki. Asl partiya faqat bonus
@@ -71,7 +72,7 @@ class Certificates {
      */
     private static final String CURRENT = " LEFT JOIN batch_certificate own ON own.batch_id = b.id AND own.replaced_at IS NULL"
             + " LEFT JOIN LATERAL (SELECT bc.certificate_id FROM batch o JOIN batch_certificate bc ON bc.batch_id = o.id AND bc.replaced_at IS NULL"
-            + " WHERE" + ORIGINAL + "ORDER BY coalesce(" + SAME_LINE + ", false) DESC, bc.id DESC LIMIT 1) orig ON b.bonus"
+            + " WHERE" + ORIGINAL + " ORDER BY coalesce(" + SAME_LINE + ", false) DESC, bc.id DESC LIMIT 1) orig ON b.bonus"
             + " LEFT JOIN product_certificate c ON c.id = coalesce(orig.certificate_id, own.certificate_id)"
             + " LEFT JOIN employee ce ON ce.id = c.created_by ";
 
@@ -81,6 +82,16 @@ class Certificates {
     /** Sertifikat ustunlari (fayl mazmunisiz). */
     private static final String INFO = " c.id AS cert_id, c.number AS cert_number, c.issuer, c.issued_on, c.valid_until, c.file_name,"
             + " c.content_type, c.size_bytes, c.created_at AS cert_at, ce.full_name AS cert_by ";
+
+    /**
+     * Partiya {@code b} amalda: manba hujjati (kirim yoki BQ) bekor qilinmagan. Bekor qilishda qoldiq qaytadi, partiya va nol qoldiq
+     * qatori esa qoladi — qayta oʻtkazilgan BQ shu raqamli yangi partiya yaratadi va eski partiya roʻyxatda takror chiqardi.
+     */
+    private static String live(String b) {
+        return " NOT EXISTS (SELECT 1 FROM receipt_line xl JOIN receipt xr ON xr.id = xl.receipt_id WHERE " + b + ".source_type = 'KR'"
+                + " AND xl.id = " + b + ".source_id AND xr.status = 'CANCELLED') AND NOT EXISTS (SELECT 1 FROM opening_balance xo WHERE "
+                + b + ".source_type = 'BQ' AND xo.id = " + b + ".source_id AND xo.status = 'CANCELLED') ";
+    }
 
     record ListFilter(CertificateTab tab, boolean inStock, Long branchId, List<Long> warehouseId, List<Long> supplierId, String q,
             int nearDays, int page, int size) {}
@@ -131,7 +142,8 @@ class Certificates {
                 + " FROM st JOIN batch b ON b.id = st.batch_id JOIN product p ON p.id = b.product_id"
                 + " LEFT JOIN receipt_line rl ON b.source_type = 'KR' AND rl.id = b.source_id LEFT JOIN receipt rc ON rc.id = rl.receipt_id"
                 + " LEFT JOIN opening_balance ob ON b.source_type = 'BQ' AND ob.id = b.source_id"
-                + " LEFT JOIN counterparty cp ON cp.id = rc.supplier_id " + CURRENT + " WHERE true" + where + ") ";
+                + " LEFT JOIN counterparty cp ON cp.id = rc.supplier_id " + CURRENT
+                + " WHERE coalesce(rc.status, ob.status, '') <> 'CANCELLED'" + where + ") ";
     }
 
     @Transactional(readOnly = true)
@@ -224,7 +236,8 @@ class Certificates {
         List<CertificateOption> suppliers = jdbc.sql("""
                 SELECT cp.id, cp.name FROM counterparty cp WHERE cp.id IN (
                     SELECT rc.supplier_id FROM stock_balance s JOIN batch b ON b.id = s.batch_id AND b.source_type = 'KR'
-                    JOIN receipt_line rl ON rl.id = b.source_id JOIN receipt rc ON rc.id = rl.receipt_id WHERE""" + scope + ") ORDER BY cp.name, cp.id")
+                    JOIN receipt_line rl ON rl.id = b.source_id JOIN receipt rc ON rc.id = rl.receipt_id AND rc.status <> 'CANCELLED'
+                    WHERE""" + scope + ") ORDER BY cp.name, cp.id")
                 .params(params)
                 .query((rs, n) -> new CertificateOption(rs.getLong(1), rs.getString(2)))
                 .list();
@@ -234,7 +247,8 @@ class Certificates {
     @Transactional(readOnly = true)
     List<CertificateProduct> products(Actor actor, String q) {
         Map<String, Object> params = new HashMap<>();
-        StringBuilder w = new StringBuilder("EXISTS (SELECT 1 FROM stock_balance s WHERE s.product_id = p.id AND")
+        StringBuilder w = new StringBuilder("EXISTS (SELECT 1 FROM stock_balance s JOIN batch b ON b.id = s.batch_id WHERE s.product_id = p.id AND")
+                .append(live("b")).append("AND")
                 .append(scope(actor, null, params)).append(")");
         search(q, null, w, params);
         return jdbc.sql("SELECT p.id, p.code, p.name FROM product p WHERE " + w + " ORDER BY lower(p.name), p.id LIMIT 30")
@@ -273,7 +287,8 @@ class Certificates {
             String visible = scope(actor, null, p);
             batches = jdbc.sql("SELECT DISTINCT b.number FROM batch_certificate bc JOIN batch b ON b.id = bc.batch_id"
                             + " WHERE bc.certificate_id = :c AND bc.replaced_at IS NULL"
-                            + " AND EXISTS (SELECT 1 FROM stock_balance s WHERE s.batch_id = b.id AND" + visible + ") ORDER BY b.number")
+                            + " AND" + live("b") + "AND EXISTS (SELECT 1 FROM stock_balance s WHERE s.batch_id = b.id AND" + visible + ")"
+                            + " ORDER BY b.number")
                     .params(p)
                     .param("c", row.certificate().id())
                     .query(String.class)
@@ -408,7 +423,8 @@ class Certificates {
         record Target(long productId, long id) {}
         List<Target> found = jdbc.sql("SELECT b.product_id, coalesce((SELECT o.id FROM batch o WHERE" + ORIGINAL
                         + " ORDER BY coalesce(" + SAME_LINE + ", false) DESC, o.id DESC LIMIT 1), b.id) AS target FROM batch b"
-                        + " WHERE b.id IN (:ids) AND EXISTS (SELECT 1 FROM stock_balance s WHERE s.batch_id = b.id AND" + scope + ")")
+                        + " WHERE b.id IN (:ids) AND" + live("b") + "AND EXISTS (SELECT 1 FROM stock_balance s WHERE s.batch_id = b.id AND"
+                        + scope + ")")
                 .params(params)
                 .param("ids", chosen)
                 .query((rs, n) -> new Target(rs.getLong(1), rs.getLong(2)))

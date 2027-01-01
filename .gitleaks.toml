@@ -19,6 +19,15 @@ regexes = [
   '''Direktor-parol-2026''',
   '''Eski-parol-2026''',
   '''qwerty123456''',
+  # 31.12.2026: toʻliq tarix skanida (qoʻlda / PR main’ga) chiqqan sinov qiymatlari — haqiqiy maxfiy emas
+  '''Toza-egasi-parol-2026''',
+  '''Himoya-parol-2026''',
+  '''Yangi-parol-2026''',
+  '''Smoke-parol-2026''',
+  '''ci-smoke-parol-1234567890''',
+  '''S1-yuklama-2026''',
+  '''abcdefghijklmnopqrstuvwxyzABCDEFGH_-0123''',
+  '''[a-z]+-(prod|stock)-[a-z]+-v[0-9]+''',
 ]
 paths = [
   '''frontend/lib/api/openapi\.json''',

@@ -39,6 +39,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * INT-0: «Integratsiyalar» — ulash (javobda va bazada kalit yoʻq, faqat oxirgi 4 belgi), tekshirish soxta Asl Belgisi serveriga
@@ -136,7 +137,7 @@ class IntegrationConnectionIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "intg" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "intg" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -163,7 +164,7 @@ class IntegrationConnectionIT {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
         var rnd = ThreadLocalRandom.current();
         String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
-        String tin = String.valueOf(300_000_000L + rnd.nextLong(99_999_999L));
+        String tin = String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L));
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ORDER BY id LIMIT 1 ON CONFLICT DO NOTHING RETURNING id""")
@@ -538,7 +539,7 @@ class IntegrationConnectionIT {
         return jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
-                .param("login", "intx" + UUID.randomUUID().toString().substring(0, 8))
+                .param("login", "intx" + UniqueCodes.hex(8))
                 .param("hash", encoder.encode(PASSWORD))
                 .param("role", role)
                 .param("b", branchId)

@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +26,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.UniqueCodes;
 
 /** Prototip Settings: chegaralar (Direktor), xavfsizlik (Direktor + Admin), QQS tarixi, chop etish, audit. */
 @SpringBootTest
@@ -53,7 +53,7 @@ class SettingsIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "st" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "st" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password, branch_id)
                 SELECT :login, 'Sinov ' || :role, id, :hash, false, :branch FROM role WHERE code = :role""")
@@ -148,7 +148,7 @@ class SettingsIT {
             long target = jdbc.sql("""
                     INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                     SELECT :l, 'Parol Sinov', id, 'x', false FROM role WHERE code = 'OPERATOR' RETURNING id""")
-                    .param("l", "pw" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+                    .param("l", "pw" + UniqueCodes.hex(8)).query(Long.class).single();
             mvc.perform(post("/api/employees/" + target + "/reset-password").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"temporaryPassword\":\"Qisqa-123\"}")).andExpect(status().isBadRequest());
             mvc.perform(post("/api/employees/" + target + "/reset-password").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
@@ -161,7 +161,7 @@ class SettingsIT {
 
     @Test
     void sessionTimeoutFromSettings() throws Exception {
-        String login = "ss" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ss" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sessiya Sinov', id, :hash, false FROM role WHERE code = 'OPERATOR'""")
@@ -206,11 +206,11 @@ class SettingsIT {
         long picker = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Yigʻuvchi', id, 'x', false FROM role WHERE code = 'PICKER' RETURNING id""")
-                .param("l", "sp" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+                .param("l", "sp" + UniqueCodes.hex(8)).query(Long.class).single();
         long acc = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Bosh hisobchi Sinov', id, 'x', false FROM role WHERE code = 'ACCOUNTANT' RETURNING id""")
-                .param("l", "sa" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+                .param("l", "sa" + UniqueCodes.hex(8)).query(Long.class).single();
 
         mvc.perform(put("/api/settings/print").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"invoiceVariant\":\"NOPRICE\"}"))
@@ -241,13 +241,12 @@ class SettingsIT {
     @Test
     void signersAreBranchScoped() throws Exception {
         long own = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
-        String code = "X" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = "X" + UniqueCodes.letters(3); // filial kodi ^[A-Z]{2,4}$, JVM ichida takrorlanmaydi
         long other = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT company_id, :c, 'Filial ' || :c, 'MChJ', :t FROM branch WHERE id = :own RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .param("own", own)
                 .query(Long.class)
                 .single();

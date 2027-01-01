@@ -196,7 +196,7 @@ Eslatma: oldingi «Omborchi» va «Ombor nazoratchisi» («Ombor menejeri») rol
 - **Bitta faol ish:** bir yig'uvchi yoki markirovkachida bir vaqtda faqat bitta faol buyurtma bo'ladi. Boshqasi uni ko'radi, lekin «Band: …» deb turadi.
 - **«Muammo bor»:** yig'uvchi, markirovkachi yoki haydovchi sabab tanlab yuboradi, xabar Ombor mudiriga keladi; taymer to'xtamaydi.
 - **Yig'ishga qaytarish:** belgilangan qatorlar va sabab bilan buyurtma «Navbatda»ga qaytadi. Qayta yig'ish va qayta markirovkada faqat shu qatorlar ochiq bo'ladi; ularning kodlari bekor qilinadi (tarixda qoladi).
-- **«O'zi olib ketadi»:** buyurtma barcha bosqichlardan o'tadi, lekin mashina va haydovchisiz. «Yo'lda» — mijoz olib chiqib ketdi.
+- **«O'zi olib ketadi»:** buyurtma barcha bosqichlardan o'tadi, lekin mashina va haydovchisiz. Mijozga topshirilgach darhol «Yetkazildi» bo'ladi (oraliq «Yo'lda» yo'q) va mijoz qaytarishiga ochiladi; qaytarish muddati asl topshirish vaqtidan sanaladi. Avval «Yo'lda» qolib ketgan buyurtmalar Jo'natish → «Tayyor» da alohida belgi bilan ko'rinadi va qayta topshirish bilan yakunlanadi (egasi qarori 24.12.2026).
 - **Reys holatlari:** Qoralama → Rejalashtirilgan (Yuklanmoqda) → Yo'lda → Qaytish kutilmoqda → Yakunlangan.
 
 ### 5.3 Buyurtma kiritish (Operator)

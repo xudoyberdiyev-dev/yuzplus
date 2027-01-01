@@ -23,6 +23,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 class ExcelUploadGuardTest {
 
@@ -128,8 +130,10 @@ class ExcelUploadGuardTest {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             for (int i = 0; i < 2; i++) {
+                Tenant company = company(10 + i); // har kompaniyaga bittadan — ikkalasi birga global chegarani toʻldiradi
                 pool.submit(() -> {
-                    try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+                    try (TenantContext.Scope _ = TenantContext.enter(company);
+                            ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
                         held.countDown();
                         done.await();
                     }
@@ -153,6 +157,143 @@ class ExcelUploadGuardTest {
                 ExcelUploadGuard.Permit c = ExcelUploadGuard.permit()) {
             assertThat(List.of(a, b, c)).hasSize(3);
         }
+    }
+
+    static Tenant company(long id) {
+        return new Tenant(id, Tenant.schemaFor(id));
+    }
+
+    /** Bitta kompaniya ikkala global oʻrinni egallay olmaydi: A ning ikkinchi soʻrovi — 429, B esa boʻsh oʻrinni oladi. */
+    @Test
+    void bittaKompaniyaBittaOrin_boshqaKompaniyaBoshOrinniOladi() throws Exception {
+        Tenant a = company(21);
+        Tenant b = company(22);
+        CountDownLatch aHeld = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            pool.submit(() -> {
+                try (TenantContext.Scope _ = TenantContext.enter(a);
+                        ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+                    aHeld.countDown();
+                    done.await();
+                }
+                return null;
+            });
+            assertThat(aHeld.await(10, TimeUnit.SECONDS)).isTrue();
+            // A ning ikkinchi oqimi — global oʻrin boʻsh boʻlsa ham rad
+            var aSecond = pool.submit(() -> {
+                try (TenantContext.Scope _ = TenantContext.enter(a);
+                        ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+                    return "olindi";
+                } catch (YuzplusException e) {
+                    return e.status() + " " + e.code();
+                }
+            });
+            assertThat(aSecond.get(10, TimeUnit.SECONDS)).isEqualTo(HttpStatus.TOO_MANY_REQUESTS + " import.busy");
+            // B kompaniya — boʻsh global oʻrinni oladi
+            CountDownLatch bHeld = new CountDownLatch(1);
+            pool.submit(() -> {
+                try (TenantContext.Scope _ = TenantContext.enter(b);
+                        ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+                    bHeld.countDown();
+                    done.await();
+                }
+                return null;
+            });
+            assertThat(bHeld.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(ExcelUploadGuard.inUse()).isEqualTo(ExcelUploadGuard.MAX_PARALLEL);
+            // global chegara saqlanadi: uchinchi kompaniya ham kutib — 429
+            try (TenantContext.Scope _ = TenantContext.enter(company(23))) {
+                assertThatThrownBy(ExcelUploadGuard::permit)
+                        .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("import.busy"));
+            }
+        } finally {
+            done.countDown();
+            pool.shutdown();
+            assertThat(pool.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        // hammasi boʻshatildi, kompaniya kalitlari xaritada qolmadi
+        assertThat(ExcelUploadGuard.inUse()).isZero();
+        assertThat(ExcelUploadGuard.busyCompanies()).isZero();
+        try (TenantContext.Scope _ = TenantContext.enter(a);
+                ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+            assertThat(ExcelUploadGuard.busyCompanies()).isEqualTo(1);
+        }
+        assertThat(ExcelUploadGuard.busyCompanies()).isZero();
+    }
+
+    /** Kompaniya oʻrni kutish vaqtida boʻshasa — xuddi shu kompaniyaning keyingi soʻrovi kutib oladi. */
+    @Test
+    void kompaniyaOrniKutishDavomidaBoshasaOlinadi() throws Exception {
+        Tenant a = company(31);
+        CountDownLatch aHeld = new CountDownLatch(1);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            pool.submit(() -> {
+                try (TenantContext.Scope _ = TenantContext.enter(a);
+                        ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+                    aHeld.countDown();
+                    Thread.sleep(300);
+                }
+                return null;
+            });
+            assertThat(aHeld.await(10, TimeUnit.SECONDS)).isTrue();
+            try (TenantContext.Scope _ = TenantContext.enter(a);
+                    ExcelUploadGuard.Permit p = ExcelUploadGuard.permit()) {
+                assertThat(p).isNotNull();
+            }
+        } finally {
+            pool.shutdown();
+            assertThat(pool.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(ExcelUploadGuard.busyCompanies()).isZero();
+    }
+
+    /** Ruxsat boshqa oqimda yopilsa — istisno, lekin oʻrin oqmaydi; asl oqimning keyingi permit() i haqiqiy oʻrin oladi. */
+    @Test
+    void boshqaOqimdaYopish_istisno_orinBoshatiladi() throws Exception {
+        Tenant a = company(41);
+        ExecutorService other = Executors.newSingleThreadExecutor();
+        try (TenantContext.Scope _ = TenantContext.enter(a)) {
+            ExcelUploadGuard.Permit outer = ExcelUploadGuard.permit();
+            ExcelUploadGuard.Permit inner = ExcelUploadGuard.permit();
+            assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+            var result = other.submit(() -> {
+                try {
+                    outer.close();
+                    return "yopildi";
+                } catch (IllegalStateException e) {
+                    return "istisno";
+                }
+            });
+            assertThat(result.get(10, TimeUnit.SECONDS)).isEqualTo("istisno");
+            assertThat(ExcelUploadGuard.inUse()).isZero();
+            assertThat(ExcelUploadGuard.busyCompanies()).isZero();
+
+            // asl oqim: eski HELD qolgan boʻlsa ham — yangi, haqiqiy oʻrin olinadi
+            try (ExcelUploadGuard.Permit fresh = ExcelUploadGuard.permit()) {
+                assertThat(fresh).isNotNull();
+                assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+                assertThat(ExcelUploadGuard.busyCompanies()).isEqualTo(1);
+                // eski ichki ruxsatni yopish yangi oʻrinni boʻshatmaydi
+                inner.close();
+                assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+            }
+            assertThat(ExcelUploadGuard.inUse()).isZero();
+            assertThat(ExcelUploadGuard.busyCompanies()).isZero();
+            // takroriy yopish — hech narsa qilmaydi
+            outer.close();
+            assertThat(ExcelUploadGuard.inUse()).isZero();
+        } finally {
+            other.shutdown();
+            assertThat(other.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        // ThreadLocal ham tozalangan: keyingi permit() yana oʻrin oladi va qaytaradi
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit()) {
+            assertThat(ExcelUploadGuard.inUse()).isEqualTo(1);
+        }
+        assertThat(ExcelUploadGuard.inUse()).isZero();
     }
 
     private static byte[] ole2With(String... entries) throws IOException {

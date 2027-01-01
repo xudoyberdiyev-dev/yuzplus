@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.pdf.PrintSettings;
+import uz.yuzplus.UniqueCodes;
 
 /** BG1 F1: filial direktori / bosh hisobchisi xodimlardan (rolidan qatʼi nazar) → hujjatlarga; tanlanmasa — matn zaxirasi. */
 @SpringBootTest
@@ -44,7 +44,7 @@ class BranchSignersIT {
     PrintSettings print;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "bsg" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bsg" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = :role""")
@@ -70,7 +70,7 @@ class BranchSignersIT {
         return jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password, branch_id)
                 SELECT :l, :n, id, 'x', false, :b FROM role WHERE code = :r RETURNING id""")
-                .param("l", "bs" + UUID.randomUUID().toString().substring(0, 8)).param("n", name).param("b", branch).param("r", role)
+                .param("l", "bs" + UniqueCodes.hex(8)).param("n", name).param("b", branch).param("r", role)
                 .query(Long.class).single();
     }
 
@@ -79,13 +79,12 @@ class BranchSignersIT {
         Cookie dir = loginAs("DIRECTOR");
         long branch = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(4); // filial kodi ^[A-Z]{2,4}$, JVM ichida takrorlanmaydi
         long other = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Sinov F1 ' || :c, 'Sinov MChJ', :t FROM company ORDER BY id LIMIT 1 RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class).single();
         long wh = employee("WAREHOUSE_MANAGER", "Omborchi Direktorov", branch);
         long picker = employee("PICKER", "Yigʻuvchi Hisobchiyev", null);

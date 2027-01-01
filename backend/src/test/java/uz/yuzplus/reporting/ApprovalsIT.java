@@ -10,7 +10,6 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** «Tasdiqlash» sahifasi: buyurtmalar navbati (daraja, limitdan oshish, muddati o'tgan), bugun hal qilinganlar, kredit tafsiloti, filial doirasi. */
 @SpringBootTest(properties = "yuzplus.test.isolation=approvals")
@@ -49,7 +49,7 @@ class ApprovalsIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Tasdiq sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -58,7 +58,7 @@ class ApprovalsIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "ap" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ap" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -86,8 +86,8 @@ class ApprovalsIT {
 
     private long customer(long branch, String limit) {
         long c = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, address) VALUES (:t, :n, true, 'Toshkent') RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Mijoz " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Mijoz " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
         jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, credit_limit, payment_days) VALUES (:c, :b, CAST(:l AS NUMERIC), 30)")
@@ -109,7 +109,7 @@ class ApprovalsIT {
     }
 
     private long order(long branch, long warehouse, long customer, long by, String status, String level, String total, Long decidedBy) {
-        String n = "BY-TST-" + UUID.randomUUID().toString().substring(0, 8);
+        String n = "BY-TST-" + UniqueCodes.hex(8);
         return jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status,
                     approval_level, approval_reasons, total, created_by, submitted_at, decided_by, decided_at, decision_reason)

@@ -15,7 +15,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
@@ -31,6 +30,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestRoles;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.reporting.moneyalert.MoneyAlerts;
+import uz.yuzplus.UniqueCodes;
 
 /** AI2-1 Qarz va pul nazorati: 3 qoida, «bir holat — bir marta», filial devori, faqat alerts.money, kalit oʻchiq — 403. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -61,7 +61,7 @@ class MoneyAlertIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Pul nazorati ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -98,12 +98,12 @@ class MoneyAlertIT {
     }
 
     private static String rnd() {
-        return UUID.randomUUID().toString().substring(0, 8);
+        return UniqueCodes.hex(8);
     }
 
     private long customer(String name) {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, false) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -111,7 +111,7 @@ class MoneyAlertIT {
 
     /** Mijoz qarzi (sotuv hujjati) — party_ledger orqali (party_doc_balance trigger bilan); hujjat id. */
     private long debt(long branch, long customer, String amount, LocalDate due, String number) {
-        long id = ThreadLocalRandom.current().nextLong(1_000_000, 900_000_000);
+        long id = UniqueCodes.nextLong(1_000_000, 900_000_000);
         jdbc.sql("""
                 INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (now() - INTERVAL '60 days', :b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), :d, 'SALE', :id, :n)""")
@@ -127,7 +127,7 @@ class MoneyAlertIT {
                 INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number, applies_doc_type, applies_doc_id)
                 VALUES (:b, :c, 'CUSTOMER', -CAST(:a AS NUMERIC), 'MT', :id, :n, :at, :ai)""")
                 .param("b", branch).param("c", customer).param("a", amount)
-                .param("id", ThreadLocalRandom.current().nextLong(1_000_000, 900_000_000)).param("n", "MT-" + rnd())
+                .param("id", UniqueCodes.nextLong(1_000_000, 900_000_000)).param("n", "MT-" + rnd())
                 .param("at", appliesTo == null ? null : "SALE").param("ai", appliesTo)
                 .update();
     }
@@ -156,7 +156,7 @@ class MoneyAlertIT {
         long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", branch).param("n", "Asosiy " + rnd())
                 .query(Long.class).single();
         long p = jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, :n FROM unit ORDER BY id LIMIT 1 RETURNING id")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", "Paracetamol " + rnd())
                 .query(Long.class).single();
         String number = "BY-TST-" + rnd();
@@ -461,7 +461,7 @@ class MoneyAlertIT {
 
     private long product(String name) {
         return jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, :n FROM unit ORDER BY id LIMIT 1 RETURNING id")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .query(Long.class).single();
     }
@@ -603,6 +603,39 @@ class MoneyAlertIT {
         });
     }
 
+    /** Orqa sanali MT: «kech yopilgan» — haqiqiy oʻtkazilgan kun boʻyicha (toʻlov sanasi muddatdan oldin, oʻtkazish — muddatdan keyin). */
+    @Test
+    void backdatedPaymentLateClosedCountsActualPosting() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            LocalDate today = LocalDate.now(TASHKENT);
+            long cust = customer("Dorixona Orqa " + rnd());
+            debt(b, cust, "1000.00", today.minusDays(45), "SV-OS1-" + rnd());
+            long late = debt(b, cust, "300.00", today.minusDays(20), "SV-OS2-" + rnd());
+            Session cashier = loginAs("CASHIER", b);
+            String accounts = mvc.perform(get("/api/money-accounts").param("branchId", "" + b).cookie(cashier.cookie()))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            long k = ((Number) com.jayway.jsonpath.JsonPath.read(accounts, "$[0].id")).longValue();
+            String created = mvc.perform(post("/api/payments/customer").with(csrf()).cookie(cashier.cookie()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"branchId\":" + b + ",\"customerId\":" + cust + ",\"accountId\":" + k + ",\"paymentDate\":\""
+                                    + today.minusDays(30) + "\",\"amount\":\"300\"}"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            long mt = ((Number) com.jayway.jsonpath.JsonPath.read(created, "$.id")).longValue();
+            mvc.perform(post("/api/payments/customer/" + mt + "/post").with(csrf()).cookie(cashier.cookie()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"allocations\":[{\"docType\":\"SALE\",\"docId\":" + late + ",\"amount\":\"300\"}]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("POSTED"));
+            alerts.scan(Instant.now());
+
+            Session director = loginAs("DIRECTOR", b);
+            mvc.perform(get("/api/money-alerts").param("branchId", "" + b).param("kind", "DEBT_OVERDUE").cookie(director.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].closedTotal").value(1))
+                    .andExpect(jsonPath("$.items[0].lateClosed").value(1));
+        });
+    }
+
     /** Toʻlov tarixi: oxirgi 180 kunda yopilgan hujjatlardan kechikib yopilganlari; 180 kundan eski va ochiqlari hisobga kirmaydi. */
     @Test
     void paymentHistoryShare() throws Exception {
@@ -622,7 +655,7 @@ class MoneyAlertIT {
             jdbc.sql("""
                     INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number, applies_doc_type, applies_doc_id)
                     VALUES (now() - INTERVAL '200 days', :b, :c, 'CUSTOMER', -100, 'MT', :id, :n, 'SALE', :ai)""")
-                    .param("b", b).param("c", cust).param("id", ThreadLocalRandom.current().nextLong(1_000_000, 900_000_000))
+                    .param("b", b).param("c", cust).param("id", UniqueCodes.nextLong(1_000_000, 900_000_000))
                     .param("n", "MT-" + rnd()).param("ai", old)
                     .update();
             alerts.scan(Instant.now());

@@ -18,7 +18,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -37,6 +36,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** KO/BO (tasdiq chegarasi, rad etish, bekor qilish), IO (parallel o'tkazmalar), ko'chirma, kunni yopish (farq, PIN, yopilgan kun). */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -63,7 +63,7 @@ class CashIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Kassa sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -72,7 +72,7 @@ class CashIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "ko" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ko" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -261,7 +261,7 @@ class CashIT {
         mvc.perform(get("/api/cash-panel").param("branchId", "" + b).cookie(picker)).andExpect(status().isForbidden());
         // Mijozlarning to'lov kuni: bugun va 3 kun ichida (ochiq sotuv qarzi)
         long debtor = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, 'Toʻlov kuni sinov', true) RETURNING id")
-                .param("t", String.valueOf(400_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(400_000_000L, 400_000_000L + 99_999_999L)))
                 .query(Long.class).single();
         for (Object[] r : new Object[][] {{"150000.00", today(), 1L}, {"90000.00", today().plusDays(2), 2L}, {"70000.00", today().plusDays(10), 3L}}) {
             jdbc.sql("""
@@ -648,7 +648,7 @@ class CashIT {
     }
 
     private long bankAccount(Cookie director, long b) throws Exception {
-        String no = "2020800090" + String.format("%010d", ThreadLocalRandom.current().nextLong(10_000_000_000L));
+        String no = "2020800090" + String.format("%010d", UniqueCodes.nextLong(10_000_000_000L));
         return id(send(post("/api/money-accounts"), director, "{\"branchId\":" + b + ",\"kind\":\"BANK\",\"name\":\"Sinov bank\",\"accountNo\":\"" + no + "\"}")
                 .andExpect(status().isCreated()).andReturn());
     }

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { autoAlloc, checkDoc, docSteps, gridRows, isAuto, postEffects, totals, type DocInput, type DocRow } from "./doc-model";
+import {
+  autoAlloc,
+  checkDoc,
+  reuseCreated,
+  docSteps,
+  gridRows,
+  isAuto,
+  postEffects,
+  totals,
+  type DocInput,
+  type DocRow,
+} from "./doc-model";
 
 const doc = (id: number, open: string, overdueDays = 0): DocRow => ({
   docType: "SV",
@@ -75,5 +86,19 @@ describe("toʻlov hujjati modeli", () => {
     expect(docSteps("mt", "DRAFT").map((s) => s.state)).toEqual(["cur", "next"]);
     expect(docSteps("yt", "PENDING").map((s) => s.state)).toEqual(["done", "cur", "next"]);
     expect(docSteps("yt", "CANCELLED").map((s) => s.status)).toEqual(["DRAFT", "PENDING", "POSTED", "CANCELLED"]);
+  });
+});
+
+describe("reuseCreated — javob yoʻqolgandan keyin qayta bosish", () => {
+  const sent = (amount: string) => JSON.stringify({ branchId: 1, accountId: 2, amount, party: "7" });
+  const created = { doc: { id: 5, amount: "100000.00" }, body: sent("100 000,00") };
+  it("forma oʻzgarmagan — oʻsha qoralama (qayta yozilmaydi)", () => {
+    expect(reuseCreated(created, sent("100 000,00"))).toBe(created.doc);
+  });
+  it("summa tuzatilgan — qayta ishlatilmaydi (joriy summa bilan PUT), eski 100 000 jimgina oʻtmaydi", () => {
+    expect(reuseCreated(created, sent("200 000,00"))).toBeNull();
+  });
+  it("hali yaratilmagan — null", () => {
+    expect(reuseCreated(null, sent("1"))).toBeNull();
   });
 });

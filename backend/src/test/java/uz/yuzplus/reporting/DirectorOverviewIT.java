@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +21,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.TestRoles;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * TZ5-3: {@code GET /api/reports/director/overview} — oltita direktor hisobotining alohida endpointlari bilan aynan bir xil; tannarx
@@ -45,7 +45,7 @@ class DirectorOverviewIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "ov" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "ov" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :hash, false FROM role WHERE code = :role""")

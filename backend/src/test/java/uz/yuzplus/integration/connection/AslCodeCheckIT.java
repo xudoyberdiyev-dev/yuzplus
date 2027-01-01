@@ -48,6 +48,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.sales.MarkingCodeGate;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * INT-1: buyurtma kodlarini soxta Asl Belgisi serverida tekshirish (haqiqiy tizimga soʻrov yoʻq): 1 001 kod → 2 soʻrov, har tasnif
@@ -227,7 +228,7 @@ class AslCodeCheckIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "acc" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "acc" + UniqueCodes.hex(8);
         lastLogin = login;
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
@@ -255,7 +256,7 @@ class AslCodeCheckIT {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
         var rnd = ThreadLocalRandom.current();
         String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
-        String tin = String.valueOf(300_000_000L + rnd.nextLong(9_999_999L));
+        String tin = String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 9_999_999L));
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ORDER BY id LIMIT 1 ON CONFLICT DO NOTHING RETURNING id""")
@@ -273,17 +274,17 @@ class AslCodeCheckIT {
         long employee = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash)
                 SELECT :l, 'Sinov markirovkachi', id, :b, 'x' FROM role WHERE code = 'MARKER' RETURNING id""")
-                .param("l", "fx" + UUID.randomUUID().toString().substring(0, 8)).param("b", b.id()).query(Long.class).single();
+                .param("l", "fx" + UniqueCodes.hex(8)).param("b", b.id()).query(Long.class).single();
         long warehouse = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b.id())
-                .param("n", "Asosiy " + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+                .param("n", "Asosiy " + UniqueCodes.hex(8)).query(Long.class).single();
         long customer = jdbc.sql("INSERT INTO counterparty (name, tin, is_customer) VALUES (:n, :t, true) RETURNING id")
-                .param("n", "Dorixona " + UUID.randomUUID()).param("t", String.valueOf(310_000_000L + rnd.nextLong(9_999_999L)))
+                .param("n", "Dorixona " + UUID.randomUUID()).param("t", String.valueOf(UniqueCodes.nextLong(310_000_000L, 310_000_000L + 9_999_999L)))
                 .query(Long.class).single();
         long product = jdbc.sql("INSERT INTO product (code, name, unit_id, marked) VALUES (:c, :n, (SELECT min(id) FROM unit), true) RETURNING id")
-                .param("c", String.valueOf(10_000_000 + rnd.nextInt(89_999_999))).param("n", "Dori " + UUID.randomUUID())
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999))).param("n", "Dori " + UUID.randomUUID())
                 .query(Long.class).single();
         // mahsulot kartasidagi shtrix-kod (EAN-13, «2» — ichki prefiks: boshqa testlar bilan toʻqnashmaydi) → GTIN-14
-        String barcode = "2" + String.format("%012d", rnd.nextLong(1_000_000_000_000L));
+        String barcode = "2" + String.format("%012d", UniqueCodes.nextLong(1_000_000_000_000L));
         String gtin = "0" + barcode;
         jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :bc)").param("p", product).param("bc", barcode).update();
         long batch = jdbc.sql("INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'L1', '2028-01-01', 0, 'TEST') RETURNING id")
@@ -291,13 +292,13 @@ class AslCodeCheckIT {
         long order = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, created_by)
                 VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', 'DRAFT', :e) RETURNING id""")
-                .param("n", "BY-AC-" + UUID.randomUUID().toString().substring(0, 8)).param("b", b.id()).param("w", warehouse).param("c", customer)
+                .param("n", "BY-AC-" + UniqueCodes.hex(8)).param("b", b.id()).param("w", warehouse).param("c", customer)
                 .param("e", employee).query(Long.class).single();
         long line = jdbc.sql("INSERT INTO sales_order_line (order_id, line_no, product_id, qty) VALUES (:o, 1, :p, :q) RETURNING id")
                 .param("o", order).param("p", product).param("q", n).query(Long.class).single();
         jdbc.sql("UPDATE sales_order SET status = 'MARKING', marker_id = :e, mark_started_at = now() WHERE id = :o").param("e", employee)
                 .param("o", order).update();
-        String prefix = "T" + rnd.nextInt(10_000, 99_999);
+        String prefix = "T" + UniqueCodes.nextInt(10_000, 99_999);
         jdbc.sql("""
                 INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_by)
                 SELECT :o, :l, :bt, :g, :s || lpad(g::text, 6, '0'), 'L1', 'D', '(01)' || :g || '(21)' || :s || lpad(g::text, 6, '0'), :e
@@ -620,7 +621,7 @@ class AslCodeCheckIT {
         Cookie dir = loginAs("DIRECTOR", null);
         connect(b, dir);
         long o = order(b, 2);
-        String code = "MV" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        String code = "MV" + UniqueCodes.nextInt(100_000, 999_999);
         long role = jdbc.sql("INSERT INTO role (code, name) VALUES (:c, :c) RETURNING id").param("c", code).query(Long.class).single();
         jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'marking.view')").param("r", role).update();
         Cookie viewer = loginAs(code, b.id());

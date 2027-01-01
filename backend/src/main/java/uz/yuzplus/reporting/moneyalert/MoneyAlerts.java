@@ -476,7 +476,9 @@ public class MoneyAlerts {
                 SELECT d.branch_id, d.counterparty_id, count(*) AS total,
                        count(*) FILTER (WHERE CAST(timezone('Asia/Tashkent', c.closed_at) AS DATE) > d.due_date) AS late
                 FROM party_doc_balance d
-                CROSS JOIN LATERAL (SELECT max(pl.occurred_at) AS closed_at FROM party_ledger pl
+                -- Yopilgan payt — haqiqiy (orqa sanali MT jurnalda hujjat sanasida turadi — o'tkazilgan vaqt to'lov hujjatidan)
+                CROSS JOIN LATERAL (SELECT max(coalesce(cp.posted_at, pl.occurred_at)) AS closed_at FROM party_ledger pl
+                                    LEFT JOIN customer_payment cp ON pl.doc_type = 'MT' AND cp.id = pl.doc_id AND cp.customer_id = pl.counterparty_id
                                     WHERE pl.applies_doc_type = d.doc_type AND pl.applies_doc_id = d.doc_id AND pl.side = d.side
                                       AND pl.branch_id = d.branch_id AND pl.counterparty_id = d.counterparty_id) c
                 WHERE d.side = 'CUSTOMER' AND d.branch_id IN (:bs) AND d.counterparty_id IN (:cs)

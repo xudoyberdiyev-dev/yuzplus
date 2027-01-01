@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyForm, licenseRequests, termsRequest, toRequest, validateForm, type CpForm } from "./form-model";
 
 const base = (p: Partial<CpForm> = {}): CpForm => ({
@@ -93,5 +93,16 @@ describe("counterparty form-model", () => {
     expect(l).toHaveLength(2);
     expect(l[0]).toMatchObject({ number: "FA-1", validUntil: "2030-10-04", controlledAllowed: false });
     expect(l[1]).toMatchObject({ number: "NP-2", controlledAllowed: true });
+  });
+});
+
+describe("litsenziya muddati — «bugun» Toshkent kuni boʻyicha", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("Toshkent 00:30 (UTC hali kecha): bugungi sana muddat sifatida rad etiladi, ertangisi qabul qilinadi", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T19:30:00Z")); // Toshkent: 01.01.2027 00:30
+    expect(validateForm(base({ pharmNo: "FA-1", pharmUntil: "01.01.2027" }), NEW_C).pharmUntil).toBe("dateOrder");
+    expect(validateForm(base({ pharmNo: "FA-1", pharmUntil: "02.01.2027" }), NEW_C).pharmUntil).toBeUndefined();
   });
 });

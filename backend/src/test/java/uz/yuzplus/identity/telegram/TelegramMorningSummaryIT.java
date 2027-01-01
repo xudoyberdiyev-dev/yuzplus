@@ -55,6 +55,7 @@ import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.reporting.moneyalert.MoneyAlerts;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * TK-10: ertalabki Telegram xulosa — oʻchiq boʻlsa yubormaydi, kuniga bir marta, filial doirasi (filial xodimi faqat oʻz filialini
@@ -134,7 +135,7 @@ class TelegramMorningSummaryIT {
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'TX sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
-                .param("c", code).param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("c", code).param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class).optional().orElse(null);
         if (branch == null) {
             return place();
@@ -148,10 +149,10 @@ class TelegramMorningSummaryIT {
 
     /** Mahsulot: 10 dona kirim, keyin hammasi chiqim — bugun shu filialda tugagan. */
     private String soldOut(Place p) {
-        String name = "TX Sitramon " + UUID.randomUUID().toString().substring(0, 6);
+        String name = "TX Sitramon " + UniqueCodes.hex(6);
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name).query(Long.class).single();
         tx.executeWithoutResult(s -> {
             long b = ledger.createBatch(id, "S-" + id, null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
@@ -165,7 +166,7 @@ class TelegramMorningSummaryIT {
 
     /** Faqat {@code reports.view} li maxsus rol (cdebt.view yoʻq), filial doirasi. */
     private String reportsOnlyRole() {
-        String code = "TXR" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "TXR" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long id = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :c, false, 'own') RETURNING id").param("c", code)
                 .query(Long.class).single();
         jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'reports.view')").param("r", id).update();
@@ -174,13 +175,13 @@ class TelegramMorningSummaryIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "TX Dorixona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "TX Dorixona " + UniqueCodes.hex(6)).query(Long.class).single();
     }
 
     /** Sotuv sarlavhasi (qatorlarsiz — xulosa faqat jamiga qaraydi); {id, buyurtma id}. */
     private long[] sale(Place p, long customer, long by, LocalDate day, String total, String status) {
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long o = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
                 VALUES (:n, :b, :w, :c, :d, 'DELIVERY', 'CASH', 'DELIVERED', CAST(:a AS NUMERIC), :e) RETURNING id""")
@@ -202,13 +203,13 @@ class TelegramMorningSummaryIT {
                 INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, return_date, total, vat_total, cost_total,
                                           reason, created_by)
                 VALUES (:n, :s, :o, :b, :w, :c, :d, CAST(:a AS NUMERIC), 0, 0, 'Qisman', :e)""")
-                .param("n", "QM-TX-" + UUID.randomUUID().toString().substring(0, 8)).param("s", sale[0]).param("o", sale[1])
+                .param("n", "QM-TX-" + UniqueCodes.hex(8)).param("s", sale[0]).param("o", sale[1])
                 .param("b", p.branchId()).param("w", p.warehouseId()).param("c", customer).param("d", java.sql.Date.valueOf(day))
                 .param("a", total).param("e", by).update();
     }
 
     private void ledgerRow(Place p, long customer, String amount, LocalDate due, String docType) {
-        long id = 900_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L);
+        long id = UniqueCodes.nextLong(900_000_000L, 900_000_000L + 99_999_999L);
         jdbc.sql("""
                 INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (:b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), :d, :t, :i, :n)""")
@@ -217,14 +218,14 @@ class TelegramMorningSummaryIT {
     }
 
     private Emp employee(String role, Long branchId, boolean linked) throws Exception {
-        String login = "tx" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "tx" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Ertalab ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
                 .param("login", login).param("b", branchId).param("hash", encoder.encode(PASSWORD)).param("role", role)
                 .query(Long.class).single();
         if (linked) {
-            long chat = 8_000_000_000L + ThreadLocalRandom.current().nextLong(999_999_999L);
+            long chat = UniqueCodes.nextLong(8_000_000_000L, 8_000_000_000L + 999_999_999L);
             jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id) VALUES (:e, :c)").param("e", id).param("c", chat).update();
             chats.put(id, chat);
         }
@@ -537,10 +538,10 @@ class TelegramMorningSummaryIT {
 
     /** Toʻgʻridan-toʻgʻri chiqim yozuvi berilgan Toshkent vaqtida (qoldiq jadvaliga tegmaydi — mahsulot qoldigʻi 0). */
     private long rawOut(Place p, LocalDateTime tashkent) {
-        String name = "TX Chegara " + UUID.randomUUID().toString().substring(0, 6);
+        String name = "TX Chegara " + UniqueCodes.hex(6);
         long product = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name).query(Long.class).single();
         long batch = jdbc.sql("""
                 INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'B1', :x, 100, 'TST') RETURNING id""")
@@ -563,7 +564,7 @@ class TelegramMorningSummaryIT {
                 VALUES (:b, :k, :st, :s, :r, CAST(:a AS NUMERIC), :d, CAST(:p AS NUMERIC), :doc,
                         CASE WHEN CAST(:by AS BIGINT) IS NULL THEN NULL ELSE now() END, :by)""")
                 .param("b", branch).param("k", kind).param("st", subjectType)
-                .param("s", 700_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))
+                .param("s", UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L))
                 .param("r", "tx:" + UUID.randomUUID()).param("a", amount).param("d", days).param("p", pct).param("doc", doc)
                 .param("by", seenBy).update();
     }
