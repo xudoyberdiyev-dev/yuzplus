@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** O6 (egasi 13.11.2026): savdo zonalari — filial filtri, unikal nom, faolsizlantirish, mijozga biriktirish (majburiy). */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -41,7 +41,7 @@ class SalesZoneIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "cp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "cp" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -72,14 +72,14 @@ class SalesZoneIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private static String tin() {
-        return String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L));
+        return String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, Cookie session, String body) {
@@ -134,7 +134,7 @@ class SalesZoneIT {
 
         // Mijoz: filialda faol zona bor — zonasiz saqlab bo'lmaydi; boshqa filial zonasi — xato
         long c = id(mvc.perform(json(post("/api/counterparties"), manager,
-                        "{\"tin\":\"" + tin() + "\",\"name\":\"Zona dorixona " + UUID.randomUUID().toString().substring(0, 5)
+                        "{\"tin\":\"" + tin() + "\",\"name\":\"Zona dorixona " + UniqueCodes.hex(5)
                                 + "\",\"customer\":true,\"supplier\":false}"))
                 .andExpect(status().isCreated())
                 .andReturn());

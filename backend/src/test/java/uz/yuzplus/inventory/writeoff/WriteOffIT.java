@@ -14,7 +14,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -40,6 +39,7 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.UniqueCodes;
 
 /** HC: darhol o'tkazish, tasdiq, Direktor chegarasi (5 000 000), tannarx ruxsati, zahira, filial doirasi, bazadagi himoya, parallel. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -80,7 +80,7 @@ class WriteOffIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'HC sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElse(null);
@@ -100,7 +100,7 @@ class WriteOffIT {
     private long product(String name) {
         return jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
                 .param("n", name)
                 .query(Long.class)
                 .single();
@@ -113,14 +113,14 @@ class WriteOffIT {
 
     private long stocked(long zone, String name, int qty, String cost) {
         long p = product(name);
-        long b = tx.execute(s -> ledger.createBatch(p, "HC-" + UUID.randomUUID().toString().substring(0, 6), null, LocalDate.of(2029, 1, 1),
+        long b = tx.execute(s -> ledger.createBatch(p, "HC-" + UniqueCodes.hex(6), null, LocalDate.of(2029, 1, 1),
                 Money.of(cost), false, "BQ", null));
         tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 1, "BQ-HCT-000001"), List.of(Move.in(zone, b, qty))));
         return b;
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "hc" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "hc" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -413,7 +413,7 @@ class WriteOffIT {
         long actor = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :l, 'Parallel', id, :b, 'x', false FROM role WHERE code = 'BRANCH_MANAGER' RETURNING id""")
-                .param("l", "hcp" + UUID.randomUUID().toString().substring(0, 8))
+                .param("l", "hcp" + UniqueCodes.hex(8))
                 .param("b", p.branchId())
                 .query(Long.class)
                 .single();

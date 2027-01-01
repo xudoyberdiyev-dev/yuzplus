@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Q12-5: Telegram kunlik hisobot — qabul qiluvchilar (faqat Telegram bogʻlaganlar, settings.edit), matn, bot yoʻqligida yubormaslik. */
 @SpringBootTest
@@ -47,7 +46,7 @@ class TelegramDailyReportIT {
     private record Emp(long id, Cookie cookie) {}
 
     private Emp loginAs(String role) throws Exception {
-        String login = "tr" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "tr" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Hisobot ' || :role, id, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -73,7 +72,7 @@ class TelegramDailyReportIT {
         Emp picker = loginAs("PICKER");
         Emp unlinked = loginAs("PICKER");
         jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id) VALUES (:e, :c)").param("e", director.id())
-                .param("c", 7_000_000_000L + ThreadLocalRandom.current().nextLong(999_999_999L)).update();
+                .param("c", UniqueCodes.nextLong(7_000_000_000L, 7_000_000_000L + 999_999_999L)).update();
         try {
             mvc.perform(get("/api/settings/telegram-report").cookie(picker.cookie())).andExpect(status().isForbidden());
             mvc.perform(get("/api/settings/telegram-report").cookie(director.cookie()))

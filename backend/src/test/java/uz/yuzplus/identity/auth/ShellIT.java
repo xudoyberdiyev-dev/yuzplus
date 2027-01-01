@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.TestRoles;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * TZ5-1: {@code GET /api/shell} har bir tizim roli uchun oltita alohida endpoint bilan aynan bir xil maʼlumot qaytaradi; ruxsat yoʻq qism
@@ -62,7 +62,7 @@ class ShellIT {
     }
 
     private String newEmployee(String role) {
-        String login = "s" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "s" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password, branch_id)
                 SELECT :login, 'Qobiq Sinov', r.id, :hash, 'ACTIVE', false, :b

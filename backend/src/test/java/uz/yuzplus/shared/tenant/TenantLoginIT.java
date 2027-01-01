@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA0-3: «100+ ID» kirish ikkinchi kompaniyaga — sessiya oʻsha kompaniya «xonasi»da ishlaydi, 1-kompaniya maʼlumoti
@@ -53,7 +53,7 @@ class TenantLoginIT {
     @Test
     void secondCompanyLoginIsIsolatedAndSuspendable() throws Exception {
         Tenant b = new Tenant(9902, "c_9902");
-        String login = "kb" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "kb" + UniqueCodes.hex(8);
         String hash = encoder.encode(PASSWORD);
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (9902, 'B kompaniya', 'c_9902', 'ACTIVE')").update();
         jdbc.sql("CREATE SCHEMA c_9902").update();

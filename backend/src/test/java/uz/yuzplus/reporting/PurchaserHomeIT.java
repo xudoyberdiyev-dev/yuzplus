@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Xarid bosh sahifasi (SPEC 8): kutayotgan kirimlar, YB qarzi va to'lov kunlari, bonus, ruxsat va filial doirasi. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -48,7 +48,7 @@ class PurchaserHomeIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Bosh sahifa sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -57,7 +57,7 @@ class PurchaserHomeIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "bs" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bs" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -85,8 +85,8 @@ class PurchaserHomeIT {
 
     private long supplier() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "YB " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "YB " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
@@ -97,7 +97,7 @@ class PurchaserHomeIT {
                     accepted_by, accepted_at)
                 VALUES (:n, :b, :w, :s, :d, 'TRANSFER', :d, :st, :e, CASE WHEN :st = 'ACCEPTED' THEN :e END,
                     CASE WHEN :st = 'ACCEPTED' THEN now() END)""")
-                .param("n", "KR-TST-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", warehouse)
+                .param("n", "KR-TST-" + UniqueCodes.hex(8)).param("b", branch).param("w", warehouse)
                 .param("s", supplier).param("d", java.sql.Date.valueOf(today())).param("st", status).param("e", createdBy)
                 .update();
     }

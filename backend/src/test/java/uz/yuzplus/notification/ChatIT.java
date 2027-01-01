@@ -13,7 +13,6 @@ import jakarta.servlet.http.Cookie;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +26,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * CHT (egasi 11.12.2026): hujjat izohlari (ruxsat va filial), @belgilash bildirishnomasi, javob, qidiruv (faqat a'zo/ko'ra
@@ -54,7 +54,7 @@ class ChatIT {
     private record Session(Cookie cookie, long id, long branchId) {}
 
     private static String uid() {
-        return UUID.randomUUID().toString().substring(0, 8);
+        return UniqueCodes.hex(8);
     }
 
     private long branch() {
@@ -65,7 +65,7 @@ class ChatIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Chat sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -96,9 +96,9 @@ class ChatIT {
         long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", branchId).param("n", "Ombor " + uid())
                 .query(Long.class).single();
         long c = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).param("n", "Shifo " + uid())
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L))).param("n", "Shifo " + uid())
                 .query(Long.class).single();
-        String number = "BY-CHT-" + (100000 + ThreadLocalRandom.current().nextInt(899999));
+        String number = "BY-CHT-" + (UniqueCodes.nextInt(100000, 100000 + 899999));
         long o = jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total,
                                          created_by)

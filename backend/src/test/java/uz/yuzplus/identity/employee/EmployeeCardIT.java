@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Prototip AdminStaff: xodim kartasi — kirishlar, harakatlar, sessiyalarni tugatish, PIN bekor qilish. */
 @SpringBootTest
@@ -67,7 +67,7 @@ class EmployeeCardIT {
     }
 
     private static String uniq(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 6);
+        return prefix + UniqueCodes.hex(6);
     }
 
     @Test

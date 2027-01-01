@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Savdo hisoboti (SPEC 8): sof savdo guruhlari, jami, tannarx faqat prices.cost bilan, reports.own — faqat o'z buyurtmalari, filial doirasi. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -48,7 +48,7 @@ class SalesReportIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Bosh sahifa sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(300_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -57,7 +57,7 @@ class SalesReportIT {
     private record Session(Cookie cookie, long id) {}
 
     private Session loginAs(String role, long branchId) throws Exception {
-        String login = "bs" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "bs" + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
@@ -85,14 +85,14 @@ class SalesReportIT {
 
     private long customer() {
         return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "Dorixona " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
     }
 
     private long order(long branch, long warehouse, long customer, long createdBy, String status, String total, String payment) {
-        String n = "BY-TST-" + UUID.randomUUID().toString().substring(0, 8);
+        String n = "BY-TST-" + UniqueCodes.hex(8);
         return jdbc.sql("""
                 INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status,
                     approval_level, total, created_by, decided_by, decided_at, decision_reason)
@@ -107,7 +107,7 @@ class SalesReportIT {
     }
 
     private void sale(long orderId, long branch, long warehouse, long customer, long createdBy, String total) {
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total, created_by)
                 VALUES (:n, :i, :o, :b, :w, :c, :d, CAST(:a AS NUMERIC), 0, 0, :e)""")
@@ -196,7 +196,7 @@ class SalesReportIT {
                 .andExpect(jsonPath("$.paymentType").value("TRANSFER"))
                 .andExpect(jsonPath("$.rows.length()").value(1))
                 .andExpect(jsonPath("$.total.net").value("300000.00"));
-        long region = jdbc.sql("INSERT INTO region (name) VALUES (:n) RETURNING id").param("n", "Chilonzor " + UUID.randomUUID().toString().substring(0, 6))
+        long region = jdbc.sql("INSERT INTO region (name) VALUES (:n) RETURNING id").param("n", "Chilonzor " + UniqueCodes.hex(6))
                 .query(Long.class).single();
         jdbc.sql("UPDATE counterparty SET region_id = :r WHERE id = :c").param("r", region).param("c", c1).update();
         mvc.perform(get("/api/reports/sales").param("branchId", "" + b).param("from", t).param("groupBy", "REGION").cookie(director))
@@ -301,7 +301,7 @@ class SalesReportIT {
         long l1 = line(o, 1, p, 3, "92.50", "100.00", "7.5");
         long l2 = line(o, 2, p2, 2, "40.00", "40.00", "0");
         jdbc.sql("UPDATE sales_order SET status = 'DELIVERED' WHERE id = :o").param("o", o).update();
-        String n = UUID.randomUUID().toString().substring(0, 8);
+        String n = UniqueCodes.hex(8);
         long s = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total, created_by)
                 VALUES (:n, :i, :o, :b, :w, :c, :d, 357.50, 0, 0, :e) RETURNING id""")
@@ -322,8 +322,8 @@ class SalesReportIT {
     private long product() {
         return jdbc.sql("""
                 INSERT INTO product (unit_id, code, name) SELECT id, :c, :n FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
-                .param("n", "Chegirma " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("n", "Chegirma " + UniqueCodes.hex(6)).query(Long.class).single();
     }
 
     private long line(long order, int no, long product, int qty, String price, String listPrice, String pct) {
@@ -346,7 +346,7 @@ class SalesReportIT {
         return jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, :n, id, :b, 'x', false FROM role WHERE code = 'OPERATOR' RETURNING id""")
-                .param("login", "mg" + UUID.randomUUID().toString().substring(0, 8))
+                .param("login", "mg" + UniqueCodes.hex(8))
                 .param("n", name)
                 .param("b", branchId)
                 .query(Long.class)
@@ -361,8 +361,8 @@ class SalesReportIT {
         Session op = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
         Session op2 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
         Cookie director = loginAs("DIRECTOR", b).cookie();
-        long m1 = employee(b, "Aa Menejer " + UUID.randomUUID().toString().substring(0, 4));
-        long m2 = employee(b, "Bb Menejer " + UUID.randomUUID().toString().substring(0, 4));
+        long m1 = employee(b, "Aa Menejer " + UniqueCodes.hex(4));
+        long m2 = employee(b, "Bb Menejer " + UniqueCodes.hex(4));
         long c1 = customer();
         long c2 = customer();
         long c3 = customer();

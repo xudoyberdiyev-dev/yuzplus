@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +26,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
+import uz.yuzplus.UniqueCodes;
 
 /** SA0-1: «Yangi imkoniyatlar» kaliti — standart oʻchiq, faqat Direktor yoqadi, audit, /me features, kalit ortidagi API. */
 @SpringBootTest
@@ -53,7 +53,7 @@ class FeaturesIT {
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "st" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "st" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password, branch_id)
                 SELECT :login, 'Sinov ' || :role, id, :hash, false, :branch FROM role WHERE code = :role""")

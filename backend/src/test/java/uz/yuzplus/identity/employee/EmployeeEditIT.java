@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Prototip WizStaff: ism qismlari, ombor/kassa biriktirish, tahrirlash, login taklifi, oʻrinlar. */
 @SpringBootTest
@@ -84,7 +84,7 @@ class EmployeeEditIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
@@ -107,7 +107,7 @@ class EmployeeEditIT {
     }
 
     private static String uniq(String prefix) {
-        return prefix + UUID.randomUUID().toString().substring(0, 6);
+        return prefix + UniqueCodes.hex(6);
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, Cookie s, String body) {
@@ -240,7 +240,7 @@ class EmployeeEditIT {
     void xv2StaffEditorCannotEscalateRolesOrBranches() throws Exception {
         long b = branch();
         long other = branch();
-        String code = "XV2_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "XV2_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "XV2 " + code).query(Long.class).single();
         for (String k : new String[] {"staff.view", "staff.edit"}) {
@@ -295,7 +295,7 @@ class EmployeeEditIT {
     @Test
     void staffEditorCannotManageStrongerEmployees() throws Exception {
         long b = branch();
-        String code = "MG_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        String code = "MG_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
         long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
                 .param("c", code).param("n", "MG " + code).query(Long.class).single();
         for (String k : new String[] {"staff.view", "staff.edit"}) {

@@ -14,7 +14,6 @@ import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -31,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** Kontragentlar: bitta STIR — bitta karta, qidiruv (kirill, telefon), bloklash, litsenziya, shartnoma, filial shartlari. */
 @SpringBootTest(properties = "yuzplus.test.isolation=branch-admin")
@@ -50,7 +50,7 @@ class CounterpartyIT {
     PasswordEncoder encoder;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "cp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "cp" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -81,14 +81,14 @@ class CounterpartyIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private static String tin() {
-        return String.valueOf(200_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L));
+        return String.valueOf(UniqueCodes.nextLong(200_000_000L, 200_000_000L + 99_999_999L));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, Cookie session, String body) {
@@ -103,7 +103,7 @@ class CounterpartyIT {
     void cardSearchAndBlock() throws Exception {
         Cookie accountant = loginAs("BRANCH_MANAGER", null);
         String tin = tin();
-        String tag = UUID.randomUUID().toString().substring(0, 5);
+        String tag = UniqueCodes.hex(5);
         long id = id(mvc.perform(json(post("/api/counterparties"), accountant,
                         "{\"tin\":\"" + tin + "\",\"name\":\"Dorixona Shifo " + tag + "\",\"customer\":true,\"supplier\":false,"
                                 + "\"phone\":\"+998 90 111 22 33\",\"contactPerson\":\"Gʻaybullayev " + tag + "\","
@@ -215,7 +215,7 @@ class CounterpartyIT {
     @Test
     void ht1ManualPoint() throws Exception {
         Cookie admin = loginAs("ADMIN", null);
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         long c = id(mvc.perform(json(post("/api/counterparties"), admin, "{\"tin\":\"" + tin() + "\",\"name\":\"Nuqta " + tag
                 + "\",\"customer\":true,\"supplier\":false}")).andExpect(status().isCreated()).andReturn());
         long s = id(mvc.perform(json(post("/api/counterparties"), admin, "{\"tin\":\"" + tin() + "\",\"name\":\"Nuqta YB " + tag
@@ -234,7 +234,7 @@ class CounterpartyIT {
         long own = branch();
         long other = branch();
         Cookie admin = loginAs("ADMIN", null);
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         long a = id(mvc.perform(json(post("/api/counterparties"), admin, "{\"tin\":\"" + tin() + "\",\"name\":\"Biriktir A " + tag
                 + "\",\"customer\":true,\"supplier\":false}")).andExpect(status().isCreated()).andReturn());
         long b = id(mvc.perform(json(post("/api/counterparties"), admin, "{\"tin\":\"" + tin() + "\",\"name\":\"Biriktir B " + tag
@@ -285,7 +285,7 @@ class CounterpartyIT {
     @Test
     void sortingAndExcelExport() throws Exception {
         Cookie admin = loginAs("ADMIN", null);
-        String tag = "srt" + UUID.randomUUID().toString().substring(0, 5);
+        String tag = "srt" + UniqueCodes.hex(5);
         String[] tins = {tin(), tin(), tin()};
         String[] names = {"Beta " + tag, "Alfa " + tag, "Gamma " + tag};
         for (int i = 0; i < 3; i++) {
@@ -343,7 +343,7 @@ class CounterpartyIT {
     @Test
     void contactsReplaceListAndFirstIsContactPerson() throws Exception {
         Cookie manager = loginAs("BRANCH_MANAGER", null);
-        String tag = UUID.randomUUID().toString().substring(0, 5);
+        String tag = UniqueCodes.hex(5);
         long id = id(mvc.perform(json(post("/api/counterparties"), manager,
                         "{\"tin\":\"" + tin() + "\",\"name\":\"Kontakt " + tag + "\",\"customer\":true,\"supplier\":false,"
                                 + "\"contacts\":[{\"name\":\"Aliyev " + tag + "\",\"position\":\"Mudir\",\"phone\":\"+998 90 000 00 01\"},"

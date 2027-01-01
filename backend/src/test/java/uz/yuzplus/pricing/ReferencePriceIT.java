@@ -14,7 +14,6 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -31,6 +30,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /** O14: referent narx bilan solishtirish — moslash tartibi, ruxsat etilgan farq, eslab qolish, tannarx yashirilishi, kirim ogohlantirishi. */
 @SpringBootTest
@@ -56,7 +56,7 @@ class ReferencePriceIT {
     TransactionTemplate tx;
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
-        String login = "rfp" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "rfp" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :b, :hash, false FROM role WHERE code = :role""")
@@ -87,14 +87,14 @@ class ReferencePriceIT {
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
                 .param("c", code)
-                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .optional()
                 .orElseGet(this::branch);
     }
 
     private long product(String name, String ikpu, String maker) {
-        String code = String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
+        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
         Long makerId = maker == null ? null : jdbc.sql("INSERT INTO manufacturer (name) VALUES (:n) ON CONFLICT DO NOTHING RETURNING id")
                 .param("n", maker).query(Long.class).optional()
                 .orElseGet(() -> jdbc.sql("SELECT id FROM manufacturer WHERE lower(name) = lower(:n)").param("n", maker).query(Long.class).single());
@@ -161,7 +161,7 @@ class ReferencePriceIT {
     @Test
     void saleCompareMatchesClassifiesAndRemembersManualMatch() throws Exception {
         long branch = branch();
-        String tag = UUID.randomUUID().toString().substring(0, 6).replaceAll("[^a-z]", "q");
+        String tag = UniqueCodes.hex(6).replaceAll("[^a-z]", "q");
         String bc = rnd(13);
         String ikpu = rnd(17);
         String maker = "Sinov Farm " + tag;
@@ -270,16 +270,16 @@ class ReferencePriceIT {
     void purchaseCompareUsesReceiptAndWarnsOnReceiptCard() throws Exception {
         long branch = branch();
         String bc = rnd(13);
-        long p = product("Kirim referent " + UUID.randomUUID().toString().substring(0, 6), null, null);
+        long p = product("Kirim referent " + UniqueCodes.hex(6), null, null);
         barcode(p, bc);
         var w = tx.execute(st -> warehouses.create(branch, "RF ombor " + branch, null, java.util.Set.of()));
         long zone = w.zones().stream().filter(z -> z.type() == uz.yuzplus.inventory.ZoneType.MAIN).findFirst().orElseThrow().id();
         long supplier = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, :n, true) RETURNING id")
-                .param("t", String.valueOf(700_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
-                .param("n", "YB " + UUID.randomUUID().toString().substring(0, 6))
+                .param("t", String.valueOf(UniqueCodes.nextLong(700_000_000L, 700_000_000L + 99_999_999L)))
+                .param("n", "YB " + UniqueCodes.hex(6))
                 .query(Long.class)
                 .single();
-        String number = "KR-RF-" + UUID.randomUUID().toString().substring(0, 8);
+        String number = "KR-RF-" + UniqueCodes.hex(8);
         long rc = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, prepaid, status,
                                      accepted_at, posted_at, debt_amount, created_by)

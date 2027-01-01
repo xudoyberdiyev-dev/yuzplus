@@ -26,6 +26,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestTenants;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * KOʻCH: ommaviy import nomlar maydonining eksklyuziv qulfini ushlab turganda yakka yaratish / tahrir — cheksiz kutmaydi (≈5 s dan
@@ -55,7 +56,7 @@ class ProductNameSpaceLockIT {
     PlatformTransactionManager txManager;
 
     private Cookie loginAs(String role) throws Exception {
-        String login = "pns" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "pns" + UniqueCodes.hex(8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov', id, :hash, false FROM role WHERE code = :role""")
@@ -114,7 +115,7 @@ class ProductNameSpaceLockIT {
     @Test
     void singleEditDuringImportFailsFastWithImportInProgress() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         long id = create(purchaser, "Nomqulf " + tag);
         ExecutorService pool = TestTenants.pool(2);
         try {
@@ -153,7 +154,7 @@ class ProductNameSpaceLockIT {
     @Test
     void editWaitsForNameSpaceBeforeRowLock() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
-        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String tag = UniqueCodes.hex(6);
         long id = create(purchaser, "Tartib " + tag);
         ExecutorService pool = TestTenants.pool(2);
         try {

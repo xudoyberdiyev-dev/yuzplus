@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -12,6 +11,7 @@ import org.springframework.context.annotation.Import;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA0-4 (7a-11): xuddi {@link TenantIsolationIT} — lekin ikkinchi qavat yoqilgan (har ulanishda kompaniya baza roli).
@@ -32,11 +32,11 @@ class TenantIsolationRolesIT extends TenantIsolationIT {
     /** Kompaniya rolida xodim yozuvi faqat shu kompaniyadagi oʻz aʼzoligi orqali hisobga bogʻlanadi (V195). */
     @Test
     void companyRoleLinksEmployeeOnlyToOwnMembership() {
-        String other = "boshqa-" + UUID.randomUUID().toString().substring(0, 8);
+        String other = "boshqa-" + UniqueCodes.hex(8);
         long foreign = TenantContext.callPlatform(() -> jdbc.sql("""
                 INSERT INTO platform.account (login, password_hash, must_change_password) VALUES (:l, 'H-boshqa', false) RETURNING id""")
                 .param("l", other).query(Long.class).single());
-        String own = "oz-" + UUID.randomUUID().toString().substring(0, 8);
+        String own = "oz-" + UniqueCodes.hex(8);
         assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT current_user").query(String.class).single()))
                 .isEqualTo(Tenant.DEFAULT.dbRole());
 
@@ -68,8 +68,8 @@ class TenantIsolationRolesIT extends TenantIsolationIT {
     /** V195: hisob haqidagi DEFINER funksiyalar faqat shu kompaniya xodimining hisobi uchun javob beradi. */
     @Test
     void accountFunctionsAnswerOnlyForOwnEmployees() {
-        String other = "boshqa-" + UUID.randomUUID().toString().substring(0, 8);
-        long company = 9_500_000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(99_999);
+        String other = "boshqa-" + UniqueCodes.hex(8);
+        long company = UniqueCodes.nextInt(9_500_000, 9_500_000 + 99_999);
         long foreign = TenantContext.callPlatform(() -> {
             jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'Boshqa', :s, 'SUSPENDED')")
                     .param("i", company).param("s", "c_" + company).update();

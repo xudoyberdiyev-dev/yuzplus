@@ -18,9 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +37,7 @@ import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
 import uz.yuzplus.shared.tenant.Tenants;
+import uz.yuzplus.UniqueCodes;
 
 /**
  * SA6-4: eʼlonlar — ruxsat (faqat {@code settings.manage}: ERP foydalanuvchisi va Sotuv — 403), kompaniyalar devori (tanlangan eʼlonni
@@ -304,7 +303,7 @@ class PlatformAnnouncementIT {
     }
 
     private Tenant company(String status) {
-        long id = 9_500_000 + ThreadLocalRandom.current().nextInt(99_999);
+        long id = UniqueCodes.nextInt(9_500_000, 9_500_000 + 99_999);
         Tenant t = new Tenant(id, Tenant.schemaFor(id));
         jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, :n, :s, :st)")
                 .param("i", id).param("n", "Eʼlon " + id).param("s", t.schema()).param("st", status).update();
@@ -317,7 +316,7 @@ class PlatformAnnouncementIT {
     }
 
     private Cookie director(Tenant t) throws Exception {
-        String login = "an-d" + UUID.randomUUID().toString().substring(0, 8);
+        String login = "an-d" + UniqueCodes.hex(8);
         TenantContext.runAs(t, () -> jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Rustam Xolmatov', id, :h, false FROM role WHERE code = 'DIRECTOR'""")
