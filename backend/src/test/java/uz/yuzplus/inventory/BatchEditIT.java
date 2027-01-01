@@ -74,7 +74,7 @@ class BatchEditIT {
         long zone = w.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id();
         long p = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit ORDER BY id LIMIT 1 RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name)
                 .query(Long.class)
                 .single();

@@ -240,7 +240,7 @@ class ProductMnnIT {
         mvc.perform(get("/api/products").param("q", "ibuprofenum" + tag).cookie(c)).andExpect(jsonPath("$.total").value(1));
 
         // .xlsx import: «MNN» sarlavhasi
-        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
+        String code = UniqueCodes.productCode();
         MockMultipartFile file = xlsx(new String[][] {
             {"Kod", "Nomi", "Birlik", "Shtrix-kod", "MNN"},
             {code, "Mnn X " + tag, "dona", "IT-X" + tag, "Diclofenacum" + tag},

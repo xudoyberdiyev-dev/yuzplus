@@ -90,7 +90,7 @@ class OpeningImportIT {
     private record Product(long id, String code, String name) {}
 
     private Product product() {
-        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
+        String code = UniqueCodes.productCode();
         String name = "BQ1 dori " + UniqueCodes.hex(8);
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text)
@@ -439,7 +439,7 @@ class OpeningImportIT {
     }
 
     private static String code8() {
-        return String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
+        return UniqueCodes.productCode();
     }
 
     private static byte[] refsBook(List<List<String>> goods, List<List<String>> customers) throws Exception {

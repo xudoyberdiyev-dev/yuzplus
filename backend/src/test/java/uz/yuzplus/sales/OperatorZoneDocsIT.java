@@ -126,7 +126,7 @@ class OperatorZoneDocsIT {
     private long marked(long branch, long warehouse, long customer, long by) {
         String n = UniqueCodes.hex(8);
         long product = jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, 'Zona kod ' || :c FROM unit ORDER BY id LIMIT 1 RETURNING id")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .query(Long.class).single();
         long batch = jdbc.sql("""
                 INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'B1', CURRENT_DATE + 365, 1, 'TST') RETURNING id""")

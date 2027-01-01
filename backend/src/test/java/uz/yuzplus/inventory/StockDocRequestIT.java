@@ -98,7 +98,7 @@ class StockDocRequestIT {
         long p = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text)
                 SELECT :c, 'Takror dori', id, 'takror dori' FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .query(Long.class)
                 .single();
         long b = tx.execute(s -> ledger.createBatch(p, "TK-" + UniqueCodes.hex(6), null, LocalDate.of(2029, 1, 1), Money.of("1000.00"), false,
@@ -331,6 +331,13 @@ class StockDocRequestIT {
                 .andExpect(jsonPath("$.version").value(0)).andReturn());
         // Oʻz versiyasi bilan — saqlanadi, javobda yangisi; versiyasiz (eski mijoz) — avvalgidek
         edit(url, id, who, versioned(doc(head, "", b, 2, null), 0)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        // PUT javobi yoʻqolgan: oʻsha mazmun eski versiya bilan — 200, oʻzgarishsiz; keyingi tahrir javobdagi versiya bilan oʻtadi
+        edit(url, id, who, versioned(doc(head, "", b, 2, null), 0)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        // Mazmun boshqa (miqdor, izoh) — eski versiya bilan 409
+        for (String other : List.of(doc(head, "", b, 1, null), doc(head, "Izoh", b, 2, null))) {
+            edit(url, id, who, versioned(other, 0)).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("draft.changedElsewhere"));
+        }
         edit(url, id, colleague, doc(head, "Hamkasb", b, 3, null)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
 
         changed(url + create, who, doc(head, "", b, 1, key), id);
@@ -339,5 +346,8 @@ class StockDocRequestIT {
                 .andExpect(jsonPath("$.ref.id").value((int) id));
         assertThat(jdbc.sql("SELECT sum(qty) FROM " + lines + " = :id").param("id", id).query(Long.class).single()).isEqualTo(3);
         assertThat(jdbc.sql("SELECT note FROM " + table + " WHERE id = :id").param("id", id).query(String.class).single()).isEqualTo("Hamkasb");
+        // Hujjatni qayta ochgan xodim ketma-ket tahrirlaydi
+        edit(url, id, who, versioned(doc(head, "", b, 1, null), 2)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
+        edit(url, id, who, versioned(doc(head, "", b, 2, null), 3)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(4));
     }
 }

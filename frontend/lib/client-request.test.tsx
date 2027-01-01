@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api/errors";
-import { closedDraft, createOrUpdateDraft, newClientRequestId, useClientRequestId } from "./client-request";
+import { closedDraft, createOrUpdateDraft, newClientRequestId, updateOwnDraft, useClientRequestId, useOwnDraft } from "./client-request";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -39,6 +39,69 @@ describe("clientRequestId — takroriy yuborishdan himoya kaliti", () => {
     const a = renderHook(() => useClientRequestId());
     const b = renderHook(() => useClientRequestId());
     expect(a.result.current.key).not.toBe(b.result.current.key);
+  });
+});
+
+describe("updateOwnDraft — ochilgan qoralamani saqlash", () => {
+  it("useOwnDraft: versiya faqat ochilishda oʻqiladi", () => {
+    const { result, rerender } = renderHook(({ v }) => useOwnDraft(v), { initialProps: { v: 4 } });
+    rerender({ v: 9 });
+    expect(result.current.current.version).toBe(4);
+  });
+
+  it("har saqlash — oxirgi javobdagi versiya bilan", async () => {
+    const own = { version: 4 };
+    const update = vi.fn(async (expected: number) => ({ version: expected + 1 }));
+    await updateOwnDraft(own, update);
+    await updateOwnDraft(own, update);
+    expect(update.mock.calls).toEqual([[4], [5]]);
+    expect(own.version).toBe(6);
+  });
+
+  /** Server: versiya mos — yozadi; mos emas, mazmun bir xil — hozirgisi; aks holda 409. */
+  const server = () => {
+    const db = { version: 4, body: "a" };
+    const put =
+      (body: string, lose = false) =>
+      async (expected: number) => {
+        if (expected === db.version) Object.assign(db, { version: db.version + 1, body });
+        else if (db.body !== body) throw new ApiError(409, { code: "draft.changedElsewhere", ref: { type: "zone_transfer", id: 7 } });
+        if (lose) throw new TypeError("Failed to fetch");
+        return { version: db.version };
+      };
+    return { db, put };
+  };
+
+  it("javob yoʻqoldi, xodim yana oʻzgartirdi — yolgʻon 409 yoʻq, oxirgi mazmun saqlanadi", async () => {
+    const { db, put } = server();
+    const own = { version: 4 };
+    let lose = true;
+    const first = (v: number) => put("b", lose)(v);
+    await expect(updateOwnDraft(own, first)).rejects.toThrow("Failed to fetch");
+    lose = false;
+    await updateOwnDraft(own, put("c"));
+    expect(db).toEqual({ version: 6, body: "c" });
+    await updateOwnDraft(own, put("d"));
+    expect(db).toEqual({ version: 7, body: "d" });
+  });
+
+  it("javob yoʻqoldi va hamkasb oʻzgartirdi — 409, hamkasbniki joyida", async () => {
+    const { db, put } = server();
+    const own = { version: 4 };
+    await expect(updateOwnDraft(own, put("b", true))).rejects.toThrow("Failed to fetch");
+    Object.assign(db, { version: 6, body: "hamkasb" });
+    await expect(updateOwnDraft(own, put("c"))).rejects.toMatchObject({ code: "draft.changedElsewhere" });
+    expect(db.body).toBe("hamkasb");
+  });
+
+  it("nomaʼlum mazmun keyin rad etilsa (qoldiq yetmaydi) — yangisi baribir yuboriladi", async () => {
+    const own = { version: 4 };
+    const old = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(503, undefined))
+      .mockRejectedValueOnce(new ApiError(409, { code: "stock.insufficient" }));
+    await expect(updateOwnDraft(own, old)).rejects.toThrow();
+    await expect(updateOwnDraft(own, async (v) => ({ version: v + 1 }))).resolves.toEqual({ version: 5 });
   });
 });
 

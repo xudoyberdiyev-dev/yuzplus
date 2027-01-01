@@ -108,7 +108,7 @@ class ProductSalesReportIT {
         return jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, category_id, manufacturer_id) SELECT id, :c, :n, :cat, :m FROM unit ORDER BY id LIMIT 1
                 RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999)))
+                .param("c", UniqueCodes.productCode())
                 .param("n", name + " " + UniqueCodes.hex(6)).param("cat", category).param("m", maker)
                 .query(Long.class).single();
     }

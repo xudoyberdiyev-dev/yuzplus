@@ -38,7 +38,16 @@ public class StockDocReplay {
         if (again.isEmpty()) {
             return again;
         }
-        long id = again.get();
+        if (!sameContent(doc, again.get(), note, lines, batch, qty)) {
+            throw clientRequests.changed(doc, again.get());
+        }
+        return again;
+    }
+
+    /** Saqlangan izoh va qatorlar (partiya → miqdor) soʻrovdagi bilan bir xilmi. Zona/ombor — chaqiruvchida. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public <L> boolean sameContent(ClientRequests.Doc doc, long id, String note, List<L> lines, ToLongFunction<L> batch,
+            ToLongFunction<L> qty) {
         // Jadval nomlari — shu yerdagi oʻzgarmaslar (soʻrovdan emas)
         String head;
         String line;
@@ -71,9 +80,6 @@ public class StockDocReplay {
         for (L l : lines) {
             sent.merge(batch.applyAsLong(l), qty.applyAsLong(l), Long::sum);
         }
-        if (!Objects.equals(storedNote, note == null ? "" : note.strip()) || !stored.equals(sent)) {
-            throw clientRequests.changed(doc, id);
-        }
-        return again;
+        return Objects.equals(storedNote, note == null ? "" : note.strip()) && stored.equals(sent);
     }
 }

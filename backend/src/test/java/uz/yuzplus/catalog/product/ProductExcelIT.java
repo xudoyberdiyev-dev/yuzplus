@@ -107,7 +107,7 @@ class ProductExcelIT {
     void importValidatesThenApplies() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
         String tag = UniqueCodes.hex(6);
-        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
+        String code = UniqueCodes.productCode();
         String[] header = {"Kod", "Nomi", "Ishlab chiqaruvchi", "Kategoriya", "Birlik", "Shtrix-kod", "QQS", "Markirovkali", "Min"};
         MockMultipartFile bad = xlsx(new String[][] {
             header,

@@ -107,7 +107,7 @@ class OpeningBalanceIT {
     private record Product(long id, String code) {}
 
     private Product product(String name, boolean controlled) {
-        String code = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
+        String code = UniqueCodes.productCode();
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text, controlled)
                 SELECT :c, :n, id, lower(:n), :ctl FROM unit WHERE short_name = 'dona' RETURNING id""")

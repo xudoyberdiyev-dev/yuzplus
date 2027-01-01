@@ -81,7 +81,7 @@ class GlobalSearchIT {
         long b = branch();
         String tag = "zq" + Long.toString(UniqueCodes.nextLong(1_000_000L, 9_999_999L));
         String productName = "Kordiamin " + tag;
-        String code = Long.toString(UniqueCodes.nextLong(10_000_000L, 99_999_999L));
+        String code = UniqueCodes.productCode();
         jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, search_text) SELECT id, :c, :n, :s FROM unit ORDER BY id LIMIT 1""")
                 .param("c", code)

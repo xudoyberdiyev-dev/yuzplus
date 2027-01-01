@@ -278,7 +278,7 @@ class AslCodeCheckIT {
                 .param("n", "Dorixona " + UUID.randomUUID()).param("t", String.valueOf(UniqueCodes.nextLong(310_000_000L, 310_000_000L + 9_999_999L)))
                 .query(Long.class).single();
         long product = jdbc.sql("INSERT INTO product (code, name, unit_id, marked) VALUES (:c, :n, (SELECT min(id) FROM unit), true) RETURNING id")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999))).param("n", "Dori " + UUID.randomUUID())
+                .param("c", UniqueCodes.productCode()).param("n", "Dori " + UUID.randomUUID())
                 .query(Long.class).single();
         // mahsulot kartasidagi shtrix-kod (EAN-13, «2» — ichki prefiks: boshqa testlar bilan toʻqnashmaydi) → GTIN-14
         String barcode = "2" + String.format("%012d", UniqueCodes.nextLong(1_000_000_000_000L));

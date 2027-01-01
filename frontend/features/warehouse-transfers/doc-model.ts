@@ -64,6 +64,7 @@ export function draftKey(d: OkDraft | null): string | null {
 /** Tahrirlanadigan qoralama hujjati (OK yoki FS). */
 export interface DraftDoc {
   id: number;
+  version: number;
   fromWarehouse: { id: number };
   fromZone: { id: number };
   toWarehouse: { id: number };

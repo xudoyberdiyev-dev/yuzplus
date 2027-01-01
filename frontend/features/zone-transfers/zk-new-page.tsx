@@ -80,7 +80,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   // Kalit yangilanmaydi: sahifa hujjatga oʻtguncha kiritilgan oʻzgarish ham ikkinchi qoralama emas, oʻshani yangilaydi
   const { key: requestId } = useClientRequestId();
   const createDraft = useCreateZoneTransferDraft();
-  const updateDraft = useUpdateZoneTransferDraft();
+  const updateDraft = useUpdateZoneTransferDraft(doc?.version);
   const submitDraft = useSubmitZoneTransfer();
   const cancelDraft = useCancelZoneTransfer();
   const busy = createDraft.isPending || updateDraft.isPending;

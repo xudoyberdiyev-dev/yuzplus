@@ -286,6 +286,37 @@ class ProductIT {
                 .andExpect(jsonPath("$.rows", hasSize(0)));
     }
 
+    /** Bir xil kod bilan parallel yaratish: bittasi yaratiladi, qolganlari tushunarli 409 oladi (UNIQUE xatosi emas). */
+    @Test
+    void parallelCreateWithSameCodeGivesOneProductAndCodeTaken() throws Exception {
+        Cookie admin = loginAs("ADMIN");
+        String tag = uniq();
+        String code = UniqueCodes.productCode();
+        java.util.List<String> bodies = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            bodies.add(body("Parallel kod " + i + " " + tag, null, null).replaceFirst("\\{", "{\"code\":\"" + code + "\","));
+        }
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+        for (String b : bodies) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                var response = mvc.perform(json(post("/api/products"), admin, b)).andReturn().getResponse();
+                return response.getStatus() == 201 ? "201"
+                        : response.getStatus() + " " + com.jayway.jsonpath.JsonPath.read(response.getContentAsString(), "$.code");
+            }));
+        }
+        start.countDown();
+        java.util.List<String> results = new java.util.ArrayList<>();
+        for (var f : futures) {
+            results.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+        assertThat(results).containsExactlyInAnyOrder("201", "409 product.codeTaken", "409 product.codeTaken", "409 product.codeTaken");
+        assertThat(jdbc.sql("SELECT count(*) FROM product WHERE code = :c").param("c", code).query(Long.class).single()).isEqualTo(1);
+    }
+
     @Test
     void codeChangeIsHistoricalAndUnique() throws Exception {
         Cookie admin = loginAs("ADMIN");
@@ -294,7 +325,7 @@ class ProductIT {
         long b = id(mvc.perform(json(post("/api/products"), admin, body("Kod B " + tag, null, null))).andExpect(status().isCreated()).andReturn());
         String oldCode = jdbc.sql("SELECT code FROM product WHERE id = :id").param("id", a).query(String.class).single();
         String bCode = jdbc.sql("SELECT code FROM product WHERE id = :id").param("id", b).query(String.class).single();
-        String newCode = String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999));
+        String newCode = UniqueCodes.productCode();
 
         mvc.perform(json(put("/api/products/" + a + "/code"), admin, "{\"code\":\"" + bCode + "\",\"reason\":\"Sinov\"}"))
                 .andExpect(status().isConflict())

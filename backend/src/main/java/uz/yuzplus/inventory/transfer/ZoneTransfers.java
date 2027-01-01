@@ -258,6 +258,12 @@ public class ZoneTransfers {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
         if (r.expectedVersion() != null && r.expectedVersion() != h.version()) {
+            // Javobi yoʻqolgan PUT takrori: saqlangan mazmun aynan shu — oʻzgartirmay muvaffaqiyat (javobda hozirgi versiya)
+            if (r.fromZoneId() == h.fromZoneId() && r.toZoneId() == h.toZoneId()
+                    && replay.sameContent(ClientRequests.Doc.ZONE_TRANSFER, id, r.note(), r.lines(), ZoneTransferLineRequest::batchId,
+                            ZoneTransferLineRequest::qty)) {
+                return;
+            }
             // Qoralama orada (boshqa xodim yoki oyna) oʻzgargan — uning tahriri jimgina yoʻqolmasin
             throw YuzplusException.conflict("draft.changedElsewhere", h.number()).withRef("zone_transfer", id);
         }

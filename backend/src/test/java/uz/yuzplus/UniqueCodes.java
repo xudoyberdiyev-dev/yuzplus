@@ -43,6 +43,15 @@ public final class UniqueCodes {
         return (int) nextLong(0, bound);
     }
 
+    /**
+     * Noyob mahsulot kodi (8 raqam), toʻgʻridan-toʻgʻri bazaga yozish uchun: server oʻzi tanlaydigan kodlar
+     * ({@code Products}, 10 000 000 – 89 999 999) bilan kesishmaydigan oraliqdan. 99 999 999 berilmaydi —
+     * testlarda «yoʻq mahsulot» kodi.
+     */
+    public static String productCode() {
+        return String.valueOf(nextInt(90_000_000, 99_999_999));
+    }
+
     /** {@code [0, bound)} oraligʻida noyob son. */
     public static long nextLong(long bound) {
         return nextLong(0, bound);

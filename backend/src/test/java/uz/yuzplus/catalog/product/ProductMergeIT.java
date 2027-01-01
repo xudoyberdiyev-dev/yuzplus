@@ -96,7 +96,7 @@ class ProductMergeIT {
     private long product(String name) {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
-                .param("c", String.valueOf(UniqueCodes.nextInt(10_000_000, 10_000_000 + 89_999_999))).param("n", name + " " + uid())
+                .param("c", UniqueCodes.productCode()).param("n", name + " " + uid())
                 .query(Long.class).single();
         jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :b)").param("p", id)
                 .param("b", "48" + (UniqueCodes.nextLong(1_000_000_000L, 1_000_000_000L + 8_000_000_000L))).update();
