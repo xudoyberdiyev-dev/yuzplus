@@ -269,7 +269,7 @@ test("Tayyorlov (CEO, API): 2 filial (oʻz + begona), xodimlar (9 rol), mashina,
   }
 
   // Begona filial: oʻtkazilgan kirim (qoldiq bor), qabul qilinmagan kirim qoralamasi, buyurtma qoralamasi, toʻlov qoralamasi
-  const receipt = (n: string, qty: number) =>
+  const receipt = (n: string, qty: number, batch: string) =>
     c.post<Receipt>("/api/receipts", {
       warehouseId: i.whO,
       supplierId: i.supplier,
@@ -278,14 +278,14 @@ test("Tayyorlov (CEO, API): 2 filial (oʻz + begona), xodimlar (9 rol), mashina,
       paymentType: "TRANSFER",
       prepaid: false,
       lines: [
-        { productId: i.product, batchNumber: BATCH_O, expiryDate: "2030-06-30", zoneId: i.zoneO, qty, bonusQty: 0, price: plain(COST) },
+        { productId: i.product, batchNumber: batch, expiryDate: "2030-06-30", zoneId: i.zoneO, qty, bonusQty: 0, price: plain(COST) },
       ],
     });
-  const posted = await receipt("Z24-B-1", 5);
+  const posted = await receipt("Z24-B-1", 5, BATCH_O);
   await c.post(`/api/receipts/${posted.id}/accept`, { lines: posted.lines.map((l) => ({ lineId: l.id, receivedQty: 5, damagedQty: 0 })) });
   await c.post(`/api/receipts/${posted.id}/post`, { resolution: null });
   st.oReceiptPosted = await c.get<Receipt>(`/api/receipts/${posted.id}`);
-  st.oReceiptDraft = await receipt("Z24-B-2", 3);
+  st.oReceiptDraft = await receipt("Z24-B-2", 3, `${BATCH_O}2`);
   st.oOrder = await c.post<Order>("/api/orders", {
     warehouseId: i.whO,
     customerId: i.customer,
