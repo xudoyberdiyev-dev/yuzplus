@@ -3994,6 +3994,10 @@ class OrderIT {
         send(post("/api/customer-returns"), operator, body.formatted(key)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value((int) qm))
                 .andExpect(jsonPath("$.status").value("PENDING"));
+        // Miqdor tuzatildi (2 → 3) — eski QM jimgina qaytmaydi: 409, yangisi ham yaratilmaydi
+        send(post("/api/customer-returns"), operator, body.replace("\"qty\":2", "\"qty\":3").formatted(key)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.ref.id").value((int) qm));
         assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE sale_id = :s").param("s", sale).query(Long.class).single()).isEqualTo(1);
         // Begona xodim shu kalit bilan — hujjat ochilmaydi, yangisi ham yaratilmaydi
         Cookie other = loginAs("OPERATOR", p.branchId());

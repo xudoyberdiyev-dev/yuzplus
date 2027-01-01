@@ -67,7 +67,9 @@ class Transfers {
             throw YuzplusException.notFound("error.notFound");
         }
         // Takror (javob yoʻqolgan) — oʻsha oʻtkazma, pul ikki marta koʻchmaydi
-        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.MONEY_TRANSFER, r.clientRequestId(), actor.employeeId());
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.MONEY_TRANSFER, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("branch_id", r.branchId(), "from_account_id", r.fromAccountId(), "to_account_id", r.toAccountId(),
+                        "amount", ClientRequests.amount(r.amount()), "transfer_date", r.transferDate()));
         if (again.isPresent()) {
             return again.get();
         }

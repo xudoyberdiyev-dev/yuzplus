@@ -83,6 +83,7 @@ import {
   type Field,
   type PayKind,
   type Problem,
+  reuseCreated,
 } from "./doc-model";
 
 type Status = "DRAFT" | "PENDING" | "POSTED" | "CANCELLED";
@@ -292,28 +293,60 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
     };
   }
 
+  async function put(id: number, b: ReturnType<typeof body>): Promise<Doc> {
+    if (kind === "mt") {
+      const r = await unwrap(
+        api.PUT("/api/payments/customer/{id}", { params: { path: { id } }, body: { ...b, customerId: Number(party) } }),
+      );
+      return { ...r, partyId: r.customerId, party: r.customer, status: r.status as Status };
+    }
+    const r = await unwrap(api.PUT("/api/payments/supplier/{id}", { params: { path: { id } }, body: { ...b, supplierId: Number(party) } }));
+    return { ...r, partyId: r.supplierId, party: r.supplier, status: r.status as Status };
+  }
+
+  async function create(b: ReturnType<typeof body>): Promise<Doc> {
+    if (kind === "mt") {
+      const r = await unwrap(api.POST("/api/payments/customer", { body: { ...b, customerId: Number(party), clientRequestId: requestId } }));
+      return { ...r, partyId: r.customerId, party: r.customer, status: r.status as Status };
+    }
+    const r = await unwrap(api.POST("/api/payments/supplier", { body: { ...b, supplierId: Number(party), clientRequestId: requestId } }));
+    return { ...r, partyId: r.supplierId, party: r.supplier, status: r.status as Status };
+  }
+
+  async function fetchDoc(id: number): Promise<{ id: number; number: string; status: Status }> {
+    const r =
+      kind === "mt"
+        ? await unwrap(api.GET("/api/payments/customer/{id}", { params: { path: { id } } }))
+        : await unwrap(api.GET("/api/payments/supplier/{id}", { params: { path: { id } } }));
+    return { id: r.id, number: r.number, status: r.status as Status };
+  }
+
+  /** Hujjat allaqachon yuborilgan / oʻtkazilgan — ekrandagi oʻzgarish yozilmaydi: raqami bilan tushunarli xato. */
+  const alreadyDone = (number: string) => new ApiError(409, { code: "payment.alreadyDone", detail: t("alreadyDone", { n: number }) });
+
   async function save(): Promise<Doc> {
     await ensureCsrf();
     const b = body();
     const sent = JSON.stringify({ ...b, party });
     // Qayta urinish: qoralama shu formada yaratilgan va forma oʻzgarmagan — qayta yozilmaydi (oʻtkazilgan boʻlsa, oʻzgartirish rad etiladi)
-    if (!doc && created.current && created.current.body === sent) return created.current.doc;
+    const reused = doc ? null : reuseCreated(created.current, sent);
+    if (reused) return reused;
     const target = doc ?? created.current?.doc ?? null;
     let d: Doc;
-    if (kind === "mt") {
-      const r = target
-        ? await unwrap(
-            api.PUT("/api/payments/customer/{id}", { params: { path: { id: target.id } }, body: { ...b, customerId: Number(party) } }),
-          )
-        : await unwrap(api.POST("/api/payments/customer", { body: { ...b, customerId: Number(party), clientRequestId: requestId } }));
-      d = { ...r, partyId: r.customerId, party: r.customer, status: r.status as Status };
-    } else {
-      const r = target
-        ? await unwrap(
-            api.PUT("/api/payments/supplier/{id}", { params: { path: { id: target.id } }, body: { ...b, supplierId: Number(party) } }),
-          )
-        : await unwrap(api.POST("/api/payments/supplier", { body: { ...b, supplierId: Number(party), clientRequestId: requestId } }));
-      d = { ...r, partyId: r.supplierId, party: r.supplier, status: r.status as Status };
+    try {
+      d = target ? await put(target.id, b) : await create(b);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 409) throw e;
+      if (!target && e.code === "request.changed" && e.ref) {
+        // Oldingi urinish (javobi yoʻqolgan) boshqa maʼlumot bilan qoralama yaratgan: qoralama boʻlsa — ekrandagi bilan yangilanadi,
+        // yuborilgan / oʻtkazilgan boʻlsa — raqami bilan xato (ekrandagidan boshqa summa hech qachon jimgina oʻtmaydi)
+        const prev = await fetchDoc(e.ref.id);
+        if (prev.status !== "DRAFT") throw alreadyDone(prev.number);
+        d = await put(prev.id, b);
+      } else if (target && e.code === "payment.notDraft") {
+        const now = await fetchDoc(target.id);
+        throw now.status === "DRAFT" ? e : alreadyDone(now.number);
+      } else throw e;
     }
     if (!doc) created.current = { doc: d, body: sent };
     return d;

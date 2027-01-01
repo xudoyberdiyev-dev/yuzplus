@@ -1,5 +1,10 @@
 package uz.yuzplus.shared.db;
 
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,7 +23,9 @@ import uz.yuzplus.shared.error.YuzplusException;
  * birinchisi tugashini kutadi va uning hujjatini topadi (UNIQUE indeks — qoʻshimcha himoya). Tekshiruv (qoldiq, limit …) qulf va
  * qidiruvdan KEYIN: takror soʻrov birinchisi oʻzgartirgan holat boʻyicha rad etilmaydi, oʻsha hujjat qaytadi.
  *
- * <p>Kalit boshqa xodimniki boʻlsa — 409 ({@code request.keyReused}): begona hujjat kalit bilan ochilmaydi.
+ * <p>Kalit boshqa xodimniki boʻlsa — 409 ({@code request.keyReused}): begona hujjat kalit bilan ochilmaydi. Kalit oʻsha, lekin asosiy
+ * maydonlar (summa, hisob, kontragent, sana …) saqlangan hujjatdan farq qilsa — 409 ({@code request.changed}, hujjat raqami va
+ * {@code ref} bilan): ekrandagidan boshqa summa hech qachon jimgina qaytmaydi / oʻtmaydi.
  */
 @Component
 public class ClientRequests {
@@ -46,25 +53,89 @@ public class ClientRequests {
 
     /**
      * Kalitni qulflaydi (tranzaksiya oxirigacha) va shu kalit bilan avval yaratilgan hujjat id sini qaytaradi. Kalit {@code null} —
-     * himoyasiz (eski mijozlar), boʻsh.
+     * himoyasiz (eski mijozlar), boʻsh. {@code expected} — ustun → soʻrovdagi qiymat ({@code null} qiymat solishtirilmaydi): birortasi
+     * saqlangandan farq qilsa — {@link #changed}.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<Long> replay(Doc doc, UUID key, long employeeId) {
+    public Optional<Long> replay(Doc doc, UUID key, long employeeId, Map<String, ?> expected) {
         if (key == null) {
             return Optional.empty();
         }
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('client-request:' || :k)::bigint # yuzplus_lock_salt())")
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended('client-request:' || :k, 0) # yuzplus_lock_salt())")
                 .param("k", key.toString())
                 .query((rs, i) -> 1)
                 .list();
-        record Found(long id, long createdBy) {}
-        Optional<Found> found = jdbc.sql("SELECT id, created_by FROM " + doc.table + " WHERE client_request_id = :k")
+        // Ustun nomlari — chaqiruvchi koddagi oʻzgarmaslar (soʻrovdan emas)
+        String cols = expected.keySet().stream().map(c -> ", " + c).reduce("", String::concat);
+        Optional<Map<String, Object>> found = jdbc.sql("SELECT id, created_by" + cols + " FROM " + doc.table + " WHERE client_request_id = :k")
                 .param("k", key)
-                .query((rs, i) -> new Found(rs.getLong("id"), rs.getLong("created_by")))
+                .query((rs, i) -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", rs.getLong("id"));
+                    row.put("created_by", rs.getLong("created_by"));
+                    for (String c : expected.keySet()) {
+                        row.put(c, rs.getObject(c));
+                    }
+                    return row;
+                })
                 .optional();
-        if (found.isPresent() && found.get().createdBy() != employeeId) {
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> row = found.get();
+        long id = (Long) row.get("id");
+        if ((Long) row.get("created_by") != employeeId) {
             throw YuzplusException.conflict("request.keyReused");
         }
-        return found.map(Found::id);
+        for (Map.Entry<String, ?> e : expected.entrySet()) {
+            if (!same(row.get(e.getKey()), e.getValue())) {
+                throw changed(doc, id);
+            }
+        }
+        return Optional.of(id);
+    }
+
+    /** Kalit oʻsha, mazmun boshqa: 409 {@code request.changed} (hujjat raqami bilan; {@code ref} — frontend hujjatni ochadi). */
+    public YuzplusException changed(Doc doc, long id) {
+        String number = jdbc.sql("SELECT number FROM " + doc.table + " WHERE id = :id").param("id", id).query(String.class).single();
+        return YuzplusException.conflict("request.changed", number).withRef(doc.table, id);
+    }
+
+    /** Ustun → qiymat juftlari ({@code null} qiymat mumkin — solishtirilmaydi). */
+    public static Map<String, Object> fields(Object... columnValue) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i < columnValue.length; i += 2) {
+            m.put((String) columnValue[i], columnValue[i + 1]);
+        }
+        return m;
+    }
+
+    /** Pul satri soʻrovdan: oʻqib boʻlmasa — {@code null} (solishtirilmaydi; keyingi tekshiruv rad etadi). */
+    public static BigDecimal amount(String raw) {
+        try {
+            return uz.yuzplus.shared.money.Money.parseInput(raw).map(uz.yuzplus.shared.money.Money::amount).orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    static boolean same(Object stored, Object wanted) {
+        if (wanted == null) {
+            return true;
+        }
+        if (stored == null) {
+            return false;
+        }
+        if (wanted instanceof BigDecimal w) {
+            return new BigDecimal(stored.toString()).compareTo(w) == 0;
+        }
+        if (wanted instanceof Number w) {
+            return stored instanceof Number n && n.longValue() == w.longValue();
+        }
+        if (wanted instanceof LocalDate w) {
+            LocalDate d = stored instanceof Date sd ? sd.toLocalDate() : LocalDate.parse(stored.toString());
+            return d.equals(w);
+        }
+        return stored.toString().equals(wanted.toString());
     }
 }

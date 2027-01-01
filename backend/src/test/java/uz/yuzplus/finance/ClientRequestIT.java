@@ -198,10 +198,13 @@ class ClientRequestIT {
 
         long p = id(send(post("/api/payments/customer"), cashier, body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT")).andReturn());
-        // Javob yoʻqoldi — qayta yaratish: oʻsha qoralama (summa boshqacha yuborilsa ham yangisi yaratilmaydi)
-        send(post("/api/payments/customer"), cashier, body.replace("30000.15", "99.00")).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value((int) p))
-                .andExpect(jsonPath("$.amount").value("30000.15"));
+        // Javob yoʻqoldi — qayta yaratish: oʻsha qoralama («30000.150» — oʻsha summa)
+        send(post("/api/payments/customer"), cashier, body.replace("30000.15", "30000.150")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) p));
+        // Xodim summani tuzatib qayta bosdi — eski qoralama jimgina qaytmaydi: 409, raqam va ref bilan
+        send(post("/api/payments/customer"), cashier, body.replace("30000.15", "99.00")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.ref.id").value((int) p));
         assertThat(count("customer_payment", key)).isEqualTo(1);
         send(post("/api/payments/customer/" + p + "/post"), cashier, "{}").andExpect(jsonPath("$.status").value("POSTED"));
         // «post» javobi yoʻqoldi — qayta «post»: tushunarli 409, ikkinchi marta yozilmaydi
@@ -211,6 +214,8 @@ class ClientRequestIT {
         send(post("/api/payments/customer"), cashier, body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value((int) p))
                 .andExpect(jsonPath("$.status").value("POSTED"));
+        send(post("/api/payments/customer"), cashier, body.replace("30000.15", "99.00")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
         assertThat(moves("MT", p)).isEqualTo(1);
         assertThat(balance(k)).isEqualTo("30000.15");
         assertThat(debtOf(b, c)).isEqualTo("19999.85");
@@ -246,6 +251,8 @@ class ClientRequestIT {
                 + "\"}";
         long y = id(send(post("/api/payments/supplier"), cashier, body).andExpect(status().isCreated()).andReturn());
         send(post("/api/payments/supplier"), cashier, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) y));
+        send(post("/api/payments/supplier"), cashier, body.replace("\"5000\"", "\"6000\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
         assertThat(count("supplier_payment", key)).isEqualTo(1);
         String key2 = UUID.randomUUID().toString();
         parallel(3, cashier, "/api/payments/supplier", body.replace(key, key2), 201);
@@ -268,6 +275,11 @@ class ClientRequestIT {
                 .andExpect(jsonPath("$.status").value("POSTED")).andReturn());
         // Qayta «Oʻtkazish» — oʻsha operatsiya (qoldiq endi yetmasa ham rad etilmaydi: tekshiruv kalitdan keyin)
         send(post("/api/cash-ops"), cashier, out).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) ko));
+        // Summa yoki modda boshqa — 409, ikkinchi chiqim yozilmaydi
+        send(post("/api/cash-ops"), cashier, out.replace("12345.60", "2345.60")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        send(post("/api/cash-ops"), cashier, out.replace("\"itemId\":" + item("Ijara"), "\"itemId\":" + item("Ish haqi")))
+                .andExpect(jsonPath("$.code").value("request.changed"));
         assertThat(count("cash_op", key)).isEqualTo(1);
         assertThat(moves("KO", ko)).isEqualTo(1);
         assertThat(balance(k)).isEqualTo("7654.40");
@@ -296,6 +308,8 @@ class ClientRequestIT {
         long io = id(send(post("/api/money-transfers"), cashier, body).andExpect(status().isCreated()).andReturn());
         // Qayta yuborish — oʻsha oʻtkazma (qoldiq 2 000 — yetmasa ham rad etilmaydi)
         send(post("/api/money-transfers"), cashier, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) io));
+        send(post("/api/money-transfers"), cashier, body.replace("3000.00", "300.00")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
         assertThat(count("money_transfer", key)).isEqualTo(1);
         assertThat(moves("IO", io)).isEqualTo(2);
         assertThat(balance(from)).isEqualTo("2000.00");

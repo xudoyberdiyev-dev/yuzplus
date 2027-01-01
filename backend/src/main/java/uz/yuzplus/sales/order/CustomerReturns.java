@@ -346,8 +346,22 @@ class CustomerReturns {
     @Transactional
     long create(Actor actor, CustomerReturnRequest r, boolean canApprove, boolean canLate) {
         // Takror (javob yoʻqolgan) — oʻsha QM, ikkinchisi yaratilmaydi (qarz ikki marta kamaymaydi)
-        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_RETURN, r.clientRequestId(), actor.employeeId());
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_RETURN, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("sale_id", r.saleId()));
         if (again.isPresent()) {
+            // Qatorlar (sotuv qatori → miqdor) ham oʻsha boʻlishi shart — boshqa miqdor jimgina qaytmaydi
+            Map<Long, Long> stored = new HashMap<>();
+            jdbc.sql("SELECT sale_line_id, qty FROM customer_return_line WHERE customer_return_id = :id")
+                    .param("id", again.get())
+                    .query((rs, i) -> stored.merge(rs.getLong("sale_line_id"), rs.getLong("qty"), Long::sum))
+                    .list();
+            Map<Long, Long> sent = new HashMap<>();
+            for (CustomerReturnLineRequest l : r.lines()) {
+                sent.merge(l.saleLineId(), l.qty().longValue(), Long::sum);
+            }
+            if (!stored.equals(sent)) {
+                throw clientRequests.changed(ClientRequests.Doc.CUSTOMER_RETURN, again.get());
+            }
             return again.get();
         }
         SaleHead sale = saleHead(actor, r.saleId(), true);

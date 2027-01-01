@@ -169,7 +169,9 @@ class SupplierPayments {
     @Transactional
     long create(Actor actor, SupplierPaymentRequest r) {
         // Takror (javob yoʻqolgan) — oʻsha hujjat, yangisi yaratilmaydi
-        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.SUPPLIER_PAYMENT, r.clientRequestId(), actor.employeeId());
+        Optional<Long> again = clientRequests.replay(ClientRequests.Doc.SUPPLIER_PAYMENT, r.clientRequestId(), actor.employeeId(),
+                ClientRequests.fields("branch_id", r.branchId(), "supplier_id", r.supplierId(), "account_id", r.accountId(), "amount",
+                        ClientRequests.amount(r.amount()), "payment_date", r.paymentDate()));
         if (again.isPresent()) {
             return again.get();
         }
