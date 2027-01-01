@@ -48,6 +48,8 @@ import { formatIsoDate, parseUzDate, todayTashkent, useCounterparty } from "@/fe
 import { searchCustomers } from "@/features/orders/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
+import { useClientRequestId } from "@/lib/client-request";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
@@ -214,6 +216,10 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
   const [tab, setTab] = useState<"doc" | "hist">("doc");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // Takroriy yuborishdan himoya: yaratish kaliti (forma davomida bitta) va shu formada yaratilgan qoralama — javob yoʻqolib,
+  // xodim qayta bossa, yangi qoralama yaratilmaydi (shu qoralama olinadi yoki oʻtkazilgani aniqlanadi)
+  const { key: requestId } = useClientRequestId();
+  const created = useRef<{ doc: Doc; body: string } | null>(null);
 
   const accounts = useAccounts(branchId);
   const mtOpen = useOpenDocs(kind === "mt" ? branchId : null, party ? Number(party) : null);
@@ -289,20 +295,37 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
   async function save(): Promise<Doc> {
     await ensureCsrf();
     const b = body();
+    const sent = JSON.stringify({ ...b, party });
+    // Qayta urinish: qoralama shu formada yaratilgan va forma oʻzgarmagan — qayta yozilmaydi (oʻtkazilgan boʻlsa, oʻzgartirish rad etiladi)
+    if (!doc && created.current && created.current.body === sent) return created.current.doc;
+    const target = doc ?? created.current?.doc ?? null;
+    let d: Doc;
     if (kind === "mt") {
-      const r = doc
+      const r = target
         ? await unwrap(
-            api.PUT("/api/payments/customer/{id}", { params: { path: { id: doc.id } }, body: { ...b, customerId: Number(party) } }),
+            api.PUT("/api/payments/customer/{id}", { params: { path: { id: target.id } }, body: { ...b, customerId: Number(party) } }),
           )
-        : await unwrap(api.POST("/api/payments/customer", { body: { ...b, customerId: Number(party) } }));
-      return { ...r, partyId: r.customerId, party: r.customer, status: r.status as Status };
+        : await unwrap(api.POST("/api/payments/customer", { body: { ...b, customerId: Number(party), clientRequestId: requestId } }));
+      d = { ...r, partyId: r.customerId, party: r.customer, status: r.status as Status };
+    } else {
+      const r = target
+        ? await unwrap(
+            api.PUT("/api/payments/supplier/{id}", { params: { path: { id: target.id } }, body: { ...b, supplierId: Number(party) } }),
+          )
+        : await unwrap(api.POST("/api/payments/supplier", { body: { ...b, supplierId: Number(party), clientRequestId: requestId } }));
+      d = { ...r, partyId: r.supplierId, party: r.supplier, status: r.status as Status };
     }
-    const r = doc
-      ? await unwrap(
-          api.PUT("/api/payments/supplier/{id}", { params: { path: { id: doc.id } }, body: { ...b, supplierId: Number(party) } }),
-        )
-      : await unwrap(api.POST("/api/payments/supplier", { body: { ...b, supplierId: Number(party) } }));
-    return { ...r, partyId: r.supplierId, party: r.supplier, status: r.status as Status };
+    if (!doc) created.current = { doc: d, body: sent };
+    return d;
+  }
+
+  /** Hujjatning serverdagi hozirgi holati (javob yoʻqolgan amal bajarilganmi — tekshirish uchun). */
+  async function currentStatus(id: number): Promise<Status> {
+    const r =
+      kind === "mt"
+        ? await unwrap(api.GET("/api/payments/customer/{id}", { params: { path: { id } } }))
+        : await unwrap(api.GET("/api/payments/supplier/{id}", { params: { path: { id } } }));
+    return r.status as Status;
   }
 
   async function refresh() {
@@ -354,20 +377,24 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
       if (mode !== "approve") d = await save();
       if (!d) return;
       await ensureCsrf();
-      if (kind === "mt") {
-        await unwrap(
-          api.POST("/api/payments/customer/{id}/post", { params: { path: { id: d.id } }, body: { allocations: allocations() } }),
-        );
-      } else if (mode === "send") {
-        await unwrap(api.POST("/api/payments/supplier/{id}/send", { params: { path: { id: d.id } } }));
-      } else if (mode === "approve") {
-        await unwrap(
-          api.POST("/api/payments/supplier/{id}/approve", { params: { path: { id: d.id } }, body: { allocations: allocations() } }),
-        );
-      } else {
-        await unwrap(
-          api.POST("/api/payments/supplier/{id}/post", { params: { path: { id: d.id } }, body: { allocations: allocations() } }),
-        );
+      const id = d.id;
+      try {
+        if (kind === "mt") {
+          await unwrap(api.POST("/api/payments/customer/{id}/post", { params: { path: { id } }, body: { allocations: allocations() } }));
+        } else if (mode === "send") {
+          await unwrap(api.POST("/api/payments/supplier/{id}/send", { params: { path: { id } } }));
+        } else if (mode === "approve") {
+          await unwrap(api.POST("/api/payments/supplier/{id}/approve", { params: { path: { id } }, body: { allocations: allocations() } }));
+        } else {
+          await unwrap(api.POST("/api/payments/supplier/{id}/post", { params: { path: { id } }, body: { allocations: allocations() } }));
+        }
+      } catch (e) {
+        // Oldingi urinish (javobi yoʻqolgan) allaqachon bajargan — server «qoralama emas» (409) deydi: hujjat endi boshqa holatda
+        // boʻlsa — muvaffaqiyat, ikkinchi marta yozilmaydi. Tarmoq xatosi (javob yoʻq) — xodimga koʻrsatiladi, u qayta bosadi.
+        if (!(e instanceof ApiError) || e.status !== 409) throw e;
+        const now = await currentStatus(id).catch(() => null);
+        const from: Status = mode === "approve" ? "PENDING" : "DRAFT";
+        if (now == null || now === from || now === "CANCELLED") throw e;
       }
       await refresh();
       setDialog(null);

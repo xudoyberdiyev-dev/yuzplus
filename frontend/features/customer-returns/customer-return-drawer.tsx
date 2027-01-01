@@ -24,6 +24,7 @@ import { searchCustomers } from "@/features/orders/api";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { ApiError } from "@/lib/api/errors";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
@@ -386,6 +387,8 @@ export function CreateForm({
   const selectedBranch = useBranchStore((s) => s.branchId);
   const { of: scaleOf, unit: unitOf } = useQtyScale();
   const create = useCreateCustomerReturn();
+  // Takroriy yuborishdan himoya: javob yoʻqolib xodim qayta bossa — server oʻsha QM ni qaytaradi
+  const request = useClientRequestId();
   const seen = useRef(new Map<string, string>());
   const [customer, setCustomer] = useState<string | null>(null);
   const [customerLabel, setCustomerLabel] = useState("");
@@ -470,9 +473,10 @@ export function CreateForm({
     setTried(true);
     if (errors.length > 0 || !saleId) return;
     create.mutate(
-      { saleId: Number(saleId), note: note.trim(), lines: picked.lines },
+      { saleId: Number(saleId), note: note.trim(), lines: picked.lines, clientRequestId: request.key },
       {
         onSuccess: (d) => {
+          request.renew();
           toast({ tone: "success", title: d.status === "PENDING" ? t("sent") : t("posted", { n: d.number }), description: d.number });
           onCreated(d.id);
         },

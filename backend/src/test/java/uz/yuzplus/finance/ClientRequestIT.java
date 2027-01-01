@@ -192,7 +192,7 @@ class ClientRequestIT {
         long c = customer();
         Cookie cashier = loginAs("CASHIER", b);
         long k = kassa(cashier, b);
-        debt(b, c, 9_200_001L, "50000.00", today().minusDays(3));
+        debt(b, c, 9_290_001L, "50000.00", today().minusDays(3));
         String key = UUID.randomUUID().toString();
         String body = draft(b, c, k, "30000.15").replace("}", ",\"clientRequestId\":\"" + key + "\"}");
 
