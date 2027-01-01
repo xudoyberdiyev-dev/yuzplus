@@ -23,7 +23,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
@@ -254,8 +253,7 @@ class AslCodeCheckIT {
 
     private Branch branch() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         String tin = String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 9_999_999L));
         return jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
@@ -270,7 +268,6 @@ class AslCodeCheckIT {
 
     /** «Markirovkada» buyurtma: bitta markirovkali qator va {@code n} ta faol dona kodi (seriya …000001 …), tasodifiy GTIN bilan. */
     private long order(Branch b, int n) {
-        var rnd = ThreadLocalRandom.current();
         long employee = jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash)
                 SELECT :l, 'Sinov markirovkachi', id, :b, 'x' FROM role WHERE code = 'MARKER' RETURNING id""")
