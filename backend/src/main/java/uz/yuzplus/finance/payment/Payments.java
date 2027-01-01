@@ -391,7 +391,7 @@ class Payments implements CustomerPayments {
         }
         if (h.status() == PaymentStatus.POSTED) {
             parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
-            offsets.requireAdvanceUnused(DOC_TYPE, h.id());
+            offsets.requireAdvanceUnused(DOC_TYPE, h.id(), h.branchId(), h.customerId(), Side.CUSTOMER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             // Har yozuv teskarisi bilan: taqsimotlar o'z hujjatiga qaytadi, avans yopiladi
             // Teskari yozuv — bekor qilingan kun (now()), kassa storno (today()) va sotuv/BQ bekor qilish kabi: yopilgan davr o'zgarmaydi

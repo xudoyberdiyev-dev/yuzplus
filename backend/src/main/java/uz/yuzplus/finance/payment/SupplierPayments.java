@@ -356,7 +356,7 @@ class SupplierPayments {
         }
         if (h.status() == SupplierPaymentStatus.POSTED) {
             parties.lockParty(h.branchId(), h.supplierId(), Side.SUPPLIER);
-            offsets.requireAdvanceUnused(DOC_TYPE, h.id());
+            offsets.requireAdvanceUnused(DOC_TYPE, h.id(), h.branchId(), h.supplierId(), Side.SUPPLIER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             record Row(String type, Long id, BigDecimal amount) {}
             List<Row> rows = jdbc.sql("""

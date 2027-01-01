@@ -30,6 +30,7 @@ import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.ClientZoneScope;
+import uz.yuzplus.shared.text.NumberList;
 
 /**
  * Avansni hisobga olish — AH (SPEC 7): kontragentning taqsimlanmagan to'lovi (avans) eng eski qarzlariga yopiladi. Bitta
@@ -260,6 +261,7 @@ class AdvanceOffsets {
         }
         String why = reason.strip();
         parties.lockParty(h.branchId(), h.counterpartyId(), h.side());
+        requireDebtDocsUnused(id, h.branchId(), h.counterpartyId(), h.side());
         PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, id, h.number());
         record Back(String type, long docId, String number, Money amount) {}
         jdbc.sql("""
@@ -286,26 +288,55 @@ class AdvanceOffsets {
     /**
      * Avansi faol AH da ishlatilgan toʻlov (MT/YT) bekor qilinmaydi: aks holda AH qolib, sotuv/kirim toʻlangan koʻrinardi. Bilvosita ham:
      * toʻlov taqsimlangan hujjat (masalan, toʻlangan va qaytarilgan sotuv) avansi AH da ishlatilgan boʻlsa. Chaqiruvchi
-     * {@link PartyLedger#lockParty} ni OLDIN oladi — AH yaratish va bekor qilish xuddi shu qulfda, poyga yoʻq.
+     * {@link PartyLedger#lockParty} ni OLDIN oladi — AH yaratish va bekor qilish xuddi shu qulfda, poyga yoʻq. Faqat toʻlovning oʻz filiali,
+     * kontragenti va tomoni: bitta BQ da koʻp kontragent bor, begona AH toʻsmaydi.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    void requireAdvanceUnused(String paymentType, long paymentId) {
+    void requireAdvanceUnused(String paymentType, long paymentId, long branchId, long counterpartyId, Side side) {
         List<String> used = jdbc.sql("""
                 SELECT o.number FROM advance_offset o
-                WHERE o.status = 'POSTED' AND EXISTS (
+                WHERE o.status = 'POSTED' AND o.branch_id = :b AND o.counterparty_id = :c AND o.side = :s AND EXISTS (
                     SELECT 1 FROM advance_offset_line l WHERE l.offset_id = o.id
                        AND ((l.advance_doc_type = :t AND l.advance_doc_id = :i)
                             OR (l.advance_doc_type, l.advance_doc_id) IN (
                                 SELECT p.applies_doc_type, p.applies_doc_id FROM party_ledger p
                                 WHERE p.doc_type = :t AND p.doc_id = :i AND p.applies_doc_type IS NOT NULL
+                                   AND p.branch_id = :b AND p.counterparty_id = :c AND p.side = :s
                                 GROUP BY p.applies_doc_type, p.applies_doc_id HAVING sum(p.amount) <> 0)))
                 ORDER BY o.id""")
                 .param("t", paymentType)
                 .param("i", paymentId)
+                .param("b", branchId)
+                .param("c", counterpartyId)
+                .param("s", side.name())
                 .query(String.class)
                 .list();
         if (!used.isEmpty()) {
-            throw YuzplusException.conflict("payment.advanceUsed", String.join(", ", used));
+            throw YuzplusException.conflict("payment.advanceUsed", NumberList.of(used));
+        }
+    }
+
+    /**
+     * Shu AH yopgan qarz hujjati keyin avansga aylanib (masalan, sotuv qaytarilgan), keyingi faol AH da ishlatilgan boʻlsa — avval keyingisi
+     * bekor qilinadi. Faqat keyingi (id katta; id qulf ostida beriladi) AH: oldingisi bunga bogʻliq emas va ikkalasi bir-birini toʻsib qolmaydi.
+     * Avans tomoni tekshirilmaydi — bitta toʻlovdan ikki mustaqil AH alohida bekor boʻladi.
+     */
+    private void requireDebtDocsUnused(long id, long branchId, long counterpartyId, Side side) {
+        List<String> later = jdbc.sql("""
+                SELECT o.number FROM advance_offset o
+                WHERE o.status = 'POSTED' AND o.id > :id AND o.branch_id = :b AND o.counterparty_id = :c AND o.side = :s AND EXISTS (
+                    SELECT 1 FROM advance_offset_line l JOIN advance_offset_line mine
+                        ON mine.debt_doc_type = l.advance_doc_type AND mine.debt_doc_id = l.advance_doc_id
+                    WHERE l.offset_id = o.id AND mine.offset_id = :id)
+                ORDER BY o.id""")
+                .param("id", id)
+                .param("b", branchId)
+                .param("c", counterpartyId)
+                .param("s", side.name())
+                .query(String.class)
+                .list();
+        if (!later.isEmpty()) {
+            throw YuzplusException.conflict("advance.usedLater", NumberList.of(later));
         }
     }
 
