@@ -37,7 +37,7 @@ final class CustomerReturnModels {
     record CustomerReturnRequest(
             @NotNull(message = "{validation.required}") Long saleId,
             @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull CustomerReturnLineRequest> lines),
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull CustomerReturnLineRequest> lines,
             @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
                     + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 

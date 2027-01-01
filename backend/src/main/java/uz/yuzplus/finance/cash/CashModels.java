@@ -34,7 +34,7 @@ final class CashModels {
             @Schema(nullable = true, description = "Bo'sh bo'lsa — bugun") LocalDate opDate,
             @Schema(nullable = true, description = "Kimdan / kimga (ixtiyoriy)") @Size(max = 200) String party,
             @Schema(nullable = true) @Size(max = 500) String note,
-            @Schema(nullable = true, description = "Asos hujjat № (ixtiyoriy)") @Size(max = 40) String baseNo),
+            @Schema(nullable = true, description = "Asos hujjat № (ixtiyoriy)") @Size(max = 40) String baseNo,
             @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
                     + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
@@ -57,7 +57,7 @@ final class CashModels {
             @NotNull(message = "{validation.required}") Long toAccountId,
             @NotBlank(message = "{validation.required}") @Size(max = 24) String amount,
             @Schema(nullable = true, description = "Bo'sh bo'lsa — bugun") LocalDate transferDate,
-            @Schema(nullable = true) @Size(max = 500) String note),
+            @Schema(nullable = true) @Size(max = 500) String note,
             @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
                     + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 

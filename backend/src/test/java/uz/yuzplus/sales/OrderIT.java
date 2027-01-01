@@ -3973,6 +3973,70 @@ class OrderIT {
     }
 
     @Test
+    void customerReturnRetriedWithSameClientRequestIdIsCreatedOnce() throws Exception {
+        // 20-ssenariy: javob yoʻqoldi — xodim qayta bosadi (shu kalit); ikki parallel urinish; begona xodim shu kalit bilan
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Qaytarish takror", "1000", 20, null, null);
+        long o = delivered(p, c, prod, 7, operator, keeper, picker);
+        long sale = jdbc.sql("SELECT id FROM sale WHERE order_id = :o").param("o", o).query(Long.class).single();
+        MvcResult ls = mvc.perform(get("/api/customer-returns/sales/" + sale + "/lines").cookie(operator)).andReturn();
+        long saleLine = ((Number) JsonPath.read(ls.getResponse().getContentAsString(), "$[0].saleLineId")).longValue();
+        String body = "{\"saleId\":" + sale + ",\"lines\":[{\"saleLineId\":" + saleLine + ",\"qty\":2,\"reason\":\"DAMAGED\"}],"
+                + "\"clientRequestId\":\"%s\"}";
+        String key = java.util.UUID.randomUUID().toString();
+
+        long qm = id(send(post("/api/customer-returns"), operator, body.formatted(key)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+        send(post("/api/customer-returns"), operator, body.formatted(key)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) qm))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE sale_id = :s").param("s", sale).query(Long.class).single()).isEqualTo(1);
+        // Begona xodim shu kalit bilan — hujjat ochilmaydi, yangisi ham yaratilmaydi
+        Cookie other = loginAs("OPERATOR", p.branchId());
+        send(post("/api/customer-returns"), other, body.formatted(key)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+
+        // Qabul — qarz bir marta kamayadi; qabuldan keyingi takror ham oʻsha QM (qarz yana kamaymaydi)
+        send(post("/api/customer-returns/" + qm + "/approve"), keeper, "").andExpect(status().isOk());
+        assertThat(debtOf(c)).isEqualTo("5000.00");
+        send(post("/api/customer-returns"), operator, body.formatted(key)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) qm))
+                .andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(debtOf(c)).isEqualTo("5000.00");
+        assertThat(jdbc.sql("SELECT count(*) FROM stock_move WHERE doc_type = 'QM' AND doc_number = (SELECT number FROM customer_return WHERE id = :q)").param("q", qm).query(Long.class).single())
+                .isEqualTo(1);
+
+        // Parallel: bir kalitli 4 soʻrov — bitta QM, hammasi 201 va oʻsha id (500 yoʻq)
+        String key2 = java.util.UUID.randomUUID().toString();
+        var pool = uz.yuzplus.TestTenants.pool(4);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/customer-returns"), operator, body.formatted(key2)).andReturn();
+            }));
+        }
+        start.countDown();
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        for (var f : futures) {
+            MvcResult r = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(r.getResponse().getStatus()).isEqualTo(201);
+            ids.add(id(r));
+        }
+        pool.shutdown();
+        assertThat(ids).hasSize(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE client_request_id = CAST(:k AS uuid)").param("k", key2)
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE sale_id = :s AND status <> 'REJECTED'").param("s", sale)
+                .query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
     void customerReturnUsesReturnPriceTypeButNeverAboveSalePrice() throws Exception {
         Place p = place();
         long c = customer(p.branchId(), null);
