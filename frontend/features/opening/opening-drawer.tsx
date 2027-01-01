@@ -208,6 +208,9 @@ function Editor({
   const activeWarehouses = (warehouses.data ?? []).filter((w) => w.active || String(w.id) === warehouseId);
   const warehouseOptions = useWarehouseOptions(activeWarehouses);
   const warehouse = activeWarehouses.find((w) => String(w.id) === warehouseId) ?? null;
+  // Roʻyxat keldi, lekin tanlangan (hujjatdagi) ombor unda yoʻq — oʻchirilgan yoki tanlangan filialga kirmaydi:
+  // «Omborni tanlang» emas, nima boʻlgani aytiladi; tanlov boʻsh va (qatorlar boʻlsa ham) boshqa ombor tanlash mumkin.
+  const whMissing = warehouses.data !== undefined && warehouseId !== null && !warehouse;
   const zones = warehouse?.zones ?? [];
   const zoneName = (id: number) => warehouse?.zones.find((z) => z.id === id)?.name ?? doc?.lines.find((l) => l.zoneId === id)?.zone ?? "";
   const showCost = !doc || doc.totalCost != null;
@@ -234,7 +237,7 @@ function Editor({
   }).length;
 
   function body() {
-    if (!warehouse) return (setLocal(t("errors.warehouse")), null);
+    if (!warehouse) return (setLocal(t(whMissing ? "errors.warehouseMissing" : "errors.warehouse")), null);
     const iso = parseUzDate(date);
     if (!iso) return (setLocal(t("errors.cutoffFormat")), null);
     if (iso > today) return (setLocal(t("errors.cutoffFuture")), null);
@@ -385,7 +388,7 @@ function Editor({
           <h2 className="border-b border-border px-5 py-4 text-subtitle">{t("doc.info")}</h2>
           <dl className="flex flex-col px-5 py-2">
             <InfoRow k={t("doc.branch")} v={branchName} />
-            <InfoRow k={t("drawer.warehouse")} v={warehouse?.name ?? "—"} />
+            <InfoRow k={t("drawer.warehouse")} v={warehouse?.name ?? doc.warehouse ?? "—"} />
             <InfoRow k={t("drawer.cutoffDate")} v={date} />
             <InfoRow k={t("doc.source")} v={doc.fileName ?? t("doc.manual")} />
             <InfoRow k={t("doc.createdBy")} v={doc.createdBy} />
@@ -400,12 +403,13 @@ function Editor({
         >
           <Select
             label={t("drawer.warehouse")}
-            value={warehouseId}
-            onChange={(v) => (setWarehouseId(v), setLines([]), setAdding(emptyAdd))}
-            disabled={!editable || (doc !== null && lines.length > 0)}
+            value={whMissing ? null : warehouseId}
+            onChange={(v) => (setWarehouseId(v), setLines([]), setAdding(emptyAdd), setLocal(null))}
+            disabled={!editable || (doc !== null && lines.length > 0 && !whMissing)}
             options={warehouseOptions}
             loading={whWait}
-            hint={editable && doc && lines.length > 0 ? t("drawer.warehouseLocked") : undefined}
+            error={editable && whMissing ? t("errors.warehouseMissing") : undefined}
+            hint={editable && doc && lines.length > 0 && !whMissing ? t("drawer.warehouseLocked") : undefined}
             required
           />
           <TextField

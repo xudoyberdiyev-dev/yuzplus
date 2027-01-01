@@ -75,6 +75,7 @@
   },
   "errors": {
     "warehouse": "Omborni tanlang.",
+    "warehouseMissing": "Hujjatdagi ombor roʻyxatda yoʻq: u oʻchirilgan yoki tanlangan filialga kirmaydi. Boshqa omborni tanlang — qatorlar qaytadan kiritiladi.",
     "cutoffFormat": "Qoldiq sanasi KK.OO.YYYY koʻrinishida boʻlsin.",
     "cutoffFuture": "Qoldiq sanasi kelajakda boʻlmaydi. Bugungi yoki oʻtgan sanani tanlang.",
     "where": "{row}-qator ({name})",
