@@ -13,7 +13,7 @@ class Mijoz:
         h = {"Content-Type": "application/json", "Accept": "application/json", "Cookie": "; ".join(f"{k}={v}" for k, v in self.ck.items())}
         if self.ck.get("XSRF-TOKEN"): h["X-XSRF-TOKEN"] = self.ck["XSRF-TOKEN"]
         r = urllib.request.Request(B + path, method=m, headers=h, data=None if body is None else json.dumps(body).encode())
-        try: x = urllib.request.urlopen(r, timeout=300)
+        try: x = urllib.request.urlopen(r, timeout=300)  # nosemgrep: dynamic-urllib-use-detected — ichki mashq bazasi, manzil doim http://
         except urllib.error.HTTPError as e: x = e
         for c in x.headers.get_all("Set-Cookie") or []:
             k, v = c.split(";")[0].split("=", 1); self.ck[k] = v
@@ -26,7 +26,7 @@ def totp(s):
 say("kutyapman: backend")
 while True:
     try:
-        if "UP" in urllib.request.urlopen(B + "/actuator/health", timeout=5).read().decode(): break
+        if "UP" in urllib.request.urlopen(B + "/actuator/health", timeout=5).read().decode(): break  # nosemgrep: dynamic-urllib-use-detected
     except Exception: pass
     time.sleep(3)
 say("BACKEND SOGʻLOM")
