@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """CI: backend test shard'lari (build.gradle.kts → -PshardCount/-PshardIndex).
 
-summary <backend-dir> <shard-index> <out-dir>
+summary <backend-dir> <shard-index> <out-dir> [shard-count]
     build/test-results/test/*.xml dan test sonlari va bajarilgan klasslar roʻyxati,
     build/test-shard-plan.txt nusxasi → <out-dir> (artifact sifatida yuklanadi).
+    shard-count (CI: strategy.job-total) summary.json ga "count" boʻlib yoziladi.
 
 verify <dir-with-shard-subdirs> [shard-count]
+    shard-count berilmasa — natijalardagi "count" dan (hammasida bir xil boʻlishi shart).
     Aynan shard-count ta natija bor (reja ham 0..shard-count−1); har shard rejasi bir xil; har bajarilgan klass aynan oʻz shard’ida va faqat bitta shard’da.
     Jami test sonini chiqaradi.
 """
@@ -17,7 +19,7 @@ import sys
 import xml.etree.ElementTree as ET  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 
 
-def summary(backend_dir: str, shard: str, out_dir: str) -> None:
+def summary(backend_dir: str, shard: str, out_dir: str, count: str | None = None) -> None:
     os.makedirs(out_dir, exist_ok=True)
     tests = skipped = failures = errors = 0
     classes = set()
@@ -33,6 +35,7 @@ def summary(backend_dir: str, shard: str, out_dir: str) -> None:
         times[cls] = times.get(cls, 0.0) + float(root.get("time", 0) or 0)
     data = {
         "shard": int(shard),
+        "count": int(count) if count is not None else None,
         "tests": tests,
         "skipped": skipped,
         "failures": failures,
@@ -54,13 +57,18 @@ def summary(backend_dir: str, shard: str, out_dir: str) -> None:
     )
 
 
-def verify(base: str, expected: int = 2) -> None:
+def verify(base: str, expected: int | None = None) -> None:
     summaries, plans = [], []
     for d in sorted(glob.glob(os.path.join(base, "*"))):
         with open(os.path.join(d, "summary.json")) as f:
             summaries.append(json.load(f))
         with open(os.path.join(d, "plan.txt")) as f:
             plans.append(f.read())
+    if expected is None:
+        counts = {s.get("count") for s in summaries}
+        if len(counts) != 1 or None in counts:
+            sys.exit(f"::error::Shard soni aniqlanmadi (summary.json \"count\"): {sorted(map(str, counts))}")
+        expected = counts.pop()
     if len(summaries) != expected or sorted(s["shard"] for s in summaries) != list(range(expected)):
         sys.exit(f"::error::Shard natijalari toʻliq emas: {len(summaries)} ta, kutilgan {expected}")
     if any(p != plans[0] for p in plans):
@@ -87,8 +95,8 @@ def verify(base: str, expected: int = 2) -> None:
 
 if __name__ == "__main__":
     if sys.argv[1] == "summary":
-        summary(*sys.argv[2:5])
+        summary(*sys.argv[2:6])
     elif sys.argv[1] == "verify":
-        verify(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 2)
+        verify(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else None)
     else:
         sys.exit("summary|verify")
