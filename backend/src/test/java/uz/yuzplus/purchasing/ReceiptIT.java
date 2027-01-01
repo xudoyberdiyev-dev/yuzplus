@@ -1140,4 +1140,135 @@ class ReceiptIT {
         parallelSame("/api/receipts", purchaser, body.replace(key, java.util.UUID.randomUUID().toString()), "$.id");
         assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE supplier_id = :s").param("s", sup).query(Long.class).single()).isEqualTo(2);
     }
+
+    private static String keyed(String body, String key) {
+        return body.substring(0, body.length() - 1) + ",\"clientRequestId\":\"" + key + "\"}";
+    }
+
+    private long moves(long product) {
+        return jdbc.sql("SELECT count(*) FROM stock_move WHERE product_id = :p").param("p", product).query(Long.class).single();
+    }
+
+    private long total(long product) {
+        return jdbc.sql("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE product_id = :p").param("p", product).query(Long.class).single();
+    }
+
+    /** Qoldiq = jurnal (zona va partiya boʻyicha), farqli yozuvlar soni. */
+    private long journalMismatch(long product) {
+        return jdbc.sql("""
+                SELECT count(*) FROM (SELECT zone_id, batch_id, sum(qty) AS q FROM stock_move WHERE product_id = :p GROUP BY zone_id, batch_id) m
+                FULL JOIN (SELECT zone_id, batch_id, qty FROM stock_balance WHERE product_id = :p) s USING (zone_id, batch_id)
+                WHERE coalesce(m.q, 0) <> coalesce(s.qty, 0)""").param("p", product).query(Long.class).single();
+    }
+
+    /**
+     * Qabul va oʻtkazishdan keyingi takror (javob yoʻqolgan): oʻsha kirim qaytadi — qoldiq, jurnal va qarz ikkinchi marta yozilmaydi;
+     * qabulda zona oʻzgargan boʻlsa ham (zona faqat qoralamada solishtiriladi). Mazmun boshqa — 409 {@code request.changed}.
+     */
+    @Test
+    void retriedReceiptAfterAcceptAndPostReturnsSameAndWritesNothing() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long a = product("KR takror qabuldan keyin", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        String body = keyed(doc(p, sup, false, line(a, "TQ-1", p.main(), 5, 1, "100")), java.util.UUID.randomUUID().toString());
+        MvcResult created = send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andReturn();
+        long kr = id(created);
+        // Qabulda zona oʻzgaradi (Asosiy → Seyf)
+        send(post("/api/receipts/" + kr + "/accept"), keeper, "{\"lines\":[{\"lineId\":" + lineIds(created).getFirst()
+                + ",\"receivedQty\":5,\"damagedQty\":0,\"zoneId\":" + p.safe() + "}]}").andExpect(status().isOk());
+        long afterAccept = moves(a);
+        assertThat(afterAccept).isPositive();
+        send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) kr));
+        assertThat(moves(a)).isEqualTo(afterAccept);
+        assertThat(jdbc.sql("SELECT status FROM receipt WHERE id = :id").param("id", kr).query(String.class).single()).isEqualTo("ACCEPTED");
+
+        send(post("/api/receipts/" + kr + "/post"), manager, "{}").andExpect(status().isOk());
+        long afterPost = moves(a);
+        String debt = debt(p.branchId(), sup);
+        assertThat(total(a)).isEqualTo(6);
+        // Oʻtkazilgandan keyin ham: oʻsha kirim (zona qabuldagisi bilan ham), yangi qoldiq / jurnal / qarz yoʻq
+        send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) kr));
+        send(post("/api/receipts"), purchaser, body.replace("\"zoneId\":" + p.main(), "\"zoneId\":" + p.safe()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) kr));
+        for (String changed : List.of(body.replace("\"qty\":5", "\"qty\":6"), body.replace("\"price\":\"100\"", "\"price\":\"101\""),
+                body.replace("\"bonusQty\":1", "\"bonusQty\":2"))) {
+            assertThat(changed).isNotEqualTo(body);
+            send(post("/api/receipts"), purchaser, changed).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed"))
+                    .andExpect(jsonPath("$.ref.id").value((int) kr));
+        }
+        assertThat(moves(a)).isEqualTo(afterPost);
+        assertThat(total(a)).isEqualTo(6);
+        assertThat(debt(p.branchId(), sup)).isEqualTo(debt);
+        assertThat(journalMismatch(a)).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE supplier_id = :s").param("s", sup).query(Long.class).single()).isEqualTo(1);
+    }
+
+    /**
+     * Poyga: Ombor mudiri qabul qilayotganda (zonani oʻzgartirib) Xarid oʻsha kalit bilan qayta-qayta yuboradi. Holat va qatorlar bitta
+     * koʻrinishda oʻqilmasa, qabul ikki oʻqish orasida tugaganda «qoralama» holati bilan yangi zona solishtirilib yolgʻon 409 chiqardi.
+     * Endi har takror — 201 va oʻsha kirim; qoldiq bir marta, qoldiq = jurnal.
+     */
+    @Test
+    void replayDuringParallelAcceptNeverReturnsFalseConflict() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(3);
+        try {
+            for (int round = 0; round < 8; round++) {
+                long a = product("KR poyga A" + round, false);
+                long b = product("KR poyga B" + round, false);
+                String body = keyed(doc(p, sup, false, line(a, "PG-A" + round, p.main(), 4, 0, "10"), line(b, "PG-B" + round, p.main(), 4, 0, "20")),
+                        java.util.UUID.randomUUID().toString());
+                MvcResult created = send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andReturn();
+                long kr = id(created);
+                String accept = "{\"lines\":[" + String.join(",", lineIds(created).stream()
+                        .map(l -> "{\"lineId\":" + l + ",\"receivedQty\":4,\"damagedQty\":0,\"zoneId\":" + p.safe() + "}").toList()) + "]}";
+                var done = new java.util.concurrent.atomic.AtomicBoolean();
+                var go = new java.util.concurrent.CountDownLatch(1);
+                Future<MvcResult> accepted = pool.submit(() -> {
+                    go.await();
+                    try {
+                        return send(post("/api/receipts/" + kr + "/accept"), keeper, accept).andReturn();
+                    } finally {
+                        done.set(true);
+                    }
+                });
+                List<Future<List<MvcResult>>> replays = new java.util.ArrayList<>();
+                for (int t = 0; t < 2; t++) {
+                    replays.add(pool.submit(() -> {
+                        go.await();
+                        List<MvcResult> rs = new java.util.ArrayList<>();
+                        boolean last;
+                        do {
+                            last = done.get();
+                            rs.add(send(post("/api/receipts"), purchaser, body).andReturn());
+                        } while (!last);
+                        return rs;
+                    }));
+                }
+                go.countDown();
+                MvcResult acc = accepted.get(60, TimeUnit.SECONDS);
+                assertThat(acc.getResponse().getStatus()).as(acc.getResponse().getContentAsString()).isEqualTo(200);
+                for (Future<List<MvcResult>> f : replays) {
+                    for (MvcResult r : f.get(60, TimeUnit.SECONDS)) {
+                        assertThat(r.getResponse().getStatus()).as("round " + round + ": " + r.getResponse().getContentAsString()).isEqualTo(201);
+                        assertThat(id(r)).isEqualTo(kr);
+                    }
+                }
+                assertThat(total(a)).isEqualTo(4);
+                assertThat(total(b)).isEqualTo(4);
+                assertThat(journalMismatch(a)).isZero();
+                assertThat(journalMismatch(b)).isZero();
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE supplier_id = :s").param("s", sup).query(Long.class).single()).isEqualTo(8);
+    }
 }

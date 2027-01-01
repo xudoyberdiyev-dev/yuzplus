@@ -578,16 +578,24 @@ class ExpectedReceipts {
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.RECEIPT, req.clientRequestId(), actor.employeeId(),
                 ClientRequests.fields("expected_receipt_id", id));
         if (again.isPresent()) {
-            // Zona — faqat qoralamada: qabulda (Ombor mudiri) zona oʻzgartirilishi mumkin, undan keyingi takror — oʻsha kirim
-            boolean draft = jdbc.sql("SELECT status = 'DRAFT' FROM receipt WHERE id = :r").param("r", again.get()).query(Boolean.class).single();
-            List<String> stored = jdbc.sql("""
-                    SELECT expected_line_id, batch_number, produced_on, expiry_date, qty, zone_id FROM receipt_line WHERE receipt_id = :r
-                    ORDER BY line_no""")
+            // Zona — faqat qoralamada: qabulda (Ombor mudiri) zona oʻzgartirilishi mumkin, undan keyingi takror — oʻsha kirim.
+            // Holat va qatorlar — BITTA soʻrovda: alohida oʻqilsa, parallel qabul ikki oʻqish orasida tugasa yolgʻon 409 chiqardi
+            List<Receipts.ReplayLine> rows = jdbc.sql("""
+                    SELECT r.status = 'DRAFT' AS draft, l.line_no, l.expected_line_id, l.batch_number, l.produced_on, l.expiry_date, l.qty, l.zone_id
+                    FROM receipt r LEFT JOIN receipt_line l ON l.receipt_id = r.id WHERE r.id = :r ORDER BY l.line_no""")
                     .param("r", again.get())
-                    .query((rs, n) -> rs.getLong("expected_line_id") + "|" + BatchKeys.key(rs.getString("batch_number")) + "|"
-                            + localDate(rs.getDate("produced_on")) + "|" + rs.getDate("expiry_date").toLocalDate() + "|" + rs.getInt("qty") + "|"
-                            + (draft ? rs.getLong("zone_id") : ""))
+                    .query((rs, n) -> {
+                        boolean d = rs.getBoolean("draft");
+                        if (rs.getObject("line_no") == null) {
+                            return new Receipts.ReplayLine(d, null);
+                        }
+                        return new Receipts.ReplayLine(d, rs.getLong("expected_line_id") + "|" + BatchKeys.key(rs.getString("batch_number")) + "|"
+                                + localDate(rs.getDate("produced_on")) + "|" + rs.getDate("expiry_date").toLocalDate() + "|" + rs.getInt("qty") + "|"
+                                + (d ? rs.getLong("zone_id") : ""));
+                    })
                     .list();
+            boolean draft = rows.getFirst().draft();
+            List<String> stored = rows.stream().map(Receipts.ReplayLine::key).filter(java.util.Objects::nonNull).toList();
             // Ishlab chiqarilgan sana ham partiyaga yoziladi — boshqa sana bilan takror jimgina «oʻsha» boʻlmaydi
             List<String> sent = req.lines().stream()
                     .map(l -> l.expectedLineId() + "|" + BatchKeys.key(l.batchNumber()) + "|" + l.producedOn() + "|"

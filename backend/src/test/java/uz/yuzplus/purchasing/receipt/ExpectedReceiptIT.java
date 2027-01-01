@@ -602,4 +602,45 @@ class ExpectedReceiptIT {
         send(post(url), keeper, recv.replace(",\"clientRequestId\":\"" + rkey + "\"", "")).andExpect(status().isCreated());
         assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single()).isEqualTo(3);
     }
+
+    /**
+     * KK dan qabul: kirim qabul qilingan (zona oʻzgargan) va oʻtkazilgandan keyingi takror — oʻsha kirim; qoldiq, jurnal va KK qarzi
+     * ikkinchi marta yozilmaydi, yangi qoralama ochilmaydi. Mazmun boshqa — 409.
+     */
+    @Test
+    void retriedReceiveAfterAcceptAndPostReturnsSameReceipt() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 7);
+        long prod = product("KK takror qabuldan keyin", false);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long kkId = id(send(post("/api/expected-receipts"), manager, doc(p, sup, "CREDIT", null, ln(prod, 100, "50.00")))
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/expected-receipts/" + kkId + "/approve"), manager, "{}").andExpect(status().isOk());
+        long kkLine = jdbc.sql("SELECT id FROM expected_receipt_line WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single();
+        String url = "/api/expected-receipts/" + kkId + "/receive";
+        String recv = keyed("{\"lines\":[{\"expectedLineId\":" + kkLine + ",\"qty\":30,\"batchNumber\":\"TQ-1\",\"expiryDate\":\"2028-01-31\",\"zoneId\":"
+                + p.main() + "}]}", java.util.UUID.randomUUID().toString());
+        long receipt = ((Number) JsonPath.read(send(post(url), keeper, recv).andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString(), "$.receiptId")).longValue();
+        long rLine = jdbc.sql("SELECT id FROM receipt_line WHERE receipt_id = :r").param("r", receipt).query(Long.class).single();
+        // Qabulda zona oʻzgaradi (Asosiy → Seyf)
+        send(post("/api/receipts/" + receipt + "/accept"), keeper,
+                "{\"lines\":[{\"lineId\":" + rLine + ",\"receivedQty\":30,\"damagedQty\":0,\"zoneId\":" + p.safe() + "}]}").andExpect(status().isOk());
+        send(post(url), keeper, recv).andExpect(status().isCreated()).andExpect(jsonPath("$.receiptId").value((int) receipt));
+        send(post("/api/receipts/" + receipt + "/post"), manager, "{}").andExpect(status().isOk());
+        long moves = jdbc.sql("SELECT count(*) FROM stock_move WHERE product_id = :p").param("p", prod).query(Long.class).single();
+        BigDecimal debtAfter = debt(p.branchId(), sup);
+        int ledger = ledgerRows(kkId);
+        send(post(url), keeper, recv).andExpect(status().isCreated()).andExpect(jsonPath("$.receiptId").value((int) receipt));
+        send(post(url), keeper, recv.replace("\"zoneId\":" + p.main(), "\"zoneId\":" + p.safe())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.receiptId").value((int) receipt));
+        send(post(url), keeper, recv.replace("\"qty\":30", "\"qty\":31")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed")).andExpect(jsonPath("$.ref.id").value((int) receipt));
+        assertThat(jdbc.sql("SELECT count(*) FROM stock_move WHERE product_id = :p").param("p", prod).query(Long.class).single()).isEqualTo(moves);
+        assertThat(jdbc.sql("SELECT sum(qty) FROM stock_balance WHERE product_id = :p").param("p", prod).query(Integer.class).single()).isEqualTo(30);
+        assertThat(debt(p.branchId(), sup)).isEqualByComparingTo(debtAfter);
+        assertThat(ledgerRows(kkId)).isEqualTo(ledger);
+        assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE expected_receipt_id = :k").param("k", kkId).query(Long.class).single()).isEqualTo(1);
+    }
 }

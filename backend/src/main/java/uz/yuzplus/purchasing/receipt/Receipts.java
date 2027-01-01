@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -488,16 +489,26 @@ class Receipts {
         }
         Optional<Long> found = clientRequests.replay(ClientRequests.Doc.RECEIPT, r.clientRequestId(), actor.employeeId(), head);
         found.ifPresent(id -> {
-            boolean draft = jdbc.sql("SELECT status = 'DRAFT' FROM receipt WHERE id = :id").param("id", id).query(Boolean.class).single();
-            List<String> stored = jdbc.sql("""
-                    SELECT product_id, batch_number, produced_on, expiry_date, qty, bonus_qty, price, zone_id FROM receipt_line
-                    WHERE receipt_id = :id ORDER BY line_no""")
+            // Holat va qatorlar — BITTA soʻrovda (bitta koʻrinish): alohida oʻqilsa, parallel qabul ikki oʻqish orasida tugasa, «qoralama»
+            // holati bilan qabulda oʻzgargan zona solishtirilib yolgʻon 409 chiqardi
+            List<ReplayLine> rows = jdbc.sql("""
+                    SELECT r.status = 'DRAFT' AS draft, l.line_no, l.product_id, l.batch_number, l.produced_on, l.expiry_date, l.qty, l.bonus_qty,
+                           l.price, l.zone_id
+                    FROM receipt r LEFT JOIN receipt_line l ON l.receipt_id = r.id WHERE r.id = :id ORDER BY l.line_no""")
                     .param("id", id)
-                    .query((rs, n) -> lineKey(rs.getLong("product_id"), rs.getString("batch_number"),
-                            rs.getDate("produced_on") == null ? null : rs.getDate("produced_on").toLocalDate(), rs.getDate("expiry_date").toLocalDate(),
-                            rs.getInt("qty"), rs.getInt("bonus_qty"), pricesVisible ? rs.getBigDecimal("price") : null)
-                            + "|" + (draft ? rs.getLong("zone_id") : ""))
+                    .query((rs, n) -> {
+                        boolean d = rs.getBoolean("draft");
+                        if (rs.getObject("line_no") == null) {
+                            return new ReplayLine(d, null);
+                        }
+                        return new ReplayLine(d, lineKey(rs.getLong("product_id"), rs.getString("batch_number"),
+                                rs.getDate("produced_on") == null ? null : rs.getDate("produced_on").toLocalDate(), rs.getDate("expiry_date").toLocalDate(),
+                                rs.getInt("qty"), rs.getInt("bonus_qty"), pricesVisible ? rs.getBigDecimal("price") : null)
+                                + "|" + (d ? rs.getLong("zone_id") : ""));
+                    })
                     .list();
+            boolean draft = rows.getFirst().draft();
+            List<String> stored = rows.stream().map(ReplayLine::key).filter(Objects::nonNull).toList();
             List<String> sent = normalized(r.lines()).stream()
                     .map(l -> lineKey(l.productId(), l.batchNumber(), l.producedOn(), l.expiryDate() == null ? Expiry.NONE : l.expiryDate(), l.qty(),
                             l.bonusQty(), pricesVisible && l.price() != null ? Money.of(l.price()).amount() : null)
@@ -509,6 +520,9 @@ class Receipts {
         });
         return found;
     }
+
+    /** Takror solishtirish qatori: hujjat holati (shu soʻrovdagi) va qator kaliti ({@code null} — qatorsiz hujjat). */
+    record ReplayLine(boolean draft, String key) {}
 
     private static String lineKey(long productId, String batch, LocalDate produced, LocalDate expiry, int qty, int bonusQty, BigDecimal price) {
         return productId + "|" + batch + "|" + produced + "|" + expiry + "|" + qty + "|" + bonusQty + "|" + (price == null ? "" : new Money(price));
@@ -1218,7 +1232,7 @@ class Receipts {
                         : null)
                 .list()
                 .stream()
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .toList();
     }
 }
