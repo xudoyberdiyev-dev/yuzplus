@@ -4842,6 +4842,25 @@ class OrderIT {
     }
 
     @Test
+    void tripPointIsAcceptedOnlyInTransit() throws Exception {
+        Place p = place();
+        CashTrip ct = cashTrip(p, 1, "1000", "1000");
+        String points = "/api/trips/" + ct.trip() + "/points";
+        String body = "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"DELIVERED\",\"lat\":41.3,\"lng\":69.2,\"accuracy\":10}";
+        send(post(points), ct.driverSession(), body).andExpect(status().isNoContent());
+        String count = "SELECT count(*)::int FROM trip_point WHERE trip_id = :t";
+        assertThat(jdbc.sql(count).param("t", ct.trip()).query(Integer.class).single()).isEqualTo(1);
+        // Hali boshlanmagan, qaytish kutilayotgan va yakunlangan reys — 409, nuqta yozilmaydi (DONE oxirida: trigger keyin oʻzgartirmaydi)
+        for (String st : java.util.List.of("PLANNED", "RETURN_WAIT", "DONE")) {
+            jdbc.sql("UPDATE trip SET status = :s WHERE id = :t").param("s", st).param("t", ct.trip()).update();
+            send(post(points), ct.driverSession(), body)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("trip.notInTransit"));
+        }
+        assertThat(jdbc.sql(count).param("t", ct.trip()).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
     void driverExpenseWithoutTripIsApprovedByCashier() throws Exception {
         Place p = place();
         Cookie driver = loginAs("DRIVER", p.branchId());

@@ -1080,7 +1080,8 @@ class Trips {
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()) && x.driverId() == actor.employeeId())
                 .orElseThrow(() -> YuzplusException.forbidden("trip.notDriver"));
-        if (TripStatus.CANCELLED.name().equals(t.status())) {
+        // Faqat yoʻldagi reysga: yakunlangan/qaytish kutilayotgan/bekor/rejadagi reysga nuqta yozilmaydi (mobil navbat 409 ni jim tashlaydi)
+        if (!TripStatus.IN_TRANSIT.name().equals(t.status())) {
             throw YuzplusException.conflict("trip.notInTransit");
         }
         if (stopId != null && jdbc.sql("SELECT count(*) FROM trip_stop WHERE id = :s AND trip_id = :t").param("s", stopId).param("t", tripId)
