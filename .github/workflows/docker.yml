@@ -72,6 +72,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: docker compose config (namuna .env bilan)
         working-directory: deploy
         run: |
@@ -88,6 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Image'lar (mahalliy teg :ci)
         run: |
           docker build -q -t ghcr.io/xudoyberdiyev-dev/yuzplus-postgres:ci deploy/postgres
