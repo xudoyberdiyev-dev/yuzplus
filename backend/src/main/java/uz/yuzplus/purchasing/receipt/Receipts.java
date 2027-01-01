@@ -57,6 +57,7 @@ import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.shared.text.NumberList;
 import uz.yuzplus.shared.text.SearchText;
 
 /**
@@ -987,7 +988,7 @@ class Receipts {
                 throw YuzplusException.conflict("receipt.batchUsed");
             }
             if (!reserving.isEmpty()) {
-                throw YuzplusException.conflict("receipt.batchReserved", String.join(", ", reserving));
+                throw YuzplusException.conflict("receipt.batchReserved", NumberList.of(reserving));
             }
             // Partiyalarning joriy qoldig'i (shu hujjat harakatlari yig'indisi) — teskari harakatlar bilan nolga tushiriladi.
             List<Move> reverse = jdbc.sql("""
