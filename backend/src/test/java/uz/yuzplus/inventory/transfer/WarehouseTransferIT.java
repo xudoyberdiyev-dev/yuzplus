@@ -462,7 +462,7 @@ class WarehouseTransferIT {
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             ids.add(transfers.create(a, new WarehouseTransferModels.WarehouseTransferRequest(p.main(), p.target(), null,
-                    List.of(new WarehouseTransferModels.WarehouseTransferLineRequest(b, 3)))));
+                    List.of(new WarehouseTransferModels.WarehouseTransferLineRequest(b, 3)), null)));
         }
         ExecutorService pool = uz.yuzplus.TestTenants.pool(8);
         List<Future<Boolean>> results = new ArrayList<>();

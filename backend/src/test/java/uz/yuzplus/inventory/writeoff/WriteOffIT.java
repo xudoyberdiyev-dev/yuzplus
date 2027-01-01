@@ -425,7 +425,7 @@ class WriteOffIT {
             Callable<Boolean> job = () -> {
                 try {
                     writeOffs.create(a, new WriteOffModels.WriteOffRequest(p.quarantine(), WriteOffModels.Reason.EXPIRED, null, null, null,
-                            List.of(new WriteOffModels.WriteOffLineRequest(b, 3))), new WriteOffs.Approver(true, false));
+                            List.of(new WriteOffModels.WriteOffLineRequest(b, 3)), null), new WriteOffs.Approver(true, false));
                     return true;
                 } catch (RuntimeException e) {
                     if (e.getMessage() != null && e.getMessage().contains("deadlock")) {

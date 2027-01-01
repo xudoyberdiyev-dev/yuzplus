@@ -35729,6 +35729,11 @@
       "BranchSaleRequest" : {
         "type" : "object",
         "properties" : {
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "fromZoneId" : {
             "type" : "integer",
             "format" : "int64"
@@ -64970,6 +64975,11 @@
       "WarehouseTransferRequest" : {
         "type" : "object",
         "properties" : {
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "fromZoneId" : {
             "type" : "integer",
             "format" : "int64"
@@ -65463,6 +65473,11 @@
             "maxLength" : 64,
             "minLength" : 0
           },
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "commission" : {
             "type" : "string",
             "maxLength" : 500,
@@ -65940,6 +65955,11 @@
       "ZoneTransferRequest" : {
         "type" : "object",
         "properties" : {
+          "clientRequestId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi"
+          },
           "fromZoneId" : {
             "type" : "integer",
             "format" : "int64"

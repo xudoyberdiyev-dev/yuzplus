@@ -30,13 +30,17 @@ import uz.yuzplus.shared.error.YuzplusException;
 @Component
 public class ClientRequests {
 
-    /** Kalitli hujjat jadvallari (V209). Nom SQL ga matn sifatida qoʻyiladi — faqat shu roʻyxatdan. */
+    /** Kalitli hujjat jadvallari (V209, V212). Nom SQL ga matn sifatida qoʻyiladi — faqat shu roʻyxatdan. */
     public enum Doc {
         CUSTOMER_PAYMENT("customer_payment"),
         SUPPLIER_PAYMENT("supplier_payment"),
         CASH_OP("cash_op"),
         MONEY_TRANSFER("money_transfer"),
-        CUSTOMER_RETURN("customer_return");
+        CUSTOMER_RETURN("customer_return"),
+        WRITE_OFF("write_off"),
+        ZONE_TRANSFER("zone_transfer"),
+        WAREHOUSE_TRANSFER("warehouse_transfer"),
+        BRANCH_SALE("branch_sale");
 
         private final String table;
 

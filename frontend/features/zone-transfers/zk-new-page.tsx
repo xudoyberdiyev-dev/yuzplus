@@ -24,6 +24,7 @@ import { fefo } from "@/features/warehouse-transfers/doc-model";
 import { AutosaveNote } from "@/features/warehouse-transfers/ok-draft-form";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { parseZkPreset } from "@/features/stock/expiry-actions";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDate, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -76,6 +77,8 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const me = useMe();
   const warehouses = useWarehouses();
   const branches = useBranchList();
+  // Kalit yangilanmaydi: sahifa hujjatga oʻtguncha kiritilgan oʻzgarish ham ikkinchi qoralama emas, oʻshani yangilaydi
+  const { key: requestId } = useClientRequestId();
   const createDraft = useCreateZoneTransferDraft();
   const updateDraft = useUpdateZoneTransferDraft();
   const submitDraft = useSubmitZoneTransfer();
@@ -143,7 +146,11 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
       const ok = () => (setSavedKey(k), setSave("saved"), setSavedAt(now()), setError(null));
       const fail = (e: unknown) => (setSave("error"), setError(describeError(e).message ?? t("saveFailed")));
       if (doc) updateDraft.mutate({ id: doc.id, body: d }, { onSuccess: ok, onError: fail });
-      else createDraft.mutate(d, { onSuccess: (r) => (ok(), router.replace(`/zone-transfers/${r.id}`)), onError: fail });
+      else
+        createDraft.mutate(
+          { ...d, clientRequestId: requestId },
+          { onSuccess: (r) => (ok(), router.replace(`/zone-transfers/${r.id}`)), onError: fail },
+        );
     }, 800);
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat kalit oʻzgarganda

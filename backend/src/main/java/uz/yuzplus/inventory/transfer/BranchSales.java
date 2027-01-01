@@ -15,6 +15,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.StockDocReplay;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
@@ -36,6 +37,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
@@ -60,8 +62,11 @@ class BranchSales {
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
     private final Notifications notifications;
+    private final StockDocReplay replay;
 
-    BranchSales(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications) {
+    BranchSales(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications,
+            StockDocReplay replay) {
+        this.replay = replay;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.audit = audit;
@@ -208,12 +213,22 @@ class BranchSales {
     /** Qoralama: sotuvchi zona (xodim filiali doirasida), xaridor — BOSHQA filialning faol ombori. */
     @Transactional
     long create(Actor actor, BranchSaleRequest r) {
+        if (!actor.canAccessBranch(zone(r.fromZoneId()).branchId())) {
+            throw YuzplusException.badRequest("stock.zoneUnknown");
+        }
+        // Takror (javob yoʻqolgan) — oʻsha qoralama: ikkinchisi yaratilib, tovar ikki marta joʻnatilmaydi
+        Optional<Long> again = replay.find(ClientRequests.Doc.BRANCH_SALE, r.clientRequestId(), actor,
+                ClientRequests.fields("from_zone_id", r.fromZoneId(), "to_warehouse_id", r.toWarehouseId()), r.note(), r.lines(),
+                BranchSaleLineRequest::batchId, BranchSaleLineRequest::qty);
+        if (again.isPresent()) {
+            return again.get();
+        }
         Route route = route(actor, r);
         String number = numbers.next(DocumentPrefix.FS, route.from().branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO branch_sale (number, seller_branch_id, buyer_branch_id, from_warehouse_id, from_zone_id, to_warehouse_id, note,
-                                         status, created_by)
-                VALUES (:n, :s, :b, :fw, :fz, :tw, :note, 'DRAFT', :by) RETURNING id""")
+                                         status, created_by, client_request_id)
+                VALUES (:n, :s, :b, :fw, :fz, :tw, :note, 'DRAFT', :by, :crid) RETURNING id""")
                 .param("n", number)
                 .param("s", route.from().branchId())
                 .param("b", route.buyerBranchId())
@@ -222,6 +237,7 @@ class BranchSales {
                 .param("tw", route.toWarehouseId())
                 .param("note", blankToNull(r.note()))
                 .param("by", actor.employeeId())
+                .param("crid", r.clientRequestId())
                 .query(Long.class)
                 .single();
         insertLines(id, r.lines());

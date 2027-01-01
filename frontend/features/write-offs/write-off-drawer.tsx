@@ -19,6 +19,7 @@ import { useMe } from "@/features/auth/session";
 import { useWarehouses, ZONE_LABELS, zoneLabel, useWarehouseOptions } from "@/features/organization/api";
 import { describeError } from "@/features/setup/form-error";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -246,6 +247,7 @@ export function CreateForm({
   const me = useMe();
   const warehouses = useWarehouses();
   const create = useCreateWriteOff();
+  const request = useClientRequestId();
   const [warehouseId, setWarehouseId] = useState<string | null>(preset ? String(preset.warehouseId) : null);
   const [zoneId, setZoneId] = useState<string | null>(preset?.zoneId ? String(preset.zoneId) : null);
   const [reason, setReason] = useState<WriteOffReason | null>(preset?.reason ?? null);
@@ -316,9 +318,18 @@ export function CreateForm({
     if (picked.error) return setError(lineError(picked.error));
     if (picked.lines.length === 0) return setError(t("form.noLines"));
     create.mutate(
-      { zoneId: zone.id, reason, actNo: actNo.trim(), commission: commission.trim(), note: note.trim(), lines: picked.lines },
+      {
+        zoneId: zone.id,
+        reason,
+        actNo: actNo.trim(),
+        commission: commission.trim(),
+        note: note.trim(),
+        lines: picked.lines,
+        clientRequestId: request.key,
+      },
       {
         onSuccess: (d) => {
+          request.renew();
           toast({
             tone: "success",
             title: d.status === "PENDING" ? t("form.sent") : t("form.done"),

@@ -14,6 +14,7 @@ import { describeError } from "@/features/setup/form-error";
 import { KIND_PAGE } from "@/features/transfers/model";
 import { linesFrom, type ZoneStockRow } from "@/features/zone-transfers/api";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDate, formatQuantity, qtyText } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBuyerWarehouses, useCreateBranchSale, useSellerZoneStock, useUpdateBranchSale } from "@/features/branch-sales/api";
@@ -68,6 +69,8 @@ export function OkDraftForm({
   const router = useRouter();
   const warehouses = useWarehouses();
   const branches = useBranchList();
+  // Kalit yangilanmaydi: sahifa hujjatga oʻtguncha kiritilgan oʻzgarish ham ikkinchi qoralama emas, oʻshani yangilaydi
+  const { key: requestId } = useClientRequestId();
   const okCreate = useCreateWarehouseTransfer();
   const okUpdate = useUpdateWarehouseTransfer();
   const fsCreate = useCreateBranchSale();
@@ -130,9 +133,9 @@ export function OkDraftForm({
       const created = (id: number) => (ok(), router.replace(`${fs ? "/branch-sales" : "/warehouse-transfers"}/${id}`));
       if (fs) {
         if (doc) fsUpdate.mutate({ id: doc.id, body: d }, { onSuccess: ok, onError: fail });
-        else fsCreate.mutate(d, { onSuccess: (r) => created(r.id), onError: fail });
+        else fsCreate.mutate({ ...d, clientRequestId: requestId }, { onSuccess: (r) => created(r.id), onError: fail });
       } else if (doc) okUpdate.mutate({ id: doc.id, body: d }, { onSuccess: ok, onError: fail });
-      else okCreate.mutate(d, { onSuccess: (r) => created(r.id), onError: fail });
+      else okCreate.mutate({ ...d, clientRequestId: requestId }, { onSuccess: (r) => created(r.id), onError: fail });
     }, 800);
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat kalit oʻzgarganda
