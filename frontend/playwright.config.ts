@@ -16,12 +16,12 @@ process.env.E2E_RUN_DAY ??= tashkentDay();
  *    kerak, filiali alohida; vaqt zaxirasi eng katta guruh — «zanjir» va «pul» uzaymaydi);
  *  - `pul` — 8-ssenariy («Pul nazorati»): fon tekshiruvini (har 15 daqiqada) kutadi — «zanjir» 25 daqiqadan oshmasligi uchun alohida
  *    (oʻz xodimlari va maʼlumotini yaratadi, faqat `first-run` kerak); 22-ssenariy (uzilgan soʻrov, 2-qism) ham shu yerda — «boshqa»
- *    guruhida xodimlar chegarasi (40) tugagan.
+ *    guruhida xodimlar chegarasi (40) tugagan; 24-ssenariy (rollar chegarasi, 9 xodim) ham shu sababdan shu yerda.
  * `E2E_GROUP` berilmasa (mahalliy) — hamma fayl, avvalgidek.
  */
 const BASE_FILES = /\/(first-run|roles-chain)\.spec\.ts$/;
-const CHAIN_FILES = /\/(ssenariy-(?!15-|16-|18-|19-|20-|21-|22-|23-)[^/]*|zv-role-sweep)\.spec\.ts$/;
-const MONEY_FILES = /\/ssenariy-(8-pul-nazorati|22-uzilgan-sorov-2)\.spec\.ts$/;
+const CHAIN_FILES = /\/(ssenariy-(?!15-|16-|18-|19-|20-|21-|22-|23-|24-)[^/]*|zv-role-sweep)\.spec\.ts$/;
+const MONEY_FILES = /\/ssenariy-(8-pul-nazorati|22-uzilgan-sorov-2|24-rollar-chegarasi)\.spec\.ts$/;
 const FIRST_RUN = /\/first-run\.spec\.ts$/;
 const group = process.env.E2E_GROUP;
 if (group !== undefined && group !== "" && group !== "zanjir" && group !== "boshqa" && group !== "pul") {
