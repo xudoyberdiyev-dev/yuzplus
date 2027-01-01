@@ -24,7 +24,7 @@ final class AnthropicAssistantProvider implements AssistantProvider {
 
     private static final Logger log = LoggerFactory.getLogger(AnthropicAssistantProvider.class);
     static final String API_VERSION = "2023-06-01";
-    static final int MAX_TOKENS = 600;
+    static final int MAX_TOKENS = 1000;
 
     private final URI endpoint;
     private final String apiKey;
@@ -59,7 +59,8 @@ final class AnthropicAssistantProvider implements AssistantProvider {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("model", model);
             body.put("max_tokens", MAX_TOKENS);
-            body.put("temperature", 0.2);
+            // Haiku 5.5: temperature/top_p/top_k yuborilsa — 400. Fikrlash standart yoqiq va `max_tokens` ni yeydi: oʻchiramiz.
+            body.put("thinking", Map.of("type", "disabled"));
             body.put("system", AssistantPrompt.system(r));
             body.put("messages", List.of(Map.of("role", "user", "content", AssistantPrompt.user(r))));
             HttpRequest request = HttpRequest.newBuilder(endpoint)
@@ -71,7 +72,7 @@ final class AnthropicAssistantProvider implements AssistantProvider {
                     .build();
             HttpResponse<String> resp = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() != 200) {
-                log.warn("AI yordamchi: HTTP {}", resp.statusCode());
+                log.warn("AI yordamchi: HTTP {} {}", resp.statusCode(), reason(resp.body()));
                 return Reply.error();
             }
             return parse(json.readTree(resp.body()));
@@ -84,6 +85,16 @@ final class AnthropicAssistantProvider implements AssistantProvider {
             log.warn("AI yordamchi: {}", e.getClass().getSimpleName());
         }
         return Reply.error();
+    }
+
+    /** Xizmat bergan xato sababi (turi va qisqa matni) — jurnal uchun, bir qatorda. Kalit va savol matni yozilmaydi. */
+    private String reason(String body) {
+        try {
+            JsonNode e = json.readTree(body).path("error");
+            return ProblemReports.cut((e.path("type").asString("") + ": " + e.path("message").asString("")).replaceAll("\\s+", " "), 200);
+        } catch (JacksonException ex) {
+            return "";
+        }
     }
 
     /** {@code content[]} dagi {@code text} bloklari birlashtiriladi; {@code usage} — token hisobi (xarajat uchun). */

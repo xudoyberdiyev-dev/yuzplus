@@ -188,6 +188,11 @@ class AssistantManualTest {
             assertThat(version.get()).isEqualTo(AnthropicAssistantProvider.API_VERSION);
             assertThat(body.get().path("model").asString("")).isEqualTo("claude-haiku-5-5");
             assertThat(body.get().has("tools")).isFalse();
+            // Haiku 5.5 sampling parametrlarini 400 bilan rad etadi (1.01.2027 production); fikrlash oʻchiq
+            assertThat(body.get().has("temperature")).isFalse();
+            assertThat(body.get().has("top_p")).isFalse();
+            assertThat(body.get().has("top_k")).isFalse();
+            assertThat(body.get().path("thinking").path("type").asString("")).isEqualTo("disabled");
             assertThat(body.get().path("system").asString("")).contains("<qollanma>");
             assertThat(body.get().path("messages").get(0).path("content").asString("")).startsWith("<savol>");
 
@@ -196,6 +201,11 @@ class AssistantManualTest {
 
             status.set(529);
             answer.set("{\"type\":\"error\"}");
+            assertThat(provider.ask(r).kind()).isEqualTo(AssistantProvider.Kind.ERROR);
+            status.set(400);
+            answer.set("{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"notoʻgʻri\"}}");
+            assertThat(provider.ask(r).kind()).isEqualTo(AssistantProvider.Kind.ERROR);
+            answer.set("<html>");
             assertThat(provider.ask(r).kind()).isEqualTo(AssistantProvider.Kind.ERROR);
 
             status.set(200);
