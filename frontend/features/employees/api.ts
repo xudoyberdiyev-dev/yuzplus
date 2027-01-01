@@ -22,14 +22,18 @@ export function useEmployees(scope: "selected" | "all" = "selected") {
   });
 }
 
-function useEmployeeMutation<T, R = Employee>(fn: (v: T) => Promise<R>) {
+/** `handlers` — mutatsiya darajasidagi natija (oyna yopilsa ham ishlaydi); berilsa, mutatsiya keshda qolmaydi (`gcTime: 0`). */
+function useEmployeeMutation<T, R = Employee>(fn: (v: T) => Promise<R>, handlers?: MutationHandlers<T, R>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: T) => {
       await ensureCsrf();
       return fn(v);
     },
-    onSuccess: async () => {
+    ...(handlers ? { gcTime: 0, onError: handlers.onError, onSettled: handlers.onSettled } : {}),
+    onSuccess: async (data: R, v: T) => {
+      // Avval natija xabari, keyin roʻyxatlar yangilanadi
+      handlers?.onSuccess?.(data, v);
       // Xodim roʻyxati usta holatida, oʻrinlarda va kassalarda ham koʻrinadi
       await Promise.all([
         qc.invalidateQueries({ queryKey: KEY }),
@@ -133,11 +137,11 @@ export function useEmployeeJournal(id: number) {
   });
 }
 
-export const useEndSessions = () =>
-  useEmployeeMutation((id: number) => unwrap(api.POST("/api/employees/{id}/end-sessions", { params: { path: { id } } })));
+export const useEndSessions = (handlers?: MutationHandlers<number, { ended: number }>) =>
+  useEmployeeMutation((id: number) => unwrap(api.POST("/api/employees/{id}/end-sessions", { params: { path: { id } } })), handlers);
 
-export const useResetPin = () =>
-  useEmployeeMutation((id: number) => unwrap(api.POST("/api/employees/{id}/reset-pin", { params: { path: { id } } })));
+export const useResetPin = (handlers?: MutationHandlers<number, Employee>) =>
+  useEmployeeMutation((id: number) => unwrap(api.POST("/api/employees/{id}/reset-pin", { params: { path: { id } } })), handlers);
 
 export function filterEmployees(list: Employee[], query: string): Employee[] {
   const q = query.trim().toLocaleLowerCase("uz");
