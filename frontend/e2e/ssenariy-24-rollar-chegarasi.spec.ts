@@ -515,7 +515,7 @@ test("(a) Kassir: haydovchidan kam qabul (mijoz 10 000,05 toʻlamagan) → mijoz
     accountId: i.kassa,
     received: money(MT_TRIP),
     note: "Ssenariy-24: mijoz 10 000,05 toʻlamadi",
-    unpaid: [{ stopId: st.stop, amount: "10 000,05" }],
+    unpaid: [{ stopId: st.stop, amount: money(UNPAID) }],
   };
   // (b) Operator va Ombor mudiri haydovchi pulini qabul qila olmaydi
   const op = await as(OPERATOR.login, PASSWORD);
@@ -622,7 +622,8 @@ test("(a) Kassa kunini yopish: Operator yopa olmaydi (403); Kassir UI «Kunni yo
   await page.goto(`/cash/close?acct=${i.kassa}`);
   await expect(page.getByRole("heading", { name: "Kassa kunini yopish" })).toBeVisible();
   await page.getByRole("radio", { name: "Jami summa" }).click();
-  await field(page, "Sanoq jami").fill("63.901,27");
+  // Nuqta bilan minglar (xodim shunday yozishi mumkin): CASH_END → «63.901,27»
+  await field(page, "Sanoq jami").fill(money(CASH_END).replace(/\u00a0/g, "."));
   await field(page, "Sanoq jami").press("Tab");
   await expect(page.getByText("Mos keldi — sanoq tizim qoldigʻiga teng")).toBeVisible();
   await page.getByRole("button", { name: "Kunni yopish" }).last().click();
@@ -663,6 +664,9 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
   const ra = st.oReceiptAccepted!;
   const oq = st.oOrderQueued!;
   const secrets = [rd.number, rp.number, ra.number, od.number, oq.number, mt.number, BATCH_O, WH_O, KASSA_O];
+  type Times = { status: string; pickMinutes: number | null; markMinutes: number | null };
+  const times = (o: Times) => [o.status, o.pickMinutes, o.markMinutes];
+  const oqBefore = times(await c.get<Times>(`/api/orders/${oq.id}`));
 
   const keeper = await as(KEEPER.login, PASSWORD);
   walled(await keeper.rawGet(`/api/receipts/${rd.id}`), "Ombor mudiri: begona kirim", rd.number);
@@ -712,18 +716,20 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
     "Kassir: begona kassani yopadi",
   );
   const items = await c.get<{ id: number; direction: string; system: boolean; active: boolean }[]>("/api/expense-items");
-  const outItems = items.filter((x) => x.active && x.direction === "EXPENSE");
-  const item = outItems.find((x) => !x.system) ?? outItems[0]!;
+  // Kirim (IN) — oʻz filialida muvaffaqiyatli boʻladigan soʻrov (boʻsh kassadan chiqim emas): rad etish faqat filial devoridan
+  const inItems = items.filter((x) => x.active && x.direction === "INCOME");
+  const item = inItems.find((x) => !x.system) ?? inItems[0];
+  expect(item, "kirim moddasi").toBeTruthy();
   walled(
     await cs.raw("/api/cash-ops", {
       branchId: i.other,
       accountId: i.kassaO,
-      direction: "OUT",
-      itemId: item.id,
+      direction: "IN",
+      itemId: item!.id,
       amount: "1",
       note: "Ssenariy-24",
     }),
-    "Kassir: begona kassadan chiqim",
+    "Kassir: begona kassaga kirim",
   );
   walled(
     await cs.raw("/api/payments/customer", { branchId: i.other, customerId: i.customer, accountId: i.kassaO, amount: "1" }),
@@ -747,8 +753,20 @@ test("(c) Boshqa filial hujjati id bilan: kirim, buyurtma, toʻlov, kassa — oc
   expect((await c.get<Receipt>(`/api/receipts/${rd.id}`)).status, "begona kirim qoralamasi oʻzgarmadi").toBe(rd.status);
   expect((await c.get<Order>(`/api/orders/${od.id}`)).status, "begona buyurtma qoralamada").toBe(od.status);
   expect((await c.get<Receipt>(`/api/receipts/${ra.id}`)).status, "begona qabul qilingan kirim oʻtkazilmadi").toBe(ra.status);
-  expect((await c.get<Order>(`/api/orders/${oq.id}`)).status, "begona navbatdagi buyurtma oʻzgarmadi").toBe("QUEUED");
+  expect(times(await c.get<Times>(`/api/orders/${oq.id}`)), "begona navbatdagi buyurtma: holat va yigʻish vaqti oʻzgarmadi").toEqual(
+    oqBefore,
+  );
+  expect(oqBefore[0], "begona buyurtma navbatda").toBe("QUEUED");
   expect((await c.get<Payment>(`/api/payments/customer/${mt.id}`)).status, "begona toʻlov qoralamada").toBe("DRAFT");
+  const oPays = await c.get<Payment[]>(`/api/payments/customer?branchId=${i.other}&customerId=${i.customer}`);
+  expect(
+    oPays.map((p) => [p.id, p.status]),
+    "begona filialda yangi toʻlov yaratilmadi",
+  ).toEqual([[mt.id, "DRAFT"]]);
+  const oCloses = await c.get<{ id: number }[]>(`/api/cash-close?branchId=${i.other}&accountId=${i.kassaO}`);
+  expect(oCloses, "begona kassa yopilmadi").toEqual([]);
+  const oOps = await c.get<{ id: number }[]>(`/api/cash-ops?branchId=${i.other}&accountId=${i.kassaO}`);
+  expect(oOps, "begona kassada amal yoʻq").toEqual([]);
   expect(await balance(c, i.other, i.kassaO), "begona kassa 0").toBe(0n);
   await c.dispose();
 });
