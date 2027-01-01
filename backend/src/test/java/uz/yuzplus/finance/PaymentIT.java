@@ -409,6 +409,110 @@ class PaymentIT {
                 .andExpect(jsonPath("$.advance").value("0.00"));
     }
 
+    /** Avansi AH da ishlatilgan MT bekor qilinmaydi; AH bekor qilingach yoki avansi ishlatilmagan boshqa MT — bekor boʻladi. Parallel ham. */
+    @Test
+    void paymentWithOffsetAdvanceIsNotCancelledUntilOffsetIs() throws Exception {
+        long b = branch();
+        long c = customer();
+        Cookie cashier = loginAs("CASHIER", b);
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        long k = kassa(cashier, b);
+        List<Long> mt = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            long id = id(send(post("/api/payments/customer"), cashier, draft(b, c, k, "1000")).andReturn());
+            send(post("/api/payments/customer/" + id + "/post"), cashier, "{}").andExpect(jsonPath("$.advance").value("1000.00"));
+            mt.add(id);
+        }
+        debt(b, c, 9_650_001L, "800.00", today().minusDays(3));
+        String body = "{\"branchId\":" + b + ",\"counterpartyId\":" + c + "}";
+        MvcResult ah = send(post("/api/advance-offsets/customer"), cashier, body).andExpect(jsonPath("$.amount").value("800.00")).andReturn();
+        String number = JsonPath.read(ah.getResponse().getContentAsString(), "$.number");
+        long used = jdbc.sql("SELECT advance_doc_id FROM advance_offset_line WHERE offset_id = :o").param("o", id(ah)).query(Long.class).single();
+        long free = mt.stream().filter(x -> x != used).findFirst().orElseThrow();
+
+        send(post("/api/payments/customer/" + used + "/cancel"), manager, "{\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("payment.advanceUsed"))
+                .andExpect(jsonPath("$.detail", org.hamcrest.Matchers.containsString(number)));
+        assertThat(debtOf(b, c)).isEqualTo("-1200.00");
+        assertThat(balance(k)).isEqualTo("2000.00");
+        send(post("/api/payments/customer/" + free + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        send(post("/api/advance-offsets/" + id(ah) + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        send(post("/api/payments/customer/" + used + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        assertThat(debtOf(b, c)).isEqualTo("800.00");
+        assertThat(docOpen(9_650_001L)).isEqualTo("800.00");
+
+        // Parallel: AH yaratish va toʻlovni bekor qilish — aynan bittasi oʻtadi
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
+        try {
+            for (int round = 0; round < 5; round++) {
+                long c2 = customer();
+                long doc = 9_650_010L + round;
+                long id = id(send(post("/api/payments/customer"), cashier, draft(b, c2, k, "1000")).andReturn());
+                send(post("/api/payments/customer/" + id + "/post"), cashier, "{}").andExpect(status().isOk());
+                debt(b, c2, doc, "1000.00", today());
+                CountDownLatch go = new CountDownLatch(1);
+                Future<Integer> offset = pool.submit(() -> {
+                    go.await();
+                    return send(post("/api/advance-offsets/customer"), cashier, "{\"branchId\":" + b + ",\"counterpartyId\":" + c2 + "}")
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> cancel = pool.submit(() -> {
+                    go.await();
+                    return send(post("/api/payments/customer/" + id + "/cancel"), manager, "{\"reason\":\"Xato\"}")
+                            .andReturn().getResponse().getStatus();
+                });
+                go.countDown();
+                assertThat(List.of(offset.get(), cancel.get())).isIn(List.of(201, 409), List.of(409, 200));
+                boolean cancelled = cancel.get() == 200;
+                assertThat(docOpen(doc)).isEqualTo(cancelled ? "1000.00" : "0.00");
+                assertThat(debtOf(b, c2)).isEqualTo(cancelled ? "1000.00" : "0.00");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Hujjatning ochiq qismi (oʻzi + unga qoʻllanganlar). */
+    private String docOpen(long docId) {
+        return jdbc.sql("""
+                SELECT sum(amount)::text FROM party_ledger
+                WHERE (doc_type = 'SV' AND doc_id = :d AND applies_doc_type IS NULL) OR (applies_doc_type = 'SV' AND applies_doc_id = :d)""")
+                .param("d", docId).query(String.class).single();
+    }
+
+    /** YT: avansi AH da ishlatilgan toʻlov — AH bekor qilinmaguncha bekor boʻlmaydi. */
+    @Test
+    void supplierPaymentWithOffsetAdvanceIsNotCancelledUntilOffsetIs() throws Exception {
+        long b = branch();
+        long s = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, 'YB avans', true) RETURNING id")
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
+                .query(Long.class).single();
+        Cookie cashier = loginAs("CASHIER", b);
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        Cookie director = loginAs("DIRECTOR", b);
+        long k = kassa(cashier, b);
+        long mt = id(send(post("/api/payments/customer"), cashier, draft(b, customer(), k, "5000")).andReturn());
+        send(post("/api/payments/customer/" + mt + "/post"), cashier, "{}").andExpect(status().isOk());
+        long yt = id(send(post("/api/payments/supplier"), cashier,
+                "{\"branchId\":" + b + ",\"supplierId\":" + s + ",\"accountId\":" + k + ",\"amount\":\"1000\"}").andReturn());
+        send(post("/api/payments/supplier/" + yt + "/post"), director, "{}").andExpect(jsonPath("$.advance").value("1000.00"));
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :s, 'SUPPLIER', 1500, current_date, 'KR', 9650101, 'KR-TST-9650101')""")
+                .param("b", b).param("s", s).update();
+        long ah = id(send(post("/api/advance-offsets/supplier"), cashier, "{\"branchId\":" + b + ",\"counterpartyId\":" + s + "}")
+                .andExpect(jsonPath("$.amount").value("1000.00")).andReturn());
+
+        send(post("/api/payments/supplier/" + yt + "/cancel"), manager, "{\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("payment.advanceUsed"));
+        assertThat(balance(k)).isEqualTo("4000.00");
+        send(post("/api/advance-offsets/" + ah + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        send(post("/api/payments/supplier/" + yt + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        assertThat(balance(k)).isEqualTo("5000.00");
+    }
+
     @Test
     void advanceOffsetClosesOldestDebtsAndParallelNeverOverOffsets() throws Exception {
         long b = branch();
