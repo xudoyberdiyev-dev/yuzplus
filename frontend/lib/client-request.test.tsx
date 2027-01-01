@@ -6,6 +6,7 @@ import {
   closedDraft,
   createOrUpdateDraft,
   newClientRequestId,
+  stopOrFail,
   updateOwnDraft,
   useClientRequestId,
   useOwnDraft,
@@ -175,6 +176,31 @@ describe("createOrUpdateDraft — avtomatik saqlanadigan qoralama", () => {
       expect(closedDraft(new ApiError(409, { code, ref: { type: "zone_transfer", id: 4 } }))?.id).toBe(4);
     },
   );
+});
+
+describe("stopOrFail — joʻnatish xatosi: toʻxtatish yoki toast", () => {
+  it("hujjat boshqa joyda oʻzgargan (409) — faqat toʻxtatish, toast yoʻq (matn bir marta — ogohlantirishda)", () => {
+    const stop = vi.fn();
+    const fail = vi.fn();
+    stopOrFail(
+      new ApiError(409, { code: "draft.changedBeforeSend", detail: "Hamkasb oʻzgartirdi", ref: { type: "warehouse_transfer", id: 7 } }),
+      stop,
+      fail,
+    );
+    expect(stop).toHaveBeenCalledWith({ id: 7, message: "Hamkasb oʻzgartirdi" });
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it("boshqa xato (qoldiq yetmaydi, tarmoq) — toast, toʻxtatilmaydi", () => {
+    const stop = vi.fn();
+    const fail = vi.fn();
+    const other = new ApiError(409, { code: "transfer.zk.notEnough" });
+    const net = new TypeError("Failed to fetch");
+    stopOrFail(other, stop, fail);
+    stopOrFail(net, stop, fail);
+    expect(stop).not.toHaveBeenCalled();
+    expect(fail.mock.calls).toEqual([[other], [net]]);
+  });
 });
 
 describe("autosaveDelay — avtosaqlash xatosidan keyingi oraliq", () => {

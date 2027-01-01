@@ -468,8 +468,8 @@ class Receipts {
 
     /**
      * Takror (javob yoʻqolgan) — oʻsha kirim: ikkinchi qoralama yaratilmaydi va xodimga oʻzining birinchi urinishi haqida «oʻxshash
-     * kirim bor» deyilmaydi. Pulga yoki tovarga taʼsir qiladigan maydon yoki qator farq qilsa — 409 (zona qabulda oʻzgaradi —
-     * solishtirilmaydi; narx — faqat koʻradigan xodimda).
+     * kirim bor» deyilmaydi. Pulga yoki tovarga taʼsir qiladigan maydon yoki qator farq qilsa — 409 (zona — faqat qoralamada: qabulda
+     * oʻzgartirilishi mumkin; narx — faqat koʻradigan xodimda).
      */
     private Optional<Long> replay(Actor actor, ReceiptRequest r, boolean pricesVisible, Long expectedReceiptId) {
         if (r.clientRequestId() == null) {
@@ -488,17 +488,20 @@ class Receipts {
         }
         Optional<Long> found = clientRequests.replay(ClientRequests.Doc.RECEIPT, r.clientRequestId(), actor.employeeId(), head);
         found.ifPresent(id -> {
+            boolean draft = jdbc.sql("SELECT status = 'DRAFT' FROM receipt WHERE id = :id").param("id", id).query(Boolean.class).single();
             List<String> stored = jdbc.sql("""
-                    SELECT product_id, batch_number, produced_on, expiry_date, qty, bonus_qty, price FROM receipt_line
+                    SELECT product_id, batch_number, produced_on, expiry_date, qty, bonus_qty, price, zone_id FROM receipt_line
                     WHERE receipt_id = :id ORDER BY line_no""")
                     .param("id", id)
                     .query((rs, n) -> lineKey(rs.getLong("product_id"), rs.getString("batch_number"),
                             rs.getDate("produced_on") == null ? null : rs.getDate("produced_on").toLocalDate(), rs.getDate("expiry_date").toLocalDate(),
-                            rs.getInt("qty"), rs.getInt("bonus_qty"), pricesVisible ? rs.getBigDecimal("price") : null))
+                            rs.getInt("qty"), rs.getInt("bonus_qty"), pricesVisible ? rs.getBigDecimal("price") : null)
+                            + "|" + (draft ? rs.getLong("zone_id") : ""))
                     .list();
             List<String> sent = normalized(r.lines()).stream()
                     .map(l -> lineKey(l.productId(), l.batchNumber(), l.producedOn(), l.expiryDate() == null ? Expiry.NONE : l.expiryDate(), l.qty(),
-                            l.bonusQty(), pricesVisible && l.price() != null ? Money.of(l.price()).amount() : null))
+                            l.bonusQty(), pricesVisible && l.price() != null ? Money.of(l.price()).amount() : null)
+                            + "|" + (draft ? l.zoneId() : ""))
                     .toList();
             if (!sent.equals(stored)) {
                 throw clientRequests.changed(ClientRequests.Doc.RECEIPT, id);

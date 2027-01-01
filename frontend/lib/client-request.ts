@@ -117,3 +117,17 @@ const DRAFT_CLOSED = new Set(["draft.changedElsewhere", "draft.changedBeforeSend
 export function closedDraft(e: unknown): { id: number; message: string } | null {
   return e instanceof ApiError && e.code && DRAFT_CLOSED.has(e.code) && e.ref ? { id: e.ref.id, message: e.message } : null;
 }
+
+/**
+ * Joʻnatish xatosi: hujjat boshqa joyda oʻzgargan/yopilgan boʻlsa — faqat `stop` (matn forma ogohlantirishida chiqadi,
+ * toast’da takrorlanmaydi); boshqa xato — `fail` (toast).
+ */
+export function stopOrFail(
+  e: unknown,
+  stop: (closed: NonNullable<ReturnType<typeof closedDraft>>) => void,
+  fail: (e: unknown) => void,
+): void {
+  const closed = closedDraft(e);
+  if (closed) stop(closed);
+  else fail(e);
+}

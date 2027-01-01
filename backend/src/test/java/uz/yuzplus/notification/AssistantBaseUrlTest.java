@@ -40,4 +40,13 @@ class AssistantBaseUrlTest {
         AssistantProvider p = new AssistantConfig().assistantProvider("sinov-kalit", url, "claude-haiku-5-5", 1000, JsonMapper.builder().build());
         assertThat(p).isInstanceOf(AnthropicAssistantProvider.class);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"  https://api.anthropic.com  ", "\thttps://api.anthropic.com/\n", " https://api.anthropic.com"})
+    void providerGetsSameStrippedUrlAsCheck(String url) {
+        // tekshiruvdan oʻtgan (strip qilingan) manzilning aynan oʻzi provayderga boradi — boʻsh joyli xom qiymat emas
+        AssistantProvider p = new AssistantConfig().assistantProvider("sinov-kalit", url, "claude-haiku-5-5", 1000, JsonMapper.builder().build());
+        assertThat(p).isInstanceOf(AnthropicAssistantProvider.class);
+        assertThat(((AnthropicAssistantProvider) p).endpoint()).hasToString("https://api.anthropic.com/v1/messages");
+    }
 }
