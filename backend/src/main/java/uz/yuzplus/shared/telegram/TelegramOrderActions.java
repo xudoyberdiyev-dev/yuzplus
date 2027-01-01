@@ -6,9 +6,11 @@ package uz.yuzplus.shared.telegram;
  */
 public interface TelegramOrderActions {
 
-    void approve(long orderId);
+    /** @param submission tugmadagi yuborilish belgisi ({@link TelegramNotifier#approvalRequest}); joriysiga teng boʻlmasa — {@code telegram.orderChanged} */
+    void approve(long orderId, long submission);
 
-    void reject(long orderId, String reason);
+    /** @param submission {@link #approve} dagi kabi */
+    void reject(long orderId, String reason, long submission);
 
     /** Buyurtma raqami (natija xabari uchun). */
     String number(long orderId);

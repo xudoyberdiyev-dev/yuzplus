@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
+import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.inventory.opening.OpeningModels.OpeningLine;
 import uz.yuzplus.inventory.opening.OpeningModels.OpeningLineRequest;
@@ -40,6 +41,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.NumberList;
 import uz.yuzplus.shared.text.Texts;
 
 /**
@@ -55,6 +57,7 @@ class OpeningBalances {
 
     private final JdbcClient jdbc;
     private final StockLedger ledger;
+    private final StockReservations reservations;
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
     private final Clock clock;
@@ -63,7 +66,8 @@ class OpeningBalances {
     private final Texts texts;
 
     OpeningBalances(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Clock clock, Features features,
-            Texts texts) {
+            Texts texts, StockReservations reservations) {
+        this.reservations = reservations;
         this.features = features;
         this.texts = texts;
         this.jdbc = jdbc;
@@ -382,6 +386,12 @@ class OpeningBalances {
             if (!canCancelPosted) {
                 throw YuzplusException.forbidden("opening.cancelPostedForbidden");
             }
+            // Qoldiq qulfi tekshiruvlardan OLDIN: parallel buyurtma yoki harakat tekshiruv bilan yozuv orasiga tushmaydi
+            List<String> reserving = reservations.lockAndFindReserving(
+                    jdbc.sql("SELECT DISTINCT batch_id FROM opening_balance_line WHERE opening_id = :id AND batch_id IS NOT NULL")
+                            .param("id", id)
+                            .query(Long.class)
+                            .list());
             boolean used = jdbc.sql("""
                     SELECT EXISTS (SELECT 1 FROM stock_move m
                                    WHERE m.batch_id IN (SELECT batch_id FROM opening_balance_line WHERE opening_id = :id)
@@ -392,6 +402,9 @@ class OpeningBalances {
                     .single();
             if (used) {
                 throw YuzplusException.conflict("opening.batchUsed");
+            }
+            if (!reserving.isEmpty()) {
+                throw YuzplusException.conflict("opening.batchReserved", NumberList.of(reserving));
             }
             List<Move> out = jdbc.sql("SELECT zone_id, batch_id, qty FROM opening_balance_line WHERE opening_id = :id ORDER BY line_no")
                     .param("id", id)

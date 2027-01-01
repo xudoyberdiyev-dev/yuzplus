@@ -19,7 +19,6 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -69,8 +68,7 @@ class SupplierReturnIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'QY sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -378,5 +376,72 @@ class SupplierReturnIT {
         assertThat(ok).as("xatolar: %s", errors).isEqualTo(2);
         assertThat(bal(p.main(), kr.batch())).isEqualTo(2);
         assertThat(debt(p.branchId(), sup)).isEqualByComparingTo(before.subtract(new BigDecimal("800.00")));
+    }
+
+    /** Bir kalitli 4 ta parallel soʻrov: hammasi 201 (500 yoʻq), hammasi bitta hujjat id si. */
+    private long parallelSame(String url, Cookie who, String body, String idPath) throws Exception {
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        try {
+            var go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<MvcResult>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return send(post(url), who, body).andReturn();
+                }));
+            }
+            go.countDown();
+            Set<Long> ids = new java.util.HashSet<>();
+            for (var f : fs) {
+                MvcResult r = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+                ids.add(((Number) JsonPath.read(r.getResponse().getContentAsString(), idPath)).longValue());
+            }
+            assertThat(ids).hasSize(1);
+            return ids.iterator().next();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    private static String keyed(String body, String key) {
+        return body.substring(0, body.length() - 1) + ",\"clientRequestId\":\"" + key + "\"}";
+    }
+
+    /** «Uzilgan soʻrov»: QY qayta yuborilsa — oʻsha hujjat; tovar va YB qarzi bir marta; mazmun boshqa yoki begona xodim — 409. */
+    @Test
+    void retriedReturnWithSameKeyIsPostedOnce() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long prod = product("QY takror", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Posted kr = postedReceipt(p, sup, prod, 10, 0, "100", purchaser, keeper, manager);
+        BigDecimal before = debt(p.branchId(), sup);
+        String key = java.util.UUID.randomUUID().toString();
+        String body = keyed(qy(kr.receiptId(), p.main(), "QUALITY", null, ln(kr.batch(), 6)), key);
+
+        // Rahbar — darhol oʻtkaziladi; takrorda qoldiq (4) yetmasa ham rad etilmaydi: oʻsha hujjat
+        long qy = id(send(post("/api/supplier-returns"), manager, body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("POSTED")).andReturn());
+        send(post("/api/supplier-returns"), manager, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) qy));
+        send(post("/api/supplier-returns"), manager, body.replace("\"qty\":6", "\"qty\":2")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.ref.id").value((int) qy));
+        send(post("/api/supplier-returns"), manager, body.replace("QUALITY", "DAMAGED")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        send(post("/api/supplier-returns"), purchaser, body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(bal(p.main(), kr.batch())).isEqualTo(4);
+        assertThat(debt(p.branchId(), sup)).isEqualByComparingTo(before.subtract(new BigDecimal("600")));
+
+        long par = parallelSame("/api/supplier-returns", manager,
+                keyed(qy(kr.receiptId(), p.main(), "QUALITY", null, ln(kr.batch(), 1)), java.util.UUID.randomUUID().toString()), "$.id");
+        assertThat(par).isNotEqualTo(qy);
+        assertThat(bal(p.main(), kr.batch())).isEqualTo(3);
+        assertThat(debt(p.branchId(), sup)).isEqualByComparingTo(before.subtract(new BigDecimal("700")));
+        assertThat(jdbc.sql("SELECT count(*) FROM supplier_return WHERE receipt_id = :r").param("r", kr.receiptId()).query(Long.class).single())
+                .isEqualTo(2);
     }
 }

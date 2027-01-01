@@ -137,6 +137,28 @@ public class StockReservations {
         return out;
     }
 
+    /**
+     * Partiyalarning qoldiq satrlarini {@link #reserve} bilan bir xil tartibda (mahsulot, zona, partiya) qulflaydi va ularda faol
+     * zahirasi bor hujjatlar raqamini qaytaradi. Kirim / boshlang'ich qoldiqni bekor qilishdan OLDIN: qulf olingach oldin boshlangan
+     * zahira ko'rinadi, keyingisi esa bekor qilingan qoldiqni ko'radi (tovarsiz zahira qolmaydi).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<String> lockAndFindReserving(List<Long> batchIds) {
+        if (batchIds.isEmpty()) {
+            return List.of();
+        }
+        jdbc.sql("SELECT 1 FROM stock_balance WHERE batch_id IN (:b) ORDER BY product_id, zone_id, batch_id FOR UPDATE")
+                .param("b", batchIds)
+                .query((rs, n) -> 1)
+                .list();
+        return jdbc.sql("""
+                SELECT doc_number FROM stock_reservation WHERE batch_id IN (:b) AND status = 'ACTIVE'
+                GROUP BY doc_number ORDER BY min(id)""")
+                .param("b", batchIds)
+                .query(String.class)
+                .list();
+    }
+
     /** Hujjatning faol zahirasini bo'shatish (bekor qilish). Qaytaradi — bo'shagan satrlar soni. */
     @Transactional(propagation = Propagation.REQUIRED)
     public int release(String docType, long docId) {

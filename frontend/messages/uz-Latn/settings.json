@@ -292,6 +292,7 @@
     "when": "Vaqt",
     "where": "Soʻrov",
     "what": "Xato",
+    "anonymous": "Kirishsiz soʻrovlarda (24 soat): {n} ta urinish — yuqoridagi sonlar va roʻyxatlarga kirmaydi.",
     "okTitle": "Xato yoʻq",
     "okText": "Oxirgi 7 kunda server xatosi qayd etilmagan.",
     "failed": "Tizim holatini yuklab boʻlmadi — sahifani yangilang."

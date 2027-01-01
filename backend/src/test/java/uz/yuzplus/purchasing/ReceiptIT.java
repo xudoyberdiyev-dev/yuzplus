@@ -19,7 +19,11 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +41,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
+import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.UniqueCodes;
@@ -65,6 +70,9 @@ class ReceiptIT {
     StockLedger ledger;
 
     @Autowired
+    StockReservations reservations;
+
+    @Autowired
     TransactionTemplate tx;
     @Autowired
     uz.yuzplus.finance.PartyLedger parties;
@@ -76,8 +84,7 @@ class ReceiptIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'KR sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -376,6 +383,51 @@ class ReceiptIT {
         } finally {
             jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
         }
+    }
+
+    /**
+     * Zahiradagi tovarli kirim bekor qilinmaydi — zahira tranzaksiyasi hali tugamagan boʻlsa ham (bekor qilish qulfni kutadi va
+     * zahirani koʻradi). Zahira boʻshagach — bekor boʻladi, undan keyin zahira qilib boʻlmaydi.
+     */
+    @Test
+    void cancelRejectedWhileStockReservedEvenInParallel() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), null);
+        long a = product("KR zahira", false);
+        Cookie admin = loginAs("ADMIN", null);
+        MvcResult created = send(post("/api/receipts"), admin, doc(p, sup, false, line(a, "Z-1", p.main(), 5, 0, "1000"))).andReturn();
+        long doc = id(created);
+        send(post("/api/receipts/" + doc + "/accept"), admin,
+                "{\"lines\":[{\"lineId\":" + lineIds(created).getFirst() + ",\"receivedQty\":5,\"damagedQty\":0}]}")
+                .andExpect(status().isOk());
+        send(post("/api/receipts/" + doc + "/post"), admin, "{}").andExpect(status().isOk());
+        List<StockReservations.Request> want = List.of(new StockReservations.Request(1, a, 3, "Zahira sinovi"));
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(1);
+        try {
+            Future<MvcResult> waiting = tx.execute(s -> {
+                reservations.reserve("BY", doc, "BY-TST-000777", p.warehouseId(), LocalDate.of(2027, 1, 1), want);
+                Future<MvcResult> f = pool.submit(
+                        () -> send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"xato\"}").andReturn());
+                // Zahira hali yozilmagan (commit yoʻq) — bekor qilish kutadi
+                assertThatThrownBy(() -> f.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                return f;
+            });
+            MvcResult r = waiting.get(30, TimeUnit.SECONDS);
+            assertThat(r.getResponse().getStatus()).isEqualTo(409);
+            assertThat((String) JsonPath.read(r.getResponse().getContentAsString(), "$.code")).isEqualTo("receipt.batchReserved");
+            assertThat(r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains("BY-TST-000777");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(stock(p.main(), a)).isEqualTo(5);
+
+        reservations.release("BY", doc);
+        send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"xato\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(stock(p.main(), a)).isZero();
+        assertThatThrownBy(() -> reservations.reserve("BY", doc, "BY-TST-000777", p.warehouseId(), LocalDate.of(2027, 1, 1), want))
+                .isInstanceOf(uz.yuzplus.shared.error.YuzplusException.class);
     }
 
     @Test
@@ -1024,5 +1076,64 @@ class ReceiptIT {
 
     private static String accept(List<Integer> lines) {
         return "{\"lines\":[" + String.join(",", lines.stream().map(l -> "{\"lineId\":" + l + ",\"receivedQty\":1,\"damagedQty\":0}").toList()) + "]}";
+    }
+
+    /** Bir kalitli 4 ta parallel soʻrov: hammasi 201 (500 yoʻq), hammasi bitta hujjat id si. */
+    private long parallelSame(String url, Cookie who, String body, String idPath) throws Exception {
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        try {
+            var go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<MvcResult>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return send(post(url), who, body).andReturn();
+                }));
+            }
+            go.countDown();
+            Set<Long> ids = new java.util.HashSet<>();
+            for (var f : fs) {
+                MvcResult r = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+                ids.add(((Number) JsonPath.read(r.getResponse().getContentAsString(), idPath)).longValue());
+            }
+            assertThat(ids).hasSize(1);
+            return ids.iterator().next();
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    /** «Uzilgan soʻrov»: kirim qayta yuborilsa — oʻsha qoralama («oʻxshash kirim» ham, takror ham emas); mazmun boshqa / begona xodim — 409. */
+    @Test
+    void retriedReceiptWithSameKeyIsCreatedOnce() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long a = product("KR takror kalit", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        String key = java.util.UUID.randomUUID().toString();
+        // Raqamsiz kirim — KR1 raqam taqiqi ushlamaydi; izoh bilan — oʻxshashlik ogohlantirishi ham
+        String body = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + sup + ",\"receiptDate\":\"" + today()
+                + "\",\"duplicateReason\":\"IT sinov\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"discountKind\":\"PERCENT\","
+                + "\"discountValue\":\"3\",\"clientRequestId\":\"" + key + "\",\"lines\":[" + line(a, " tk-1 ", p.main(), 5, 1, "100") + "]}";
+        long kr = id(send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andReturn());
+        send(post("/api/receipts"), purchaser, body).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value((int) kr));
+        send(post("/api/receipts"), purchaser, body.replace(",\"duplicateReason\":\"IT sinov\"", "")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value((int) kr));
+        for (String changed : List.of(body.replace("\"qty\":5", "\"qty\":6"), body.replace("\"price\":\"100\"", "\"price\":\"101\""),
+                body.replace("\"prepaid\":false", "\"prepaid\":false,\"dueDate\":\"" + today().plusDays(3) + "\""),
+                body.replace("\"discountKind\":\"PERCENT\",\"discountValue\":\"3\",", ""), body.replace("\"discountValue\":\"3\",", ""),
+                body.replace("\"prepaid\":false", "\"prepaid\":false,\"discountDate\":\"" + today().plusDays(5) + "\""),
+                body.replace("\"prepaid\":false", "\"prepaid\":false,\"note\":\"Izoh\""),
+                body.replace("\"qty\":5", "\"producedOn\":\"2026-01-15\",\"qty\":5"))) {
+            assertThat(changed).isNotEqualTo(body);
+            send(post("/api/receipts"), purchaser, changed).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed"))
+                    .andExpect(jsonPath("$.ref.id").value((int) kr));
+        }
+        send(post("/api/receipts"), loginAs("PURCHASER", p.branchId()), body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        parallelSame("/api/receipts", purchaser, body.replace(key, java.util.UUID.randomUUID().toString()), "$.id");
+        assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE supplier_id = :s").param("s", sup).query(Long.class).single()).isEqualTo(2);
     }
 }

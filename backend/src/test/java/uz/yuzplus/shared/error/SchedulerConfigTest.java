@@ -23,7 +23,7 @@ class SchedulerConfigTest {
             scheduler.schedule(() -> {
                 throw e;
             }, java.time.Instant.now());
-            verify(errors, timeout(5000)).record(eq("SCHEDULED"), eq("SchedulerConfigTest.failedJobIsRecordedWithItsName"), eq(e));
+            verify(errors, timeout(5000)).recordScheduled(eq("SchedulerConfigTest.failedJobIsRecordedWithItsName"), eq(e));
         } finally {
             scheduler.shutdown();
         }

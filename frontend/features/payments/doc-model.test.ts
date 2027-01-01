@@ -3,6 +3,7 @@ import {
   autoAlloc,
   checkDoc,
   reuseCreated,
+  samePayment,
   docSteps,
   gridRows,
   isAuto,
@@ -100,5 +101,18 @@ describe("reuseCreated — javob yoʻqolgandan keyin qayta bosish", () => {
   });
   it("hali yaratilmagan — null", () => {
     expect(reuseCreated(null, sent("1"))).toBeNull();
+  });
+});
+
+describe("samePayment — «qoralama emas» javobidan keyin serverdagi hujjat", () => {
+  const shown = { partyId: 7, accountId: 2, paymentDate: "2026-11-09", amount: "100.00" };
+  it("oʻsha hujjat — muvaffaqiyat", () => {
+    expect(samePayment({ ...shown, amount: "100.0" }, shown)).toBe(true);
+  });
+  it("summa, hisob, sana yoki kontragent boshqa — muvaffaqiyat emas", () => {
+    expect(samePayment({ ...shown, amount: "200.00" }, shown)).toBe(false);
+    expect(samePayment({ ...shown, accountId: 3 }, shown)).toBe(false);
+    expect(samePayment({ ...shown, paymentDate: "2026-11-08" }, shown)).toBe(false);
+    expect(samePayment({ ...shown, partyId: 8 }, shown)).toBe(false);
   });
 });

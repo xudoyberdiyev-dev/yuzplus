@@ -14,6 +14,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.StockDocReplay;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
@@ -32,6 +33,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -54,8 +56,11 @@ class WarehouseTransfers {
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
     private final Notifications notifications;
+    private final StockDocReplay replay;
 
-    WarehouseTransfers(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications) {
+    WarehouseTransfers(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications,
+            StockDocReplay replay) {
+        this.replay = replay;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.audit = audit;
@@ -68,12 +73,12 @@ class WarehouseTransfers {
 
     private record WarehouseInfo(long id, String name, boolean active, long branchId) {}
 
-    private record Head(long id, String number, long branchId, long fromZoneId, long toWarehouseId, Status status) {}
+    private record Head(long id, String number, long branchId, long fromZoneId, long toWarehouseId, Status status, long version) {}
 
     private record LineRow(long id, long batchId, int qty) {}
 
     private static final String SELECT_HEAD = """
-            SELECT t.id, t.number, t.branch_id, t.status, t.note, t.shortage_qty, t.receive_note, t.created_at, t.sent_at, t.received_at,
+            SELECT t.id, t.number, t.version, t.branch_id, t.status, t.note, t.shortage_qty, t.receive_note, t.created_at, t.sent_at, t.received_at,
                    t.cancelled_at,
                    fw.id AS fw_id, fw.name AS fw_name, fz.id AS fz_id, fz.name AS fz_name, fz.type AS fz_type,
                    tw.id AS tw_id, tw.name AS tw_name, tz.id AS tz_id, tz.name AS tz_name, tz.type AS tz_type,
@@ -137,7 +142,7 @@ class WarehouseTransfers {
                         rs.getString("note"), rs.getInt("shortage_qty"), rs.getString("receive_note"), rs.getString("created_by"),
                         rs.getTimestamp("created_at").toInstant(), rs.getString("sent_by"), instant(rs.getTimestamp("sent_at")),
                         rs.getString("received_by"), instant(rs.getTimestamp("received_at")), rs.getString("cancelled_by"),
-                        instant(rs.getTimestamp("cancelled_at")), rs.getLong("qty"), List.of()))
+                        instant(rs.getTimestamp("cancelled_at")), rs.getLong("qty"), rs.getLong("version"), List.of()))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()));
         if (head.isEmpty()) {
@@ -160,7 +165,7 @@ class WarehouseTransfers {
                 .list();
         return Optional.of(new WarehouseTransferDetail(h.id(), h.number(), h.branchId(), h.fromWarehouse(), h.fromZone(), h.toWarehouse(),
                 h.toZone(), h.status(), h.note(), h.shortageQty(), h.receiveNote(), h.createdBy(), h.createdAt(), h.sentBy(), h.sentAt(),
-                h.receivedBy(), h.receivedAt(), h.cancelledBy(), h.cancelledAt(), h.totalQty(), lines));
+                h.receivedBy(), h.receivedAt(), h.cancelledBy(), h.cancelledAt(), h.totalQty(), h.version(), lines));
     }
 
     // ===== Yozish =====
@@ -168,11 +173,20 @@ class WarehouseTransfers {
     /** Qoralama: manba zona (filial ichidagi faol ombor), qabul qiluvchi boshqa ombor — shu filialda. */
     @Transactional
     long create(Actor actor, WarehouseTransferRequest r) {
+        zone(actor, r.fromZoneId());
+        // Takror (javob yoʻqolgan) — oʻsha qoralama: ikkinchisi yaratilib, tovar ikki marta joʻnatilmaydi
+        Optional<Long> again = replay.find(ClientRequests.Doc.WAREHOUSE_TRANSFER, r.clientRequestId(), actor,
+                ClientRequests.fields("from_zone_id", r.fromZoneId(), "to_warehouse_id", r.toWarehouseId()), r.note(), r.lines(),
+                WarehouseTransferLineRequest::batchId, WarehouseTransferLineRequest::qty);
+        if (again.isPresent()) {
+            return again.get();
+        }
         Route route = route(actor, r);
         String number = numbers.next(DocumentPrefix.OK, route.from().branchCode()).toString();
         long id = jdbc.sql("""
-                INSERT INTO warehouse_transfer (number, branch_id, from_warehouse_id, from_zone_id, to_warehouse_id, note, status, created_by)
-                VALUES (:n, :b, :fw, :fz, :tw, :note, 'DRAFT', :by) RETURNING id""")
+                INSERT INTO warehouse_transfer (number, branch_id, from_warehouse_id, from_zone_id, to_warehouse_id, note, status, created_by,
+                                                client_request_id)
+                VALUES (:n, :b, :fw, :fz, :tw, :note, 'DRAFT', :by, :crid) RETURNING id""")
                 .param("n", number)
                 .param("b", route.from().branchId())
                 .param("fw", route.from().warehouseId())
@@ -180,6 +194,7 @@ class WarehouseTransfers {
                 .param("tw", route.to().id())
                 .param("note", blankToNull(r.note()))
                 .param("by", actor.employeeId())
+                .param("crid", r.clientRequestId())
                 .query(Long.class)
                 .single();
         insertLines(id, r.lines());
@@ -198,6 +213,10 @@ class WarehouseTransfers {
     void update(Actor actor, long id, WarehouseTransferRequest r) {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
+        if (r.expectedVersion() != null && r.expectedVersion() != h.version()) {
+            // Qoralama orada (boshqa xodim yoki oyna) oʻzgargan — uning tahriri jimgina yoʻqolmasin
+            throw YuzplusException.conflict("draft.changedElsewhere", h.number()).withRef("warehouse_transfer", id);
+        }
         Route route = route(actor, r);
         if (route.from().branchId() != h.branchId()) {
             throw YuzplusException.badRequest("transfer.ok.otherBranch");
@@ -451,10 +470,11 @@ class WarehouseTransfers {
     }
 
     private Head lock(long id, Actor actor) {
-        return jdbc.sql("SELECT id, number, branch_id, from_zone_id, to_warehouse_id, status FROM warehouse_transfer WHERE id = :id FOR UPDATE")
+        return jdbc.sql("SELECT id, number, branch_id, from_zone_id, to_warehouse_id, status, version FROM warehouse_transfer "
+                        + "WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("from_zone_id"),
-                        rs.getLong("to_warehouse_id"), Status.valueOf(rs.getString("status"))))
+                        rs.getLong("to_warehouse_id"), Status.valueOf(rs.getString("status")), rs.getLong("version")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -462,7 +482,7 @@ class WarehouseTransfers {
 
     private static void require(Head h, Status expected) {
         if (h.status() != expected) {
-            throw YuzplusException.conflict("transfer.ok.badStatus", h.status().name());
+            throw YuzplusException.conflict("transfer.ok.badStatus", h.status().name()).withRef("warehouse_transfer", h.id());
         }
     }
 

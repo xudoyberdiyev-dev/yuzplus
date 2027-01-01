@@ -53,6 +53,7 @@ import { searchProducts } from "@/features/prices/api";
 import { useEmployeeOptions } from "@/features/products/api";
 import { describeError } from "@/features/setup/form-error";
 import { ApiError } from "@/lib/api/client";
+import { useClientRequestId } from "@/lib/client-request";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, formatQuantity, parseQuantity } from "@/lib/format";
 import { useQtyScale, type QtyScaleOf } from "@/features/qty/use-qty-scale";
@@ -228,6 +229,7 @@ function Editor({
   const warehouses = useWarehouses();
   const employees = useEmployeeOptions();
   const save = useSaveReceipt();
+  const { key: requestId } = useClientRequestId();
   const post = usePostReceipt();
   const cancel = useCancelReceipt();
   const canCreate = can(me.data, RECEIPT_CREATE);
@@ -451,7 +453,7 @@ function Editor({
     const b = body();
     if (!b) return;
     save.mutate(
-      { id: doc?.id, body: b },
+      { id: doc?.id, body: doc ? b : { ...b, clientRequestId: requestId } },
       {
         onError: (e) => {
           if (e instanceof ApiError && e.code === "receipt.possibleDuplicate") {

@@ -131,11 +131,11 @@ public class TelegramApprovals implements TelegramNotifier {
     // ===== Tasdiq soʻrovi =====
 
     @Override
-    public void approvalRequest(long orderId, long branchId, List<String> permissions, String text) {
+    public void approvalRequest(long orderId, long branchId, long submission, List<String> permissions, String text) {
         if (!bot.enabled()) {
             return;
         }
-        Runnable send = () -> CompletableFuture.runAsync(TenantContext.wrap(() -> sendRequest(orderId, branchId, permissions, text)));
+        Runnable send = () -> CompletableFuture.runAsync(TenantContext.wrap(() -> sendRequest(orderId, branchId, submission, permissions, text)));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -148,14 +148,37 @@ public class TelegramApprovals implements TelegramNotifier {
         }
     }
 
-    void sendRequest(long orderId, long branchId, List<String> permissions, String text) {
+    @Override
+    public void approvalClosed(long orderId, String text) {
+        if (!bot.enabled()) {
+            return;
+        }
+        // Xabarlar roʻyxati tranzaksiya ichida olinadi: keyingi yuborishning yangi xabari bu roʻyxatga tushmaydi
+        List<Msg> msgs = messages(orderId);
+        if (msgs.isEmpty()) {
+            return;
+        }
+        Runnable edit = () -> CompletableFuture.runAsync(() -> msgs.forEach(m -> bot.edit(m.chat(), m.message(), text)));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    edit.run();
+                }
+            });
+        } else {
+            edit.run();
+        }
+    }
+
+    void sendRequest(long orderId, long branchId, long submission, List<String> permissions, String text) {
         try {
             List<Long> chats = jdbc.sql("""
                     SELECT DISTINCT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id JOIN role r ON r.id = e.role_id
                     WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR r.code IN ('DIRECTOR', 'ADMIN') OR e.all_branches OR r.scope = 'all')
                       AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key IN (:p))""")
                     .param("b", branchId).param("p", permissions).query(Long.class).list();
-            Object markup = keyboard(orderId);
+            Object markup = keyboard(orderId, submission);
             for (long chat : chats) {
                 bot.send(chat, text, markup).ifPresent(mid -> jdbc.sql("""
                         INSERT INTO telegram_approval_message (order_id, chat_id, message_id) VALUES (:o, :c, :m)
@@ -313,9 +336,10 @@ public class TelegramApprovals implements TelegramNotifier {
         return bot.send(chat.get(), text, markup).isPresent();
     }
 
-    private Object keyboard(long orderId) {
-        List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("oa:" + orderId)),
-                Map.of("text", "✕ Rad etish", "callback_data", cb("or:" + orderId)));
+    /** {@code o[ar]:<buyurtma>:<yuborilish belgisi>} — prefiks bilan birga koʻpi bilan 50 bayt (Telegram chegarasi 64). */
+    private Object keyboard(long orderId, long submission) {
+        List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("oa:" + orderId + ":" + submission)),
+                Map.of("text", "✕ Rad etish", "callback_data", cb("or:" + orderId + ":" + submission)));
         List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
         rows.add(row1);
         if (!appUrl.isEmpty()) {
@@ -461,6 +485,7 @@ public class TelegramApprovals implements TelegramNotifier {
         } catch (YuzplusException e) {
             answer = switch (e.code()) {
                 case "order.badStatus", "order.notPending" -> "Bu buyurtma allaqachon hal qilingan.";
+                case "telegram.orderChanged" -> texts.get("telegram.orderChanged");
                 case "cashClose.notPending" -> "Bu kunni yopish allaqachon hal qilingan.";
                 case "cashClose.changed" -> "Kassada oʻzgarish bor — dasturda oching.";
                 case "order.directorOnly", "order.approveForbidden", "auth.blocked", "telegram.forbidden" -> "Sizda tasdiqlash huquqi yoʻq.";
@@ -478,6 +503,8 @@ public class TelegramApprovals implements TelegramNotifier {
         }
     }
 
+    private static final java.util.regex.Pattern ORDER_BUTTON = java.util.regex.Pattern.compile("o([ar]):(\\d{1,18})(?::(\\d{1,18}))?");
+
     String decide(long chat, String data) {
         if (data.matches("td:\\d{1,18}")) {
             return taskDone(chat, Long.parseLong(data.substring(3)));
@@ -485,11 +512,12 @@ public class TelegramApprovals implements TelegramNotifier {
         if (data.matches("k[ar]:\\d{1,18}")) {
             return cashCloseDecide(chat, Long.parseLong(data.substring(3)), data.charAt(1) == 'a');
         }
-        if (!data.matches("o[ar]:\\d{1,18}")) {
+        java.util.regex.Matcher order = ORDER_BUTTON.matcher(data);
+        if (!order.matches()) {
             throw YuzplusException.badRequest("telegram.badData");
         }
-        long orderId = Long.parseLong(data.substring(3));
-        boolean approve = data.charAt(1) == 'a';
+        long orderId = Long.parseLong(order.group(2));
+        boolean approve = "a".equals(order.group(1));
         long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
                 .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
         var authentication = auth.reload(employeeId);
@@ -497,6 +525,11 @@ public class TelegramApprovals implements TelegramNotifier {
         if (!principal.permissions().contains("approvals.director") && !principal.permissions().contains("approvals.branch")) {
             throw YuzplusException.forbidden("telegram.forbidden");
         }
+        if (order.group(3) == null) {
+            // Belgisiz (avvalgi koʻrinishdagi) tugma — qaysi yuborishga tegishliligi nomaʼlum
+            throw YuzplusException.conflict("telegram.orderChanged");
+        }
+        long submission = Long.parseLong(order.group(3));
         TelegramOrderActions actions = orders.stream().findFirst().orElseThrow();
         var previous = SecurityContextHolder.getContext();
         var context = SecurityContextHolder.createEmptyContext();
@@ -506,9 +539,9 @@ public class TelegramApprovals implements TelegramNotifier {
         try {
             tx.executeWithoutResult(s -> {
                 if (approve) {
-                    actions.approve(orderId);
+                    actions.approve(orderId, submission);
                 } else {
-                    actions.reject(orderId, STANDARD_REJECT);
+                    actions.reject(orderId, STANDARD_REJECT, submission);
                 }
                 audit.record(AuditEntry.of(approve ? "order.approve.telegram" : "order.reject.telegram", "sales_order", orderId)
                         .change(null, Map.of("channel", "telegram")));
@@ -546,11 +579,15 @@ public class TelegramApprovals implements TelegramNotifier {
 
     /** Natija — shu buyurtma soʻrovi ketgan barcha chatlarda xabar tahrirlanadi (tugmalar olib tashlanadi). */
     private void finish(long orderId, String text) {
-        record Msg(long chat, long message) {}
-        List<Msg> msgs = jdbc.sql("SELECT chat_id, message_id FROM telegram_approval_message WHERE order_id = :o").param("o", orderId)
-                .query((rs, n) -> new Msg(rs.getLong(1), rs.getLong(2))).list();
-        for (Msg m : msgs) {
+        for (Msg m : messages(orderId)) {
             bot.edit(m.chat(), m.message(), text);
         }
+    }
+
+    private record Msg(long chat, long message) {}
+
+    private List<Msg> messages(long orderId) {
+        return jdbc.sql("SELECT chat_id, message_id FROM telegram_approval_message WHERE order_id = :o").param("o", orderId)
+                .query((rs, n) -> new Msg(rs.getLong(1), rs.getLong(2))).list();
     }
 }

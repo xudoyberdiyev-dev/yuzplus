@@ -12,13 +12,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -40,6 +44,7 @@ import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
+import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -69,14 +74,16 @@ class OpeningBalanceIT {
     StockLedger ledger;
 
     @Autowired
+    StockReservations reservations;
+
+    @Autowired
     TransactionTemplate tx;
 
     private record Place(long branchId, long warehouseId, long main, long quarantine, long safe) {}
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'BQ sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -463,6 +470,48 @@ class OpeningBalanceIT {
         Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
         mvc.perform(get("/api/opening-balances/" + doc).cookie(manager)).andExpect(status().isOk());
         send(post("/api/opening-balances/" + doc + "/post"), manager, "").andExpect(status().isForbidden());
+    }
+
+    /**
+     * Zahiradagi tovarli boshlangʻich qoldiq bekor qilinmaydi — zahira tranzaksiyasi hali tugamagan boʻlsa ham (bekor qilish qulfni kutadi va
+     * zahirani koʻradi). Zahira boʻshagach — bekor boʻladi, undan keyin zahira qilib boʻlmaydi.
+     */
+    @Test
+    void cancelRejectedWhileStockReservedEvenInParallel() throws Exception {
+        Place p = place();
+        Product a = product("BQ zahira", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie director = loginAs("DIRECTOR", null);
+        long doc = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "Z-1", "2028-01-31", "100", false, 5)))
+                .andReturn());
+        send(post("/api/opening-balances/" + doc + "/post"), admin, "").andExpect(status().isOk());
+        List<StockReservations.Request> want = List.of(new StockReservations.Request(1, a.id(), 3, "Zahira sinovi"));
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(1);
+        try {
+            Future<MvcResult> waiting = tx.execute(s -> {
+                reservations.reserve("BY", doc, "BY-TST-000777", p.warehouseId(), LocalDate.of(2027, 1, 1), want);
+                Future<MvcResult> f = pool.submit(
+                        () -> send(post("/api/opening-balances/" + doc + "/cancel"), director, "{\"reason\":\"xato\"}").andReturn());
+                // Zahira hali yozilmagan (commit yoʻq) — bekor qilish kutadi
+                assertThatThrownBy(() -> f.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+                return f;
+            });
+            MvcResult r = waiting.get(30, TimeUnit.SECONDS);
+            assertThat(r.getResponse().getStatus()).isEqualTo(409);
+            assertThat((String) JsonPath.read(r.getResponse().getContentAsString(), "$.code")).isEqualTo("opening.batchReserved");
+            assertThat(r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).contains("BY-TST-000777");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(stock(p.main(), a.id())).isEqualTo(5);
+
+        reservations.release("BY", doc);
+        send(post("/api/opening-balances/" + doc + "/cancel"), director, "{\"reason\":\"xato\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(stock(p.main(), a.id())).isZero();
+        assertThatThrownBy(() -> reservations.reserve("BY", doc, "BY-TST-000777", p.warehouseId(), LocalDate.of(2027, 1, 1), want))
+                .isInstanceOf(uz.yuzplus.shared.error.YuzplusException.class);
     }
 
     @Test

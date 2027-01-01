@@ -54,6 +54,8 @@ function ExpensesV1() {
   const [amount, setAmount] = useState("");
   const [price, setPrice] = useState("");
   const [tried, setTried] = useState(false);
+  // Ochilgan forma davomida bitta kalit: qayta bosishda server oʻsha xarajatni qaytaradi (ikkinchisi yozilmaydi)
+  const [clientUuid, setClientUuid] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +72,7 @@ function ExpensesV1() {
 
   function open() {
     setForm({ ...EMPTY, source: defaultSource(left, 0n) });
+    setClientUuid(Crypto.randomUUID());
     setAmount("");
     setPrice("");
     setTried(false);
@@ -104,7 +107,7 @@ function ExpensesV1() {
       lat: at?.lat ?? null,
       lng: at?.lng ?? null,
       spentAt: new Date().toISOString(),
-      clientUuid: Crypto.randomUUID(),
+      clientUuid,
     };
     try {
       // Navbat orqali: internet yoʻq boʻlsa ham yoʻqolmaydi; bor boʻlsa darhol yuboriladi

@@ -18,6 +18,7 @@ import { ACCOUNT_KIND, useAccounts } from "@/features/payments/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { BranchBalance } from "./api";
 
@@ -66,6 +67,7 @@ export function BranchPayDialog({ balance, onClose }: { balance: BranchBalance; 
   const [amount, setAmount] = useState(balance.amount);
   const [note, setNote] = useState("");
   const [local, setLocal] = useState<string | null>(null);
+  const { key: requestId } = useClientRequestId();
   const pay = useMutation({
     mutationFn: async () => {
       await ensureCsrf();
@@ -78,6 +80,7 @@ export function BranchPayDialog({ balance, onClose }: { balance: BranchBalance; 
             toAccountId: Number(to),
             amount,
             note: note.trim() || undefined,
+            clientRequestId: requestId,
           },
         }),
       );
@@ -91,6 +94,8 @@ export function BranchPayDialog({ balance, onClose }: { balance: BranchBalance; 
       });
       onClose();
     },
+    // Javob yoʻqolgan boʻlishi mumkin — roʻyxatdagi qarz yangilanadi (oyna yopib qayta ochilsa, eski qarz koʻrinmasin)
+    onError: () => void refreshAll(qc),
   });
   const source = own.data?.find((a) => String(a.id) === from);
   const err = describeError(pay.error);

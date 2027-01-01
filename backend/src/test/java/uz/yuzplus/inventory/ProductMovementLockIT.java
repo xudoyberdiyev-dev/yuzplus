@@ -106,11 +106,10 @@ class ProductMovementLockIT {
                 .andExpect(jsonPath("$.codeHistory", hasSize(1)));
         // Ombor harakati paydo bo'ladi
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
         long br = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'Mahsulot sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
-                .param("c", "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)))
+                .param("c", UniqueCodes.letters(3))
                 .param("t", String.valueOf(UniqueCodes.nextLong(300_000_000L, 300_000_000L + 99_999_999L)))
                 .query(Long.class)
                 .single();

@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import uz.yuzplus.inventory.ZoneType;
 
 /** ZK (zona ko'chirishi) API shakllari. Tannarx yo'q — ko'chirish tannarxni o'zgartirmaydi. */
@@ -31,7 +32,11 @@ final class ZoneTransferModels {
             @NotNull(message = "{validation.required}") Long fromZoneId,
             @NotNull(message = "{validation.required}") Long toZoneId,
             @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull ZoneTransferLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull ZoneTransferLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId,
+            @Schema(nullable = true, description = "Faqat tahrirda (PUT): oʻqilgan version — qoralama orada oʻzgargan boʻlsa 409; boʻsh — "
+                    + "solishtirilmaydi") Long expectedVersion) {}
 
     record ZoneTransferRejectRequest(@NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 
@@ -51,7 +56,7 @@ final class ZoneTransferModels {
             @Schema(nullable = true) String postedBy, @Schema(nullable = true) Instant postedAt,
             @Schema(nullable = true) String rejectedBy, @Schema(nullable = true) Instant rejectedAt,
             @Schema(nullable = true) String rejectReason, @Schema(nullable = true) String cancelledBy,
-            @Schema(nullable = true) Instant cancelledAt, long totalQty, List<ZoneTransferLine> lines) {}
+            @Schema(nullable = true) Instant cancelledAt, long totalQty, long version, List<ZoneTransferLine> lines) {}
 
     /** Zonadagi partiya: qoldiq, faol zahira va ko'chirish mumkin bo'lgan bo'sh miqdor. */
     record ZoneStockRow(long batchId, String batchNumber, LocalDate expiryDate, long productId, String productCode, String productName,

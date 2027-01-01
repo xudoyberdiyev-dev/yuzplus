@@ -86,8 +86,7 @@ class OrderIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'BY sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -3998,6 +3997,11 @@ class OrderIT {
         send(post("/api/customer-returns"), operator, body.replace("\"qty\":2", "\"qty\":3").formatted(key)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.changed"))
                 .andExpect(jsonPath("$.ref.id").value((int) qm));
+        // Sabab yoki izoh oʻzgardi — ham 409
+        for (String other : List.of(body.replace("DAMAGED", "WRONG_ITEM"), body.replace("\"lines\"", "\"note\":\"Singan\",\"lines\""))) {
+            send(post("/api/customer-returns"), operator, other.formatted(key)).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("request.changed"));
+        }
         assertThat(jdbc.sql("SELECT count(*) FROM customer_return WHERE sale_id = :s").param("s", sale).query(Long.class).single()).isEqualTo(1);
         // Begona xodim shu kalit bilan — hujjat ochilmaydi, yangisi ham yaratilmaydi
         Cookie other = loginAs("OPERATOR", p.branchId());
@@ -4926,6 +4930,83 @@ class OrderIT {
 
     private long expense(CashTrip ct, String json) throws Exception {
         return id(send(post("/api/trips/" + ct.trip() + "/expenses"), ct.driverSession(), json).andExpect(status().isCreated()).andReturn());
+    }
+
+    /** «Uzilgan soʻrov»: avans va xarajat qayta yuborilsa — bitta; kassa bir marta kamayadi; summa boshqa yoki begona xodim — 409. */
+    @Test
+    void retriedAdvanceAndExpenseAreWrittenOnce() throws Exception {
+        Place p = place();
+        CashTrip ct = cashTrip(p, 2, "2000");
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        long k = kassa(p.branchId());
+        jdbc.sql("UPDATE money_account SET balance = 10000 WHERE id = :a").param("a", k).update();
+        String url = "/api/trips/" + ct.trip() + "/advances";
+        String key = UUID.randomUUID().toString();
+        String body = "{\"accountId\":" + k + ",\"amount\":\"6000\",\"clientRequestId\":\"" + key + "\"}";
+        // Takrorda kassada 4 000 qolgan — rad etilmaydi, oʻsha avans
+        for (int i = 0; i < 2; i++) {
+            send(post(url), cashier, body).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.advances.length()").value(1))
+                    .andExpect(jsonPath("$.advanceOpen").value("6000.00"));
+        }
+        send(post(url), cashier, body.replace("6000", "600")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("KO-")));
+        send(post(url), loginAs("CASHIER", p.branchId()), body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(balanceOf(k)).isEqualTo("4000.00");
+
+        // Parallel: bir kalitli 4 soʻrov — bitta avans
+        String body2 = body.replace(key, UUID.randomUUID().toString()).replace("6000", "1000");
+        var pool = uz.yuzplus.TestTenants.pool(4);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post(url), cashier, body2).andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        pool.shutdown();
+        assertThat(balanceOf(k)).isEqualTo("3000.00");
+        assertThat(jdbc.sql("SELECT count(*) FROM trip_advance WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isEqualTo(2);
+
+        // Xarajat: kalit oʻsha, summa boshqa yoki reyssiz — eski yozuv jimgina qaytmaydi
+        String meal = "{\"kind\":\"MEAL\",\"amount\":\"1300\",\"source\":\"OWN\",\"clientUuid\":\"" + UUID.randomUUID() + "\"}";
+        long x = expense(ct, meal);
+        assertThat(expense(ct, meal)).isEqualTo(x);
+        send(post("/api/trips/" + ct.trip() + "/expenses"), ct.driverSession(), meal.replace("1300", "1400")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("1\u00A0300,00")));
+        send(post("/api/driver/expenses"), ct.driverSession(), meal).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.changed"));
+        send(post("/api/driver/expenses"), loginAs("DRIVER", p.branchId()), meal).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.keyReused"));
+        assertThat(jdbc.sql("SELECT count(*) FROM trip_expense WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isEqualTo(1);
+
+        // Parallel: bir kalitli 4 xarajat — bitta yozuv, hammasi 201 va oʻsha id
+        String meal2 = meal.replaceAll("\"clientUuid\":\"[^\"]+\"", "\"clientUuid\":\"" + UUID.randomUUID() + "\"");
+        var expensePool = uz.yuzplus.TestTenants.pool(4);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Long>> expenses = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            expenses.add(expensePool.submit(() -> {
+                go.await();
+                return expense(ct, meal2);
+            }));
+        }
+        go.countDown();
+        java.util.Set<Long> expenseIds = new java.util.HashSet<>();
+        for (var f : expenses) {
+            expenseIds.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        expensePool.shutdown();
+        assertThat(expenseIds).hasSize(1).doesNotContain(x);
+        assertThat(jdbc.sql("SELECT count(*) FROM trip_expense WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isEqualTo(2);
     }
 
     @Test

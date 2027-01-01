@@ -59,6 +59,7 @@ class Payments implements CustomerPayments {
     private final ClientRequests clientRequests;
     private final PartyLedger parties;
     private final MoneyLedger money;
+    private final AdvanceOffsets offsets;
     private final Accounts accounts;
     private final CashierGuard cashiers;
     private final DocumentSequenceService numbers;
@@ -67,7 +68,8 @@ class Payments implements CustomerPayments {
     private final ClientZoneScope zoneScope;
 
     Payments(JdbcClient jdbc, PartyLedger parties, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit,
-            Clock clock, ClientZoneScope zoneScope, ClientRequests clientRequests) {
+            Clock clock, ClientZoneScope zoneScope, ClientRequests clientRequests, AdvanceOffsets offsets) {
+        this.offsets = offsets;
         this.zoneScope = zoneScope;
         this.clientRequests = clientRequests;
         this.jdbc = jdbc;
@@ -220,8 +222,9 @@ class Payments implements CustomerPayments {
     long create(Actor actor, PaymentRequest r) {
         // Takror (javob yoʻqolgan) — oʻsha qoralama, yangisi yaratilmaydi
         Optional<Long> again = clientRequests.replay(ClientRequests.Doc.CUSTOMER_PAYMENT, r.clientRequestId(), actor.employeeId(),
-                ClientRequests.fields("branch_id", r.branchId(), "customer_id", r.customerId(), "account_id", r.accountId(), "amount",
-                        ClientRequests.amount(r.amount()), "payment_date", r.paymentDate()));
+                BankRefs.withNote(ClientRequests.fields("branch_id", r.branchId(), "customer_id", r.customerId(), "account_id", r.accountId(),
+                        "amount", ClientRequests.amount(r.amount()), "payment_date", r.paymentDate()),
+                        BankRefs.of(r.payOrderNo(), r.bankDate(), r.checkNo()), r.note()));
         if (again.isPresent()) {
             return again.get();
         }
@@ -388,6 +391,7 @@ class Payments implements CustomerPayments {
         }
         if (h.status() == PaymentStatus.POSTED) {
             parties.lockParty(h.branchId(), h.customerId(), Side.CUSTOMER);
+            offsets.requireAdvanceUnused(DOC_TYPE, h.id(), h.branchId(), h.customerId(), Side.CUSTOMER);
             PartyLedger.DocRef self = new PartyLedger.DocRef(DOC_TYPE, h.id(), h.number());
             // Har yozuv teskarisi bilan: taqsimotlar o'z hujjatiga qaytadi, avans yopiladi
             // Teskari yozuv — bekor qilingan kun (now()), kassa storno (today()) va sotuv/BQ bekor qilish kabi: yopilgan davr o'zgarmaydi

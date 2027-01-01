@@ -84,6 +84,7 @@ import {
   type PayKind,
   type Problem,
   reuseCreated,
+  samePayment,
 } from "./doc-model";
 
 type Status = "DRAFT" | "PENDING" | "POSTED" | "CANCELLED";
@@ -313,16 +314,25 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
     return { ...r, partyId: r.supplierId, party: r.supplier, status: r.status as Status };
   }
 
-  async function fetchDoc(id: number): Promise<{ id: number; number: string; status: Status }> {
-    const r =
-      kind === "mt"
-        ? await unwrap(api.GET("/api/payments/customer/{id}", { params: { path: { id } } }))
-        : await unwrap(api.GET("/api/payments/supplier/{id}", { params: { path: { id } } }));
-    return { id: r.id, number: r.number, status: r.status as Status };
+  /** Hujjatning serverdagi hozirgi holati (javob yoʻqolgan amal bajarilganmi — tekshirish uchun). */
+  async function fetchDoc(id: number): Promise<Doc> {
+    if (kind === "mt") {
+      const r = await unwrap(api.GET("/api/payments/customer/{id}", { params: { path: { id } } }));
+      return { ...r, partyId: r.customerId, party: r.customer, status: r.status as Status };
+    }
+    const r = await unwrap(api.GET("/api/payments/supplier/{id}", { params: { path: { id } } }));
+    return { ...r, partyId: r.supplierId, party: r.supplier, status: r.status as Status };
   }
 
-  /** Hujjat allaqachon yuborilgan / oʻtkazilgan — ekrandagi oʻzgarish yozilmaydi: raqami bilan tushunarli xato. */
-  const alreadyDone = (number: string) => new ApiError(409, { code: "payment.alreadyDone", detail: t("alreadyDone", { n: number }) });
+  /** Hujjat allaqachon yuborilgan / oʻtkazilgan — ekrandagi oʻzgarish yozilmaydi: raqami (va farqli summa) bilan xato. */
+  const alreadyDone = (now: Doc, shown: string) =>
+    new ApiError(409, {
+      code: "payment.alreadyDone",
+      detail:
+        cents(now.amount) === cents(shown)
+          ? t("alreadyDone", { n: now.number })
+          : t("alreadyDoneSum", { n: now.number, s: formatMoney(now.amount), e: formatMoney(shown) }),
+    });
 
   async function save(): Promise<Doc> {
     await ensureCsrf();
@@ -341,24 +351,15 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
         // Oldingi urinish (javobi yoʻqolgan) boshqa maʼlumot bilan qoralama yaratgan: qoralama boʻlsa — ekrandagi bilan yangilanadi,
         // yuborilgan / oʻtkazilgan boʻlsa — raqami bilan xato (ekrandagidan boshqa summa hech qachon jimgina oʻtmaydi)
         const prev = await fetchDoc(e.ref.id);
-        if (prev.status !== "DRAFT") throw alreadyDone(prev.number);
+        if (prev.status !== "DRAFT") throw alreadyDone(prev, amountStr);
         d = await put(prev.id, b);
       } else if (target && e.code === "payment.notDraft") {
         const now = await fetchDoc(target.id);
-        throw now.status === "DRAFT" ? e : alreadyDone(now.number);
+        throw now.status === "DRAFT" ? e : alreadyDone(now, amountStr);
       } else throw e;
     }
     if (!doc) created.current = { doc: d, body: sent };
     return d;
-  }
-
-  /** Hujjatning serverdagi hozirgi holati (javob yoʻqolgan amal bajarilganmi — tekshirish uchun). */
-  async function currentStatus(id: number): Promise<Status> {
-    const r =
-      kind === "mt"
-        ? await unwrap(api.GET("/api/payments/customer/{id}", { params: { path: { id } } }))
-        : await unwrap(api.GET("/api/payments/supplier/{id}", { params: { path: { id } } }));
-    return r.status as Status;
   }
 
   async function refresh() {
@@ -423,11 +424,14 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
         }
       } catch (e) {
         // Oldingi urinish (javobi yoʻqolgan) allaqachon bajargan — server «qoralama emas» (409) deydi: hujjat endi boshqa holatda
-        // boʻlsa — muvaffaqiyat, ikkinchi marta yozilmaydi. Tarmoq xatosi (javob yoʻq) — xodimga koʻrsatiladi, u qayta bosadi.
+        // boʻlsa — muvaffaqiyat, ikkinchi marta yozilmaydi. Lekin u ekrandagidan boshqa maʼlumot bilan oʻtgan boʻlsa (boshqa xodim yoki
+        // yorliq oʻzgartirgan) — «oʻtkazildi» deyilmaydi, serverdagi summa bilan xato. Tarmoq xatosi (javob yoʻq) — xodimga
+        // koʻrsatiladi, u qayta bosadi.
         if (!(e instanceof ApiError) || e.status !== 409) throw e;
-        const now = await currentStatus(id).catch(() => null);
+        const now = await fetchDoc(id).catch(() => null);
         const from: Status = mode === "approve" ? "PENDING" : "DRAFT";
-        if (now == null || now === from || now === "CANCELLED") throw e;
+        if (now == null || now.status === from || now.status === "CANCELLED") throw e;
+        if (!samePayment(now, d)) throw alreadyDone(now, d.amount);
       }
       await refresh();
       setDialog(null);

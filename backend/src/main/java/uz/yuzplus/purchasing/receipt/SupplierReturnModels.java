@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 /** QY (YB ga qaytarish) API shakllari. Pul — satr; summa (kirim narxi) faqat prices.cost ruxsati bilan (aks holda null). */
 final class SupplierReturnModels {
@@ -34,7 +35,9 @@ final class SupplierReturnModels {
             @NotNull(message = "{validation.required}") Long zoneId,
             @NotNull(message = "{validation.required}") Reason reason,
             @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull SupplierReturnLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull SupplierReturnLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record SupplierReturnRejectRequest(@NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 

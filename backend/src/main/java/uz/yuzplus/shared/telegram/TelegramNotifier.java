@@ -6,10 +6,17 @@ import java.util.List;
 public interface TelegramNotifier {
 
     /**
+     * @param submission  yuborilish belgisi — har yuborishda boshqa qiymat; tugmada ketadi va bosilganda solishtiriladi
      * @param permissions shulardan biri bor xodimlarga (masalan, approvals.director)
      * @param text        xabar matni (oddiy matn)
      */
-    void approvalRequest(long orderId, long branchId, List<String> permissions, String text);
+    void approvalRequest(long orderId, long branchId, long submission, List<String> permissions, String text);
+
+    /**
+     * Tasdiq soʻrovi kuchini yoʻqotdi (qaytarildi / bekor qilindi): shu paytgacha yuborilgan xabarlar tranzaksiya yakunlangach
+     * {@code text} bilan tahrirlanadi, tugmalar olib tashlanadi.
+     */
+    default void approvalClosed(long orderId, String text) {}
 
     /**
      * CHT-5: bitta xodimga shaxsiy eslatma (chat). Telegram bogʻlanmagan yoki bot sozlanmagan boʻlsa — {@code false}.

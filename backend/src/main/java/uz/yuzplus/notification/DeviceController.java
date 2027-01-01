@@ -27,6 +27,8 @@ import uz.yuzplus.shared.security.CurrentActor;
 @Tag(name = "devices", description = "Mobil qurilma (push) tokenlari")
 class DeviceController {
 
+    static final int MAX_DEVICES = 10;
+
     enum Platform { ANDROID, IOS }
 
     record DeviceRequest(
@@ -58,6 +60,9 @@ class DeviceController {
     @Transactional
     void register(@Valid @RequestBody DeviceRequest r) {
         long me = me();
+        // Bir xodimning parallel roʻyxatdan oʻtkazishlari ketma-ket — chegara aniq saqlansin
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended('device-token:' || :e, 0) # yuzplus_lock_salt())").param("e", String.valueOf(me))
+                .query((rs, i) -> 1).list();
         // XV-10: boshqa xodimning FAOL tokeni (chiqmagan, oxirgi 30 kunda ishlatilgan) jimgina oʻtkazilmaydi —
         // bildirishnomalarni oʻgʻirlash/toʻxtatishga yoʻl qoʻymaslik uchun; urinish auditga yoziladi (javob — bir xil 204).
         int changed = jdbc.sql("""
@@ -70,7 +75,15 @@ class DeviceController {
         if (changed == 0) {
             audit.record(new AuditEntry("device.tokenConflict", "device_token", null, null, Map.of("platform", r.platform().name()),
                     null));
+            return;
         }
+        // Xodimga koʻpi bilan MAX_DEVICES ta qurilma: eng eski ishlatilgani oʻchadi (hozirgisi doim qoladi;
+        // tashqi employee_id — parallel boshqa xodimga oʻtgan token oʻchmasin)
+        jdbc.sql("""
+                DELETE FROM device_token WHERE employee_id = :e AND id IN (
+                    SELECT id FROM device_token WHERE employee_id = :e
+                    ORDER BY (token = :t) DESC, active DESC, last_seen_at DESC, id DESC OFFSET :max)""")
+                .param("e", me).param("t", r.token()).param("max", MAX_DEVICES).update();
     }
 
     @PostMapping("/api/devices/remove")

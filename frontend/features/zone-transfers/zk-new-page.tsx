@@ -21,9 +21,10 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { KIND_PAGE } from "@/features/transfers/model";
 import { fefo } from "@/features/warehouse-transfers/doc-model";
-import { AutosaveNote } from "@/features/warehouse-transfers/ok-draft-form";
+import { AutosaveNote, DraftStoppedAlert, type StoppedDraft } from "@/features/warehouse-transfers/ok-draft-form";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { parseZkPreset } from "@/features/stock/expiry-actions";
+import { closedDraft, useClientRequestId } from "@/lib/client-request";
 import { formatDate, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -76,6 +77,8 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const me = useMe();
   const warehouses = useWarehouses();
   const branches = useBranchList();
+  // Kalit yangilanmaydi: sahifa hujjatga oʻtguncha kiritilgan oʻzgarish ham ikkinchi qoralama emas, oʻshani yangilaydi
+  const { key: requestId } = useClientRequestId();
   const createDraft = useCreateZoneTransferDraft();
   const updateDraft = useUpdateZoneTransferDraft();
   const submitDraft = useSubmitZoneTransfer();
@@ -91,6 +94,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
     doc ? Object.fromEntries(doc.lines.map((l) => [l.batchId, String(l.qty)])) : (preset?.lines ?? {}),
   );
   const [error, setError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<StoppedDraft | null>(null);
   const [dlg, setDlg] = useState<"submit" | "cancel" | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(() =>
     doc
@@ -134,20 +138,24 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const dirty = key !== null && key !== savedKey;
 
   useEffect(() => {
-    if (!dirty || busy) return;
+    if (!dirty || busy || stopped) return;
     const d = draft;
     const k = key;
     const h = setTimeout(() => {
       if (!d || !k) return;
       setSave("saving");
       const ok = () => (setSavedKey(k), setSave("saved"), setSavedAt(now()), setError(null));
-      const fail = (e: unknown) => (setSave("error"), setError(describeError(e).message ?? t("saveFailed")));
+      const fail = (e: unknown) => (setSave("error"), setStopped(closedDraft(e)), setError(describeError(e).message ?? t("saveFailed")));
       if (doc) updateDraft.mutate({ id: doc.id, body: d }, { onSuccess: ok, onError: fail });
-      else createDraft.mutate(d, { onSuccess: (r) => (ok(), router.replace(`/zone-transfers/${r.id}`)), onError: fail });
+      else
+        createDraft.mutate(
+          { ...d, clientRequestId: requestId },
+          { onSuccess: (r) => (ok(), router.replace(`/zone-transfers/${r.id}`)), onError: fail },
+        );
     }, 800);
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat kalit oʻzgarganda
-  }, [key, dirty, busy]);
+  }, [key, dirty, busy, stopped]);
 
   if (me.data && !can(me.data, TRANSFER_ZK)) return <ForbiddenState />;
 
@@ -278,7 +286,9 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
           {tn("bDraft")}
         </Alert>
       )}
-      {error ? (
+      {stopped ? (
+        <DraftStoppedAlert stopped={stopped} title={t("form.errorTitle")} base="/zone-transfers" />
+      ) : error ? (
         <Alert tone="danger" title={t("form.errorTitle")}>
           {error}
         </Alert>

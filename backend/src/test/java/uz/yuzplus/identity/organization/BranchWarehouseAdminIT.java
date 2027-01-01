@@ -80,9 +80,8 @@ class BranchWarehouseAdminIT {
 
     /** Bazada hali yo'q tasodifiy 3 harfli filial kodi (boshqa testlar ham filial yaratadi — to'qnashuv 409 bermasin). */
     private String code() {
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
         while (true) {
-            String c = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+            String c = UniqueCodes.letters(3);
             if (!jdbc.sql("SELECT EXISTS (SELECT 1 FROM branch WHERE code = :c)").param("c", c).query(Boolean.class).single()) {
                 return c;
             }

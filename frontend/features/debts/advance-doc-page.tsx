@@ -24,6 +24,7 @@ import { autoAlloc, cents, fromCents, gridRows, isAuto, type DocRow } from "@/fe
 import { AllocTable, Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { useClientRequestId } from "@/lib/client-request";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney } from "@/lib/format";
 
@@ -118,6 +119,8 @@ export function AdvanceNewPage({ side, party, branch }: { side: AdvSide; party: 
   const [alloc, setAlloc] = useState<Record<string, string> | null>(null);
   const [tried, setTried] = useState(false);
   const [vs, setVs] = useState(false);
+  // Takroriy yuborishdan himoya: javob yoʻqolib, xodim qayta bossa — server oʻsha AH ni qaytaradi
+  const { key: requestId } = useClientRequestId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -148,6 +151,7 @@ export function AdvanceNewPage({ side, party, branch }: { side: AdvSide; party: 
       const body = {
         branchId: branch,
         counterpartyId: party,
+        clientRequestId: requestId,
         allocations: check.rows
           .filter((r) => cents(r.value) > 0n)
           .map((r) => ({ docType: r.doc.docType, docId: r.doc.docId, amount: fromCents(cents(r.value)) })),

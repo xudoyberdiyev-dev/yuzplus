@@ -30,20 +30,47 @@ import uz.yuzplus.shared.error.YuzplusException;
 @Component
 public class ClientRequests {
 
-    /** Kalitli hujjat jadvallari (V209). Nom SQL ga matn sifatida qoʻyiladi — faqat shu roʻyxatdan. */
+    /** Kalitli hujjat jadvallari (V209, V211–V213). Nom va ifodalar SQL ga matn sifatida qoʻyiladi — faqat shu roʻyxatdan. */
     public enum Doc {
         CUSTOMER_PAYMENT("customer_payment"),
         SUPPLIER_PAYMENT("supplier_payment"),
         CASH_OP("cash_op"),
         MONEY_TRANSFER("money_transfer"),
-        CUSTOMER_RETURN("customer_return");
+        CUSTOMER_RETURN("customer_return"),
+        ADVANCE_OFFSET("advance_offset"),
+        BRANCH_PAYMENT("branch_payment"),
+        /** Xodim kamomadi jurnali — oʻz raqami yoʻq: KO raqami (qaytardi) yoki summa (hisobdan chiqarish). */
+        EMPLOYEE_SHORTAGE("employee_shortage", "client_request_id", """
+                coalesce((SELECT c.number FROM cash_op c WHERE c.id = cash_op_id),
+                         replace(replace(to_char(amount, 'FM9,999,999,999,999,990.00'), ',', chr(160)), '.', ','))"""),
+        WRITE_OFF("write_off"),
+        ZONE_TRANSFER("zone_transfer"),
+        WAREHOUSE_TRANSFER("warehouse_transfer"),
+        BRANCH_SALE("branch_sale"),
+        SUPPLIER_RETURN("supplier_return"),
+        RECEIPT("receipt"),
+        EXPECTED_RECEIPT("expected_receipt"),
+        /** Oʻz raqami yoʻq — xabarda KO raqami. */
+        TRIP_ADVANCE("trip_advance", "client_request_id", "(SELECT c.number FROM cash_op c WHERE c.id = trip_advance.cash_op_id)"),
+        /** Kaliti — V114 dagi {@code client_uuid} (mobil ilova); raqami yoʻq — xabarda summa. */
+        TRIP_EXPENSE("trip_expense", "client_uuid", "translate(to_char(amount, 'FM999,999,999,999,999,990.00'), ',.', '\u00A0,')");
 
         private final String table;
+        private final String keyColumn;
+        private final String label;
 
         Doc(String table) {
+            this(table, "client_request_id", "number");
+        }
+
+        Doc(String table, String keyColumn, String label) {
             this.table = table;
+            this.keyColumn = keyColumn;
+            this.label = label;
         }
     }
+
+    private static final Object NONE = new Object();
 
     private final JdbcClient jdbc;
 
@@ -67,7 +94,7 @@ public class ClientRequests {
                 .list();
         // Ustun nomlari — chaqiruvchi koddagi oʻzgarmaslar (soʻrovdan emas)
         String cols = expected.keySet().stream().map(c -> ", " + c).reduce("", String::concat);
-        Optional<Map<String, Object>> found = jdbc.sql("SELECT id, created_by" + cols + " FROM " + doc.table + " WHERE client_request_id = :k")
+        Optional<Map<String, Object>> found = jdbc.sql("SELECT id, created_by" + cols + " FROM " + doc.table + " WHERE " + doc.keyColumn + " = :k")
                 .param("k", key)
                 .query((rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -97,7 +124,7 @@ public class ClientRequests {
 
     /** Kalit oʻsha, mazmun boshqa: 409 {@code request.changed} (hujjat raqami bilan; {@code ref} — frontend hujjatni ochadi). */
     public YuzplusException changed(Doc doc, long id) {
-        String number = jdbc.sql("SELECT number FROM " + doc.table + " WHERE id = :id").param("id", id).query(String.class).single();
+        String number = jdbc.sql("SELECT " + doc.label + " FROM " + doc.table + " WHERE id = :id").param("id", id).query(String.class).single();
         return YuzplusException.conflict("request.changed", number).withRef(doc.table, id);
     }
 
@@ -110,18 +137,24 @@ public class ClientRequests {
         return m;
     }
 
-    /** Pul satri soʻrovdan: oʻqib boʻlmasa — {@code null} (solishtirilmaydi; keyingi tekshiruv rad etadi). */
+    /** Pul satri soʻrovdan: boʻsh yoki oʻqib boʻlmasa — 400 (solishtirilmasdan eski hujjat jimgina qaytmasin). */
     public static BigDecimal amount(String raw) {
-        try {
-            return uz.yuzplus.shared.money.Money.parseInput(raw).map(uz.yuzplus.shared.money.Money::amount).orElse(null);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return uz.yuzplus.shared.money.Money.parseInput(raw)
+                .map(uz.yuzplus.shared.money.Money::amount)
+                .orElseThrow(() -> YuzplusException.badRequest("payment.amountInvalid"));
+    }
+
+    /** Ixtiyoriy maydon aynan solishtiriladi: soʻrovda boʻsh ({@code null}) — saqlangani ham boʻsh boʻlishi shart. */
+    public static Object exact(Object value) {
+        return value == null ? NONE : value;
     }
 
     static boolean same(Object stored, Object wanted) {
         if (wanted == null) {
             return true;
+        }
+        if (wanted == NONE) {
+            return stored == null;
         }
         if (stored == null) {
             return false;

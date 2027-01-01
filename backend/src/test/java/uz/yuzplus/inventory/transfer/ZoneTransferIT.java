@@ -18,7 +18,6 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -74,8 +73,7 @@ class ZoneTransferIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'ZK sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -404,7 +402,7 @@ class ZoneTransferIT {
             Callable<Boolean> job = () -> {
                 try {
                     transfers.create(a, new ZoneTransferModels.ZoneTransferRequest(forward ? p.main() : p.safe(), forward ? p.safe() : p.main(),
-                            null, List.of(new ZoneTransferModels.ZoneTransferLineRequest(b, 3))), false);
+                            null, List.of(new ZoneTransferModels.ZoneTransferLineRequest(b, 3)), null, null), false);
                     return true;
                 } catch (RuntimeException e) {
                     if (e.getMessage() != null && e.getMessage().contains("deadlock")) {

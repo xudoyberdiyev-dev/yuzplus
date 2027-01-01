@@ -17,7 +17,6 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,8 +73,7 @@ class WriteOffIT {
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
-        var rnd = ThreadLocalRandom.current();
-        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = UniqueCodes.letters(3);
         Long branch = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT id, :c, 'HC sinov ' || :c, 'MChJ', :t FROM company ON CONFLICT DO NOTHING RETURNING id""")
@@ -425,7 +423,7 @@ class WriteOffIT {
             Callable<Boolean> job = () -> {
                 try {
                     writeOffs.create(a, new WriteOffModels.WriteOffRequest(p.quarantine(), WriteOffModels.Reason.EXPIRED, null, null, null,
-                            List.of(new WriteOffModels.WriteOffLineRequest(b, 3))), new WriteOffs.Approver(true, false));
+                            List.of(new WriteOffModels.WriteOffLineRequest(b, 3)), null), new WriteOffs.Approver(true, false));
                     return true;
                 } catch (RuntimeException e) {
                     if (e.getMessage() != null && e.getMessage().contains("deadlock")) {
