@@ -547,13 +547,17 @@ test("(b) Narx hujjati: Kassir, Operator, Ombor mudiri yarata/tasdiqlay olmaydi;
     const p = await perms(a);
     forbidden(await a.raw("/api/price-changes", draft), `${who.roleCode}: narx hujjati yaratadi`, p);
     forbidden(await a.raw(`/api/price-changes/${st.priceChange}/submit`, {}), `${who.roleCode}: narx hujjatini yuboradi`, p);
-    forbidden(await a.raw(`/api/price-changes/${st.priceChange}/approve`, {}), `${who.roleCode}: narx hujjatini tasdiqlaydi`, p);
+    forbidden(
+      await a.raw(`/api/price-changes/${st.priceChange}/approve`, { pin: "1234" }),
+      `${who.roleCode}: narx hujjatini tasdiqlaydi`,
+      p,
+    );
     await a.dispose();
   }
   // Tannarxdan past narxni tasdiqlash — faqat Direktor (Filial rahbari ham emas)
   const mg = await as(MANAGER.login, PASSWORD);
   forbidden(
-    await mg.raw(`/api/price-changes/${st.priceChange}/approve`, {}),
+    await mg.raw(`/api/price-changes/${st.priceChange}/approve`, { pin: "1234" }),
     "Filial rahbari tannarxdan past narxni tasdiqlaydi",
     await perms(mg),
   );
