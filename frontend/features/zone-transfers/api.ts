@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { createOrUpdateDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
+import { closedDraft, createOrUpdateDraft, type OwnDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
 import { parseQuantity, qtyText } from "@/lib/format";
 
 export type ZoneTransferSummary = components["schemas"]["ZoneTransferSummary"];
@@ -139,9 +139,13 @@ export function useCreateZoneTransferDraft() {
   );
 }
 
-/** `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. */
-export function useUpdateZoneTransferDraft(version: number | undefined) {
-  const own = useOwnDraft(version);
+/**
+ * `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. `shared` — sahifa bilan
+ * umumiy (joʻnatish/koʻchirish ham oʻsha versiyani yuboradi); boʻlmasa — oʻziniki.
+ */
+export function useUpdateZoneTransferDraft(version: number | undefined, shared?: { readonly current: OwnDraft }) {
+  const local = useOwnDraft(version);
+  const own = shared ?? local;
   return useZkMutation((v: { id: number; body: ZoneTransferRequest }) =>
     updateOwnDraft(own.current, (expectedVersion) =>
       unwrap(api.PUT("/api/zone-transfers/{id}", { params: { path: { id: v.id } }, body: { ...v.body, expectedVersion } })),
@@ -149,8 +153,18 @@ export function useUpdateZoneTransferDraft(version: number | undefined) {
   );
 }
 
+/** `expectedVersion` — xodim koʻrgan qoralama versiyasi: orada hamkasb oʻzgartirgan boʻlsa server 409 beradi, eskisi joʻnatilmaydi. */
 export function useSubmitZoneTransfer() {
-  return useZkMutation((id: number) => unwrap(api.POST("/api/zone-transfers/{id}/submit", { params: { path: { id } } })));
+  const qc = useQueryClient();
+  return useZkMutation((v: { id: number; expectedVersion: number }) =>
+    unwrap(
+      api.POST("/api/zone-transfers/{id}/submit", { params: { path: { id: v.id }, query: { expectedVersion: v.expectedVersion } } }),
+    ).catch(async (e: unknown) => {
+      // Hamkasb versiyasi ekranga kelsin — qayta bosish eski versiya bilan yana 409 bermasin
+      if (closedDraft(e)) await qc.invalidateQueries({ queryKey: ["zone-transfers", "one", v.id] });
+      throw e;
+    }),
+  );
 }
 
 export function useCancelZoneTransfer() {

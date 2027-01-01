@@ -21,6 +21,7 @@ import { TRANSFER_CANCEL, TRANSFER_RECEIVE, TRANSFER_SEND } from "@/features/war
 import { okHistory, okSteps } from "@/features/warehouse-transfers/doc-model";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
+import { useOwnDraft } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -67,6 +68,8 @@ function View({ doc }: { doc: BranchSaleDetail }) {
   const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const send = useSendBranchSale();
+  // Forma bilan umumiy: joʻnatish xodim koʻrgan (oxirgi saqlagan) versiya bilan — hamkasb oʻzgartirgan boʻlsa server 409
+  const own = useOwnDraft(doc.version);
   const cancel = useCancelBranchSale();
   const [tab, setTab] = useState("doc");
   const [dlg, setDlg] = useState<"send" | "cancel" | "receive" | null>(null);
@@ -230,7 +233,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
       />
       {tab === "doc" && editable ? (
         <QtyScaleGate>
-          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} kind="FS" />
+          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} own={own} kind="FS" />
         </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -289,13 +292,16 @@ function View({ doc }: { doc: BranchSaleDetail }) {
           label: t("send"),
           loading: send.isPending,
           onClick: () =>
-            send.mutate(doc.id, {
-              onSuccess: (d) => (
-                setDlg(null),
-                toast({ tone: "success", title: t("tSent", { n: d.number }), description: d.invoiceNumber ?? "" })
-              ),
-              onError: fail,
-            }),
+            send.mutate(
+              { id: doc.id, expectedVersion: editable ? own.current.version : doc.version },
+              {
+                onSuccess: (d) => (
+                  setDlg(null),
+                  toast({ tone: "success", title: t("tSent", { n: d.number }), description: d.invoiceNumber ?? "" })
+                ),
+                onError: fail,
+              },
+            ),
         }}
       >
         <ul className="flex flex-col gap-2 text-body">

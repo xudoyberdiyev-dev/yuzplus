@@ -20,6 +20,7 @@ import { useBranchList } from "@/features/organization/api";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
+import { useOwnDraft } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -102,6 +103,8 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
   const me = useMe();
   const branches = useBranchList();
   const send = useSendWarehouseTransfer();
+  // Forma bilan umumiy: joʻnatish xodim koʻrgan (oxirgi saqlagan) versiya bilan — hamkasb oʻzgartirgan boʻlsa server 409
+  const own = useOwnDraft(doc.version);
   const cancel = useCancelWarehouseTransfer();
   const router = useRouter();
   const [tab, setTab] = useState("doc");
@@ -265,7 +268,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
       />
       {tab === "doc" && editable ? (
         <QtyScaleGate>
-          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} />
+          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} own={own} />
         </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -321,10 +324,13 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
           label: t("send"),
           loading: send.isPending,
           onClick: () =>
-            send.mutate(doc.id, {
-              onSuccess: (d) => (setDlg(null), toast({ tone: "success", title: t("tSent", { n: d.number }) })),
-              onError: fail,
-            }),
+            send.mutate(
+              { id: doc.id, expectedVersion: editable ? own.current.version : doc.version },
+              {
+                onSuccess: (d) => (setDlg(null), toast({ tone: "success", title: t("tSent", { n: d.number }) })),
+                onError: fail,
+              },
+            ),
         }}
       >
         <ul className="flex flex-col gap-2 text-body">
