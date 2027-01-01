@@ -114,8 +114,13 @@ public class TelegramApprovals implements TelegramNotifier {
         String secret = HexFormat.of().formatHex(b);
         String code = companyPrefix("-") + secret;
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
-        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
+        int made = jdbc.sql("""
+                INSERT INTO telegram_link_code (code, employee_id, expires_at)
+                SELECT :c, e.id, :x FROM employee e WHERE e.id = :e AND e.status = 'ACTIVE'""").param("c", secret)
                 .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
+        if (made == 0) {
+            throw YuzplusException.forbidden("auth.blocked");
+        }
         TelegramLink s = status(employeeId);
         String url = botUsername.isEmpty() ? null : "https://t.me/" + botUsername + "?start=" + code;
         return new TelegramLink(s.linked(), s.username(), s.linkedAt(), true, url, code);
@@ -459,7 +464,10 @@ public class TelegramApprovals implements TelegramNotifier {
         if (code.isEmpty()) {
             return "100+: Telegramni ulash uchun dasturda Profil → «Telegramni ulash» tugmasini bosing.";
         }
-        Optional<Long> employee = jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c AND expires_at > now() RETURNING employee_id")
+        Optional<Long> employee = jdbc.sql("""
+                DELETE FROM telegram_link_code k WHERE k.code = :c AND k.expires_at > now()
+                  AND EXISTS (SELECT 1 FROM employee e WHERE e.id = k.employee_id AND e.status = 'ACTIVE')
+                RETURNING k.employee_id""")
                 .param("c", code).query(Long.class).optional();
         if (employee.isEmpty()) {
             return "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling.";

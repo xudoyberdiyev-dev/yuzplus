@@ -59,6 +59,9 @@ class TelegramCompanyLinkIT {
     @MockitoBean
     TelegramBot bot;
 
+    @Autowired
+    TelegramApprovals approvals;
+
     @Test
     void secondCompanyCodeLinks() throws Exception {
         when(bot.enabled()).thenReturn(true);
@@ -147,6 +150,37 @@ class TelegramCompanyLinkIT {
             jdbc.sql("DROP SCHEMA " + b.schema() + " CASCADE").update();
             tenants.invalidate();
         }
+    }
+
+    /** Faol boʻlmagan xodim: yangi kod berilmaydi; kod berilgandan keyin bloklansa — kod qabul qilinmaydi, bogʻlanish yaratilmaydi. */
+    @Test
+    void inactiveEmployeeCannotLink() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        long emp = jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                SELECT :l, 'Faol emas', id, :h, false FROM role WHERE code = 'DIRECTOR' RETURNING id""")
+                .param("l", "tgx" + UniqueCodes.hex(8)).param("h", encoder.encode(PASSWORD)).query(Long.class).single();
+        jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", emp).update();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> approvals.newCode(emp))
+                .isInstanceOf(uz.yuzplus.shared.error.YuzplusException.class);
+        assertThat(jdbc.sql("SELECT count(*) FROM telegram_link_code WHERE employee_id = :e").param("e", emp).query(Long.class).single())
+                .isZero();
+
+        // Poyga: kod bloklashdan oldin berilgan (bazaga toʻgʻridan-toʻgʻri)
+        String code = UniqueCodes.hex(24);
+        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, now() + interval '15 minutes')")
+                .param("c", code).param("e", emp).update();
+        long chat = UniqueCodes.nextLong(8_600_000_000L, 8_600_000_000L + 1_000_000_000L);
+        mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"update_id\":5,\"message\":{\"message_id\":5,\"chat\":{\"id\":" + chat + ",\"type\":\"private\"},\"from\":{\"id\":"
+                                + chat + ",\"username\":\"x" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram WHERE employee_id = :e OR chat_id = :c").param("e", emp).param("c", chat)
+                .query(Long.class).single()).isZero();
+        assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.telegram_route WHERE chat_id = :c")
+                .param("c", chat).query(Long.class).single())).isZero();
+        verify(bot).send(eq(chat), org.mockito.ArgumentMatchers.contains("eskirgan"), any());
     }
 
     /** Webhook: sir tekshirilmaguncha tana oʻqilmaydi; katta tana — eʼtiborsiz (200); oddiy yangilanish — 200. */
