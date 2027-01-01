@@ -2625,6 +2625,15 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "description" : "Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi",
+          "in" : "query",
+          "name" : "expectedVersion",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -30570,6 +30579,15 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "description" : "Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi",
+          "in" : "query",
+          "name" : "expectedVersion",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -31699,6 +31717,15 @@
           "in" : "path",
           "name" : "id",
           "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "Qoralamaning oʻqilgan versiyasi — orada oʻzgargan boʻlsa 409; boʻsh — solishtirilmaydi",
+          "in" : "query",
+          "name" : "expectedVersion",
+          "required" : false,
           "schema" : {
             "type" : "integer",
             "format" : "int64"

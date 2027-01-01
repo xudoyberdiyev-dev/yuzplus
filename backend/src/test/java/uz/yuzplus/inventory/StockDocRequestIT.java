@@ -263,9 +263,10 @@ class StockDocRequestIT {
         changed(url, keeper, doc(head, "", b, 2, draftKey), draft);
         assertThat(count("zone_transfer", draftKey)).isEqualTo(1);
         parallel(url + "/drafts", keeper, doc(head, "", b, 2, key()));
-        editedElsewhere(url, "/drafts", "zone_transfer", "zone_transfer_line WHERE transfer_id", head, b, keeper,
+        editedElsewhere(url, "/drafts", "/submit", "zone_transfer", "zone_transfer_line WHERE transfer_id", head, b, keeper,
                 loginAs("WAREHOUSE_MANAGER", p.branchId()));
-        assertThat(ledger.balance(p.main(), b)).isEqualTo(3);
+        // Faqat oʻz versiyasi bilan koʻchirilgan qoralama (2 dona) chiqdi
+        assertThat(ledger.balance(p.main(), b)).isEqualTo(1);
     }
 
     @Test
@@ -307,7 +308,7 @@ class StockDocRequestIT {
         String key2 = key();
         parallel(url, manager, doc(head, "", b, 1, key2));
         assertThat(count(table, key2)).isEqualTo(1);
-        editedElsewhere(url, "", table, table + "_line WHERE " + ("branch_sale".equals(table) ? "sale_id" : "transfer_id"), head, b, manager,
+        editedElsewhere(url, "", "/send", table, table + "_line WHERE " + ("branch_sale".equals(table) ? "sale_id" : "transfer_id"), head, b, manager,
                 loginAs("BRANCH_MANAGER", p.branchId()));
         // Joʻnatilgan hujjat — tahrir 409, frontend uchun ref bilan
         edit(url, id, manager, doc(head, "", b, 1, null)).andExpect(status().isConflict())
@@ -324,7 +325,8 @@ class StockDocRequestIT {
     }
 
     /** Yaratish (javobi yoʻqolgan) → boshqa xodim tahriri → eski kalitli POST va eski versiyali PUT — 409, hamkasb qatorlari joyida. */
-    private void editedElsewhere(String url, String create, String table, String lines, String head, long b, Cookie who, Cookie colleague)
+    private void editedElsewhere(String url, String create, String post, String table, String lines, String head, long b, Cookie who,
+            Cookie colleague)
             throws Exception {
         String key = key();
         long id = id(send(url + create, who, doc(head, "", b, 1, key)).andExpect(status().isCreated())
@@ -349,5 +351,13 @@ class StockDocRequestIT {
         // Hujjatni qayta ochgan xodim ketma-ket tahrirlaydi
         edit(url, id, who, versioned(doc(head, "", b, 1, null), 2)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
         edit(url, id, who, versioned(doc(head, "", b, 2, null), 3)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(4));
+        // Joʻnatish/koʻchirish ham koʻrilgan versiya bilan: hamkasb orada oʻzgartirgan (eski versiya) — 409, qoralama joyida
+        send(url + "/" + id + post + "?expectedVersion=3", who, "{}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("draft.changedBeforeSend"))
+                .andExpect(jsonPath("$.ref.id").value((int) id));
+        assertThat(jdbc.sql("SELECT status FROM " + table + " WHERE id = :id").param("id", id).query(String.class).single()).isEqualTo("DRAFT");
+        send(url + "/" + id + post + "?expectedVersion=4", who, "{}").andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT status FROM " + table + " WHERE id = :id").param("id", id).query(String.class).single())
+                .isNotEqualTo("DRAFT");
     }
 }

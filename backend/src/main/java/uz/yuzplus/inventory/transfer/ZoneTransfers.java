@@ -290,9 +290,13 @@ public class ZoneTransfers {
 
     /** Qoralamani o'tkazish: tasdiq kerak bo'lmasa yoki xodimda transfer.quar bo'lsa — darhol, aks holda «Tasdiqda». */
     @Transactional
-    void submit(Actor actor, long id, boolean canApprove) {
+    void submit(Actor actor, long id, boolean canApprove, Long expectedVersion) {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
+        if (expectedVersion != null && expectedVersion != h.version()) {
+            // Hamkasb orada oʻzgartirgan qoralama — ekrandagi eski mazmun deb joʻnatilmasin
+            throw YuzplusException.conflict("draft.changedBeforeSend", h.number()).withRef("zone_transfer", id);
+        }
         ZoneInfo from = zone(actor, h.fromZoneId());
         ZoneInfo to = zone(actor, h.toZoneId());
         if (!from.warehouseActive()) {

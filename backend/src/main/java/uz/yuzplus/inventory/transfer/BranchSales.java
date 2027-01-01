@@ -342,11 +342,21 @@ class BranchSales {
      */
     @Transactional
     void send(Actor actor, long id) {
+        send(actor, id, null);
+    }
+
+    /** {@code expectedVersion} — xodim koʻrgan qoralama versiyasi (boʻsh — solishtirilmaydi). */
+    @Transactional
+    void send(Actor actor, long id, Long expectedVersion) {
         Head h = lock(id);
         if (!actor.canAccessBranch(h.sellerBranchId())) {
             throw YuzplusException.notFound("error.notFound");
         }
         require(h, Status.DRAFT);
+        if (expectedVersion != null && expectedVersion != h.version()) {
+            // Hamkasb orada oʻzgartirgan qoralama — ekrandagi eski mazmun deb joʻnatilmasin
+            throw YuzplusException.conflict("draft.changedBeforeSend", h.number()).withRef("branch_sale", id);
+        }
         // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
         if (zone(h.fromZoneId()).quarantine()) {
             throw YuzplusException.badRequest("transfer.fs.fromQuarantine");

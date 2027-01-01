@@ -288,8 +288,18 @@ class WarehouseTransfers {
     /** Jo'natish: tovar manba zonadan chiqadi, hujjat «Yo'lda». Qabul qiluvchilarga (transfer.receive) bildirishnoma. */
     @Transactional
     void send(Actor actor, long id) {
+        send(actor, id, null);
+    }
+
+    /** {@code expectedVersion} — xodim koʻrgan qoralama versiyasi (boʻsh — solishtirilmaydi). */
+    @Transactional
+    void send(Actor actor, long id, Long expectedVersion) {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
+        if (expectedVersion != null && expectedVersion != h.version()) {
+            // Hamkasb orada oʻzgartirgan qoralama — ekrandagi eski mazmun deb joʻnatilmasin
+            throw YuzplusException.conflict("draft.changedBeforeSend", h.number()).withRef("warehouse_transfer", id);
+        }
         // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
         if (zone(actor, h.fromZoneId()).type() == ZoneType.QUARANTINE) {
             throw YuzplusException.badRequest("transfer.ok.fromQuarantine");

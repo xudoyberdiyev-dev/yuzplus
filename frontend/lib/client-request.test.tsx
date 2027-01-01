@@ -1,7 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api/errors";
-import { closedDraft, createOrUpdateDraft, newClientRequestId, updateOwnDraft, useClientRequestId, useOwnDraft } from "./client-request";
+import {
+  autosaveDelay,
+  closedDraft,
+  createOrUpdateDraft,
+  newClientRequestId,
+  updateOwnDraft,
+  useClientRequestId,
+  useOwnDraft,
+} from "./client-request";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -94,6 +102,24 @@ describe("updateOwnDraft — ochilgan qoralamani saqlash", () => {
     expect(db.body).toBe("hamkasb");
   });
 
+  it.each([401, 403, 429])("qayta yuborish %i bilan qaytdi — natija hali nomaʼlum, keyingi safar yana oʻsha mazmun", async (status) => {
+    const own: { version: number; unsure?: (v: number) => Promise<{ version: number }> } = { version: 4 };
+    const old = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new ApiError(status, undefined))
+      .mockResolvedValueOnce({ version: 5 });
+    const next = vi.fn(async (v: number) => ({ version: v + 1 }));
+    await expect(updateOwnDraft(own, old)).rejects.toThrow("Failed to fetch");
+    await expect(updateOwnDraft(own, next)).rejects.toMatchObject({ status });
+    expect(next, "yangi mazmun eski versiya ustiga ketmaydi").not.toHaveBeenCalled();
+    expect(own.unsure).toBe(old);
+    await expect(updateOwnDraft(own, next)).resolves.toEqual({ version: 6 });
+    expect(old.mock.calls).toEqual([[4], [4], [4]]);
+    expect(next.mock.calls).toEqual([[5]]);
+    expect(own.unsure).toBeUndefined();
+  });
+
   it("nomaʼlum mazmun keyin rad etilsa (qoldiq yetmaydi) — yangisi baribir yuboriladi", async () => {
     const own = { version: 4 };
     const old = vi
@@ -143,7 +169,16 @@ describe("createOrUpdateDraft — avtomatik saqlanadigan qoralama", () => {
     expect(closedDraft(new TypeError("Failed to fetch"))).toBeNull();
   });
 
-  it.each(["transfer.zk.notDraft", "transfer.ok.badStatus"])("%s — hujjat endi qoralama emas, avtosaqlash toʻxtaydi", (code) => {
-    expect(closedDraft(new ApiError(409, { code, ref: { type: "zone_transfer", id: 4 } }))?.id).toBe(4);
+  it.each(["transfer.zk.notDraft", "transfer.ok.badStatus", "draft.changedBeforeSend"])(
+    "%s — hujjat endi qoralama emas, avtosaqlash toʻxtaydi",
+    (code) => {
+      expect(closedDraft(new ApiError(409, { code, ref: { type: "zone_transfer", id: 4 } }))?.id).toBe(4);
+    },
+  );
+});
+
+describe("autosaveDelay — avtosaqlash xatosidan keyingi oraliq", () => {
+  it("0,8 → 1,6 → 3,2 … 30 s dan oshmaydi", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 10, 50].map(autosaveDelay)).toEqual([800, 1600, 3200, 6400, 12_800, 25_600, 30_000, 30_000, 30_000]);
   });
 });

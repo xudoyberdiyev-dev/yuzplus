@@ -56,8 +56,9 @@ export async function updateOwnDraft<T extends { version: number }>(
     try {
       own.version = (await own.unsure(own.version)).version;
     } catch (e) {
+      // Natija hali nomaʼlum yoki soʻrov bajarilmay qaytgan (seans, ruxsat, koʻp soʻrov) — eski mazmun keyingi safar yana yuboriladi.
       // Oʻsha mazmun rad etilgan (masalan, qoldiq yetmaydi) — demak yozilmagan, yangisini yuboramiz
-      if (isUnsure(e) || closedDraft(e)) throw e;
+      if (isUnsure(e) || notProcessed(e) || closedDraft(e)) throw e;
     }
     own.unsure = undefined;
   }
@@ -74,6 +75,18 @@ export async function updateOwnDraft<T extends { version: number }>(
 /** Soʻrov serverda bajarilgan-bajarilmagani nomaʼlum: aloqa xatosi yoki 5xx. */
 function isUnsure(e: unknown): boolean {
   return !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+}
+
+/** Soʻrov mazmuni koʻrilmay qaytarilgan (seans tugagan, ruxsat/CSRF, koʻp soʻrov) — rad etish emas, oldingi natija hali nomaʼlum. */
+function notProcessed(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 401 || e.status === 403 || e.status === 429);
+}
+
+/** Avtosaqlash kechikishi: oʻzgarishdan 0,8 s keyin; ketma-ket `fails` xatodan keyin oraliq oshadi — 1,6 → 3,2 … 30 s gacha. */
+export const AUTOSAVE_DELAY_MS = 800;
+export const AUTOSAVE_MAX_DELAY_MS = 30_000;
+export function autosaveDelay(fails: number): number {
+  return Math.min(AUTOSAVE_DELAY_MS * 2 ** Math.max(0, fails), AUTOSAVE_MAX_DELAY_MS);
 }
 
 /**
@@ -98,7 +111,7 @@ export async function createOrUpdateDraft<T extends { version: number }>(
   }
 }
 
-const DRAFT_CLOSED = new Set(["draft.changedElsewhere", "transfer.zk.notDraft", "transfer.ok.badStatus"]);
+const DRAFT_CLOSED = new Set(["draft.changedElsewhere", "draft.changedBeforeSend", "transfer.zk.notDraft", "transfer.ok.badStatus"]);
 
 /** Qoralamaga endi yozib boʻlmaydi (boshqa joyda oʻzgargan yoki qoralama emas) — avtosaqlash toʻxtaydi; id — ochiladigan hujjat. */
 export function closedDraft(e: unknown): { id: number; message: string } | null {

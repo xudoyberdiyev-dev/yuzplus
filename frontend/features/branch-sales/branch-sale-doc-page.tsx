@@ -21,6 +21,7 @@ import { TRANSFER_CANCEL, TRANSFER_RECEIVE, TRANSFER_SEND } from "@/features/war
 import { okHistory, okSteps } from "@/features/warehouse-transfers/doc-model";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
+import { closedDraft, useOwnDraft } from "@/lib/client-request";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -32,7 +33,7 @@ import {
   type BranchSaleDetail,
   type BranchSaleLine,
 } from "./api";
-import { AutosaveNote, OkDraftForm, type SaveState } from "@/features/warehouse-transfers/ok-draft-form";
+import { AutosaveNote, OkDraftForm, type SaveState, type StoppedDraft } from "@/features/warehouse-transfers/ok-draft-form";
 import { BranchSaleReceiveModal } from "./branch-sale-drawer";
 import { BranchSaleShortagePanel } from "./shortage-panel";
 import { useExpiryShown } from "@/features/auth/use-feature";
@@ -67,6 +68,15 @@ function View({ doc }: { doc: BranchSaleDetail }) {
   const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const send = useSendBranchSale();
+  // Forma bilan umumiy: joʻnatish xodim koʻrgan (oxirgi saqlagan) versiya bilan — hamkasb oʻzgartirgan boʻlsa server 409
+  const own = useOwnDraft(doc.version);
+  // Joʻnatish 409 (hamkasb oʻzgartirgan) — forma eski qatorlarda tiqilib qolmasin: toʻxtaydi, «Hujjatni ochish» havolasi
+  const [sendStopped, setSendStopped] = useState<StoppedDraft | null>(null);
+  const sendFail = (e: unknown) => {
+    const closed = closedDraft(e);
+    if (closed) (setSendStopped(closed), setDlg(null));
+    fail(e);
+  };
   const cancel = useCancelBranchSale();
   const [tab, setTab] = useState("doc");
   const [dlg, setDlg] = useState<"send" | "cancel" | "receive" | null>(null);
@@ -187,7 +197,12 @@ function View({ doc }: { doc: BranchSaleDetail }) {
           <>
             <RowMenu items={menu} label={t("more")} />
             {canSend ? (
-              <Button icon={Truck} loading={send.isPending} disabled={editable && draft.dirty} onClick={() => setDlg("send")}>
+              <Button
+                icon={Truck}
+                loading={send.isPending}
+                disabled={editable && (draft.dirty || !!sendStopped)}
+                onClick={() => setDlg("send")}
+              >
                 {t("send")}
               </Button>
             ) : null}
@@ -230,7 +245,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
       />
       {tab === "doc" && editable ? (
         <QtyScaleGate>
-          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} kind="FS" />
+          <OkDraftForm key={doc.id} doc={doc} onState={setDraft} own={own} stoppedBy={sendStopped} kind="FS" />
         </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -289,13 +304,16 @@ function View({ doc }: { doc: BranchSaleDetail }) {
           label: t("send"),
           loading: send.isPending,
           onClick: () =>
-            send.mutate(doc.id, {
-              onSuccess: (d) => (
-                setDlg(null),
-                toast({ tone: "success", title: t("tSent", { n: d.number }), description: d.invoiceNumber ?? "" })
-              ),
-              onError: fail,
-            }),
+            send.mutate(
+              { id: doc.id, expectedVersion: editable ? own.current.version : doc.version },
+              {
+                onSuccess: (d) => (
+                  setDlg(null),
+                  toast({ tone: "success", title: t("tSent", { n: d.number }), description: d.invoiceNumber ?? "" })
+                ),
+                onError: sendFail,
+              },
+            ),
         }}
       >
         <ul className="flex flex-col gap-2 text-body">

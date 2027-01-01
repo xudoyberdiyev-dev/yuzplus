@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { createOrUpdateDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
+import { closedDraft, createOrUpdateDraft, type OwnDraft, updateOwnDraft, useOwnDraft } from "@/lib/client-request";
 
 export type BranchSaleSummary = components["schemas"]["BranchSaleSummary"];
 export type BranchSaleDetail = components["schemas"]["BranchSaleDetail"];
@@ -85,9 +85,13 @@ export function useCreateBranchSale() {
   );
 }
 
-/** `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. */
-export function useUpdateBranchSale(version: number | undefined) {
-  const own = useOwnDraft(version);
+/**
+ * `version` — forma ochilgandagi hujjat versiyasi; har saqlashda yuboriladi va javobdagisiga yangilanadi. `shared` — sahifa bilan
+ * umumiy (joʻnatish/koʻchirish ham oʻsha versiyani yuboradi); boʻlmasa — oʻziniki.
+ */
+export function useUpdateBranchSale(version: number | undefined, shared?: { readonly current: OwnDraft }) {
+  const local = useOwnDraft(version);
+  const own = shared ?? local;
   return useFsMutation((v: { id: number; body: BranchSaleRequest }) =>
     updateOwnDraft(own.current, (expectedVersion) =>
       unwrap(api.PUT("/api/branch-sales/{id}", { params: { path: { id: v.id } }, body: { ...v.body, expectedVersion } })),
@@ -95,8 +99,18 @@ export function useUpdateBranchSale(version: number | undefined) {
   );
 }
 
+/** `expectedVersion` — xodim koʻrgan qoralama versiyasi: orada hamkasb oʻzgartirgan boʻlsa server 409 beradi, eskisi joʻnatilmaydi. */
 export function useSendBranchSale() {
-  return useFsMutation((id: number) => unwrap(api.POST("/api/branch-sales/{id}/send", { params: { path: { id } } })));
+  const qc = useQueryClient();
+  return useFsMutation((v: { id: number; expectedVersion: number }) =>
+    unwrap(
+      api.POST("/api/branch-sales/{id}/send", { params: { path: { id: v.id }, query: { expectedVersion: v.expectedVersion } } }),
+    ).catch(async (e: unknown) => {
+      // Hamkasb versiyasi ekranga kelsin — qayta bosish eski versiya bilan yana 409 bermasin
+      if (closedDraft(e)) await qc.invalidateQueries({ queryKey: ["branch-sales", "one", v.id] });
+      throw e;
+    }),
+  );
 }
 
 export function useReceiveBranchSale() {
