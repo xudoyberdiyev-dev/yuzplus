@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addMoney, emptySection, issueRows, mergeSection } from "./migration-model";
+import { records } from "@/features/products/import-model";
+import { addMoney, checkIssues, emptySection, issueRows, mergeSection } from "./migration-model";
 
 describe("migration-model", () => {
   it("pul satrlari tiyingacha aniq qoʻshiladi (float yoʻq)", () => {
@@ -20,5 +21,16 @@ describe("migration-model", () => {
   it("xatolar CSV qatorlari", () => {
     const rows = issueRows([{ file: "a.xlsx", sheet: "Tovar", row: null, tone: "WARN", message: "Muddati oʻtgan" }], (t) => t);
     expect(rows).toEqual([["a.xlsx", "Tovar", "", "WARN", "Muddati oʻtgan"]]);
+  });
+
+  it("tekshiruv xatosi — Excel qatori: sarlavha 2-qatorda va boʻsh qator bor, sarlavha ikki marta qoʻshilmaydi", () => {
+    const grid = [["Mahsulotlar"], ["Nomi", "IKPU"], ["A", "03004001001000002"], [], ["B", "123"]];
+    const sent = records(grid, 2, { name: 0, ikpu: 1 }, {});
+    expect(sent.map((r) => r.row)).toEqual([3, 5]);
+    // Server soʻrovdagi raqamni qaytaradi; xato «B» qatorida (Excel 5-qator)
+    const checked = sent.map((r) => ({ row: r.row, messages: r.values.ikpu === "123" ? [{ tone: "ERROR" as const, key: "pIkpu" }] : [] }));
+    expect(checkIssues("f.xlsx", "Tovar", checked, (m) => m.key)).toEqual([
+      { file: "f.xlsx", sheet: "Tovar", row: 5, tone: "ERROR", message: "pIkpu" },
+    ]);
   });
 });
