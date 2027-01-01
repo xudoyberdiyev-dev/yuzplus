@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * KK (kutilayotgan kirim, yuk xati) API shakllari (O15). Pul — satr; narx/summa (tannarx) faqat narx ko'rish huquqi bilan
@@ -74,7 +75,9 @@ final class ExpectedReceiptModels {
             @Schema(nullable = true) LocalDate expectedDate,
             @Schema(nullable = true, description = "To'lov kuni (qarzga); bo'sh — hisob-faktura (yo'q bo'lsa yuk xati) sanasi + YB sharti") LocalDate dueDate,
             @Schema(nullable = true) @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull ExpectedReceiptLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull ExpectedReceiptLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record KkReceiveLineRequest(
             @NotNull(message = "{validation.required}") Long expectedLineId,
@@ -87,7 +90,9 @@ final class ExpectedReceiptModels {
 
     /** «Qabul qilish»: KK dan kirim qoralamasi (narxlar KK dan; ombor sanaydi va kirim odatdagidek qabul qilinadi / o'tkaziladi). */
     record KkReceiveRequest(
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull KkReceiveLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull KkReceiveLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record KkReceiveResult(long receiptId, String receiptNumber) {}
 

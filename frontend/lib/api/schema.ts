@@ -15051,6 +15051,11 @@ export interface components {
             accountId: number;
             /** @description Summa, masalan «300000.00» */
             amount: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             note?: string;
         };
         /** @description Roʻyxat (eng yangi birinchi, koʻpi bilan 500) va tur boʻyicha koʻrilmaganlar soni */
@@ -19008,6 +19013,11 @@ export interface components {
             total: number;
         };
         ExpectedReceiptRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             contract?: string;
             /**
              * Format: date
@@ -20261,6 +20271,11 @@ export interface components {
             zoneId: number;
         };
         KkReceiveRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             lines: components["schemas"]["KkReceiveLineRequest"][];
         };
         KkReceiveResult: {
@@ -25164,6 +25179,11 @@ export interface components {
             refPrice: string;
         };
         ReceiptRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: date */
             discountDate?: string;
             /** @enum {string} */
@@ -27232,6 +27252,11 @@ export interface components {
             reason: string;
         };
         SupplierReturnRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             lines: components["schemas"]["SupplierReturnLineRequest"][];
             note: string;
             /** @enum {string} */

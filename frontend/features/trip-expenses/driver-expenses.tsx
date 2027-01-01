@@ -15,6 +15,7 @@ import { toCents } from "@/features/cash/api";
 import { ExpenseLabel } from "@/features/cash/cash-list";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { useClientRequestId } from "@/lib/client-request";
 import { formatMoney } from "@/lib/format";
 import { EXPENSE_KINDS, useTripMoney, type ExpenseKind, type ExpenseSource } from "./api";
 
@@ -66,6 +67,8 @@ export function DriverExpenses({ tripId }: { tripId: number }) {
 function ExpenseDialog(props: { tripId: number; onClose: () => void }) {
   const t = useTranslations("cash.tripExpenses");
   const qc = useQueryClient();
+  // Qayta bosishda (javob yoʻqolgan yoki chek yuklanmagan) oʻsha xarajat — ikkinchisi yozilmaydi
+  const { key: requestId } = useClientRequestId();
   const [kind, setKind] = useState<ExpenseKind>("FUEL");
   const [source, setSource] = useState<ExpenseSource>("ADVANCE");
   const [amount, setAmount] = useState("");
@@ -96,7 +99,7 @@ function ExpenseDialog(props: { tripId: number; onClose: () => void }) {
             liters: kind === "FUEL" && liters.trim() ? Number(liters.trim().replace(",", ".")) : undefined,
             odometer: odometer.trim() ? Number(odometer.trim()) : undefined,
             spentAt: new Date().toISOString(),
-            clientUuid: crypto.randomUUID(),
+            clientUuid: requestId,
           },
         }),
       );
