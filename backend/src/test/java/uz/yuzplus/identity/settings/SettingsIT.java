@@ -241,8 +241,7 @@ class SettingsIT {
     @Test
     void signersAreBranchScoped() throws Exception {
         long own = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();
-        var rnd = java.util.concurrent.ThreadLocalRandom.current();
-        String code = "X" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        String code = "X" + UniqueCodes.letters(3); // filial kodi ^[A-Z]{2,4}$, JVM ichida takrorlanmaydi
         long other = jdbc.sql("""
                 INSERT INTO branch (company_id, code, name, legal_name, tin)
                 SELECT company_id, :c, 'Filial ' || :c, 'MChJ', :t FROM branch WHERE id = :own RETURNING id""")
