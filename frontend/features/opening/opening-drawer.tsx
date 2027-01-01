@@ -195,6 +195,11 @@ function Editor({
   const err = describeError(save.error);
   const postErr = post.error ? describeError(post.error).message : null;
   const busy = save.isPending || post.isPending;
+  // Omborlar roʻyxati hali kelmagan yoki xato bergan — `body()` omborni topa olmaydi va notoʻgʻri «Omborni tanlang» chiqadi:
+  // shu paytda «Qoralamani saqlash» va «Oʻtkazish» oʻchiq turadi.
+  const whWait = warehouses.isPending === true;
+  const whFailed = warehouses.isError === true && !warehouses.data;
+  const whBlocked = whWait || whFailed;
   // `busy` keyingi chizilishda yangilanadi — tez ikkinchi bosish undan oʻtib ketadi; ref darhol qulflaydi
   const locked = useRef(false);
   // Yangi hujjat saqlandi, sahifa hali almashmadi: keyingi saqlash shu hujjatga yoziladi (ikkinchi hujjat yaratilmaydi)
@@ -347,13 +352,13 @@ function Editor({
           <Button
             variant={canPost ? "secondary" : "primary"}
             loading={save.isPending && !post.isPending}
-            disabled={post.isPending}
+            disabled={post.isPending || whBlocked}
             onClick={() => saveDraft()}
           >
             {t("drawer.saveDraft")}
           </Button>
           {canPost ? (
-            <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
+            <Button icon={Check} loading={post.isPending} disabled={save.isPending || whBlocked} onClick={postNow}>
               {t("drawer.post")}
             </Button>
           ) : null}
@@ -364,6 +369,7 @@ function Editor({
 
   const content = (
     <div className="flex flex-col gap-4">
+      {editable && whFailed ? <ErrorState error={warehouses.error} onRetry={() => warehouses.refetch()} /> : null}
       {doc?.status === "CANCELLED" && doc.cancelReason ? (
         <Alert tone="info" title={t("drawer.cancelledReason", { reason: doc.cancelReason })}>
           {doc.cancelledBy}
@@ -398,6 +404,7 @@ function Editor({
             onChange={(v) => (setWarehouseId(v), setLines([]), setAdding(emptyAdd))}
             disabled={!editable || (doc !== null && lines.length > 0)}
             options={warehouseOptions}
+            loading={whWait}
             hint={editable && doc && lines.length > 0 ? t("drawer.warehouseLocked") : undefined}
             required
           />
@@ -663,13 +670,13 @@ function Editor({
                   <Button
                     variant={canPost ? "secondary" : "primary"}
                     loading={save.isPending && !post.isPending}
-                    disabled={post.isPending}
+                    disabled={post.isPending || whBlocked}
                     onClick={() => saveDraft()}
                   >
                     {t("drawer.saveDraft")}
                   </Button>
                   {canPost ? (
-                    <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
+                    <Button icon={Check} loading={post.isPending} disabled={save.isPending || whBlocked} onClick={postNow}>
                       {t("drawer.post")}
                     </Button>
                   ) : null}
