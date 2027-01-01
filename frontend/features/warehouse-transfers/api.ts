@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { createOrUpdateDraft } from "@/lib/client-request";
 import { parseQuantity } from "@/lib/format";
 
 export type WarehouseTransferSummary = components["schemas"]["WarehouseTransferSummary"];
@@ -104,7 +105,12 @@ function useOkMutation<T>(fn: (v: T) => Promise<WarehouseTransferDetail>) {
 }
 
 export function useCreateWarehouseTransfer() {
-  return useOkMutation((body: WarehouseTransferRequest) => unwrap(api.POST("/api/warehouse-transfers", { body })));
+  return useOkMutation((body: WarehouseTransferRequest) =>
+    createOrUpdateDraft(
+      () => unwrap(api.POST("/api/warehouse-transfers", { body })),
+      (id) => unwrap(api.PUT("/api/warehouse-transfers/{id}", { params: { path: { id } }, body })),
+    ),
+  );
 }
 
 export function useUpdateWarehouseTransfer() {

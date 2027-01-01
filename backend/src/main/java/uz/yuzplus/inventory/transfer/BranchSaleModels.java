@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import uz.yuzplus.inventory.transfer.WarehouseTransferModels.ReceiveRequest;
 import uz.yuzplus.inventory.transfer.WarehouseTransferModels.Status;
 import uz.yuzplus.inventory.transfer.WarehouseTransferModels.WarehouseRef;
@@ -32,7 +33,9 @@ final class BranchSaleModels {
             @NotNull(message = "{validation.required}") Long toWarehouseId,
             @Size(max = 500) String note,
             @NotEmpty(message = "{validation.required}") @Size(max = WarehouseTransferModels.MAX_LINES)
-                    List<@Valid @NotNull BranchSaleLineRequest> lines) {}
+                    List<@Valid @NotNull BranchSaleLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record BranchRef(long id, String code, String name) {}
 

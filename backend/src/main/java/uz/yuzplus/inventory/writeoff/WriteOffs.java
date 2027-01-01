@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.StockDocReplay;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.StockLedger;
@@ -33,6 +35,7 @@ import uz.yuzplus.inventory.writeoff.WriteOffModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -63,9 +66,11 @@ class WriteOffs {
     private final Notifications notifications;
     private final SystemSettings settings;
     private final Clock clock;
+    private final StockDocReplay replay;
 
     WriteOffs(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications, Clock clock,
-            SystemSettings settings) {
+            SystemSettings settings, StockDocReplay replay) {
+        this.replay = replay;
         this.settings = settings;
         this.jdbc = jdbc;
         this.ledger = ledger;
@@ -220,6 +225,14 @@ class WriteOffs {
     @Transactional
     long create(Actor actor, WriteOffRequest r, Approver approver) {
         ZoneInfo zone = zone(actor, r.zoneId());
+        // Takror (javob yoʻqolgan) — oʻsha HC, tovar ikki marta chiqmaydi
+        Optional<Long> again = replay.find(ClientRequests.Doc.WRITE_OFF, r.clientRequestId(), actor,
+                ClientRequests.fields("zone_id", r.zoneId(), "reason", r.reason().name(), "act_no", blankToNull(r.actNo()), "commission",
+                        blankToNull(r.commission())),
+                r.note(), r.lines(), WriteOffLineRequest::batchId, WriteOffLineRequest::qty);
+        if (again.isPresent()) {
+            return again.get();
+        }
         if (!zone.warehouseActive()) {
             throw YuzplusException.badRequest("hc.warehouseInactive");
         }
@@ -234,7 +247,7 @@ class WriteOffs {
             }
         }
         Created c = insert(actor, zone, r.reason(), blankToNull(r.actNo()), blankToNull(r.commission()), note,
-                r.lines().stream().map(l -> new LineQty(l.batchId(), l.qty())).toList(), null);
+                r.lines().stream().map(l -> new LineQty(l.batchId(), l.qty())).toList(), null, null, r.clientRequestId());
         // Tasdiqqa yuborilganda ham qoldiq yetishi tekshiriladi — yo'q tovar tasdiqqa bormasin.
         checkFree(zone.id(), lines(c.id()));
         postOrNotify(actor, c, zone, approver);
@@ -250,12 +263,17 @@ class WriteOffs {
      */
     Created insert(Actor actor, ZoneInfo zone, Reason reason, String actNo, String commission, String note, List<LineQty> req,
             Long sourceTransfer) {
-        return insert(actor, zone, reason, actNo, commission, note, req, sourceTransfer, null);
+        return insert(actor, zone, reason, actNo, commission, note, req, sourceTransfer, null, null);
     }
 
     /** {@code sourceBranchSale} — FS kamomadi (qoldiq harakati bo'lmaydi, tovar jo'natishda allaqachon chiqqan). */
     Created insert(Actor actor, ZoneInfo zone, Reason reason, String actNo, String commission, String note, List<LineQty> req,
             Long sourceTransfer, Long sourceBranchSale) {
+        return insert(actor, zone, reason, actNo, commission, note, req, sourceTransfer, sourceBranchSale, null);
+    }
+
+    private Created insert(Actor actor, ZoneInfo zone, Reason reason, String actNo, String commission, String note, List<LineQty> req,
+            Long sourceTransfer, Long sourceBranchSale, UUID clientRequestId) {
         record Priced(long batchId, long productId, int qty, Money cost, Money amount) {}
         List<Priced> priced = new ArrayList<>();
         Money total = Money.ZERO;
@@ -277,8 +295,8 @@ class WriteOffs {
         String number = numbers.next(DocumentPrefix.HC, zone.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO write_off (number, branch_id, warehouse_id, zone_id, reason, act_no, commission, note, total_cost, needs_director,
-                                       status, created_by, source_transfer_id, source_branch_sale_id)
-                VALUES (:n, :b, :w, :z, :r, :act, :com, :note, :total, :dir, 'PENDING', :by, :src, :srcFs) RETURNING id""")
+                                       status, created_by, source_transfer_id, source_branch_sale_id, client_request_id)
+                VALUES (:n, :b, :w, :z, :r, :act, :com, :note, :total, :dir, 'PENDING', :by, :src, :srcFs, :crid) RETURNING id""")
                 .param("n", number)
                 .param("b", zone.branchId())
                 .param("w", zone.warehouseId())
@@ -292,6 +310,7 @@ class WriteOffs {
                 .param("by", actor.employeeId())
                 .param("src", sourceTransfer)
                 .param("srcFs", sourceBranchSale)
+                .param("crid", clientRequestId)
                 .query(Long.class)
                 .single();
         int lineNo = 0;

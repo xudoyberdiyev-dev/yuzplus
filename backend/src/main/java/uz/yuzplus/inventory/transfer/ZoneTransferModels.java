@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import uz.yuzplus.inventory.ZoneType;
 
 /** ZK (zona ko'chirishi) API shakllari. Tannarx yo'q — ko'chirish tannarxni o'zgartirmaydi. */
@@ -31,7 +32,9 @@ final class ZoneTransferModels {
             @NotNull(message = "{validation.required}") Long fromZoneId,
             @NotNull(message = "{validation.required}") Long toZoneId,
             @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull ZoneTransferLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull ZoneTransferLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     record ZoneTransferRejectRequest(@NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 

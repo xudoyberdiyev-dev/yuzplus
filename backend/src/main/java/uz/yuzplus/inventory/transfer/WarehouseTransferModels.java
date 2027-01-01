@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneRef;
 
 /** OK (ombor ko'chirishi) API shakllari. Tannarx yo'q — ko'chirish tannarxni o'zgartirmaydi. */
@@ -32,7 +33,9 @@ final class WarehouseTransferModels {
             @NotNull(message = "{validation.required}") Long fromZoneId,
             @NotNull(message = "{validation.required}") Long toWarehouseId,
             @Size(max = 500) String note,
-            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull WarehouseTransferLineRequest> lines) {}
+            @NotEmpty(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid @NotNull WarehouseTransferLineRequest> lines,
+            @Schema(nullable = true, description = "Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor "
+                    + "boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi") UUID clientRequestId) {}
 
     /**
      * Qabul qatori (koʻrsatilmagan qator — toʻliq keldi): {@code receivedQty} — jismonan kelgan (shikastlangan ham); {@code damagedQty} — shundan Karantinga;

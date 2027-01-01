@@ -14,6 +14,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.StockDocReplay;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
 import uz.yuzplus.inventory.StockLedger.Move;
@@ -32,6 +33,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.ClientRequests;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -54,8 +56,11 @@ class WarehouseTransfers {
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
     private final Notifications notifications;
+    private final StockDocReplay replay;
 
-    WarehouseTransfers(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications) {
+    WarehouseTransfers(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Notifications notifications,
+            StockDocReplay replay) {
+        this.replay = replay;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.audit = audit;
@@ -168,11 +173,20 @@ class WarehouseTransfers {
     /** Qoralama: manba zona (filial ichidagi faol ombor), qabul qiluvchi boshqa ombor — shu filialda. */
     @Transactional
     long create(Actor actor, WarehouseTransferRequest r) {
+        zone(actor, r.fromZoneId());
+        // Takror (javob yoʻqolgan) — oʻsha qoralama: ikkinchisi yaratilib, tovar ikki marta joʻnatilmaydi
+        Optional<Long> again = replay.find(ClientRequests.Doc.WAREHOUSE_TRANSFER, r.clientRequestId(), actor,
+                ClientRequests.fields("from_zone_id", r.fromZoneId(), "to_warehouse_id", r.toWarehouseId()), r.note(), r.lines(),
+                WarehouseTransferLineRequest::batchId, WarehouseTransferLineRequest::qty);
+        if (again.isPresent()) {
+            return again.get();
+        }
         Route route = route(actor, r);
         String number = numbers.next(DocumentPrefix.OK, route.from().branchCode()).toString();
         long id = jdbc.sql("""
-                INSERT INTO warehouse_transfer (number, branch_id, from_warehouse_id, from_zone_id, to_warehouse_id, note, status, created_by)
-                VALUES (:n, :b, :fw, :fz, :tw, :note, 'DRAFT', :by) RETURNING id""")
+                INSERT INTO warehouse_transfer (number, branch_id, from_warehouse_id, from_zone_id, to_warehouse_id, note, status, created_by,
+                                                client_request_id)
+                VALUES (:n, :b, :fw, :fz, :tw, :note, 'DRAFT', :by, :crid) RETURNING id""")
                 .param("n", number)
                 .param("b", route.from().branchId())
                 .param("fw", route.from().warehouseId())
@@ -180,6 +194,7 @@ class WarehouseTransfers {
                 .param("tw", route.to().id())
                 .param("note", blankToNull(r.note()))
                 .param("by", actor.employeeId())
+                .param("crid", r.clientRequestId())
                 .query(Long.class)
                 .single();
         insertLines(id, r.lines());

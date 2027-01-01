@@ -16485,6 +16485,11 @@ export interface components {
             total: number;
         };
         BranchSaleRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["BranchSaleLineRequest"][];
@@ -28750,6 +28755,11 @@ export interface components {
             total: number;
         };
         WarehouseTransferRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["WarehouseTransferLineRequest"][];
@@ -28977,6 +28987,11 @@ export interface components {
         };
         WriteOffRequest: {
             actNo: string;
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             commission: string;
             lines: components["schemas"]["WriteOffLineRequest"][];
             note: string;
@@ -29167,6 +29182,11 @@ export interface components {
             reason: string;
         };
         ZoneTransferRequest: {
+            /**
+             * Format: uuid
+             * @description Takroriy yuborishdan himoya: forma ochilganda yaratilgan kalit — shu kalit bilan hujjat bor boʻlsa, yangisi yaratilmaydi, mavjudi qaytadi
+             */
+            clientRequestId?: string;
             /** Format: int64 */
             fromZoneId: number;
             lines: components["schemas"]["ZoneTransferLineRequest"][];

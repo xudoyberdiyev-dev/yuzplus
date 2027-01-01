@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { ApiError } from "@/lib/api/errors";
 
 /**
  * Takroriy yuborishdan himoya (20-ssenariy «uzilgan soʻrov»): soʻrov serverda bajarilib, javob yoʻlda yoʻqolsa, xodim qayta bosadi.
@@ -25,4 +26,18 @@ export function useClientRequestId(): { key: string; renew: () => void } {
   const [key, setKey] = useState(newClientRequestId);
   const renew = useCallback(() => setKey(newClientRequestId()), []);
   return { key, renew };
+}
+
+/**
+ * Avtomatik saqlanadigan qoralama: javob yoʻqolgan birinchi urinish qoralamani yaratgan, xodim esa keyin qatorlarni oʻzgartirgan boʻlsa
+ * (409 `request.changed`, `ref` — oʻsha hujjat) — ikkinchi qoralama emas, mavjudi ekrandagi maʼlumot bilan yangilanadi.
+ * Hujjat qoralama boʻlmasa — server PUT ni oʻzi rad etadi va xato koʻrsatiladi.
+ */
+export async function createOrUpdateDraft<T>(create: () => Promise<T>, update: (id: number) => Promise<T>): Promise<T> {
+  try {
+    return await create();
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "request.changed" && e.ref) return update(e.ref.id);
+    throw e;
+  }
 }
