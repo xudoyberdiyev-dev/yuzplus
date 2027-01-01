@@ -284,15 +284,21 @@ class AdvanceOffsets {
     }
 
     /**
-     * Avansi faol AH da ishlatilgan toʻlov (MT/YT) bekor qilinmaydi: aks holda AH qolib, sotuv/kirim toʻlangan koʻrinardi. Chaqiruvchi
+     * Avansi faol AH da ishlatilgan toʻlov (MT/YT) bekor qilinmaydi: aks holda AH qolib, sotuv/kirim toʻlangan koʻrinardi. Bilvosita ham:
+     * toʻlov taqsimlangan hujjat (masalan, toʻlangan va qaytarilgan sotuv) avansi AH da ishlatilgan boʻlsa. Chaqiruvchi
      * {@link PartyLedger#lockParty} ni OLDIN oladi — AH yaratish va bekor qilish xuddi shu qulfda, poyga yoʻq.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void requireAdvanceUnused(String paymentType, long paymentId) {
         List<String> used = jdbc.sql("""
                 SELECT o.number FROM advance_offset o
-                WHERE o.status = 'POSTED' AND EXISTS (SELECT 1 FROM advance_offset_line l WHERE l.offset_id = o.id
-                                                        AND l.advance_doc_type = :t AND l.advance_doc_id = :i)
+                WHERE o.status = 'POSTED' AND EXISTS (
+                    SELECT 1 FROM advance_offset_line l WHERE l.offset_id = o.id
+                       AND ((l.advance_doc_type = :t AND l.advance_doc_id = :i)
+                            OR (l.advance_doc_type, l.advance_doc_id) IN (
+                                SELECT p.applies_doc_type, p.applies_doc_id FROM party_ledger p
+                                WHERE p.doc_type = :t AND p.doc_id = :i AND p.applies_doc_type IS NOT NULL
+                                GROUP BY p.applies_doc_type, p.applies_doc_id HAVING sum(p.amount) <> 0)))
                 ORDER BY o.id""")
                 .param("t", paymentType)
                 .param("i", paymentId)

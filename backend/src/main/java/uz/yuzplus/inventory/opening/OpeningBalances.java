@@ -41,6 +41,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.NumberList;
 import uz.yuzplus.shared.text.Texts;
 
 /**
@@ -403,7 +404,7 @@ class OpeningBalances {
                 throw YuzplusException.conflict("opening.batchUsed");
             }
             if (!reserving.isEmpty()) {
-                throw YuzplusException.conflict("opening.batchReserved", String.join(", ", reserving));
+                throw YuzplusException.conflict("opening.batchReserved", NumberList.of(reserving));
             }
             List<Move> out = jdbc.sql("SELECT zone_id, batch_id, qty FROM opening_balance_line WHERE opening_id = :id ORDER BY line_no")
                     .param("id", id)
