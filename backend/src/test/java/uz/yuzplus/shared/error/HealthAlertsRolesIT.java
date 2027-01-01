@@ -40,9 +40,9 @@ class HealthAlertsRolesIT extends HealthAlertsIT {
     void otherCompanyRoleCannotReadPlatformErrors() {
         int id = UniqueCodes.nextInt(9_600_000, 9_699_999);
         Tenant other = new Tenant(id, Tenant.schemaFor(id));
-        TenantContext.runPlatform(() -> jdbc.sql("CREATE SCHEMA IF NOT EXISTS " + other.schema()).update());
-        TenantContext.runPlatform(() -> roles.ensure(other));
         try {
+            TenantContext.runPlatform(() -> jdbc.sql("CREATE SCHEMA IF NOT EXISTS " + other.schema()).update());
+            TenantContext.runPlatform(() -> roles.ensure(other));
             assertThat(TenantContext.callAs(other, () -> jdbc.sql("SELECT current_user").query(String.class).single()))
                     .as("soʻrov haqiqatan shu kompaniya roli bilan").isEqualTo(other.dbRole());
             assertDenied(other);
