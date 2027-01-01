@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api/errors";
-import { closedDraft, createOrUpdateDraft, newClientRequestId, useClientRequestId } from "./client-request";
+import { closedDraft, createOrUpdateDraft, newClientRequestId, updateOwnDraft, useClientRequestId, useOwnDraft } from "./client-request";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -39,6 +39,24 @@ describe("clientRequestId — takroriy yuborishdan himoya kaliti", () => {
     const a = renderHook(() => useClientRequestId());
     const b = renderHook(() => useClientRequestId());
     expect(a.result.current.key).not.toBe(b.result.current.key);
+  });
+});
+
+describe("updateOwnDraft — ochilgan qoralamani saqlash", () => {
+  it("useOwnDraft: versiya faqat ochilishda oʻqiladi", () => {
+    const { result, rerender } = renderHook(({ v }) => useOwnDraft(v), { initialProps: { v: 4 } });
+    rerender({ v: 9 });
+    expect(result.current.current.version).toBe(4);
+  });
+
+  it("har saqlash — oxirgi javobdagi versiya bilan; xatoda versiya oʻzgarmaydi", async () => {
+    const own = { version: 4 };
+    const update = vi.fn(async (expected: number) => ({ version: expected + 1 }));
+    await updateOwnDraft(own, update);
+    await expect(updateOwnDraft(own, () => Promise.reject(new TypeError("Failed to fetch")))).rejects.toThrow();
+    await updateOwnDraft(own, update);
+    expect(update.mock.calls).toEqual([[4], [5]]);
+    expect(own.version).toBe(6);
   });
 });
 

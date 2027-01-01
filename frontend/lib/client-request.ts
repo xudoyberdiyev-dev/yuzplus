@@ -28,14 +28,27 @@ export function useClientRequestId(): { key: string; renew: () => void } {
   return { key, renew };
 }
 
-/** Shu forma yaratgan qoralamaning oʻzimiz bilgan oxirgi versiyasi (yangi qoralama — 0). */
+/** Formadagi qoralamaning oʻzimiz bilgan oxirgi versiyasi (yangi qoralama — 0). */
 export interface OwnDraft {
   version: number;
 }
 
-/** Forma (komponent) umri davomida bitta — kalit bilan birga yashaydi. */
-export function useOwnDraft(): { readonly current: OwnDraft } {
-  return useRef<OwnDraft>({ version: 0 });
+/**
+ * Forma (komponent) umri davomida bitta. `version` — forma holati olingan hujjat versiyasi, faqat ochilishda oʻqiladi: keyin fonda
+ * yangilangan kesh versiyasi bilan almashmaydi (aks holda hamkasb tahriri eski qatorlar bilan jimgina bosib ketilardi).
+ */
+export function useOwnDraft(version = 0): { readonly current: OwnDraft } {
+  return useRef<OwnDraft>({ version });
+}
+
+/** Mavjud qoralamani saqlash: oʻzimiz bilgan versiya ustiga; muvaffaqiyatdan keyin — javobdagi versiya. */
+export async function updateOwnDraft<T extends { version: number }>(
+  own: OwnDraft,
+  update: (expectedVersion: number) => Promise<T>,
+): Promise<T> {
+  const saved = await update(own.version);
+  own.version = saved.version;
+  return saved;
 }
 
 /**

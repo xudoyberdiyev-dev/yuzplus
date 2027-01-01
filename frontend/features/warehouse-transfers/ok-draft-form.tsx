@@ -92,9 +92,9 @@ export function OkDraftForm({
   // Kalit yangilanmaydi: sahifa hujjatga oʻtguncha kiritilgan oʻzgarish ham ikkinchi qoralama emas, oʻshani yangilaydi
   const { key: requestId } = useClientRequestId();
   const okCreate = useCreateWarehouseTransfer();
-  const okUpdate = useUpdateWarehouseTransfer();
+  const okUpdate = useUpdateWarehouseTransfer(doc?.version);
   const fsCreate = useCreateBranchSale();
-  const fsUpdate = useUpdateBranchSale();
+  const fsUpdate = useUpdateBranchSale(doc?.version);
   const busy = okCreate.isPending || okUpdate.isPending || fsCreate.isPending || fsUpdate.isPending;
   const [warehouseId, setWarehouseId] = useState<string | null>(doc ? String(doc.fromWarehouse.id) : null);
   const [fromId, setFromId] = useState<string | null>(doc ? String(doc.fromZone.id) : null);
