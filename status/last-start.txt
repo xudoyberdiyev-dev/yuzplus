@@ -1,1 +1,1 @@
-▶️ 100+: 19:05 sessiya boshlandi — reja: muzlatish (faqat xato tuzatish): kirim/KK qayta yuborish parallel holati, haydovchi «Qisman» takrori, CI tozalash, 23-ssenariy fixme; xavfsizlik sohasi «bogʻliqliklar va CI»
+▶️ 100+: 00:08 sessiya boshlandi — reja: muzlatish (faqat xato tuzatish, 3.01 ga tayyorgarlik): past qoldiqlar (BQ ombor roʻyxati, xato jurnali kontekstsiz yozuv, parol tiklash ikki bosish, CI skript xatolari), sinovchi yangi ssenariy; xavfsizlik sohasi «kirish, seans, PIN»
