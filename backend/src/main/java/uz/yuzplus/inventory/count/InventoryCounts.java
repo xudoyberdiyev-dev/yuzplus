@@ -735,10 +735,10 @@ class InventoryCounts {
         }
         List<Long> members = r.memberIds() == null ? List.of() : r.memberIds().stream().distinct().toList();
         if (!members.isEmpty()) {
-            // komissiya aʼzosi — ombor filiali xodimi yoki «barcha filiallar» xodimi (tanlov roʻyxati bilan bir xil)
+            // komissiya aʼzosi — faol, ombor filiali xodimi yoki «barcha filiallar» xodimi (tanlov roʻyxati bilan bir xil)
             long ok = jdbc.sql(BranchStaff.sql("""
                     SELECT count(*) FROM employee e JOIN role r ON r.id = e.role_id JOIN warehouse w ON w.id = :w
-                    WHERE e.id IN (:m) AND (e.branch_id = w.branch_id OR {ALL_BRANCHES})"""))
+                    WHERE e.id IN (:m) AND e.status = 'ACTIVE' AND (e.branch_id = w.branch_id OR {ALL_BRANCHES})"""))
                     .param("m", members)
                     .param("w", warehouseId)
                     .query(Long.class)

@@ -75,9 +75,9 @@ class Messages {
     private static final int PAGE = 50;
 
     /** Xodim joriy xodimga ko'rinadimi (filial doirasi) — {@code e} va {@code r} taxalluslari bilan. */
-    private static final String VISIBLE = """
-            e.status = 'ACTIVE' AND (:all OR e.branch_id = :b OR r.code IN ('DIRECTOR', 'ADMIN') OR e.all_branches)
-            AND (NOT :drv OR (r.code IN ('WAREHOUSE_MANAGER', 'OPERATOR', 'BRANCH_MANAGER') AND e.branch_id = :b))""";
+    private static final String VISIBLE = BranchStaff.sql("""
+            e.status = 'ACTIVE' AND (:all OR e.branch_id = :b OR {ALL_BRANCHES})
+            AND (NOT :drv OR (r.code IN ('WAREHOUSE_MANAGER', 'OPERATOR', 'BRANCH_MANAGER') AND e.branch_id = :b))""");
 
     /** CHT-6 (egasi 11.12.2026): haydovchi faqat oʻz filialidagi Ombor mudiri, Operator va Filial rahbariga yozadi. */
     private boolean driver(long me) {
