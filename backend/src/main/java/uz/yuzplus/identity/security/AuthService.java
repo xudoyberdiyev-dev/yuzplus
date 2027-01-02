@@ -150,8 +150,12 @@ public class AuthService {
                 .orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
     }
 
-    /** Sessiyani yangilash uchun (masalan, rol o'zgargandan keyin) — bazadan qayta o'qiydi. */
-    @Transactional(readOnly = true)
+    /**
+     * Sessiyani yangilash uchun (masalan, rol o'zgargandan keyin) — bazadan qayta o'qiydi. Faqat oʻqiydi; kutilgan rad
+     * (bloklangan / topilmadi) tashqi tranzaksiyani «rollback-only» qilmaydi — masalan, {@code MobileTokens.login}
+     * ({@code noRollbackFor}) 403 ni 500 ({@code UnexpectedRollbackException}) ga aylantirmasin va urinishlar hisobi saqlansin.
+     */
+    @Transactional(readOnly = true, noRollbackFor = YuzplusException.class)
     public UsernamePasswordAuthenticationToken reload(long employeeId) {
         var a = accounts.findById(employeeId).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         if (a.blocked() || directory.accountBlocked(a.login())) {

@@ -30,15 +30,19 @@ class CounterpartyManagers {
         this.audit = audit;
     }
 
-    /** Masʼul boʻla oladigan xodim: shu kompaniyada (sxemada), faol va biriktiruvchining filial doirasida. */
+    /**
+     * Masʼul boʻla oladigan xodim: shu kompaniyada (sxemada), faol va biriktiruvchining filial doirasida yoki «barcha filiallar»
+     * xodimi (belgi, rol doirasi «all», Direktor / Bosh administrator — {@code Employees.ALL_BRANCHES_SQL} bilan bir xil).
+     */
     void requireAssignable(Actor actor, Long employeeId) {
         if (employeeId == null) {
             return;
         }
         // FOR SHARE: tranzaksiya tugaguncha xodim holati oʻzgarmaydi (parallel bloklash bilan kelishilgan)
         boolean ok = jdbc.sql("""
-                SELECT e.id FROM employee e WHERE e.id = :e AND e.status = 'ACTIVE'
-                  AND (:all OR e.all_branches OR e.branch_id = :b) FOR SHARE""")
+                SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e AND e.status = 'ACTIVE'
+                  AND (:all OR e.branch_id = :b OR e.all_branches OR r.scope = 'all' OR r.code IN ('DIRECTOR', 'ADMIN'))
+                FOR SHARE OF e""")
                 .param("e", employeeId)
                 .param("all", actor.allBranches())
                 .param("b", actor.branchId() == null ? -1L : actor.branchId())

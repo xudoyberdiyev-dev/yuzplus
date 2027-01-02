@@ -165,6 +165,32 @@ public class Employees {
                 .list();
     }
 
+    /**
+     * «Barcha filiallar» xodimi: Direktor bergan belgi, rol doirasi «all» yoki Direktor / Bosh administrator — kirishdagi
+     * {@code YuzplusPrincipal.allBranches} bilan bir xil shart ({@code e} — employee, {@code r} — role).
+     */
+    public static final String ALL_BRANCHES_SQL = "(e.all_branches OR r.scope = 'all' OR r.code IN ('DIRECTOR', 'ADMIN'))";
+
+    /**
+     * Tanlash roʻyxati ({@code /api/employee-lookup}): faqat faol xodimlar. Filial doirasi {@link #list(Actor, Long)} kabi, lekin
+     * «barcha filiallar» xodimi ({@link #ALL_BRANCHES_SQL}, rol doirasi boʻyicha ham) har filialda tanlanadi — bir kompaniyada bir
+     * nechta firma (filial) boʻlganda ularning umumiy xodimlari. Boshqa filialga bogʻlangan xodim chiqmaydi.
+     */
+    @Transactional(readOnly = true)
+    public List<Employee> options(Actor actor, Long branchId) {
+        if (branchId != null && !actor.canAccessBranch(branchId)) {
+            return List.of();
+        }
+        if (branchId == null && actor.allBranches()) {
+            return jdbc.sql(SELECT + " WHERE e.status = 'ACTIVE' ORDER BY e.id").query(Employees::map).list();
+        }
+        long b = branchId != null ? branchId : actor.branchId() == null ? -1L : actor.branchId();
+        return jdbc.sql(SELECT + " WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR " + ALL_BRANCHES_SQL + ") ORDER BY e.id")
+                .param("b", b)
+                .query(Employees::map)
+                .list();
+    }
+
     @Transactional
     public Employee block(Actor actor, long id, String reason, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);

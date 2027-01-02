@@ -683,14 +683,15 @@ class Counterparties {
 
     /**
      * Faol xodim va shu filialga tegishli (yoki barcha filiallar) boʻlishi kerak — xodimlar tanlovi
-     * ({@code Employees.list(actor, branchId)}) bilan bir xil shart. Qiymat oʻzgarmagan boʻlsa tekshirilmaydi.
+     * ({@code Employees.options(actor, branchId)}, rol doirasi «all» ham) bilan bir xil shart. Qiymat oʻzgarmagan boʻlsa tekshirilmaydi.
      */
     private void checkEmployee(Long id, long branchId, Number current) {
         if (id == null || (current != null && current.longValue() == id)) {
             return;
         }
         Map<String, Object> row = jdbc.sql("""
-                SELECT (e.branch_id = :b OR e.all_branches) AS in_branch FROM employee e
+                SELECT (e.branch_id = :b OR e.all_branches OR r.scope = 'all' OR r.code IN ('DIRECTOR', 'ADMIN')) AS in_branch
+                FROM employee e JOIN role r ON r.id = e.role_id
                 WHERE e.id = :id AND e.status = 'ACTIVE'""")
                 .param("id", id)
                 .param("b", branchId)

@@ -25016,6 +25016,8 @@ export interface components {
             lines: components["schemas"]["ReceiptLine"][];
             note?: string;
             number: string;
+            /** @description SPEC 5.1: shu filialda taʼminotchining ochiq (taqsimlanmagan) avansi — oldindan toʻlangan kirim oʻtkazilganda aynan shundan yopiladi; eski qarz boʻlsa ham saldodan farq qiladi. Saldo koʻrinadiganlarga */
+            openAdvance?: string;
             /** @description Hujjat bo'yicha to'lanmagan qoldiq (yozilgan qarz − to'lovlar) */
             openAmount?: string;
             owner?: string;
