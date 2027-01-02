@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,6 +31,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.EmployeeSessionsEnded;
 
 /** Xodimlar. Loginni administrator yaratadi; vaqtinchalik parol birinchi kirishda almashtiriladi (SPEC 2, 13). */
 @Service
@@ -118,10 +120,13 @@ public class Employees {
 
     private final TenantRoles roles;
 
+    private final ApplicationEventPublisher events;
+
     Employees(JdbcClient jdbc, PasswordEncoder encoder, AuditLog audit, Warehouses warehouses, CashierAssignments cashiers,
             @Value("${yuzplus.employees.limit:40}") int limit, PasswordPolicy passwords,
-            @Value("${yuzplus.platform.owner-login:}") String ownerLogin, TenantRoles roles) {
+            @Value("${yuzplus.platform.owner-login:}") String ownerLogin, TenantRoles roles, ApplicationEventPublisher events) {
         this.roles = roles;
+        this.events = events;
         this.ownerLogin = ownerLogin == null ? "" : ownerLogin.strip().toLowerCase(Locale.ROOT);
         this.passwords = passwords;
         this.jdbc = jdbc;
@@ -176,7 +181,7 @@ public class Employees {
                 .param("id", id)
                 .update();
         // Bloklangan xodimning ochiq sessiyalari darhol tugatiladi.
-        companySessions(e.login(), true);
+        endCompanySessions(e.login(), e.id());
         revokeMobileTokens(e.id());
         Map<String, Object> after = unlinkTelegram(id) ? Map.of("status", "BLOCKED", "telegramUnlinked", true) : Map.of("status", "BLOCKED");
         audit.record(AuditEntry.of("employee.block", "employee", id)
@@ -236,6 +241,7 @@ public class Employees {
                     .query(Integer.class).single());
             return null;
         });
+        events.publishEvent(new EmployeeSessionsEnded(TenantContext.effective().companyId(), e.id()));
         audit.record(AuditEntry.of("employee.resetPassword", "employee", id));
         return get(id);
     }
@@ -254,7 +260,7 @@ public class Employees {
                 .param("v", enabled)
                 .param("id", id)
                 .update();
-        companySessions(e.login(), true);
+        endCompanySessions(e.login(), e.id());
         revokeMobileTokens(e.id());
         audit.record(AuditEntry.of("employee.allBranches", "employee", id)
                 .change(Map.of("allBranches", e.allBranches()), Map.of("allBranches", enabled)));
@@ -336,7 +342,7 @@ public class Employees {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
         // faqat shu kompaniyadagi veb-seanslar va mobil tokenlar (hisob boshqa kompaniyada ham boʻlishi mumkin)
-        int n = companySessions(e.login(), true);
+        int n = endCompanySessions(e.login(), e.id());
         n += revokeMobileTokens(id);
         unlinkTelegram(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
@@ -367,6 +373,16 @@ public class Employees {
                 .update();
         audit.record(AuditEntry.of("employee.resetPin", "employee", id));
         return get(id);
+    }
+
+    /**
+     * Shu kompaniyadagi veb-seanslarni tugatadi va {@link EmployeeSessionsEnded} eʼlon qiladi — bildirishnomalar oqimi
+     * (SSE) ham tranzaksiya yakunlangach yopiladi (eski doira bilan signal olishda davom etmasin).
+     */
+    private int endCompanySessions(String login, long employeeId) {
+        int n = companySessions(login, true);
+        events.publishEvent(new EmployeeSessionsEnded(TenantContext.effective().companyId(), employeeId));
+        return n;
     }
 
     /** Xodimning shu kompaniyadagi veb-seanslari: sanash yoki tugatish (P14 — boshqa kompaniya seanslariga tegmaydi). */
@@ -645,7 +661,7 @@ public class Employees {
                 || !java.util.Objects.equals(before.branchId(), c.branchId());
         if (access) {
             // Yangi login / rol / filial keyingi kirishda kuchga kiradi
-            companySessions(before.login(), true);
+            endCompanySessions(before.login(), before.id());
             revokeMobileTokens(before.id());
         }
         Employee after = get(id);
