@@ -177,7 +177,7 @@ class TelegramCompanyLinkIT {
         long emp = employee("tgx");
         try {
             jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", emp).update();
-            assertThatThrownBy(() -> approvals.newCode(emp)).isInstanceOfSatisfying(YuzplusException.class, e -> {
+            assertThatThrownBy(() -> approvals.newCode(emp, () -> true)).isInstanceOfSatisfying(YuzplusException.class, e -> {
                 assertThat(e.status()).isEqualTo(HttpStatus.FORBIDDEN);
                 assertThat(e.code()).isEqualTo("auth.blocked");
             });
@@ -198,6 +198,52 @@ class TelegramCompanyLinkIT {
             assertThat(codes(emp)).isZero();
             verify(bot).send(eq(chat), org.mockito.ArgumentMatchers.contains("eskirgan"), any());
         } finally {
+            drop(emp);
+        }
+    }
+
+    /** Parallel: bogʻlash ochiq turganda seanslarni tugatish yoki uzish — kutadi, keyin bogʻlanish va kodlar oʻchadi. */
+    @Test
+    void endSessionsAndUnlinkAfterConcurrentLinkRemoveIt() throws Exception {
+        long dir = employee("tgd");
+        try {
+            removedAfterConcurrentLink(emp -> employees.endSessions(new Actor(dir, null, true), emp, null));
+            removedAfterConcurrentLink(emp -> employees.endOwnDevices(emp));
+            removedAfterConcurrentLink(emp -> approvals.unlink(emp));
+        } finally {
+            drop(dir);
+        }
+    }
+
+    private void removedAfterConcurrentLink(java.util.function.LongConsumer action) throws Exception {
+        long emp = employee("tgl");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            String code = code(emp);
+            code(emp);
+            long chat = UniqueCodes.nextLong(8_700_000_000L, 8_700_000_000L + 1_000_000_000L);
+            CountDownLatch linked = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<String> link = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
+                String answer = approvals.link(chat, "r" + chat, code);
+                linked.countDown();
+                await(release);
+                return answer;
+            })));
+            assertThat(linked.await(30, TimeUnit.SECONDS)).isTrue();
+            AtomicLong pid = new AtomicLong();
+            Future<?> ending = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
+                pid.set(backendPid());
+                action.accept(emp);
+            })));
+            awaitLockWait(pid, ending);
+            release.countDown();
+            assertThat(link.get(30, TimeUnit.SECONDS)).startsWith("✓");
+            ending.get(30, TimeUnit.SECONDS);
+            assertThat(links(emp)).isZero();
+            assertThat(codes(emp)).isZero();
+        } finally {
+            release(pool);
             drop(emp);
         }
     }
@@ -268,7 +314,7 @@ class TelegramCompanyLinkIT {
             AtomicLong codePid = new AtomicLong();
             Future<?> newCode = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
                 codePid.set(backendPid());
-                approvals.newCode(emp);
+                approvals.newCode(emp, () -> true);
             })));
             awaitLockWait(linkPid, link);
             awaitLockWait(codePid, newCode);
@@ -297,7 +343,7 @@ class TelegramCompanyLinkIT {
             CountDownLatch made = new CountDownLatch(1);
             CountDownLatch release = new CountDownLatch(1);
             Future<String> newCode = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
-                String c = approvals.newCode(emp).code();
+                String c = approvals.newCode(emp, () -> true).code();
                 made.countDown();
                 await(release);
                 return c;
@@ -336,7 +382,7 @@ class TelegramCompanyLinkIT {
             CountDownLatch made = new CountDownLatch(1);
             CountDownLatch release = new CountDownLatch(1);
             Future<String> first = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
-                String c = approvals.newCode(emp).code();
+                String c = approvals.newCode(emp, () -> true).code();
                 made.countDown();
                 await(release);
                 return c;
@@ -345,7 +391,7 @@ class TelegramCompanyLinkIT {
             AtomicLong secondPid = new AtomicLong();
             Future<String> second = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
                 secondPid.set(backendPid());
-                return approvals.newCode(emp).code();
+                return approvals.newCode(emp, () -> true).code();
             })));
             awaitLockWait(secondPid, second);
             release.countDown();
