@@ -422,8 +422,12 @@ class Counterparties {
             throw YuzplusException.badRequest("employee.branchUnknown");
         }
         checkRef("price_type", r.priceTypeId());
-        checkEmployee(r.operatorId());
-        checkEmployee(r.supplyEmployeeId());
+        if (customerSide) {
+            checkEmployee(r.operatorId(), branchId);
+        }
+        if (supplierSide) {
+            checkEmployee(r.supplyEmployeeId(), branchId);
+        }
         BigDecimal limit = r.creditLimit() == null || r.creditLimit().isBlank() ? null : Money.of(r.creditLimit()).amount();
         Map<String, Object> p = new HashMap<>();
         p.put("cp", counterpartyId);
@@ -668,12 +672,17 @@ class Counterparties {
         }
     }
 
-    private void checkEmployee(Long id) {
+    /** Faol xodim va shu filialga tegishli (yoki barcha filiallar) boʻlishi kerak. */
+    private void checkEmployee(Long id, long branchId) {
         if (id == null) {
             return;
         }
-        boolean ok = jdbc.sql("SELECT EXISTS (SELECT 1 FROM employee WHERE id = :id AND status = 'ACTIVE')")
+        boolean ok = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM employee e JOIN role r ON r.id = e.role_id
+                               WHERE e.id = :id AND e.status = 'ACTIVE'
+                                 AND (e.branch_id = :b OR e.all_branches OR r.scope = 'all'))""")
                 .param("id", id)
+                .param("b", branchId)
                 .query(Boolean.class)
                 .single();
         if (!ok) {
