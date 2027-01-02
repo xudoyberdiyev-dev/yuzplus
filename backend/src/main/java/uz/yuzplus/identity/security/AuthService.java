@@ -194,7 +194,10 @@ public class AuthService {
             throw YuzplusException.badRequest("auth.passwordSame");
         }
         passwords.check(newPassword, a.login());
-        accounts.changePassword(employeeId, encoder.encode(newPassword), clock.instant());
+        // parallel almashtirish/tiklash: faqat tekshirilgan parol hali joriy boʻlsa yoziladi
+        if (!accounts.changePassword(employeeId, a.passwordHash(), encoder.encode(newPassword), clock.instant())) {
+            throw YuzplusException.badRequest("auth.currentPasswordWrong");
+        }
         accounts.endOtherSessions(employeeId, a.login(), keepSessionId);
         audit.record(AuditEntry.of("auth.passwordChanged", "employee", employeeId), new Actor(a.id(), a.branchId(), YuzplusPrincipal.allBranches(a.roleCode(), a.allBranches())));
     }
