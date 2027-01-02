@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.EmployeeSessionsEnded;
+import uz.yuzplus.shared.security.LiveSessionCheck;
 import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
@@ -61,15 +62,36 @@ class NotificationStream {
         this.maintenance = maintenance;
     }
 
+    /** Ochiq oqim seansi/doirasi davriy tekshiruvi (identity modulidagi amalga oshirish, shared interfeys orqali). */
+    private volatile LiveSessionCheck sessionCheck;
+    /** Har ulanishning obuna paytidagi seans/token va doira izi. */
+    private final Map<SseEmitter, LiveSessionCheck.Ticket> tickets = new ConcurrentHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSessionCheck(LiveSessionCheck sessionCheck) {
+        this.sessionCheck = sessionCheck;
+    }
+
     @PreDestroy
     void shutdown() {
         sender.shutdownNow();
     }
 
     SseEmitter subscribe(Actor actor) {
+        return subscribe(actor, null);
+    }
+
+    /**
+     * @param ticket obuna qilgan seans/token va doira izi — davriy tekshiruvda ({@link #verifySessions}) seans yoʻqolsa yoki doira
+     *     oʻzgarsa ulanish yopiladi; {@code null} — tekshirilmaydi (faqat hodisa bilan yopiladi)
+     */
+    SseEmitter subscribe(Actor actor, LiveSessionCheck.Ticket ticket) {
         Key employeeId = new Key(TenantContext.effective().companyId(), actor.employeeId());
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
         scopes.put(emitter, actor);
+        if (ticket != null) {
+            tickets.put(emitter, ticket);
+        }
         opened.put(emitter, sequence.incrementAndGet());
         emitters.computeIfAbsent(employeeId, k -> ConcurrentHashMap.newKeySet()).add(emitter);
         evictOldest(employeeId);
@@ -154,11 +176,39 @@ class NotificationStream {
             closeAll();
             return;
         }
+        verifySessions();
         try {
             sender.execute(() -> emitters.forEach((id, set) -> set.forEach(e -> send(id, e, SseEmitter.event().comment("ping")))));
         } catch (RuntimeException ex) {
             log.debug("SSE ping yuborilmadi", ex);
         }
+    }
+
+    /**
+     * Ochiq ulanishlarning seansi/tokeni hali bormi va xodim doirasi oʻzgarmaganmi — bitta partiyali tekshiruv. Xodimning oʻzi
+     * boshlagan yoʻllar (oʻz parolini/loginini almashtirish, «boshqalarini tugatish»), rol doirasi/holati oʻzgarishi, boshqa
+     * kompaniyalardagi seanslarni oʻchirish va kompaniyani toʻxtatish hodisa yubormasa ham — keyingi heartbeat’da yopiladi.
+     */
+    void verifySessions() {
+        LiveSessionCheck check = sessionCheck;
+        if (check == null || tickets.isEmpty()) {
+            return;
+        }
+        Set<LiveSessionCheck.Ticket> stale = check.stale(Set.copyOf(tickets.values()));
+        if (stale.isEmpty()) {
+            return;
+        }
+        emitters.forEach((id, set) -> List.copyOf(set).forEach(e -> {
+            LiveSessionCheck.Ticket t = tickets.get(e);
+            if (t != null && stale.contains(t)) {
+                remove(id, e);
+                try {
+                    e.complete();
+                } catch (Exception ignored) {
+                    // allaqachon yopilgan
+                }
+            }
+        }));
     }
 
     /** Barcha ochiq ulanishlarni yopish (texnik ishlar). */
@@ -238,6 +288,7 @@ class NotificationStream {
     private void remove(Key employeeId, SseEmitter emitter) {
         scopes.remove(emitter);
         opened.remove(emitter);
+        tickets.remove(emitter);
         emitters.computeIfPresent(employeeId, (k, set) -> {
             set.remove(emitter);
             return set.isEmpty() ? null : set;
