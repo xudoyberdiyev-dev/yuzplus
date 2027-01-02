@@ -47,6 +47,7 @@ import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 import uz.yuzplus.shared.text.SearchMatch;
 import uz.yuzplus.shared.text.SearchText;
 
@@ -60,12 +61,14 @@ class Counterparties {
     private final AuditLog audit;
     private final Clock clock;
     private final Features features;
+    private final ClientZoneScope zoneScope;
 
-    Counterparties(JdbcClient jdbc, AuditLog audit, Clock clock, Features features) {
+    Counterparties(JdbcClient jdbc, AuditLog audit, Clock clock, Features features, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
         this.features = features;
+        this.zoneScope = zoneScope;
     }
 
     // ===== O'qish =====
@@ -649,13 +652,18 @@ class Counterparties {
         if (!r.customer() && !r.supplier()) {
             throw YuzplusException.badRequest("counterparty.roleRequired");
         }
-        Optional<String> owner = jdbc.sql("SELECT name FROM counterparty WHERE tin = :tin AND id <> :id")
+        record Owner(long id, String name) {}
+        Optional<Owner> owner = jdbc.sql("SELECT id, name FROM counterparty WHERE tin = :tin AND id <> :id")
                 .param("tin", r.tin().strip())
                 .param("id", exceptId == null ? 0L : exceptId)
-                .query(String.class)
+                .query((rs, n) -> new Owner(rs.getLong("id"), rs.getString("name")))
                 .optional();
         if (owner.isPresent()) {
-            throw YuzplusException.conflict("counterparty.tinTaken", r.tin().strip(), owner.get());
+            // OK2: koʻrinmaydigan karta — nomi qaytarilmaydi
+            if (!zoneScope.counterpartyVisible(owner.get().id())) {
+                throw YuzplusException.conflict("counterparty.tinTakenHidden");
+            }
+            throw YuzplusException.conflict("counterparty.tinTaken", r.tin().strip(), owner.get().name());
         }
         checkRef("region", r.regionId());
     }
