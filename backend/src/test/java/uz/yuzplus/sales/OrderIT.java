@@ -4216,6 +4216,11 @@ class OrderIT {
 
     /** Reys: har mijozga bitta buyurtma (1000 × qty), hammasi yetkazilgan va naqd olingan (cash[i]). */
     private CashTrip cashTrip(Place p, int qty, String... cash) throws Exception {
+        return cashTrip(p, qty, new String[0], cash);
+    }
+
+    /** {@link #cashTrip(Place, int, String...)}; har bekatda avval {@code badDeliver} tanalari rad etilishi (trip.cashInvalid) tekshiriladi. */
+    private CashTrip cashTrip(Place p, int qty, String[] badDeliver, String... cash) throws Exception {
         Cookie operator = loginAs("OPERATOR", p.branchId());
         Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Cookie picker = loginAs("PICKER", p.branchId());
@@ -4246,6 +4251,14 @@ class OrderIT {
                             .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                             .with(csrf()).cookie(driverSession))
                     .andExpect(status().isCreated());
+            for (String bad : badDeliver) {
+                send(post("/api/trips/" + trip + "/stops/" + stops[i] + "/deliver"), driverSession, bad)
+                        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.cashInvalid"));
+            }
+            if (badDeliver.length > 0) {
+                assertThat(jdbc.sql("SELECT coalesce(outcome, '-') || '|' || coalesce(cash_collected::text, '-') FROM trip_stop WHERE id = :s").param("s", stops[i])
+                        .query(String.class).single()).isIn("-|-", "-|0.00");
+            }
             send(post("/api/trips/" + trip + "/stops/" + stops[i] + "/deliver"), driverSession, "{\"cash\":\"" + cash[i] + "\"}")
                     .andExpect(status().isOk());
         }
@@ -5130,6 +5143,47 @@ class OrderIT {
         expensePool.shutdown();
         assertThat(expenseIds).hasSize(1).doesNotContain(x);
         assertThat(jdbc.sql("SELECT count(*) FROM trip_expense WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isEqualTo(2);
+    }
+
+    /** Bekatda naqd/online, avans, xarajat va yoqilgʻi narxi — umumiy kiritma qoidasi (Money.parseInput): yaxlitlash va eksponent yoʻq. */
+    @Test
+    void tripStopCashAdvanceAndExpenseAmountsFollowStrictInputRule() throws Exception {
+        Place p = place();
+        // «1999,995» avval 2 000,00 ga yaxlitlanib toʻliq toʻlov boʻlib oʻtardi
+        String[] badDeliver = {"{\"cash\":\"1999,995\"}", "{\"cash\":\"2E3\"}", "{\"cash\":\"2.000E3\"}", "{\"cash\":\"-1\"}",
+                "{\"cash\":\"abc\"}", "{\"online\":\"1E3\",\"onlineMethod\":\"CLICK\"}", "{\"online\":\"999,999\",\"onlineMethod\":\"CLICK\"}"};
+        // Toʻgʻri: U+00A0, boʻsh joy va vergul
+        CashTrip ct = cashTrip(p, 2, badDeliver, "2\u00A0000,00", " 2 000 ");
+        assertThat(jdbc.sql("SELECT string_agg(cash_collected::text, ',' ORDER BY id) FROM trip_stop WHERE trip_id = :t").param("t", ct.trip())
+                .query(String.class).single()).isEqualTo("2000.00,2000.00");
+
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        long k = kassa(p.branchId());
+        jdbc.sql("UPDATE money_account SET balance = 10000 WHERE id = :a").param("a", k).update();
+        String trip = "/api/trips/" + ct.trip();
+        for (String bad : new String[] {"3000,001", "3E3", "3.0E3", "abc"}) {
+            send(post(trip + "/advances"), cashier, "{\"accountId\":" + k + ",\"amount\":\"" + bad + "\"}")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.expenseAmountInvalid"));
+        }
+        for (String body : new String[] {"\"amount\":\"299,995\"", "\"amount\":\"3E2\"", "\"amount\":\"1200\",\"price\":\"95,995\"",
+                "\"amount\":\"1200\",\"price\":\"9.6E1\""}) {
+            String json = "{\"kind\":\"FUEL\",\"source\":\"OWN\",\"liters\":12.5," + body + "}";
+            send(post(trip + "/expenses"), ct.driverSession(), json)
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.expenseAmountInvalid"));
+            send(post("/api/driver/expenses"), ct.driverSession(), json)
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.expenseAmountInvalid"));
+        }
+        assertThat(balanceOf(k)).isEqualTo("10000.00");
+        assertThat(jdbc.sql("SELECT count(*) FROM trip_advance WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM trip_expense WHERE driver_id = :d").param("d", ct.driver()).query(Long.class).single()).isZero();
+
+        // Toʻgʻri: boʻsh joy, U+00A0, vergul
+        send(post(trip + "/advances"), cashier, "{\"accountId\":" + k + ",\"amount\":\"3\u00A0000,50\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.advanceOpen").value("3000.50"));
+        assertThat(balanceOf(k)).isEqualTo("6999.50");
+        long fuel = expense(ct, "{\"kind\":\"FUEL\",\"amount\":\"1 200,00\",\"source\":\"ADVANCE\",\"liters\":12.5,\"price\":\"96,00\",\"odometer\":120400}");
+        assertThat(jdbc.sql("SELECT amount::text || '|' || price::text FROM trip_expense WHERE id = :e").param("e", fuel).query(String.class).single())
+                .isEqualTo("1200.00|96.00");
     }
 
     @Test
