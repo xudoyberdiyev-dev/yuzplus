@@ -107,7 +107,7 @@ public class MobileTokens {
         if ("BLOCKED".equals(current.get().status())) {
             throw YuzplusException.forbidden("auth.blocked");
         }
-        return authentication;
+        return auth.reload(((YuzplusPrincipal) authentication.getPrincipal()).id()); // rol va filial ham qulfdan keyingi holatdan
     }
 
     private Issued issue(UsernamePasswordAuthenticationToken authentication, String device) {

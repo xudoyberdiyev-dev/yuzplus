@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,7 +76,7 @@ class BranchSignersController {
                 WHERE (e.status = 'ACTIVE' AND (e.branch_id IS NULL OR e.branch_id = :b OR e.all_branches OR r.scope = 'all')) OR e.id IN (:sel)
                 ORDER BY e.full_name""")
                 .param("b", id)
-                .param("sel", java.util.stream.Stream.of(ids.director(), ids.accountant(), -1L).filter(java.util.Objects::nonNull).toList())
+                .param("sel", java.util.stream.Stream.of(ids.director(), ids.accountant(), -1L).filter(Objects::nonNull).toList())
                 .query((rs, n) -> new SignerEmployee(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                 .list();
         PrintSettings.Signers s = print.signers(id);
@@ -89,8 +90,6 @@ class BranchSignersController {
             description = "Rolidan qatʼi nazar: shu filial yoki barcha filiallar faol xodimi. null — tanlanmagan.")
     BranchSigners updateBranchSigners(@PathVariable long id, @RequestBody BranchSignersUpdate r) {
         scoped(id);
-        check(r.directorEmployeeId(), id);
-        check(r.accountantEmployeeId(), id);
         Map<String, Object> before = new HashMap<>();
         jdbc.sql("SELECT director_employee_id, accountant_employee_id FROM branch WHERE id = :b FOR UPDATE").param("b", id)
                 .query((rs, n) -> {
@@ -99,6 +98,13 @@ class BranchSignersController {
                     return 1;
                 })
                 .single();
+        // Oʻzgarmagan qiymat tekshirilmaydi: karta ikkala imzolovchini birga yuboradi (biri keyin bloklangan boʻlishi mumkin)
+        if (!Objects.equals(r.directorEmployeeId(), before.get("directorEmployeeId"))) {
+            check(r.directorEmployeeId(), id);
+        }
+        if (!Objects.equals(r.accountantEmployeeId(), before.get("accountantEmployeeId"))) {
+            check(r.accountantEmployeeId(), id);
+        }
         jdbc.sql("UPDATE branch SET director_employee_id = :d, accountant_employee_id = :a WHERE id = :b")
                 .param("d", r.directorEmployeeId()).param("a", r.accountantEmployeeId()).param("b", id).update();
         Map<String, Object> after = new HashMap<>();

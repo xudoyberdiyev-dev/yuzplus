@@ -92,6 +92,19 @@ class CredentialConcurrencyIT {
     }
 
     @Test
+    void mobileLoginSeesParallelRoleChange() throws Exception {
+        String login = newEmployee("DRIVER", false);
+
+        var response = whileWaiting(mobileLogin(login), () -> jdbc.sql("""
+                UPDATE employee SET role_id = (SELECT id FROM role WHERE code = 'OPERATOR'), version = version + 1 WHERE login = :l""")
+                .param("l", login).update());
+
+        assertThat(tokens(login)).isZero();
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getContentAsString()).contains("mobile.driverOnly");
+    }
+
+    @Test
     void mobilePasswordChangeSeesParallelBlock() throws Exception {
         String login = newEmployee("DRIVER", true);
         String before = hash(login);
