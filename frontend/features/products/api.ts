@@ -46,8 +46,7 @@ export function useLocationWarehouses(enabled: boolean) {
 export function useEmployeeOptions(enabled = true, branchId?: number) {
   return useQuery({
     queryKey: branchId == null ? ["employee-lookup"] : ["employee-lookup", branchId],
-    queryFn: () =>
-      unwrap(api.GET("/api/employee-lookup", { params: { query: branchId == null ? {} : { branchId } } })),
+    queryFn: () => unwrap(api.GET("/api/employee-lookup", { params: { query: branchId == null ? {} : { branchId } } })),
     enabled,
   });
 }

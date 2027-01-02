@@ -33430,7 +33430,10 @@ export interface operations {
     };
     list_49: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Faqat shu filial xodimlari (va «barcha filiallar» xodimlari); filialga ruxsat boʻlmasa — boʻsh roʻyxat */
+                branchId?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

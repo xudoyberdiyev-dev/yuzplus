@@ -319,9 +319,7 @@ function TermsCard({
   const empOptions = (employees.data ?? []).map((e) => ({ value: String(e.id), label: e.fullName, sub: e.roleName }));
   // Avvaldan biriktirilgan (boshqa filial yoki nofaol) xodim ham tanlovda koʻrinsin — oʻzgartirilmasa saqlash xato bermaydi
   const withCurrent = (ref: { id: number; name: string } | null | undefined) =>
-    ref && !empOptions.some((o) => o.value === String(ref.id))
-      ? [{ value: String(ref.id), label: ref.name }, ...empOptions]
-      : empOptions;
+    ref && !empOptions.some((o) => o.value === String(ref.id)) ? [{ value: String(ref.id), label: ref.name }, ...empOptions] : empOptions;
   const operatorOptions = withCurrent(terms?.operator);
   const supplyOptions = withCurrent(terms?.supplyEmployee);
   // O6: filialda faol savdo zonasi boʻlsa — mijoz uchun majburiy
