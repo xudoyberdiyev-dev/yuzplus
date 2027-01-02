@@ -26,6 +26,7 @@ import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.ColumnText;
 
 /**
  * Sotuv (SV) va hisob-faktura (HF), SPEC 5.2 №9: tovar Jo'natish zonasidan chiqadi, mijoz qarzi oshadi (to'lov muddati — filial
@@ -241,7 +242,7 @@ class OrderSales {
                 UPDATE sales_order_mark SET status = 'RETURNED', closed_by = :by, closed_at = now(), close_reason = :r
                 WHERE order_id = :o AND status = 'SOLD'""")
                 .param("by", actor.employeeId())
-                .param("r", "Yetkazilmadi: " + why)
+                .param("r", ColumnText.fit("Yetkazilmadi: " + why, ColumnText.VARCHAR_300))
                 .param("o", orderId)
                 .update();
         jdbc.sql("""
@@ -461,7 +462,7 @@ class OrderSales {
                 .param("id", orderId)
                 .update();
         // O10b: to'liq qaytgan partiya kodlari — «Qaytarilgan»; qolganlari zaxira egali bo'lsa — «Zaxira kodlar»
-        CodesOwners.onPartialReturn(jdbc, orderId, qmId, actor.employeeId(), "Qisman yetkazildi: " + why);
+        CodesOwners.onPartialReturn(jdbc, orderId, qmId, actor.employeeId(), ColumnText.fit("Qisman yetkazildi: " + why, ColumnText.VARCHAR_300));
         CodesOwners.onDelivered(jdbc, orderId);
         Money net = new Money(sale.total()).minus(total);
         audit.record(AuditEntry.of("order.partial", "sales_order", orderId)

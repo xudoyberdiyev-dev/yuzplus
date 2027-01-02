@@ -28,7 +28,8 @@ import uz.yuzplus.shared.tenant.Tenants;
  *
  * <p><b>Kompaniya konteksti (qatʼiy rejim, baza rollari):</b> rejali oqimda kontekst yoʻq — kontekstsiz soʻrov boʻsh sxemaga
  * tushib yiqiladi. Shuning uchun baza tirikligi va hajmi platforma darajasida ({@link TenantContext#callPlatform}), 5xx soni
- * esa har faol kompaniya oʻz kontekstida ({@code system_error} — kompaniya sxemasida) sanab, jamlanadi. Baza uzilishi faqat
+ * esa har faol kompaniya oʻz kontekstida ({@code system_error} — kompaniya sxemasida) sanab, jamlanadi; kompaniyaga bogʻlanmagan
+ * xatolar (kirishsiz, super admin, kontekstsiz rejali ishlar — {@code platform.system_error}) platforma darajasida qoʻshiladi. Baza uzilishi faqat
  * platforma soʻrovi yiqilganda; bitta kompaniyada sanash xatosi «baza ishlamayapti» emas (log + qolganlari jamlanadi).
  */
 @Component
@@ -113,8 +114,8 @@ class HealthAlerts {
                 // Yoqilib-oʻchib spam boʻlmasin: «tuzaldi» — 2 ta ketma-ket toza tekshiruvdan keyin, 🟠 — 6 soatda koʻpi bilan bir marta
                 latch.updateDebounced("anonymous", anonOver, "🟠 100+: oxirgi " + windowMinutes + " daqiqada kirishsiz soʻrovlarda "
                                 + count.anonymous() + " ta server xatosi (urinishlar; chegara " + anonymousErrorsThreshold
-                                + "). Hujum yoki kirish sahifasi xatosi boʻlishi mumkin. Yozuvlar 1-kompaniya (texnik) jurnalida "
-                                + "(system_error, anonymous) — boshqa kompaniyalarning «Tizim holati» da koʻrinmaydi.",
+                                + "). Hujum yoki kirish sahifasi xatosi boʻlishi mumkin. Yozuvlar platforma jurnalida "
+                                + "(platform.system_error, anonymous) — kompaniyalarning «Tizim holati» da koʻrinmaydi.",
                         "✅ 100+: kirishsiz soʻrovlardagi server xatolari odatdagi holatga qaytdi.", ANON_CLEAN_CHECKS,
                         ANON_COOLDOWN_MILLIS, System.currentTimeMillis()).ifPresent(out::add);
             }
@@ -138,15 +139,16 @@ class HealthAlerts {
         long anonymous = 0;
         int failed = 0;
         List<String> causes = new ArrayList<>();
-        for (Tenant t : tenants.active()) {
+        List<Tenant> companies = List.of();
+        try {
+            companies = tenants.active();
+        } catch (RuntimeException e) {
+            failed++;
+            causes.add("roʻyxat:" + e.getClass().getSimpleName());
+        }
+        for (Tenant t : companies) {
             try {
-                long[] c = TenantContext.callAs(t, () -> jdbc.sql("""
-                                SELECT coalesce(sum(occurrences) FILTER (WHERE NOT anonymous), 0) AS n,
-                                       coalesce(sum(occurrences) FILTER (WHERE anonymous), 0) AS a
-                                FROM system_error WHERE occurred_at > now() - make_interval(mins => :m)""")
-                        .param("m", windowMinutes)
-                        .query((rs, n) -> new long[] {rs.getLong("n"), rs.getLong("a")})
-                        .single());
+                long[] c = TenantContext.callAs(t, () -> count(SystemErrors.COMPANY_TABLE));
                 total += c[0];
                 anonymous += c[1];
             } catch (RuntimeException e) {
@@ -154,9 +156,27 @@ class HealthAlerts {
                 causes.add(t.companyId() + ":" + e.getClass().getSimpleName());
             }
         }
+        try {
+            long[] c = TenantContext.callPlatform(() -> count(SystemErrors.PLATFORM_TABLE));
+            total += c[0];
+            anonymous += c[1];
+        } catch (RuntimeException e) {
+            failed++;
+            causes.add("platform:" + e.getClass().getSimpleName());
+        }
         if (failed > 0) {
             log.warn("Monitoring: {} ta kompaniyada server xatolari sanalmadi: {}", failed, causes);
         }
         return new ErrorCount(total, anonymous, failed);
+    }
+
+    private long[] count(String table) {
+        return jdbc.sql("""
+                        SELECT coalesce(sum(occurrences) FILTER (WHERE NOT anonymous), 0) AS n,
+                               coalesce(sum(occurrences) FILTER (WHERE anonymous), 0) AS a
+                        FROM %s WHERE occurred_at > now() - make_interval(mins => :m)""".formatted(table))
+                .param("m", windowMinutes)
+                .query((rs, n) -> new long[] {rs.getLong("n"), rs.getLong("a")})
+                .single();
     }
 }

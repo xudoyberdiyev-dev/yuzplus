@@ -103,7 +103,8 @@ public class TelegramApprovals implements TelegramNotifier {
                 null);
     }
 
-    TelegramLink newCode(long employeeId) {
+    /** @param sessionLive soʻrov seansi hali yaroqlimi — xodim qatori qulfi ostida tekshiriladi */
+    TelegramLink newCode(long employeeId, java.util.function.BooleanSupplier sessionLive) {
         if (!bot.enabled()) {
             throw YuzplusException.conflict("telegram.notConfigured");
         }
@@ -113,17 +114,39 @@ public class TelegramApprovals implements TelegramNotifier {
         // (webhook prefiksni kompaniyani tanlash uchun ajratib oladi va qolganini qidiradi)
         String secret = HexFormat.of().formatHex(b);
         String code = companyPrefix("-") + secret;
-        jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
-        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
-                .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
+        tx.executeWithoutResult(st -> {
+            lockForNewCode(employeeId);
+            if (!sessionLive.getAsBoolean()) {
+                throw YuzplusException.unauthorized("auth.unauthorized");
+            }
+            // Faqat shu xodim kodlari: boshqa xodimlarning qatorlari qulflanmaydi (parallel newCode’lar bir-birini kutmaydi)
+            jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e").param("e", employeeId).update();
+            jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
+                    .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
+        });
+        purgeExpiredCodes();
         TelegramLink s = status(employeeId);
         String url = botUsername.isEmpty() ? null : "https://t.me/" + botUsername + "?start=" + code;
         return new TelegramLink(s.linked(), s.username(), s.linkedAt(), true, url, code);
     }
 
+    /** Eskirgan kodlar alohida tranzaksiyada, band qatorlarni kutmasdan tozalanadi (link/SELECT muddatni baribir tekshiradi). */
+    private void purgeExpiredCodes() {
+        try {
+            tx.executeWithoutResult(st -> jdbc.sql("""
+                    DELETE FROM telegram_link_code WHERE code IN (
+                        SELECT code FROM telegram_link_code WHERE expires_at < now() FOR UPDATE SKIP LOCKED)""").update());
+        } catch (RuntimeException e) {
+            log.warn("Eskirgan Telegram kodlari tozalanmadi: {}", e.getClass().getSimpleName());
+        }
+    }
+
     void unlink(long employeeId) {
         tx.executeWithoutResult(s -> {
+            // parallel bogʻlash va yangi kod bilan navbatda: avval xodim qatori
+            jdbc.sql("SELECT id FROM employee WHERE id = :e FOR NO KEY UPDATE").param("e", employeeId).query(Long.class).optional();
             jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :e").param("e", employeeId).update();
+            jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e").param("e", employeeId).update();
             audit.record(AuditEntry.of("telegram.unlink", "employee", employeeId));
         });
     }
@@ -237,20 +260,11 @@ public class TelegramApprovals implements TelegramNotifier {
 
     /** «✓ Tasdiqlash / ✕ Rad etish» — kassa kunini yopish, xodim nomidan va joriy ruxsatlari bilan. */
     String cashCloseDecide(long chat, long closeId, boolean approve) {
-        long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
-                .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
-        var authentication = auth.reload(employeeId);
-        var principal = (YuzplusPrincipal) authentication.getPrincipal();
-        if (!principal.permissions().contains("cash.closeApprove")) {
-            throw YuzplusException.forbidden("telegram.forbidden");
-        }
         var actions = cashCloses.getObject();
         var previous = SecurityContextHolder.getContext();
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
         try {
-            tx.executeWithoutResult(s -> {
+            YuzplusPrincipal principal = tx.execute(s -> {
+                YuzplusPrincipal who = authorize(chat, "cash.closeApprove");
                 if (approve) {
                     actions.approve(closeId);
                 } else {
@@ -258,6 +272,7 @@ public class TelegramApprovals implements TelegramNotifier {
                 }
                 audit.record(AuditEntry.of(approve ? "cash.close.approve.telegram" : "cash.close.reject.telegram", "cash_day_close", closeId)
                         .change(null, Map.of("channel", "telegram")));
+                return who;
             });
             String when = HM.format(clock.instant().atZone(TASHKENT));
             String result = (approve ? "✓ Tasdiqlandi — " : "✕ Rad etildi — ") + principal.fullName() + ", " + when;
@@ -455,13 +470,65 @@ public class TelegramApprovals implements TelegramNotifier {
         return companyPrefix(".") + data;
     }
 
-    private String link(long chat, String username, String code) {
+    /** Xodim qatorini (bloklash/blokdan chiqarish bilan bir tartibda) qulflaydi; faol boʻlmasa — 403. */
+    private void lockActive(long employeeId) {
+        if (!isActiveLocked(employeeId)) {
+            throw YuzplusException.forbidden("auth.blocked");
+        }
+    }
+
+    /**
+     * Tugma amali tranzaksiyasi ichida: bogʻlanish, xodim, rol va ruxsatlar qulf ostida oʻqiladi va shu natija joriy
+     * foydalanuvchi sifatida oʻrnatiladi (oldingi kontekstni chaqiruvchi tiklaydi). Qulf tartibi: xodim → bogʻlanish → rol →
+     * hujjat; rol va xodim tahriri hujjat qatorini qulflab turib bularni kutmaydi. Rol ruxsatlarini oʻzgartirish rol qatorini
+     * yangilaydi ({@code perm_version}) — shuning uchun rolga FOR SHARE yetarli.
+     */
+    private YuzplusPrincipal authorize(long chat, String... anyOf) {
+        long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
+                .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
+        lockActive(employeeId);
+        jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c AND employee_id = :e FOR SHARE").param("c", chat)
+                .param("e", employeeId).query(Long.class).optional()
+                .orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
+        jdbc.sql("SELECT id FROM role WHERE id = (SELECT role_id FROM employee WHERE id = :e) FOR SHARE").param("e", employeeId)
+                .query(Long.class).single();
+        var authentication = auth.reload(employeeId);
+        var principal = (YuzplusPrincipal) authentication.getPrincipal();
+        if (java.util.Arrays.stream(anyOf).noneMatch(principal.permissions()::contains)) {
+            throw YuzplusException.forbidden("telegram.forbidden");
+        }
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        return principal;
+    }
+
+    /** {@link #lockActive} kabi, lekin shu xodimning parallel yangi kodlari ham navbat bilan — bitta amal qiluvchi kod qoladi. */
+    private void lockForNewCode(long employeeId) {
+        jdbc.sql("SELECT status FROM employee WHERE id = :e FOR NO KEY UPDATE").param("e", employeeId).query(String.class).optional()
+                .filter("ACTIVE"::equals).orElseThrow(() -> YuzplusException.forbidden("auth.blocked"));
+    }
+
+    private boolean isActiveLocked(long employeeId) {
+        return jdbc.sql("SELECT status FROM employee WHERE id = :e FOR SHARE").param("e", employeeId).query(String.class).optional()
+                .filter("ACTIVE"::equals).isPresent();
+    }
+
+    /** Faqat tranzaksiya ichida chaqiriladi (webhook — {@code tx.execute}). */
+    String link(long chat, String username, String code) {
         if (code.isEmpty()) {
             return "100+: Telegramni ulash uchun dasturda Profil → «Telegramni ulash» tugmasini bosing.";
         }
-        Optional<Long> employee = jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c AND expires_at > now() RETURNING employee_id")
+        Optional<Long> owner = jdbc.sql("SELECT employee_id FROM telegram_link_code WHERE code = :c AND expires_at > now()")
                 .param("c", code).query(Long.class).optional();
+        // Xodim qatori kod qatoridan OLDIN qulflanadi (bloklash bilan bir xil tartib) va holat qulf ostida tekshiriladi
+        Optional<Long> employee = Optional.empty();
+        if (owner.isPresent() && isActiveLocked(owner.get())) {
+            employee = jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c AND employee_id = :e AND expires_at > now() RETURNING employee_id")
+                    .param("c", code).param("e", owner.get()).query(Long.class).optional();
+        }
         if (employee.isEmpty()) {
+            owner.ifPresent(e -> jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c").param("c", code).update());
             return "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling.";
         }
         jdbc.sql("DELETE FROM employee_telegram WHERE chat_id = :c AND employee_id <> :e").param("c", chat).param("e", employee.get()).update();
@@ -479,8 +546,8 @@ public class TelegramApprovals implements TelegramNotifier {
         String data = cb.path("data").asString("");
         long chat = cb.path("from").path("id").asLong(0);
         String answer;
-        Routed r = route(data, '.');
         try {
+            Routed r = route(data, '.');
             answer = r.tenant().isEmpty() ? "Topilmadi yoki ruxsat yoʻq." : TenantContext.callAs(r.tenant().get(), () -> decide(chat, r.rest()));
         } catch (YuzplusException e) {
             answer = switch (e.code()) {
@@ -518,29 +585,19 @@ public class TelegramApprovals implements TelegramNotifier {
         }
         long orderId = Long.parseLong(order.group(2));
         boolean approve = "a".equals(order.group(1));
-        long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
-                .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
-        var authentication = auth.reload(employeeId);
-        var principal = (YuzplusPrincipal) authentication.getPrincipal();
-        // TK-9: tannarxdan past sotuv soʻrovi approvals.belowCost egalariga ham yuboriladi — ular ham tugmani bosa olsin
-        // (qaysi buyurtmani kim tasdiqlashi — Orders.canDecide, web API bilan bir xil)
-        if (!principal.permissions().contains("approvals.director") && !principal.permissions().contains("approvals.branch")
-                && !principal.permissions().contains("approvals.belowCost")) {
-            throw YuzplusException.forbidden("telegram.forbidden");
-        }
-        if (order.group(3) == null) {
-            // Belgisiz (avvalgi koʻrinishdagi) tugma — qaysi yuborishga tegishliligi nomaʼlum
-            throw YuzplusException.conflict("telegram.orderChanged");
-        }
-        long submission = Long.parseLong(order.group(3));
         TelegramOrderActions actions = orders.stream().findFirst().orElseThrow();
         var previous = SecurityContextHolder.getContext();
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
         String result;
         try {
-            tx.executeWithoutResult(s -> {
+            YuzplusPrincipal principal = tx.execute(s -> {
+                // TK-9: tannarxdan past sotuv soʻrovi approvals.belowCost egalariga ham yuboriladi — ular ham tugmani bosa olsin
+                // (qaysi buyurtmani kim tasdiqlashi — Orders.canDecide, web API bilan bir xil)
+                YuzplusPrincipal who = authorize(chat, "approvals.director", "approvals.branch", "approvals.belowCost");
+                if (order.group(3) == null) {
+                    // Belgisiz (avvalgi koʻrinishdagi) tugma — qaysi yuborishga tegishliligi nomaʼlum
+                    throw YuzplusException.conflict("telegram.orderChanged");
+                }
+                long submission = Long.parseLong(order.group(3));
                 if (approve) {
                     actions.approve(orderId, submission);
                 } else {
@@ -548,6 +605,7 @@ public class TelegramApprovals implements TelegramNotifier {
                 }
                 audit.record(AuditEntry.of(approve ? "order.approve.telegram" : "order.reject.telegram", "sales_order", orderId)
                         .change(null, Map.of("channel", "telegram")));
+                return who;
             });
             String when = HM.format(clock.instant().atZone(TASHKENT));
             result = (approve ? "✓ Tasdiqlandi — " : "✕ Rad etildi — ") + principal.fullName() + ", " + when;
@@ -561,19 +619,12 @@ public class TelegramApprovals implements TelegramNotifier {
 
     /** CHT-5: «✓ Bajarildi» — xodim nomidan, joriy ruxsatlari bilan. */
     String taskDone(long chat, long messageId) {
-        long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
-                .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
-        var authentication = auth.reload(employeeId);
-        var principal = (YuzplusPrincipal) authentication.getPrincipal();
-        if (!principal.permissions().contains("messages.use")) {
-            throw YuzplusException.forbidden("telegram.forbidden");
-        }
         var previous = SecurityContextHolder.getContext();
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
         try {
-            String title = tasks.getObject().done(messageId);
+            String title = tx.execute(s -> {
+                authorize(chat, "messages.use");
+                return tasks.getObject().done(messageId);
+            });
             return "✓ Bajarildi: " + title;
         } finally {
             SecurityContextHolder.setContext(previous);

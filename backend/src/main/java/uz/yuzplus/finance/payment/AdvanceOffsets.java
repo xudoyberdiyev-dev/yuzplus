@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.finance.ReceiptAdvances;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.db.ClientRequests;
@@ -38,7 +39,7 @@ import uz.yuzplus.shared.text.NumberList;
  * o'zgarmaydi, faqat qaysi hujjat ochiqligi o'zgaradi. Kontragent bo'yicha advisory lock (MT/YT bilan bir xil kalit).
  */
 @Service
-class AdvanceOffsets {
+class AdvanceOffsets implements ReceiptAdvances {
 
     static final String DOC_TYPE = "AH";
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
@@ -195,18 +196,24 @@ class AdvanceOffsets {
         if (lines.isEmpty()) {
             throw YuzplusException.conflict("advance.nothing");
         }
+        return write(actor, side, r.branchId(), r.counterpartyId(), lines, note, r.clientRequestId(), terms);
+    }
+
+    /** AH hujjati, qatorlari va jurnal yozuvlari. Chaqiruvchi {@link PartyLedger#lockParty} ni olgan, {@code lines} boʻsh emas. */
+    private long write(Actor actor, Side side, long branchId, long counterpartyId, List<Offsetter.Line> lines, String note, UUID clientRequestId,
+            String terms) {
         Money total = Offsetter.total(lines);
-        String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", r.branchId()).query(String.class).single();
+        String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", branchId).query(String.class).single();
         String number = numbers.next(DocumentPrefix.AH, branchCode).toString();
         long id = jdbc.sql("""
                 INSERT INTO advance_offset (number, branch_id, counterparty_id, side, offset_date, amount, note, created_by, client_request_id,
                                             client_request_terms)
                 VALUES (:n, :b, :c, :s, :d, :a, :note, :by, :crid, :terms) RETURNING id""")
-                .param("crid", r.clientRequestId())
+                .param("crid", clientRequestId)
                 .param("terms", terms)
                 .param("n", number)
-                .param("b", r.branchId())
-                .param("c", r.counterpartyId())
+                .param("b", branchId)
+                .param("c", counterpartyId)
                 .param("s", side.name())
                 .param("d", Date.valueOf(LocalDate.now(clock.withZone(TASHKENT))))
                 .param("a", total.amount())
@@ -218,9 +225,9 @@ class AdvanceOffsets {
         for (Offsetter.Line l : lines) {
             Allocator.Doc a = l.advance();
             Allocator.Doc d = l.debt();
-            parties.record(self, r.branchId(), r.counterpartyId(), side, l.amount(), null, "Avans " + a.number() + " → " + d.number(),
+            parties.record(self, branchId, counterpartyId, side, l.amount(), null, "Avans " + a.number() + " → " + d.number(),
                     new PartyLedger.DocRef(a.type(), a.id(), a.number()));
-            parties.record(self, r.branchId(), r.counterpartyId(), side, Money.ZERO.minus(l.amount()), null, "Avansdan: " + a.number(),
+            parties.record(self, branchId, counterpartyId, side, Money.ZERO.minus(l.amount()), null, "Avansdan: " + a.number(),
                     new PartyLedger.DocRef(d.type(), d.id(), d.number()));
             jdbc.sql("""
                     INSERT INTO advance_offset_line (offset_id, advance_doc_type, advance_doc_id, advance_doc_number, debt_doc_type, debt_doc_id,
@@ -239,6 +246,55 @@ class AdvanceOffsets {
         audit.record(AuditEntry.of("advance.offset.create", "advance_offset", id)
                 .change(null, Map.of("number", number, "amount", total.toString(), "lines", lines.size())));
         return id;
+    }
+
+    /** Kirim oʻtkazilganda avtomatik yozilgan AH belgisi ({@code client_request_terms}; kalitsiz — qoʻlda AH shartlari bilan toʻqnashmaydi). */
+    private static String autoTerms(PartyLedger.DocRef receipt) {
+        return "AUTO " + receipt.type() + ":" + receipt.id();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void settle(Actor actor, PartyLedger.DocRef receipt, long branchId, long supplierId) {
+        parties.lockParty(branchId, supplierId, Side.SUPPLIER);
+        List<Allocator.Doc> docs = parties.openDocs(branchId, supplierId, Side.SUPPLIER).stream()
+                .filter(d -> d.open().isNegative() || (d.type().equals(receipt.type()) && d.id() == receipt.id()))
+                .map(d -> new Allocator.Doc(d.type(), d.id(), d.number(), d.open()))
+                .toList();
+        List<Offsetter.Line> lines = Offsetter.plan(docs, null);
+        if (!lines.isEmpty()) {
+            write(actor, Side.SUPPLIER, branchId, supplierId, lines, "Oldindan toʻlangan kirim " + receipt.number(), null, autoTerms(receipt));
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Money openAdvance(long branchId, long supplierId) {
+        Money advance = Money.ZERO;
+        for (PartyLedger.OpenDoc d : parties.openDocs(branchId, supplierId, Side.SUPPLIER)) {
+            if (d.open().isNegative()) {
+                advance = advance.minus(d.open());
+            }
+        }
+        return advance;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void release(Actor actor, PartyLedger.DocRef receipt, long branchId, long supplierId) {
+        // Sarlavha qulfi (cancel bilan bir xil tartib: AH qatori → kontragent qulfi; id boʻyicha — oʻzaro kutib qolmaydi). Parallel bekor
+        // qilishda kutgan soʻrov qatorni qayta oʻqiydi: allaqachon CANCELLED boʻlsa tanlanmaydi — avans ikki marta qaytarilmaydi.
+        jdbc.sql("""
+                SELECT id FROM advance_offset
+                WHERE branch_id = :b AND counterparty_id = :c AND side = 'SUPPLIER' AND status = 'POSTED' AND client_request_id IS NULL
+                  AND client_request_terms = :t
+                ORDER BY id FOR UPDATE""")
+                .param("b", branchId)
+                .param("c", supplierId)
+                .param("t", autoTerms(receipt))
+                .query(Long.class)
+                .list()
+                .forEach(id -> cancel(actor, id, "Kirim bekor qilindi: " + receipt.number()));
     }
 
     /** Soʻralgan shart bir xil koʻrinishda: «koʻpi bilan» summa (yoʻq — «*») va qoʻlda taqsimot (hujjat tartibidan qatʼi nazar). */

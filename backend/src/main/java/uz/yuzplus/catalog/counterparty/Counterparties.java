@@ -47,6 +47,7 @@ import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 import uz.yuzplus.shared.text.SearchMatch;
 import uz.yuzplus.shared.text.SearchText;
 
@@ -60,12 +61,14 @@ class Counterparties {
     private final AuditLog audit;
     private final Clock clock;
     private final Features features;
+    private final ClientZoneScope zoneScope;
 
-    Counterparties(JdbcClient jdbc, AuditLog audit, Clock clock, Features features) {
+    Counterparties(JdbcClient jdbc, AuditLog audit, Clock clock, Features features, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
         this.features = features;
+        this.zoneScope = zoneScope;
     }
 
     // ===== O'qish =====
@@ -422,8 +425,6 @@ class Counterparties {
             throw YuzplusException.badRequest("employee.branchUnknown");
         }
         checkRef("price_type", r.priceTypeId());
-        checkEmployee(r.operatorId());
-        checkEmployee(r.supplyEmployeeId());
         BigDecimal limit = r.creditLimit() == null || r.creditLimit().isBlank() ? null : Money.of(r.creditLimit()).amount();
         Map<String, Object> p = new HashMap<>();
         p.put("cp", counterpartyId);
@@ -478,6 +479,13 @@ class Counterparties {
                     p.put(k, null);
                 }
             }
+        }
+        // Xodim oʻzgargan boʻlsagina tekshiriladi — eski maʼlumotli kartani saqlash xato bermasin.
+        if (customerSide) {
+            checkEmployee(r.operatorId(), branchId, before == null ? null : (Number) before.get("operator_employee_id"));
+        }
+        if (supplierSide) {
+            checkEmployee(r.supplyEmployeeId(), branchId, before == null ? null : (Number) before.get("supply_employee_id"));
         }
         if (customerSide) {
             checkSalesZone(counterpartyId, branchId, r.salesZoneId(), before == null ? null : (Number) before.get("sales_zone_id"), requireZone);
@@ -644,13 +652,18 @@ class Counterparties {
         if (!r.customer() && !r.supplier()) {
             throw YuzplusException.badRequest("counterparty.roleRequired");
         }
-        Optional<String> owner = jdbc.sql("SELECT name FROM counterparty WHERE tin = :tin AND id <> :id")
+        record Owner(long id, String name) {}
+        Optional<Owner> owner = jdbc.sql("SELECT id, name FROM counterparty WHERE tin = :tin AND id <> :id")
                 .param("tin", r.tin().strip())
                 .param("id", exceptId == null ? 0L : exceptId)
-                .query(String.class)
+                .query((rs, n) -> new Owner(rs.getLong("id"), rs.getString("name")))
                 .optional();
         if (owner.isPresent()) {
-            throw YuzplusException.conflict("counterparty.tinTaken", r.tin().strip(), owner.get());
+            // OK2: koʻrinmaydigan karta — nomi qaytarilmaydi
+            if (!zoneScope.counterpartyVisible(owner.get().id())) {
+                throw YuzplusException.conflict("counterparty.tinTakenHidden");
+            }
+            throw YuzplusException.conflict("counterparty.tinTaken", r.tin().strip(), owner.get().name());
         }
         checkRef("region", r.regionId());
     }
@@ -668,16 +681,30 @@ class Counterparties {
         }
     }
 
-    private void checkEmployee(Long id) {
-        if (id == null) {
+    /**
+     * Faol xodim va shu filialga tegishli (yoki barcha filiallar) boʻlishi kerak — xodimlar tanlovi
+     * ({@code Employees.options(actor, branchId)}, rol doirasi «all» ham) bilan bir xil shart. Qiymat oʻzgarmagan boʻlsa tekshirilmaydi.
+     */
+    private void checkEmployee(Long id, long branchId, Number current) {
+        if (id == null || (current != null && current.longValue() == id)) {
             return;
         }
-        boolean ok = jdbc.sql("SELECT EXISTS (SELECT 1 FROM employee WHERE id = :id AND status = 'ACTIVE')")
+        Map<String, Object> row = jdbc.sql("""
+                SELECT (e.branch_id = :b OR e.all_branches OR r.scope = 'all' OR r.code IN ('DIRECTOR', 'ADMIN')) AS in_branch
+                FROM employee e JOIN role r ON r.id = e.role_id
+                WHERE e.id = :id AND e.status = 'ACTIVE'""")
                 .param("id", id)
-                .query(Boolean.class)
-                .single();
-        if (!ok) {
+                .param("b", branchId)
+                .query()
+                .listOfRows()
+                .stream()
+                .findFirst()
+                .orElse(null);
+        if (row == null) {
             throw YuzplusException.badRequest("counterparty.refUnknown");
+        }
+        if (!Boolean.TRUE.equals(row.get("in_branch"))) {
+            throw YuzplusException.badRequest("counterparty.employeeOtherBranch");
         }
     }
 

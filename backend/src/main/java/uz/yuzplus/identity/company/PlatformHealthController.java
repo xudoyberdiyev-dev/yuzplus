@@ -53,6 +53,7 @@ class PlatformHealthController {
     record HealthError(@Schema(description = "Istisno turi (qisqa klass nomi)") String exception,
             @Schema(description = "Soʻrov yoʻli (method + path)") String path, long count,
             @Schema(description = "Taʼsirlangan kompaniyalar soni") int companies,
+            @Schema(description = "Shundan kompaniyasiz (platforma) jurnalidagi soni — aralash guruhda platforma qismi; 0 — yoʻq") long platformCount,
             @Schema(nullable = true, description = "Taʼsirlangan kompaniya — faqat bitta boʻlsa") Long companyId,
             @Schema(nullable = true) String companyName, Instant firstAt, Instant lastAt) {}
 
@@ -127,8 +128,8 @@ class PlatformHealthController {
         int failed = TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.flyway_history WHERE NOT success")
                 .query(Integer.class).single());
 
-        // Texnik 1-kompaniya (P28) ham shu roʻyxatda ataylab qoladi: kontekstsiz (platforma) xatolar public.system_error ga yoziladi —
-        // olib tashlansa «Platforma holati» ularni koʻrsatmay qoʻyadi; sxema migratsiyasi ham shu yerda kuzatiladi.
+        // Texnik 1-kompaniya (P28) ham shu roʻyxatda ataylab qoladi: sxema migratsiyasi shu yerda kuzatiladi (kompaniyaga bogʻlanmagan
+        // xatolar endi platform.system_error da — quyida alohida qoʻshiladi; eski public.system_error yozuvlari ham koʻrinadi).
         record Company(long id, String name, String schema) {}
         List<Company> companies = TenantContext.callPlatform(() -> jdbc.sql("SELECT id, name, schema_name FROM platform.company ORDER BY id")
                 .query((rs, n) -> new Company(rs.getLong(1), rs.getString(2), rs.getString(3))).list());
@@ -138,7 +139,7 @@ class PlatformHealthController {
         String bestText = null;
         long errors24h = 0;
         record Key(String exception, String path) {}
-        record Agg(long count, Set<Long> companies, Instant first, Instant last) {}
+        record Agg(long count, long platform, Set<Long> companies, Instant first, Instant last) {}
         Map<Key, Agg> groups = new HashMap<>();
         for (Company c : companies) {
             if (!SCHEMA.matcher(c.schema()).matches()) {
@@ -157,7 +158,7 @@ class PlatformHealthController {
                                     + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE success AND version IS NOT NULL), "
                                     + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE NOT success)")
                             .query((rs, n) -> new Mig(rs.getString(1), rs.getInt(2), rs.getLong(3))).single();
-                    List<Row> rows = jdbc.sql("SELECT exception, method || ' ' || path, count(*), "
+                    List<Row> rows = jdbc.sql("SELECT exception, method || ' ' || path, sum(occurrences), "
                                     + "min(occurred_at), max(occurred_at) FROM " + s + ".system_error "
                                     + "WHERE occurred_at > now() - interval '24 hours' GROUP BY exception, method, path")
                             .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getTimestamp(4).toInstant(),
@@ -177,8 +178,8 @@ class PlatformHealthController {
                     Agg a = groups.get(k);
                     Set<Long> ids = a == null ? new HashSet<>() : a.companies();
                     ids.add(c.id());
-                    groups.put(k, a == null ? new Agg(r.n(), ids, r.first(), r.last())
-                            : new Agg(a.count() + r.n(), ids, a.first().isBefore(r.first()) ? a.first() : r.first(),
+                    groups.put(k, a == null ? new Agg(r.n(), 0, ids, r.first(), r.last())
+                            : new Agg(a.count() + r.n(), a.platform(), ids, a.first().isBefore(r.first()) ? a.first() : r.first(),
                                     a.last().isAfter(r.last()) ? a.last() : r.last()));
                 }
             } catch (RuntimeException e) {
@@ -186,6 +187,28 @@ class PlatformHealthController {
                 // deb sanaladi (versions’da yoʻq → -1): ogohlantirish yashirinmasin; xatolari esa bu javobga kirmaydi
                 log.warn("Platforma holati: kompaniya {} sxemasi oʻqilmadi: {}", c.id(), e.getClass().getSimpleName());
             }
+        }
+        // kompaniyaga bogʻlanmagan xatolar (kirishsiz, super admin, kontekstsiz rejali ishlar — P29) — kompaniyasiz guruh
+        try {
+            record PRow(String exception, String path, long n, Instant first, Instant last) {}
+            List<PRow> prows = TenantContext.callPlatform(() -> readTx.execute(st -> {
+                jdbc.sql("SELECT set_config('statement_timeout', :t, true)").param("t", SCHEMA_TIMEOUT).query(String.class).single();
+                return jdbc.sql("SELECT exception, method || ' ' || path, sum(occurrences), min(occurred_at), max(occurred_at) "
+                                + "FROM platform.system_error WHERE occurred_at > now() - interval '24 hours' GROUP BY exception, method, path")
+                        .query((rs, n) -> new PRow(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getTimestamp(4).toInstant(),
+                                rs.getTimestamp(5).toInstant())).list();
+            }));
+            for (PRow r : prows) {
+                errors24h += r.n();
+                Key k = new Key(shortName(r.exception()), normalizePath(r.path()));
+                Agg a = groups.get(k);
+                // aralash guruh (kompaniya + platforma): platforma qismi alohida sanaladi — ekranda belgisiz yoʻqolmasin
+                groups.put(k, a == null ? new Agg(r.n(), r.n(), new HashSet<>(), r.first(), r.last())
+                        : new Agg(a.count() + r.n(), a.platform() + r.n(), a.companies(), a.first().isBefore(r.first()) ? a.first() : r.first(),
+                                a.last().isAfter(r.last()) ? a.last() : r.last()));
+            }
+        } catch (RuntimeException e) {
+            log.warn("Platforma holati: platforma xato jurnali oʻqilmadi: {}", e.getClass().getSimpleName());
         }
         final int top = best;
         int behind = (int) companies.stream().filter(c -> versions.getOrDefault(c.id(), -1) < top).count();
@@ -199,7 +222,7 @@ class PlatformHealthController {
                 .forEach(e -> {
                     Agg a = e.getValue();
                     Long only = a.companies().size() == 1 ? a.companies().iterator().next() : null;
-                    errors.add(new HealthError(e.getKey().exception(), e.getKey().path(), a.count(), a.companies().size(), only,
+                    errors.add(new HealthError(e.getKey().exception(), e.getKey().path(), a.count(), a.companies().size(), a.platform(), only,
                             only == null ? null : names.get(only), a.first(), a.last()));
                 });
         return new PlatformHealth(now, started, version, dbOk, ms, sizeMb, platformMig, bestText, companies.size(), behind, failed,

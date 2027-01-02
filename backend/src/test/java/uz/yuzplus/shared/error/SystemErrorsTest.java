@@ -89,7 +89,9 @@ class SystemErrorsTest {
     @Test
     void summaryShowsAnonymousSeparately() {
         var s = new SystemErrors.SystemErrorStatus(Instant.now(), 0, 0, 240, List.of(), List.of());
-        assertThat(SystemErrors.summaryText(s)).contains("Kirishsiz soʻrovlarda: 240 ta urinish").contains("1-kompaniya");
+        assertThat(SystemErrors.summaryText(s)).contains("Kirishsiz soʻrovlarda: 240 ta urinish").doesNotContain("1-kompaniya");
+        assertThat(SystemErrors.summaryText(s, true)).startsWith("⚠️ 100+ (kompaniyasiz — platforma jurnali): ")
+                .contains("240 ta urinish").contains("Platforma holati");
     }
 
     /** XV-12: xom xato matni (SQL boʻlagi, STIR/telefon) saqlanmaydi — faqat tur, SQLState, cheklov nomi, kod joyi. */

@@ -195,6 +195,11 @@ function Editor({
   const err = describeError(save.error);
   const postErr = post.error ? describeError(post.error).message : null;
   const busy = save.isPending || post.isPending;
+  // Omborlar roʻyxati hali kelmagan yoki xato bergan — `body()` omborni topa olmaydi va notoʻgʻri «Omborni tanlang» chiqadi:
+  // shu paytda «Qoralamani saqlash» va «Oʻtkazish» oʻchiq turadi.
+  const whWait = warehouses.isPending === true;
+  const whFailed = warehouses.isError === true && !warehouses.data;
+  const whBlocked = whWait || whFailed;
   // `busy` keyingi chizilishda yangilanadi — tez ikkinchi bosish undan oʻtib ketadi; ref darhol qulflaydi
   const locked = useRef(false);
   // Yangi hujjat saqlandi, sahifa hali almashmadi: keyingi saqlash shu hujjatga yoziladi (ikkinchi hujjat yaratilmaydi)
@@ -203,6 +208,9 @@ function Editor({
   const activeWarehouses = (warehouses.data ?? []).filter((w) => w.active || String(w.id) === warehouseId);
   const warehouseOptions = useWarehouseOptions(activeWarehouses);
   const warehouse = activeWarehouses.find((w) => String(w.id) === warehouseId) ?? null;
+  // Roʻyxat keldi, lekin tanlangan (hujjatdagi) ombor unda yoʻq — oʻchirilgan yoki tanlangan filialga kirmaydi:
+  // «Omborni tanlang» emas, nima boʻlgani aytiladi; tanlov boʻsh va (qatorlar boʻlsa ham) boshqa ombor tanlash mumkin.
+  const whMissing = warehouses.data !== undefined && warehouseId !== null && !warehouse;
   const zones = warehouse?.zones ?? [];
   const zoneName = (id: number) => warehouse?.zones.find((z) => z.id === id)?.name ?? doc?.lines.find((l) => l.zoneId === id)?.zone ?? "";
   const showCost = !doc || doc.totalCost != null;
@@ -229,7 +237,8 @@ function Editor({
   }).length;
 
   function body() {
-    if (!warehouse) return (setLocal(t("errors.warehouse")), null);
+    // ombor roʻyxatda yoʻq — xabar Select ostida (maydon xatosi), yuqorida takrorlanmaydi
+    if (!warehouse) return (setLocal(whMissing ? null : t("errors.warehouse")), null);
     const iso = parseUzDate(date);
     if (!iso) return (setLocal(t("errors.cutoffFormat")), null);
     if (iso > today) return (setLocal(t("errors.cutoffFuture")), null);
@@ -347,13 +356,13 @@ function Editor({
           <Button
             variant={canPost ? "secondary" : "primary"}
             loading={save.isPending && !post.isPending}
-            disabled={post.isPending}
+            disabled={post.isPending || whBlocked}
             onClick={() => saveDraft()}
           >
             {t("drawer.saveDraft")}
           </Button>
           {canPost ? (
-            <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
+            <Button icon={Check} loading={post.isPending} disabled={save.isPending || whBlocked} onClick={postNow}>
               {t("drawer.post")}
             </Button>
           ) : null}
@@ -364,6 +373,7 @@ function Editor({
 
   const content = (
     <div className="flex flex-col gap-4">
+      {editable && whFailed ? <ErrorState error={warehouses.error} onRetry={() => warehouses.refetch()} /> : null}
       {doc?.status === "CANCELLED" && doc.cancelReason ? (
         <Alert tone="info" title={t("drawer.cancelledReason", { reason: doc.cancelReason })}>
           {doc.cancelledBy}
@@ -379,7 +389,7 @@ function Editor({
           <h2 className="border-b border-border px-5 py-4 text-subtitle">{t("doc.info")}</h2>
           <dl className="flex flex-col px-5 py-2">
             <InfoRow k={t("doc.branch")} v={branchName} />
-            <InfoRow k={t("drawer.warehouse")} v={warehouse?.name ?? "—"} />
+            <InfoRow k={t("drawer.warehouse")} v={warehouse?.name ?? doc.warehouse ?? "—"} />
             <InfoRow k={t("drawer.cutoffDate")} v={date} />
             <InfoRow k={t("doc.source")} v={doc.fileName ?? t("doc.manual")} />
             <InfoRow k={t("doc.createdBy")} v={doc.createdBy} />
@@ -394,11 +404,13 @@ function Editor({
         >
           <Select
             label={t("drawer.warehouse")}
-            value={warehouseId}
-            onChange={(v) => (setWarehouseId(v), setLines([]), setAdding(emptyAdd))}
-            disabled={!editable || (doc !== null && lines.length > 0)}
+            value={whMissing ? null : warehouseId}
+            onChange={(v) => (setWarehouseId(v), setLines([]), setAdding(emptyAdd), setLocal(null))}
+            disabled={!editable || (doc !== null && lines.length > 0 && !whMissing)}
             options={warehouseOptions}
-            hint={editable && doc && lines.length > 0 ? t("drawer.warehouseLocked") : undefined}
+            loading={whWait}
+            error={editable && whMissing ? t("errors.warehouseMissing") : undefined}
+            hint={editable && doc && lines.length > 0 && !whMissing ? t("drawer.warehouseLocked") : undefined}
             required
           />
           <TextField
@@ -663,13 +675,13 @@ function Editor({
                   <Button
                     variant={canPost ? "secondary" : "primary"}
                     loading={save.isPending && !post.isPending}
-                    disabled={post.isPending}
+                    disabled={post.isPending || whBlocked}
                     onClick={() => saveDraft()}
                   >
                     {t("drawer.saveDraft")}
                   </Button>
                   {canPost ? (
-                    <Button icon={Check} loading={post.isPending} disabled={save.isPending} onClick={postNow}>
+                    <Button icon={Check} loading={post.isPending} disabled={save.isPending || whBlocked} onClick={postNow}>
                       {t("drawer.post")}
                     </Button>
                   ) : null}

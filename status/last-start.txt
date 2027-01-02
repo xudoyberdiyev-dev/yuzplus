@@ -1,1 +1,1 @@
-▶️ 100+: 19:05 sessiya boshlandi — reja: muzlatish (faqat xato tuzatish): kirim/KK qayta yuborish parallel holati, haydovchi «Qisman» takrori, CI tozalash, 23-ssenariy fixme; xavfsizlik sohasi «bogʻliqliklar va CI»
+▶️ 100+: 19:03 sessiya boshlandi — reja: xavfsizlik sohasi «fayl yuklash, Excel/PDF», hisobot/monitorlarda «barcha filiallar» nomuvofiqligi, ikki firmada kam pul va qisman toʻlov ssenariysi (20:15 dan keyin develop’ga kod yoʻq — 21:00 reliz)

@@ -150,8 +150,12 @@ public class AuthService {
                 .orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
     }
 
-    /** Sessiyani yangilash uchun (masalan, rol o'zgargandan keyin) — bazadan qayta o'qiydi. */
-    @Transactional(readOnly = true)
+    /**
+     * Sessiyani yangilash uchun (masalan, rol o'zgargandan keyin) — bazadan qayta o'qiydi. Faqat oʻqiydi; kutilgan rad
+     * (bloklangan / topilmadi) tashqi tranzaksiyani «rollback-only» qilmaydi — masalan, {@code MobileTokens.login}
+     * ({@code noRollbackFor}) 403 ni 500 ({@code UnexpectedRollbackException}) ga aylantirmasin va urinishlar hisobi saqlansin.
+     */
+    @Transactional(readOnly = true, noRollbackFor = YuzplusException.class)
     public UsernamePasswordAuthenticationToken reload(long employeeId) {
         var a = accounts.findById(employeeId).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         if (a.blocked() || directory.accountBlocked(a.login())) {
@@ -194,7 +198,10 @@ public class AuthService {
             throw YuzplusException.badRequest("auth.passwordSame");
         }
         passwords.check(newPassword, a.login());
-        accounts.changePassword(employeeId, encoder.encode(newPassword), clock.instant());
+        // parallel almashtirish/tiklash: faqat tekshirilgan parol hali joriy boʻlsa yoziladi
+        if (!accounts.changePassword(employeeId, a.passwordHash(), encoder.encode(newPassword), clock.instant())) {
+            throw YuzplusException.badRequest("auth.currentPasswordWrong");
+        }
         accounts.endOtherSessions(employeeId, a.login(), keepSessionId);
         audit.record(AuditEntry.of("auth.passwordChanged", "employee", employeeId), new Actor(a.id(), a.branchId(), YuzplusPrincipal.allBranches(a.roleCode(), a.allBranches())));
     }

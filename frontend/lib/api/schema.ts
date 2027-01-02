@@ -19483,6 +19483,11 @@ export interface components {
             lastAt: string;
             /** @description Soʻrov yoʻli (method + path) */
             path: string;
+            /**
+             * Format: int64
+             * @description Shundan kompaniyasiz (platforma) jurnalidagi soni — aralash guruhda platforma qismi; 0 — yoʻq
+             */
+            platformCount: number;
         };
         HelpfulRequest: {
             helpful: boolean;
@@ -25011,6 +25016,8 @@ export interface components {
             lines: components["schemas"]["ReceiptLine"][];
             note?: string;
             number: string;
+            /** @description SPEC 5.1: shu filialda taʼminotchining ochiq (taqsimlanmagan) avansi — oldindan toʻlangan kirim oʻtkazilganda aynan shundan yopiladi; eski qarz boʻlsa ham saldodan farq qiladi. Saldo koʻrinadiganlarga */
+            openAdvance?: string;
             /** @description Hujjat bo'yicha to'lanmagan qoldiq (yozilgan qarz − to'lovlar) */
             openAmount?: string;
             owner?: string;
@@ -33425,7 +33432,10 @@ export interface operations {
     };
     list_49: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Faqat shu filial xodimlari (va «barcha filiallar» xodimlari); filialga ruxsat boʻlmasa — boʻsh roʻyxat */
+                branchId?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -26,6 +26,12 @@ public final class TenantContext {
      * ({@link #callPlatform}), kompaniya yaratish. Oddiy {@link #callAs} uni har doim oʻchiradi.
      */
     private static final ThreadLocal<Boolean> ELEVATED = new ThreadLocal<>();
+    /**
+     * HTTP soʻrovda sessiyada kompaniya yoʻq (kirishsiz, super admin): {@link TenantFilter} {@link Tenant#DEFAULT} ni faqat
+     * oʻrinbosar sifatida qoʻygan — soʻrov hech qaysi kompaniyaga tegishli emas ({@link #unresolved()}). Har qanday aniq
+     * kirish ({@link #callAs}, {@link #enter}, …) uni blok davomida oʻchiradi.
+     */
+    private static final ThreadLocal<Boolean> UNRESOLVED = new ThreadLocal<>();
     private static final AtomicLong FALLBACKS = new AtomicLong();
     private static final AtomicLong LOGGED = new AtomicLong();
     private static final int LOGGED_FALLBACKS = 20;
@@ -94,6 +100,19 @@ public final class TenantContext {
         runElevated(Tenant.DEFAULT, task);
     }
 
+    /** Joriy kontekst — kompaniyasiz HTTP soʻrovdagi oʻrinbosar 1-kompaniya (yuqoridagi {@code UNRESOLVED}). */
+    public static boolean unresolved() {
+        return Boolean.TRUE.equals(UNRESOLVED.get());
+    }
+
+    static void setUnresolved(boolean value) {
+        if (value) {
+            UNRESOLVED.set(Boolean.TRUE);
+        } else {
+            UNRESOLVED.remove();
+        }
+    }
+
     /** Joriy blok imtiyozlimi ({@link #callElevated}). */
     public static boolean elevated() {
         return Boolean.TRUE.equals(ELEVATED.get());
@@ -105,13 +124,16 @@ public final class TenantContext {
         }
         Tenant previous = CURRENT.get();
         Boolean previousElevated = ELEVATED.get();
+        boolean previousUnresolved = unresolved();
         CURRENT.set(tenant);
         setElevated(elevated);
+        setUnresolved(false);
         try {
             return task.get();
         } finally {
             restore(previous);
             setElevated(Boolean.TRUE.equals(previousElevated));
+            setUnresolved(previousUnresolved);
         }
     }
 
@@ -130,11 +152,14 @@ public final class TenantContext {
         }
         Tenant previous = CURRENT.get();
         boolean previousElevated = elevated();
+        boolean previousUnresolved = unresolved();
         CURRENT.set(tenant);
         setElevated(false);
+        setUnresolved(false);
         return () -> {
             restore(previous);
             setElevated(previousElevated);
+            setUnresolved(previousUnresolved);
         };
     }
 
@@ -147,32 +172,40 @@ public final class TenantContext {
     /** Fon oqimiga uzatish: hozirgi oqimning kompaniyasi vazifa bajarilayotganda oʻrnatiladi. */
     public static Runnable wrap(Runnable task) {
         Tenant captured = CURRENT.get();
+        boolean capturedUnresolved = unresolved();
         return () -> {
             Tenant previous = CURRENT.get();
             boolean previousElevated = elevated();
+            boolean previousUnresolved = unresolved();
             set(captured);
             setElevated(false);
+            setUnresolved(capturedUnresolved);
             try {
                 task.run();
             } finally {
                 restore(previous);
                 setElevated(previousElevated);
+                setUnresolved(previousUnresolved);
             }
         };
     }
 
     public static <T> Supplier<T> wrap(Supplier<T> task) {
         Tenant captured = CURRENT.get();
+        boolean capturedUnresolved = unresolved();
         return () -> {
             Tenant previous = CURRENT.get();
             boolean previousElevated = elevated();
+            boolean previousUnresolved = unresolved();
             set(captured);
             setElevated(false);
+            setUnresolved(capturedUnresolved);
             try {
                 return task.get();
             } finally {
                 restore(previous);
                 setElevated(previousElevated);
+                setUnresolved(previousUnresolved);
             }
         };
     }
@@ -214,6 +247,7 @@ public final class TenantContext {
     static void clear() {
         CURRENT.remove();
         ELEVATED.remove();
+        UNRESOLVED.remove();
     }
 
     private static void restore(Tenant previous) {

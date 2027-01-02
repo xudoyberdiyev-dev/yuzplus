@@ -191,8 +191,17 @@ function HealthBody({ h, stale }: { h: PlatformHealth; stale: boolean }) {
                         <Link href={`/admin/companies/${e.companyId}`} className="text-link hover:underline">
                           {e.companyName ?? `#${e.companyId}`}
                         </Link>
+                      ) : e.companies === 0 ? (
+                        // faqat platforma jurnalidagi guruh (kirishsiz, super admin, kontekstsiz rejali ish) — «0 ta kompaniya» emas
+                        <span className="text-text-secondary">{t("healthNoCompany")}</span>
                       ) : (
                         t("healthNCompanies", { n: e.companies })
+                      )}
+                      {e.companies > 0 && e.platformCount > 0 && (
+                        // aralash guruh: kompaniya(lar) + kompaniyasiz (platforma) jurnali — platforma qismi belgisiz qolmasin
+                        <span className="block text-caption text-text-secondary">
+                          {t("healthPlusNoCompany", { n: formatQuantity(e.platformCount) })}
+                        </span>
                       )}
                     </td>
                     <td className="px-[16px] py-[10px] text-right tabular-nums">{formatDateTime(new Date(e.firstAt))}</td>

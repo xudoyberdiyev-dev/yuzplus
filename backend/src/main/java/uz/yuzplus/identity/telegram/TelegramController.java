@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.security.LiveSessionCheck;
+import uz.yuzplus.shared.tenant.TenantRoles;
 
 /** V5-5: Telegramni profilga ulash va bot webhook'i (tasdiq tugmalari). */
 @RestController
@@ -34,9 +37,13 @@ class TelegramController {
     private final CurrentActor currentActor;
     private final JsonMapper json;
     private final String secret;
+    private final LiveSessionCheck sessions;
+    private final TenantRoles roles;
 
     TelegramController(TelegramApprovals telegram, CurrentActor currentActor, JsonMapper json,
-            @Value("${yuzplus.telegram.webhook-secret:}") String secret) {
+            @Value("${yuzplus.telegram.webhook-secret:}") String secret, LiveSessionCheck sessions, TenantRoles roles) {
+        this.sessions = sessions;
+        this.roles = roles;
         this.telegram = telegram;
         this.currentActor = currentActor;
         this.json = json;
@@ -63,8 +70,11 @@ class TelegramController {
     @PostMapping("/api/me/telegram/link")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Telegramni ulash: bir martalik havola (15 daqiqa) — botda /start <kod>")
-    TelegramApprovals.TelegramLink linkTelegram() {
-        return telegram.newCode(me());
+    TelegramApprovals.TelegramLink linkTelegram(HttpServletRequest request) {
+        long me = me();
+        LiveSessionCheck.Ticket ticket = sessions.capture(request, me).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+        // seanslar jadvali platformada: tranzaksiya ichidan kompaniya rolisiz oʻqiladi
+        return telegram.newCode(me, () -> roles.platform(() -> sessions.stale(Set.of(ticket)).isEmpty()));
     }
 
     @DeleteMapping("/api/me/telegram")

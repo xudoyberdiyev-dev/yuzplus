@@ -58,6 +58,14 @@ class AnonymousErrorLimitIT {
             s.setAttribute("YUZPLUS_PLATFORM_SESSION_KEY", "sinov-kalit");
             return "ok";
         }
+
+        /** Kompaniyaga kirgan sessiyani taqlid qiladi: sessiyada kompaniya id si (kirishda yoziladigan atribut). */
+        @GetMapping(PREFIX + "kirish/kompaniya")
+        @PreAuthorize("permitAll()")
+        String companyLogin(HttpServletRequest request) {
+            request.getSession(true).setAttribute(uz.yuzplus.shared.tenant.TenantFilter.SESSION_ATTR, Tenant.DEFAULT.companyId());
+            return "ok";
+        }
     }
 
     @Autowired
@@ -72,6 +80,9 @@ class AnonymousErrorLimitIT {
     @Autowired
     Tenants tenants;
 
+    @Autowired
+    org.springframework.security.crypto.password.PasswordEncoder encoder;
+
     @BeforeEach
     @AfterEach
     void clean() {
@@ -80,19 +91,33 @@ class AnonymousErrorLimitIT {
                 .param("p", PREFIX + "%")
                 .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
                 .update());
+        TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.system_error WHERE path LIKE :p OR path = :o")
+                .param("p", PREFIX + "%")
+                .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
+                .update());
     }
 
     private long occurrences(String sqlWhere) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql(
-                        "SELECT coalesce(sum(occurrences), 0) FROM system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
+        return TenantContext.callPlatform(() -> jdbc.sql(
+                        "SELECT coalesce(sum(occurrences), 0) FROM platform.system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
                 .param("p", PREFIX + "%")
                 .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
                 .query(Long.class)
                 .single());
     }
 
+    /** Kompaniyasiz soʻrov yozuvlari — platforma jurnalida (P29). */
     private long rows(String sqlWhere) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.system_error WHERE (path LIKE :p OR path = :o) AND " + sqlWhere)
+                .param("p", PREFIX + "%")
+                .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
+                .query(Long.class)
+                .single());
+    }
+
+    /** 1-kompaniya jurnalidagi shu sinov yozuvlari — kompaniyasiz soʻrovda har doim 0 boʻlishi kerak. */
+    private long companyOneRows() {
+        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p OR path = :o")
                 .param("p", PREFIX + "%")
                 .param("o", ContextlessErrorLimit.OVERFLOW_KEY)
                 .query(Long.class)
@@ -134,7 +159,8 @@ class AnonymousErrorLimitIT {
         assertThat(occurrences("anonymous")).isEqualTo(150);
         List<String> out = HealthAlertsIT.bare(alerts::check);
         assertThat(out).noneMatch(t -> t.startsWith("🔴"));
-        assertThat(out).singleElement().asString().startsWith("🟠").contains("kirishsiz").contains("1-kompaniya (texnik)");
+        assertThat(out).singleElement().asString().startsWith("🟠").contains("kirishsiz").contains("platforma jurnalida");
+        assertThat(companyOneRows()).as("kirishsiz xato 1-kompaniya jurnaliga tushmaydi").isZero();
     }
 
     /** Super admin (platforma sessiyasi, Spring Authentication emas) xatosi — kirgan foydalanuvchi xatosi: anonim emas, cheklanmaydi. */
@@ -147,6 +173,75 @@ class AnonymousErrorLimitIT {
         }
         assertThat(rows("NOT anonymous")).as("super admin xatosi — kontekstli, har biri alohida").isEqualTo(3);
         assertThat(rows("anonymous")).isZero();
+        assertThat(companyOneRows()).as("super admin xatosi 1-kompaniya jurnaliga tushmaydi").isZero();
+    }
+
+    /** Musbat holat: haqiqiy kompaniya sessiyasi (sessiyada kompaniya bor) — xato oʻsha kompaniya jurnalida, platformada emas. */
+    @Test
+    void companySessionErrorGoesToCompanyJournal() throws Exception {
+        MvcResult login = mvc.perform(get(PREFIX + "kirish/kompaniya")).andExpect(status().isOk()).andReturn();
+        Cookie session = sessionCookie(login);
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(get(PREFIX + "9").cookie(session).with(user("sinov"))).andExpect(status().isInternalServerError());
+        }
+        assertThat(companyOneRows()).as("kompaniya sessiyasi xatosi — kompaniya jurnalida").isEqualTo(3);
+        assertThat(rows("true")).as("platforma jurnaliga tushmaydi").isZero();
+    }
+
+    /** Musbat holat: mobil (haydovchi) token — kompaniyani token oʻzi belgilaydi, xato kompaniya jurnalida, platformada emas. */
+    @Test
+    void mobileTokenErrorGoesToCompanyJournal() throws Exception {
+        String loginName = "xj" + uz.yuzplus.UniqueCodes.hex(8);
+        String password = "Boshlangich-123";
+        try {
+            TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("""
+                    INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password)
+                    SELECT :login, 'Sinov Haydovchi', id, :hash, 'ACTIVE', false FROM role WHERE code = 'DRIVER'""")
+                    .param("login", loginName)
+                    .param("hash", encoder.encode(password))
+                    .update());
+            String json = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/mobile/auth/login")
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                            .content("{\"login\":\"" + loginName + "\",\"password\":\"" + password + "\",\"device\":\"Sinov telefon\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            String token = com.jayway.jsonpath.JsonPath.read(json, "$.token");
+            for (int i = 0; i < 2; i++) {
+                mvc.perform(get(PREFIX + "10").header("Authorization", "Bearer " + token)).andExpect(status().isInternalServerError());
+            }
+            assertThat(companyOneRows()).as("mobil token xatosi — kompaniya jurnalida").isEqualTo(2);
+            assertThat(rows("true")).as("platforma jurnaliga tushmaydi").isZero();
+        } finally {
+            deleteTestEmployee(loginName);
+        }
+    }
+
+    /** Sinov xodimi va uning izlari (mobil token, qurilma, platforma yoʻnaltirishi, hisob) — FK tartibida oʻchiriladi; audit qoladi. */
+    private void deleteTestEmployee(String loginName) {
+        List<Long[]> emp = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT id, account_id FROM employee WHERE login = :l")
+                .param("l", loginName)
+                .query((rs, n) -> new Long[] {rs.getLong(1), rs.getObject(2) == null ? null : rs.getLong(2)})
+                .list());
+        for (Long[] e : emp) {
+            List<String> hashes = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql(
+                            "SELECT token_hash FROM mobile_device_token WHERE employee_id = :e").param("e", e[0]).query(String.class).list());
+            TenantContext.runAs(Tenant.DEFAULT, () -> {
+                jdbc.sql("DELETE FROM mobile_device_token WHERE employee_id = :e").param("e", e[0]).update();
+                jdbc.sql("DELETE FROM device_token WHERE employee_id = :e").param("e", e[0]).update();
+                jdbc.sql("DELETE FROM employee WHERE id = :e").param("e", e[0]).update();
+            });
+            TenantContext.runPlatform(() -> {
+                for (String h : hashes) {
+                    jdbc.sql("DELETE FROM platform.device_route WHERE token_hash = :h").param("h", h).update();
+                }
+                if (e[1] != null) {
+                    jdbc.sql("DELETE FROM platform.membership WHERE account_id = :a").param("a", e[1]).update();
+                    jdbc.sql("DELETE FROM platform.account WHERE id = :a").param("a", e[1]).update();
+                }
+            });
+        }
     }
 
     private static Cookie sessionCookie(MvcResult r) {
@@ -180,6 +275,7 @@ class AnonymousErrorLimitIT {
             mvc.perform(get(PREFIX + "7").with(user("sinov"))).andExpect(status().isInternalServerError());
         }
         assertThat(rows("NOT anonymous")).as("kirgan foydalanuvchi xatosi cheklanmaydi").isEqualTo(5);
+        assertThat(companyOneRows()).as("sessiyada kompaniya yoʻq — 1-kompaniya jurnaliga emas").isZero();
     }
 
     private HealthAlerts alerts(long threshold, long anonymousThreshold) {

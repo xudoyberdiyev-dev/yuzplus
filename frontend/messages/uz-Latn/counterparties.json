@@ -578,6 +578,7 @@
       "cReq": "«{f}» toʻldirilmagan",
       "cTinBad": "STIR notoʻgʻri: «{t}» — 9 raqam (yoki JShShIR 14 raqam)",
       "cTinTaken": "Bu STIR bilan kontragent allaqachon bor: {n}",
+      "cTinHidden": "Bu STIR bilan kontragent allaqachon bor — qator yozilmaydi. Rahbaringizga murojaat qiling",
       "cTinDupFile": "Faylda takror STIR — {r}-qator bilan bir xil",
       "cTooLong": "«{f}» juda uzun",
       "cKindUnknown": "Tur tanilmadi: «{t}» — boʻsh qoladi",

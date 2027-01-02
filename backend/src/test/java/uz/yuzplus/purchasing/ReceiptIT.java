@@ -241,7 +241,8 @@ class ReceiptIT {
                 .andExpect(jsonPath("$.hasPrices").value(true))
                 .andExpect(jsonPath("$.lines[0].price").doesNotExist())
                 .andExpect(jsonPath("$.amount").doesNotExist())
-                .andExpect(jsonPath("$.supplierBalance").doesNotExist());
+                .andExpect(jsonPath("$.supplierBalance").doesNotExist())
+                .andExpect(jsonPath("$.openAdvance").doesNotExist());
         send(put("/api/receipts/" + doc), keeper, doc(p, sup, false, line(a, "IB-1", p.main(), 10, 1, null)))
                 .andExpect(status().isForbidden());
 
@@ -1270,5 +1271,299 @@ class ReceiptIT {
             pool.shutdown();
         }
         assertThat(jdbc.sql("SELECT count(*) FROM receipt WHERE supplier_id = :s").param("s", sup).query(Long.class).single()).isEqualTo(8);
+    }
+
+    // ===== 100% oldindan toʻlangan kirim — avansdan (SPEC 5.1) =====
+
+    /** Taqsimlanmagan toʻlov (avans) — jurnalda YT yozuvi. */
+    private long advance(Place p, long sup, String amount) {
+        long yt = UniqueCodes.nextLong(1_000_000L, 9_000_000_000L);
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number, note)
+                VALUES (:b, :s, 'SUPPLIER', -CAST(:a AS NUMERIC), 'YT', :i, :n, 'Avans')""")
+                .param("b", p.branchId()).param("s", sup).param("a", amount).param("i", yt).param("n", "YT-TST-" + yt).update();
+        return yt;
+    }
+
+    private String open(String type, Object doc) {
+        return tx.execute(st -> parties.docOpen(type, Long.parseLong(String.valueOf(doc)))).toString();
+    }
+
+    private List<String> offsets(long sup) {
+        return jdbc.sql("SELECT status || ':' || amount FROM advance_offset WHERE counterparty_id = :s ORDER BY id").param("s", sup)
+                .query(String.class).list();
+    }
+
+    /** Jurnal yigʻindisi = ochiq hujjatlar yigʻindisi (qarz − avans). */
+    private void assertLedgerMatchesOpenDocs(Place p, long sup) {
+        var sum = tx.execute(st -> parties.openDocs(p.branchId(), sup, uz.yuzplus.finance.PartyLedger.Side.SUPPLIER)).stream()
+                .map(d -> d.open()).reduce(uz.yuzplus.shared.money.Money.ZERO, uz.yuzplus.shared.money.Money::plus);
+        assertThat(new java.math.BigDecimal(debt(p.branchId(), sup))).isEqualByComparingTo(sum.amount());
+    }
+
+    @Test
+    void prepaidReceiptIsClosedFromAdvanceAndCancelRestoresIt() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 10);
+        long a = product("KR avansdan", false);
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie admin = loginAs("ADMIN", p.branchId());
+        // Eski oddiy qarz: avans undan emas, faqat oldindan toʻlangan kirimdan yopiladi
+        String old = postedReceipt(manager, doc(p, sup, false, line(a, "AV-0", p.main(), 1, 0, "700")));
+        send(post("/api/receipts/" + old + "/post"), manager, "{}").andExpect(status().isOk());
+        long yt = advance(p, sup, "50000.00");
+
+        // 1) Avans yetadi
+        String kr1 = postedReceipt(manager, doc(p, sup, true, line(a, "AV-1", p.main(), 1, 0, "30000.30")));
+        send(post("/api/receipts/" + kr1 + "/post"), manager, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.debtAmount").value("30000.30"))
+                .andExpect(jsonPath("$.openAmount").value("0.00"));
+        assertThat(open("YT", yt)).isEqualTo("-19999.70");
+        assertThat(open("KR", old)).isEqualTo("700.00");
+        assertThat(offsets(sup)).containsExactly("POSTED:30000.30");
+        // Takror oʻtkazish — rad, ikkinchi taqsimot yoʻq
+        send(post("/api/receipts/" + kr1 + "/post"), manager, "{}").andExpect(status().isConflict());
+        assertThat(offsets(sup)).hasSize(1);
+
+        // 2) Avans yetmaydi — farqi qarz
+        String kr2 = postedReceipt(manager, doc(p, sup, true, line(a, "AV-2", p.main(), 1, 0, "25000.00")));
+        send(post("/api/receipts/" + kr2 + "/post"), manager, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openAmount").value("5000.30"));
+        assertThat(open("YT", yt)).isEqualTo("0.00");
+        assertThat(offsets(sup)).containsExactly("POSTED:30000.30", "POSTED:19999.70");
+
+        // 3) Avans yoʻq — toʻliq qarz, AH yozilmaydi
+        String kr3 = postedReceipt(manager, doc(p, sup, true, line(a, "AV-3", p.main(), 1, 0, "100.00")));
+        send(post("/api/receipts/" + kr3 + "/post"), manager, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openAmount").value("100.00"));
+        assertThat(offsets(sup)).hasSize(2);
+        assertThat(debt(p.branchId(), sup)).isEqualTo("5800.30"); // 700 + 30 000,30 + 25 000 + 100 − 50 000
+        assertLedgerMatchesOpenDocs(p, sup);
+
+        // Akt sverka: har kirim bitta qator, AH juftliklari qoldiqni oʻzgartirmaydi, hammasi bugungi davrda
+        mvc.perform(get("/api/debts/suppliers/" + sup + "/act").param("branchId", "" + p.branchId())
+                        .param("from", today().toString()).param("to", today().toString()).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.opening").value("0.00"))
+                .andExpect(jsonPath("$.closing").value("5800.30"))
+                .andExpect(jsonPath("$.lines[?(@.docType == 'KR')]", hasSize(4)))
+                .andExpect(jsonPath("$.lines[?(@.docType == 'AH')]", hasSize(4)));
+
+        // 4) Bekor qilish (eng uzun sabab bilan): faqat shu kirimning AH si bekor, avans oʻz toʻloviga qaytadi
+        send(post("/api/receipts/" + kr1 + "/cancel"), admin, "{\"reason\":\"" + "x".repeat(300) + "\"}").andExpect(status().isOk());
+        assertThat(open("YT", yt)).isEqualTo("-30000.30");
+        assertThat(open("KR", kr1)).isEqualTo("0.00");
+        assertThat(open("KR", kr2)).isEqualTo("5000.30");
+        assertThat(offsets(sup)).containsExactly("CANCELLED:30000.30", "POSTED:19999.70");
+
+        // 5) AH avval qoʻlda bekor qilingan boʻlsa ham kirim bekor boʻladi, avans ikki marta qaytmaydi
+        long ah2 = jdbc.sql("SELECT id FROM advance_offset WHERE counterparty_id = :s AND status = 'POSTED'").param("s", sup).query(Long.class).single();
+        send(post("/api/advance-offsets/" + ah2 + "/cancel"), admin, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        send(post("/api/receipts/" + kr2 + "/cancel"), admin, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        assertThat(open("YT", yt)).isEqualTo("-50000.00");
+        assertThat(open("KR", kr2)).isEqualTo("0.00");
+        assertThat(debt(p.branchId(), sup)).isEqualTo("-49200.00"); // 700 + 100 − 50 000
+        assertLedgerMatchesOpenDocs(p, sup);
+    }
+
+    /** Parallel: ikki oldindan toʻlangan kirim (har biri ikki marta yuborilgan) bitta avansni faqat bir marta ishlatadi. */
+    @Test
+    void parallelPrepaidReceiptsDoNotSpendAdvanceTwice() throws Exception {
+        Place p = place();
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long a = product("KR avans parallel", false);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
+        try {
+            for (int round = 0; round < 3; round++) {
+                long sup = supplier(p.branchId(), 10);
+                long yt = advance(p, sup, "50000.00");
+                List<String> docs = List.of(
+                        postedReceipt(manager, doc(p, sup, true, line(a, "PA-" + round, p.main(), 1, 0, "30000.30"))),
+                        postedReceipt(manager, doc(p, sup, true, line(a, "PB-" + round, p.main(), 1, 0, "30000.30"))));
+                var go = new java.util.concurrent.CountDownLatch(1);
+                List<Future<Integer>> fs = new java.util.ArrayList<>();
+                for (int i = 0; i < 4; i++) {
+                    String kr = docs.get(i % 2);
+                    fs.add(pool.submit(() -> {
+                        go.await();
+                        return send(post("/api/receipts/" + kr + "/post"), manager, "{}").andReturn().getResponse().getStatus();
+                    }));
+                }
+                go.countDown();
+                List<Integer> codes = new java.util.ArrayList<>();
+                for (Future<Integer> f : fs) {
+                    codes.add(f.get(60, TimeUnit.SECONDS));
+                }
+                assertThat(codes).containsExactlyInAnyOrder(200, 200, 409, 409);
+                assertThat(offsets(sup)).containsExactly("POSTED:30000.30", "POSTED:19999.70");
+                assertThat(open("YT", yt)).isEqualTo("0.00");
+                assertThat(List.of(open("KR", docs.get(0)), open("KR", docs.get(1)))).containsExactlyInAnyOrder("0.00", "10000.60");
+                assertThat(debt(p.branchId(), sup)).isEqualTo("10000.60");
+                assertLedgerMatchesOpenDocs(p, sup);
+            }
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    /**
+     * Eski qarz + avans: saldo (qarz − avans) emas, ochiq avans koʻrsatiladi — oʻtkazishda aynan shu summa yopiladi (frontend «yetmaydi»
+     * ogohlantirishi shu maydondan).
+     */
+    @Test
+    void openAdvanceIsShownSeparatelyFromBalanceWhenOldDebtExists() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 10);
+        long a = product("KR ochiq avans", false);
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        String old = postedReceipt(manager, doc(p, sup, false, line(a, "OA-0", p.main(), 1, 0, "700")));
+        send(post("/api/receipts/" + old + "/post"), manager, "{}").andExpect(status().isOk());
+        long yt = advance(p, sup, "500.00");
+        String kr = postedReceipt(manager, doc(p, sup, true, line(a, "OA-1", p.main(), 1, 0, "1000.00")));
+        mvc.perform(get("/api/receipts/" + kr).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.supplierBalance").value("200.00"))
+                .andExpect(jsonPath("$.openAdvance").value("500.00"));
+        send(post("/api/receipts/" + kr + "/post"), manager, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openAmount").value("500.00"))
+                .andExpect(jsonPath("$.openAdvance").value("0.00"));
+        assertThat(open("YT", yt)).isEqualTo("0.00");
+        assertThat(open("KR", old)).isEqualTo("700.00");
+        assertThat(debt(p.branchId(), sup)).isEqualTo("1200.00");
+        assertLedgerMatchesOpenDocs(p, sup);
+    }
+
+    private long kassa(Cookie who, long branch) throws Exception {
+        MvcResult r = mvc.perform(get("/api/money-accounts").param("branchId", String.valueOf(branch)).cookie(who))
+                .andExpect(status().isOk()).andReturn();
+        return ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$[0].id")).longValue();
+    }
+
+    /** Haqiqiy YT (kassadan, taqsimlanmagan — avans): kassa avval mijoz toʻlovi (MT) bilan toʻldiriladi. */
+    private long postedSupplierPayment(Place p, long sup, Cookie cashier, Cookie director, String amount) throws Exception {
+        long k = kassa(cashier, p.branchId());
+        long customer = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
+                .param("t", String.valueOf(UniqueCodes.nextLong(500_000_000L, 500_000_000L + 99_999_999L)))
+                .param("n", "Dorixona " + UniqueCodes.hex(6))
+                .query(Long.class).single();
+        long mt = id(send(post("/api/payments/customer"), cashier, "{\"branchId\":" + p.branchId() + ",\"customerId\":" + customer
+                + ",\"accountId\":" + k + ",\"amount\":\"" + amount + "\"}").andExpect(status().isCreated()).andReturn());
+        send(post("/api/payments/customer/" + mt + "/post"), cashier, "{}").andExpect(status().isOk());
+        long yt = id(send(post("/api/payments/supplier"), cashier, "{\"branchId\":" + p.branchId() + ",\"supplierId\":" + sup
+                + ",\"accountId\":" + k + ",\"amount\":\"" + amount + "\"}").andExpect(status().isCreated()).andReturn());
+        send(post("/api/payments/supplier/" + yt + "/post"), director, "{}").andExpect(jsonPath("$.advance").value(amount));
+        return yt;
+    }
+
+    /**
+     * Parallel: oldindan toʻlangan kirimni oʻtkazish ∥ oʻsha avans toʻlovini (YT) bekor qilish. Qaysi biri oldin boʻlmasin, jurnal izchil:
+     * YT bekor boʻlsa — AH yoʻq, kirim toʻliq qarz; AH yozilgan boʻlsa — YT bekor qilinmaydi (avans ishlatilgan). Avans ikki marta
+     * yopilmaydi, manfiy ochiq qoldiq (ortiqcha yopilgan kirim) yoʻq. Bekor qilish sababi eng uzun (300) — jurnal izohi ustunga sigʻadi.
+     */
+    @Test
+    void prepaidReceiptPostRacingAdvancePaymentCancelStaysConsistent() throws Exception {
+        Place p = place();
+        long a = product("KR ∥ YT bekor", false);
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", p.branchId());
+        String reason = "{\"reason\":\"" + "ʻ".repeat(300) + "\"}";
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
+        try {
+            for (int round = 0; round < 4; round++) {
+                long sup = supplier(p.branchId(), 10);
+                long yt = postedSupplierPayment(p, sup, cashier, director, "50000.00");
+                String kr = postedReceipt(manager, doc(p, sup, true, line(a, "RY-" + round, p.main(), 1, 0, "30000.30")));
+                var go = new java.util.concurrent.CountDownLatch(1);
+                Future<Integer> postF = pool.submit(() -> {
+                    go.await();
+                    return send(post("/api/receipts/" + kr + "/post"), manager, "{}").andReturn().getResponse().getStatus();
+                });
+                Future<Integer> cancelF = pool.submit(() -> {
+                    go.await();
+                    return send(post("/api/payments/supplier/" + yt + "/cancel"), manager, reason).andReturn().getResponse().getStatus();
+                });
+                go.countDown();
+                int posted = postF.get(60, TimeUnit.SECONDS);
+                int cancelled = cancelF.get(60, TimeUnit.SECONDS);
+                assertThat(posted).as("round " + round).isEqualTo(200);
+                assertThat(cancelled).as("round " + round).isIn(200, 409);
+                if (cancelled == 200) {
+                    // YT oldin bekor boʻldi — avans yoʻq, kirim toʻliq qarz
+                    assertThat(offsets(sup)).as("round " + round).isEmpty();
+                    assertThat(open("KR", kr)).isEqualTo("30000.30");
+                    assertThat(debt(p.branchId(), sup)).isEqualTo("30000.30");
+                    assertThat(jdbc.sql("SELECT count(*) FROM party_ledger WHERE doc_type = 'YT' AND doc_id = :i AND note LIKE 'Bekor: %'")
+                            .param("i", yt).query(Long.class).single()).isPositive();
+                } else {
+                    // Kirim oldin oʻtdi — avansdan yopildi, YT bekor qilinmadi
+                    assertThat(offsets(sup)).as("round " + round).containsExactly("POSTED:30000.30");
+                    assertThat(open("KR", kr)).isEqualTo("0.00");
+                    assertThat(open("YT", yt)).isEqualTo("-19999.70");
+                    assertThat(debt(p.branchId(), sup)).isEqualTo("-19999.70");
+                }
+                assertThat(jdbc.sql("SELECT count(*) FROM advance_offset WHERE counterparty_id = :s AND status = 'POSTED'").param("s", sup)
+                        .query(Long.class).single()).isLessThanOrEqualTo(1L);
+                assertLedgerMatchesOpenDocs(p, sup);
+                // Hech bir hujjat ortiqcha yopilmagan: kirim ochiq qoldigʻi manfiy emas, avans musbat emas
+                assertThat(new java.math.BigDecimal(open("KR", kr))).isGreaterThanOrEqualTo(java.math.BigDecimal.ZERO);
+                assertThat(new java.math.BigDecimal(open("YT", yt))).isLessThanOrEqualTo(java.math.BigDecimal.ZERO);
+            }
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    /** Kirim bekor qilinishi ∥ uning avto AH sini qoʻlda bekor qilish: avans faqat bir marta qaytadi. */
+    @Test
+    void parallelReceiptCancelAndAutoOffsetCancelReturnAdvanceOnce() throws Exception {
+        Place p = place();
+        long a = product("KR bekor ∥ AH bekor", false);
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie admin = loginAs("ADMIN", p.branchId());
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(3);
+        try {
+            for (int round = 0; round < 3; round++) {
+                long sup = supplier(p.branchId(), 10);
+                long yt = advance(p, sup, "50000.00");
+                String kr = postedReceipt(manager, doc(p, sup, true, line(a, "RC-" + round, p.main(), 1, 0, "30000.30")));
+                send(post("/api/receipts/" + kr + "/post"), manager, "{}").andExpect(status().isOk());
+                long ah = jdbc.sql("SELECT id FROM advance_offset WHERE counterparty_id = :s").param("s", sup).query(Long.class).single();
+                var go = new java.util.concurrent.CountDownLatch(1);
+                List<Future<Integer>> fs = List.of(
+                        pool.submit(() -> {
+                            go.await();
+                            return send(post("/api/receipts/" + kr + "/cancel"), admin, "{\"reason\":\"Xato\"}").andReturn().getResponse().getStatus();
+                        }),
+                        pool.submit(() -> {
+                            go.await();
+                            return send(post("/api/receipts/" + kr + "/cancel"), admin, "{\"reason\":\"Xato\"}").andReturn().getResponse().getStatus();
+                        }),
+                        pool.submit(() -> {
+                            go.await();
+                            return send(post("/api/advance-offsets/" + ah + "/cancel"), admin, "{\"reason\":\"" + "x".repeat(300) + "\"}")
+                                    .andReturn().getResponse().getStatus();
+                        }));
+                go.countDown();
+                List<Integer> codes = new java.util.ArrayList<>();
+                for (Future<Integer> f : fs) {
+                    codes.add(f.get(60, TimeUnit.SECONDS));
+                }
+                // Kirim bir marta bekor boʻladi; AH — yo qoʻlda (200), yo kirim bilan (qoʻlda — 409)
+                assertThat(codes.subList(0, 2)).as("round " + round).containsExactlyInAnyOrder(200, 409);
+                assertThat(codes.get(2)).as("round " + round).isIn(200, 409);
+                assertThat(offsets(sup)).as("round " + round).containsExactly("CANCELLED:30000.30");
+                assertThat(open("YT", yt)).isEqualTo("-50000.00");
+                assertThat(open("KR", kr)).isEqualTo("0.00");
+                assertThat(debt(p.branchId(), sup)).isEqualTo("-50000.00");
+                assertLedgerMatchesOpenDocs(p, sup);
+            }
+        } finally {
+            pool.shutdown();
+        }
     }
 }

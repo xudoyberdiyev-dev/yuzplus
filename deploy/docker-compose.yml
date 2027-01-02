@@ -10,6 +10,11 @@ services:
   postgres:
     image: ghcr.io/xudoyberdiyev-dev/yuzplus-postgres:${YUZPLUS_VERSION:-latest}
     restart: unless-stopped
+    # PID 1 — tini: pgBackRest archive-async fon jarayoni (archive-push oʻzidan ajraladi) yetim qolib postmaster’ga
+    # tushmasin — aks holda postmaster uni «untracked child» deb hisoblab, butun bazani qayta ishga tushiradi (crash-loop)
+    init: true
+    # Standart 10 s uzoq checkpoint’ga yetmaydi — SIGKILL boʻlsa keyingi ishga tushishda crash recovery
+    stop_grace_period: 60s
     environment:
       POSTGRES_DB: yuzplus
       POSTGRES_USER: yuzplus
@@ -50,6 +55,8 @@ services:
   backend:
     image: ghcr.io/xudoyberdiyev-dev/yuzplus-backend:${YUZPLUS_VERSION:-latest}
     restart: unless-stopped
+    # server.shutdown=graceful: Spring standart 30 s soʻrovlarni tugatadi — Docker’ning 10 s i uni kesmasin
+    stop_grace_period: 40s
     environment:
       YUZPLUS_DB_URL: jdbc:postgresql://postgres:5432/yuzplus
       YUZPLUS_DB_USER: yuzplus

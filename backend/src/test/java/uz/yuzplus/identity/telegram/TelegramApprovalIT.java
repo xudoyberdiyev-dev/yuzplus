@@ -23,6 +23,12 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,6 +48,8 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.UniqueCodes;
 
 /**
@@ -74,6 +82,15 @@ class TelegramApprovalIT {
 
     @Autowired
     TransactionTemplate tx;
+
+    @Autowired
+    TelegramApprovals approvals;
+
+    @Autowired
+    uz.yuzplus.identity.employee.Employees employees;
+
+    @Autowired
+    uz.yuzplus.identity.role.Roles roles;
 
     @MockitoBean
     TelegramBot bot;
@@ -266,6 +283,165 @@ class TelegramApprovalIT {
                 .isEqualTo(TelegramApprovals.STANDARD_REJECT);
     }
 
+    private static final String EMPLOYEE_WAIT = "SELECT status FROM employee WHERE id = %FOR SHARE";
+
+    /** Tugma bosilgan paytda xodim bloklanayotgan boʻlsa: bloklash tugagach tasdiq rad etiladi, buyurtma va audit oʻzgarmaydi. */
+    @Test
+    void approvalDuringConcurrentBlockIsRejected() throws Exception {
+        Approver a = approver();
+        pressDuring(a, EMPLOYEE_WAIT, () -> jdbc.sql("SELECT id FROM employee WHERE id = :e FOR UPDATE").param("e", a.id()).query(Long.class).single(),
+                () -> jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", a.id()).update());
+        verify(bot).answer(eq("cb" + a.chat()), contains("huquqi yoʻq"));
+    }
+
+    @Test
+    void approvalDuringConcurrentRoleChangeIsRejected() throws Exception {
+        Approver a = approver();
+        pressDuring(a, EMPLOYEE_WAIT, () -> jdbc.sql("UPDATE employee SET role_id = (SELECT id FROM role WHERE code = 'OPERATOR') WHERE id = :e")
+                .param("e", a.id()).update(), () -> { });
+        verify(bot).answer(eq("cb" + a.chat()), contains("huquqi yoʻq"));
+    }
+
+    @Test
+    void approvalDuringConcurrentBranchChangeIsRejected() throws Exception {
+        Approver a = approver();
+        long other = place().branchId();
+        pressDuring(a, EMPLOYEE_WAIT, () -> jdbc.sql("UPDATE employee SET branch_id = :b WHERE id = :e").param("b", other)
+                .param("e", a.id()).update(), () -> { });
+        verify(bot).answer(eq("cb" + a.chat()), contains("Topilmadi"));
+    }
+
+    @Test
+    void approvalDuringConcurrentUnlinkIsRejected() throws Exception {
+        Approver a = approver();
+        pressDuring(a, EMPLOYEE_WAIT, () -> approvals.unlink(a.id()), () -> { });
+        verify(bot).answer(eq("cb" + a.chat()), contains("ulanmagan"));
+    }
+
+    /** Rol ruxsatlarini oʻzgartirish rol qatorini yangilaydi — tugma amali uni kutadi va yangi ruxsatlarni koʻradi. */
+    @Test
+    void approvalDuringConcurrentPermissionRemovalIsRejected() throws Exception {
+        Approver a = approver();
+        pressDuring(a, "SELECT id FROM role WHERE id = %FOR SHARE", () -> roles.setPermissions(a.role(), Set.of("approvals.view")), () -> { });
+        verify(bot).answer(eq("cb" + a.chat()), contains("huquqi yoʻq"));
+    }
+
+    @Test
+    void unlinkDropsPendingCode() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        Session s = loginAs("DIRECTOR", null);
+        String code = link(s.cookie());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/me/telegram").with(csrf())
+                .cookie(s.cookie())).andExpect(status().isNoContent());
+        start(UniqueCodes.nextLong(12_000_000_000L, 12_000_000_000L + 1_000_000_000L), code);
+        mvc.perform(get("/api/me/telegram").cookie(s.cookie())).andExpect(jsonPath("$.linked").value(false));
+    }
+
+    /** Kod soʻrovi xodim qulfini kutayotganda seanslari tugatilsa — kod berilmaydi. */
+    @Test
+    void newCodeAfterConcurrentSessionEndIsRejected() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        Session s = loginAs("DIRECTOR", null);
+        long actor = loginAs("DIRECTOR", null).id();
+        during("SELECT status FROM employee WHERE id = %FOR NO KEY UPDATE",
+                () -> jdbc.sql("SELECT id FROM employee WHERE id = :e FOR NO KEY UPDATE").param("e", s.id()).query(Long.class).single(),
+                () -> employees.endSessions(new uz.yuzplus.shared.security.Actor(actor, null, true), s.id(), null),
+                () -> mvc.perform(post("/api/me/telegram/link").with(csrf()).cookie(s.cookie())).andExpect(status().isUnauthorized()));
+        assertThat(jdbc.sql("SELECT count(*) FROM telegram_link_code WHERE employee_id = :e").param("e", s.id()).query(Long.class).single())
+                .isZero();
+    }
+
+    /** Oʻz filialida Direktor darajasidagi tasdiq huquqi bor, Telegram ulangan xodim va uni kutayotgan buyurtma. */
+    private record Approver(long id, String role, long chat, long order, String data) {}
+
+    private Approver approver() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        when(bot.send(anyLong(), any(), any())).thenReturn(Optional.of(56L));
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId()).cookie();
+        String code = "TA_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", code).param("n", "TA " + code).query(Long.class).single();
+        for (String k : List.of("approvals.view", "approvals.director")) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+        }
+        Session who = loginAs(code, p.branchId());
+        long chat = UniqueCodes.nextLong(9_200_000_000L, 9_200_000_000L + 1_000_000_000L);
+        start(chat, link(who.cookie()));
+        long order = submitted(p, customer(p.branchId()), product(p), operator);
+        return new Approver(who.id(), code, chat, order, button("oa", order));
+    }
+
+    private interface Step {
+        void run() throws Exception;
+    }
+
+    /** {@code change} ochiq turganda tugma bosiladi; {@code finish} dan keyin commit — tasdiq oʻtmagan boʻlishi kerak. */
+    private void pressDuring(Approver a, String waiting, Runnable change, Runnable finish) throws Exception {
+        during(waiting, change, finish, () -> press(a.chat(), a.data()));
+        assertThat(orderStatus(a.order())).isEqualTo("PENDING_APPROVAL");
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.approve.telegram' AND entity_id = :id")
+                .param("id", String.valueOf(a.order())).query(Long.class).single()).isZero();
+    }
+
+    private void during(String waiting, Runnable change, Runnable finish, Step concurrent) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch locked = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            AtomicLong pid = new AtomicLong();
+            Future<?> changing = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
+                change.run();
+                pid.set(jdbc.sql("SELECT pg_backend_pid()").query(Long.class).single());
+                locked.countDown();
+                await(release);
+                finish.run();
+            })));
+            assertThat(locked.await(30, TimeUnit.SECONDS)).isTrue();
+            Future<?> acting = pool.submit(() -> {
+                concurrent.run();
+                return null;
+            });
+            awaitLockWait(pid.get(), waiting, acting);
+            release.countDown();
+            changing.get(30, TimeUnit.SECONDS);
+            acting.get(30, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(30, TimeUnit.SECONDS);
+        }
+    }
+
+    /** Amal aynan {@code blocker} ushlab turgan qatorni {@code query} bilan kutishga tushguncha kutadi. */
+    private void awaitLockWait(long blocker, String query, Future<?> task) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (System.nanoTime() < deadline) {
+            if (task.isDone()) {
+                throw new AssertionError("amal qulfni kutmay tugadi");
+            }
+            if (jdbc.sql("""
+                    SELECT count(*) FROM pg_stat_activity a
+                    WHERE a.pid <> pg_backend_pid() AND a.state = 'active' AND a.wait_event_type = 'Lock'
+                      AND a.query LIKE :q AND :blocker = ANY (pg_blocking_pids(a.pid))""").param("q", query).param("blocker", (int) blocker)
+                    .query(Long.class).single() > 0) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("qulf kutish kuzatilmadi");
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("latch");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** SA6-5: texnik ishlar davomida bot tugmalari va /start kompaniya maʼlumotiga yozmaydi (200, sabab aytiladi); oʻchirilgach — ishlaydi. */
     @Test
     void maintenanceBlocksBotActions() throws Exception {
@@ -306,7 +482,7 @@ class TelegramApprovalIT {
     /** Har yuborish — oʻz tugmasi: qayta yuborilgan buyurtmada faqat oxirgi xabar tugmasi ishlaydi. */
     @Test
     void buttonBelongsToItsSubmission() throws Exception {
-        java.util.concurrent.atomic.AtomicLong messageIds = new java.util.concurrent.atomic.AtomicLong(100);
+        AtomicLong messageIds = new AtomicLong(100);
         when(bot.enabled()).thenReturn(true);
         when(bot.send(anyLong(), any(), any())).thenAnswer(i -> Optional.of(messageIds.incrementAndGet()));
         Place p = place();

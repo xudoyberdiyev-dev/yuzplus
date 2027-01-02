@@ -9,6 +9,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +23,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.security.LiveSessionCheck;
 import uz.yuzplus.shared.text.Texts;
 
 /** Xodimning o'z bildirishnomalari (har kim faqat o'zinikini ko'radi — alohida ruxsat kaliti kerak emas). */
@@ -40,7 +42,11 @@ public class NotificationController {
     private final NotificationStream stream;
     private final Notifications notifications;
 
-    NotificationController(JdbcClient jdbc, CurrentActor currentActor, NotificationStream stream, Notifications notifications) {
+    private final ObjectProvider<LiveSessionCheck> sessionCheck;
+
+    NotificationController(JdbcClient jdbc, CurrentActor currentActor, NotificationStream stream, Notifications notifications,
+            ObjectProvider<LiveSessionCheck> sessionCheck) {
+        this.sessionCheck = sessionCheck;
         this.jdbc = jdbc;
         this.currentActor = currentActor;
         this.stream = stream;
@@ -89,7 +95,17 @@ public class NotificationController {
         // Proksi (Next.js rewrites, nginx) siqmasin va bufer qilmasin — hodisa darhol yetib borsin.
         response.setHeader("Cache-Control", "no-cache, no-transform");
         response.setHeader("X-Accel-Buffering", "no");
-        return stream.subscribe(currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized")));
+        var actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+        // seans/token va doira izi — heartbeat’da tekshiriladi (xodimning oʻzi boshlagan oʻzgarishlar, rol doirasi, kompaniya)
+        // Tekshiruv bor-u iz olinmasa (seans/token yoʻq yoki xodim topilmadi) — oqim izsiz ochilmaydi: izsiz oqim faqat hodisa
+        // bilan yopiladi va heartbeat tekshiruvidan chetda qoladi.
+        LiveSessionCheck check = sessionCheck.getIfAvailable();
+        if (check == null) {
+            return stream.subscribe(actor, null);
+        }
+        LiveSessionCheck.Ticket ticket = check.capture(request, actor.employeeId())
+                .orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+        return stream.subscribe(actor, ticket);
     }
 
     @PostMapping("/{id}/read")

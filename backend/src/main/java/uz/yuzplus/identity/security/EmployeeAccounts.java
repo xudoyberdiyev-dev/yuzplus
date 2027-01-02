@@ -99,14 +99,16 @@ class EmployeeAccounts {
                 .update();
     }
 
-    void changePassword(long id, String newHash, Instant at) {
-        jdbc.sql("""
+    /** Xesh {@code oldHash} dan oʻzgargan boʻlsa — yozilmaydi, {@code false}. */
+    boolean changePassword(long id, String oldHash, String newHash, Instant at) {
+        return jdbc.sql("""
                 UPDATE employee SET password_hash = :h, must_change_password = false, updated_at = :at, version = version + 1
-                WHERE id = :id""")
+                WHERE id = :id AND password_hash = :old""")
                 .param("h", newHash)
+                .param("old", oldHash)
                 .param("at", java.sql.Timestamp.from(at))
                 .param("id", id)
-                .update();
+                .update() == 1;
     }
 
     /** Parol almashganda: joriy seansdan ({@code keepSessionId}) boshqa barcha seanslar, mobil tokenlar va Telegram bogʻlanishi bekor qilinadi. */

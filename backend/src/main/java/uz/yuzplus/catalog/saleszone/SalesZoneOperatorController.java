@@ -24,6 +24,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.BranchStaff;
 import uz.yuzplus.shared.security.CurrentActor;
 
 /**
@@ -101,12 +102,12 @@ class SalesZoneOperatorController {
     @Operation(summary = "Biriktirish uchun operatorlar", description = "Faol, rolida orders.create bor xodimlar (Direktor doirasida).")
     List<ZoneOperatorOption> options() {
         Actor a = actor();
-        return jdbc.sql("""
+        return jdbc.sql(BranchStaff.sql("""
                 SELECT e.id, e.full_name, b.name FROM employee e JOIN role r ON r.id = e.role_id LEFT JOIN branch b ON b.id = e.branch_id
                 WHERE e.status = 'ACTIVE' AND r.code <> 'DIRECTOR'
                   AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = r.id AND rp.permission_key = 'orders.create')
-                  AND (:all OR e.branch_id = :own OR e.all_branches)
-                ORDER BY e.full_name""")
+                  AND (:all OR e.branch_id = :own OR {ALL_BRANCHES})
+                ORDER BY e.full_name"""))
                 .param("all", a.allBranches())
                 .param("own", a.branchId() == null ? -1L : a.branchId())
                 .query((rs, n) -> new ZoneOperatorOption(rs.getLong(1), rs.getString(2), rs.getString(3)))
@@ -211,10 +212,10 @@ class SalesZoneOperatorController {
 
     /** Operator: faol, rolida orders.create bor, zona filialiga tegishli (yoki «Barcha filiallar»). */
     private void checkOperator(long employeeId, long branchId) {
-        boolean ok = jdbc.sql("""
+        boolean ok = jdbc.sql(BranchStaff.sql("""
                 SELECT EXISTS (SELECT 1 FROM employee e JOIN role r ON r.id = e.role_id
-                               WHERE e.id = :e AND e.status = 'ACTIVE' AND (e.branch_id = :b OR e.all_branches)
-                                 AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = r.id AND rp.permission_key = 'orders.create'))""")
+                               WHERE e.id = :e AND e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES})
+                                 AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = r.id AND rp.permission_key = 'orders.create'))"""))
                 .param("e", employeeId)
                 .param("b", branchId)
                 .query(Boolean.class)

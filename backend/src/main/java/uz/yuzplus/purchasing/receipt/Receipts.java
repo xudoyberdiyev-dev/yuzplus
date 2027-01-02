@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.finance.ReceiptAdvances;
 import uz.yuzplus.inventory.BatchKeys;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.inventory.StockLedger.DocRef;
@@ -78,6 +79,7 @@ class Receipts {
     private final StockLedger stock;
     private final StockReservations reservations;
     private final PartyLedger parties;
+    private final ReceiptAdvances advances;
     private final AuditLog audit;
     private final DocumentSequenceService numbers;
     private final Clock clock;
@@ -95,7 +97,8 @@ class Receipts {
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
             SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features,
             QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes, ClientRequests clientRequests,
-            StockReservations reservations) {
+            StockReservations reservations, ReceiptAdvances advances) {
+        this.advances = advances;
         this.reservations = reservations;
         this.clientRequests = clientRequests;
         this.markingCodes = markingCodes;
@@ -355,7 +358,8 @@ class Receipts {
                 qty, bonus, diff, h.createdBy(),
                 h.createdAt().toInstant(), h.acceptedBy(), instant(h.acceptedAt()), h.postedBy(), instant(h.postedAt()), h.cancelledBy(),
                 instant(h.cancelledAt()), h.cancelReason(), out, h.facturaNumber(), kk.map(KkRef::id).orElse(null),
-                kk.map(KkRef::number).orElse(null), prices && damaged.isPositive() ? damaged.toString() : null));
+                kk.map(KkRef::number).orElse(null), prices && damaged.isPositive() ? damaged.toString() : null,
+                prices ? advances.openAdvance(h.branchId(), h.supplierId()).toString() : null));
     }
 
     private record KkRef(long id, String number) {}
@@ -863,6 +867,10 @@ class Receipts {
             Date due = jdbc.sql("SELECT due_date FROM receipt WHERE id = :id").param("id", id).query(Date.class).optional().orElse(null);
             parties.record(new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), h.supplierId(), Side.SUPPLIER, debt,
                     localDate(due), null);
+            if (h.prepaid()) {
+                // SPEC 5.1: summa avansdan yopiladi, yetmagan qismi — qarz
+                advances.settle(actor, new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), h.supplierId());
+            }
         }
         kk.ifPresent(k -> kkLinks.applyReceived(k, id, applied != Resolution.DOCUMENT));
         jdbc.sql("""
@@ -1017,6 +1025,7 @@ class Receipts {
                     .list();
             stock.post(new DocRef(DOC_TYPE, id, h.number()), reverse);
             if (h.status() == ReceiptStatus.POSTED) {
+                advances.release(actor, new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), h.supplierId());
                 Money total = parties.docTotal(DOC_TYPE, id);
                 parties.record(new PartyLedger.DocRef(DOC_TYPE, id, h.number()), h.branchId(), h.supplierId(), Side.SUPPLIER,
                         Money.ZERO.minus(total), null, "Bekor qilindi");
@@ -1052,13 +1061,15 @@ class Receipts {
 
     // ===== Ichki =====
 
-    private record Head(long id, String number, long branchId, long warehouseId, long supplierId, ReceiptStatus status, boolean fromBonus) {}
+    private record Head(long id, String number, long branchId, long warehouseId, long supplierId, ReceiptStatus status, boolean fromBonus,
+            boolean prepaid) {}
 
     private Head lock(long id, Actor actor) {
-        return jdbc.sql("SELECT id, number, branch_id, warehouse_id, supplier_id, status, from_bonus FROM receipt WHERE id = :id FOR UPDATE")
+        return jdbc.sql("SELECT id, number, branch_id, warehouse_id, supplier_id, status, from_bonus, prepaid FROM receipt WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("warehouse_id"),
-                        rs.getLong("supplier_id"), ReceiptStatus.valueOf(rs.getString("status")), rs.getBoolean("from_bonus")))
+                        rs.getLong("supplier_id"), ReceiptStatus.valueOf(rs.getString("status")), rs.getBoolean("from_bonus"),
+                        rs.getBoolean("prepaid")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));

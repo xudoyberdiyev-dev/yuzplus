@@ -52,6 +52,7 @@ import uz.yuzplus.shared.docs.DocRef;
 import uz.yuzplus.shared.docs.DocType;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.BranchStaff;
 import uz.yuzplus.shared.tenant.Tenants;
 import uz.yuzplus.shared.text.SearchText;
 
@@ -74,9 +75,9 @@ class Messages {
     private static final int PAGE = 50;
 
     /** Xodim joriy xodimga ko'rinadimi (filial doirasi) — {@code e} va {@code r} taxalluslari bilan. */
-    private static final String VISIBLE = """
-            e.status = 'ACTIVE' AND (:all OR e.branch_id = :b OR r.code IN ('DIRECTOR', 'ADMIN') OR e.all_branches)
-            AND (NOT :drv OR (r.code IN ('WAREHOUSE_MANAGER', 'OPERATOR', 'BRANCH_MANAGER') AND e.branch_id = :b))""";
+    private static final String VISIBLE = BranchStaff.sql("""
+            e.status = 'ACTIVE' AND (:all OR e.branch_id = :b OR {ALL_BRANCHES})
+            AND (NOT :drv OR (r.code IN ('WAREHOUSE_MANAGER', 'OPERATOR', 'BRANCH_MANAGER') AND e.branch_id = :b))""");
 
     /** CHT-6 (egasi 11.12.2026): haydovchi faqat oʻz filialidagi Ombor mudiri, Operator va Filial rahbariga yozadi. */
     private boolean driver(long me) {
@@ -422,10 +423,10 @@ class Messages {
                 if (branch == null ? !a.allBranches() : !a.canAccessBranch(branch)) {
                     throw YuzplusException.forbidden("messages.branchDenied");
                 }
-                members = new LinkedHashSet<>(jdbc.sql("""
+                members = new LinkedHashSet<>(jdbc.sql(BranchStaff.sql("""
                         SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id
-                        WHERE e.status = 'ACTIVE' AND r.code = :role AND (CAST(:b AS bigint) IS NULL OR e.branch_id = :b OR e.all_branches) AND e.id <> :me
-                        ORDER BY e.id""")
+                        WHERE e.status = 'ACTIVE' AND r.code = :role AND (CAST(:b AS bigint) IS NULL OR e.branch_id = :b OR {ALL_BRANCHES}) AND e.id <> :me
+                        ORDER BY e.id"""))
                         .param("role", role)
                         .param("b", branch)
                         .param("me", me)
@@ -440,7 +441,8 @@ class Messages {
                 if (!a.canAccessBranch(branch)) {
                     throw YuzplusException.forbidden("messages.branchDenied");
                 }
-                members = new LinkedHashSet<>(jdbc.sql("SELECT id FROM employee WHERE status = 'ACTIVE' AND (branch_id = :b OR all_branches) AND id <> :me ORDER BY id")
+                members = new LinkedHashSet<>(jdbc.sql(BranchStaff.sql("SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id"
+                                + " WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES}) AND e.id <> :me ORDER BY e.id"))
                         .param("b", branch)
                         .param("me", me)
                         .query(Long.class)

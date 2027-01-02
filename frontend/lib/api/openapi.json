@@ -6726,6 +6726,16 @@
     "/api/employee-lookup" : {
       "get" : {
         "operationId" : "list_49",
+        "parameters" : [ {
+          "description" : "Faqat shu filial xodimlari (va «barcha filiallar» xodimlari); filialga ruxsat boʻlmasa — boʻsh roʻyxat",
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -43054,9 +43064,14 @@
           "path" : {
             "type" : "string",
             "description" : "Soʻrov yoʻli (method + path)"
+          },
+          "platformCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Shundan kompaniyasiz (platforma) jurnalidagi soni — aralash guruhda platforma qismi; 0 — yoʻq"
           }
         },
-        "required" : [ "companies", "count", "exception", "firstAt", "lastAt", "path" ]
+        "required" : [ "companies", "count", "exception", "firstAt", "lastAt", "path", "platformCount" ]
       },
       "HelpfulRequest" : {
         "type" : "object",
@@ -56028,6 +56043,10 @@
           },
           "number" : {
             "type" : "string"
+          },
+          "openAdvance" : {
+            "type" : "string",
+            "description" : "SPEC 5.1: shu filialda taʼminotchining ochiq (taqsimlanmagan) avansi — oldindan toʻlangan kirim oʻtkazilganda aynan shundan yopiladi; eski qarz boʻlsa ham saldodan farq qiladi. Saldo koʻrinadiganlarga"
           },
           "openAmount" : {
             "type" : "string",

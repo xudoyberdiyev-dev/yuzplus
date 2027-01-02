@@ -1,6 +1,7 @@
 package uz.yuzplus.shared.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.UUID;
@@ -159,7 +160,25 @@ class HealthAlertsIT {
         }
     }
 
-    /** Kompaniya kontekstisiz (rejali vazifa, NONE) kirgan/ichki xato ham 1-kompaniya jurnaliga tushadi va monitoring uni sanaydi. */
+    /** Platforma jurnali (P29) — platforma darajasida (kompaniya roli bilan oʻqib boʻlmaydi). */
+    long platformCount(String where, String p) {
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT coalesce(sum(1), 0) FROM platform.system_error WHERE " + where)
+                .param("p", p).query(Long.class).single());
+    }
+
+    long platformOccurrences(String where, String p) {
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT coalesce(sum(occurrences), 0) FROM platform.system_error WHERE " + where)
+                .param("p", p).query(Long.class).single());
+    }
+
+    void platformDelete(String where, String p) {
+        TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.system_error WHERE " + where).param("p", p).update());
+    }
+
+    /**
+     * Kompaniya kontekstisiz (rejali vazifa, NONE) kirgan/ichki xato kompaniyaga bogʻlanmagan platforma jurnaliga tushadi
+     * (1-kompaniya jurnaliga EMAS — uning «Tizim holati» da koʻrinmaydi) va monitoring uni sanaydi.
+     */
     @Test
     void contextlessRecordIsStoredAndCounted() {
         String marker = "/api/mon-kirishsiz-" + UUID.randomUUID();
@@ -174,25 +193,27 @@ class HealthAlertsIT {
                 TenantContext.runAs(Tenant.NONE, () -> errors.recordScheduled(marker, new IllegalStateException("maxfiy-matn")));
                 return null;
             });
-            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker).query(Long.class).single())
-                    .as("1-kompaniya jurnalida").isEqualTo(2);
-            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p AND message LIKE '%maxfiy-matn%'")
-                    .param("p", marker).query(Long.class).single()).as("xom xato matni yozilmaydi").isZero();
+            assertThat(platformCount("path = :p", marker)).as("platforma jurnalida").isEqualTo(2);
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p")
+                    .param("p", marker).query(Long.class).single())).as("1-kompaniya jurnaliga tushmaydi").isZero();
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, errors::status).recent()).as("kompaniya «Tizim holati» da yoʻq")
+                    .noneMatch(r -> marker.equals(r.path()));
+            assertThat(platformCount("path = :p AND message LIKE '%maxfiy-matn%'", marker)).as("xom xato matni yozilmaydi").isZero();
             assertThat(check(alerts)).singleElement().asString().startsWith("🔴").contains("server xatosi");
         } finally {
-            jdbc.sql("DELETE FROM system_error WHERE path = :p").param("p", marker).update();
+            platformDelete("path = :p", marker);
         }
     }
 
     /**
-     * Kirishsiz soʻrovlar 1-kompaniya jurnalini cheksiz toʻldira olmaydi: bir xil (metod, yoʻl, istisno) takrori daqiqada bitta
+     * Kirishsiz soʻrovlar platforma jurnalini cheksiz toʻldira olmaydi: bir xil (metod, yoʻl, istisno) takrori daqiqada bitta
      * yozuv, turli yoʻllar — daqiqada koʻpi bilan {@link ContextlessErrorLimit#DEFAULT_MAX} ta. Kompaniya kontekstidagi yozuv cheklanmaydi.
      */
     @Test
     void contextlessRecordsAreLimited() {
         String marker = "/api/mon-chegara-" + UUID.randomUUID();
         errors.resetContextlessLimit();
-        jdbc.sql("DELETE FROM system_error WHERE path = '*'").update();
+        platformDelete("path = '*' OR path = :p", "*");
         try {
             bare(() -> {
                 for (int i = 0; i < 5; i++) {
@@ -203,10 +224,9 @@ class HealthAlertsIT {
                 }
                 return null;
             });
-            assertThat(countLike(marker)).as("takror birlashadi, jami daqiqalik chegaradan oshmaydi")
+            assertThat(platformCount("path LIKE :p", marker + "%")).as("takror birlashadi, jami daqiqalik chegaradan oshmaydi")
                     .isEqualTo(ContextlessErrorLimit.DEFAULT_MAX);
-            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker).query(Long.class).single())
-                    .as("bir xil takror — bitta yozuv").isEqualTo(1);
+            assertThat(platformCount("path = :p", marker)).as("bir xil takror — bitta yozuv").isEqualTo(1);
             bare(() -> {
                 for (int i = 0; i < 3; i++) {
                     TenantContext.runAs(Tenant.DEFAULT, () -> errors.record("GET", marker + "/kirgan", new IllegalStateException("k"), true));
@@ -215,13 +235,13 @@ class HealthAlertsIT {
             });
             assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path = :p").param("p", marker + "/kirgan").query(Long.class).single())
                     .as("kirgan foydalanuvchi yozuvi cheklanmaydi").isEqualTo(3);
-            assertThat(jdbc.sql("SELECT occurrences FROM system_error WHERE path = :p").param("p", marker).query(Integer.class).single())
-                    .as("takrorlar sanaladi").isEqualTo(5);
-            assertThat(jdbc.sql("SELECT coalesce(sum(occurrences), 0) FROM system_error WHERE path = '*' AND anonymous").query(Long.class).single())
+            assertThat(platformOccurrences("path = :p", marker)).as("takrorlar sanaladi").isEqualTo(5);
+            assertThat(platformOccurrences("path = :p AND anonymous", "*"))
                     .as("chegaradan ortiqlar (11 ta) yigʻma yozuvda sanaladi").isEqualTo(11);
         } finally {
             errors.resetContextlessLimit();
-            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p OR path = '*'").param("p", marker + "%").update();
+            platformDelete("path LIKE :p OR path = '*'", marker + "%");
+            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p").param("p", marker + "%").update();
         }
     }
 
@@ -239,19 +259,40 @@ class HealthAlertsIT {
                 }
                 return null;
             });
-            assertThat(jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p AND anonymous").param("p", marker + "%")
-                    .query(Long.class).single()).isEqualTo(30);
+            assertThat(platformCount("path LIKE :p AND anonymous", marker + "%")).isEqualTo(30);
             List<String> out = check(alerts);
             assertThat(out).noneMatch(t -> t.startsWith("🔴"));
             assertThat(out).singleElement().asString().startsWith("🟠").contains("kirishsiz");
         } finally {
             errors.resetContextlessLimit();
-            jdbc.sql("DELETE FROM system_error WHERE path LIKE :p").param("p", marker + "%").update();
+            platformDelete("path LIKE :p", marker + "%");
         }
     }
 
-    private long countLike(String prefix) {
-        return jdbc.sql("SELECT count(*) FROM system_error WHERE path LIKE :p").param("p", prefix + "%").query(Long.class).single();
+    /**
+     * Kunlik xulosa: birorta kompaniya qismi yiqilsa ham (forEachActive birinchi xatoni qayta tashlaydi) platforma jurnali
+     * qismi — 30 kundan eski yozuvlarni tozalash va xulosa — baribir bajariladi.
+     */
+    @Test
+    void dailySummaryPlatformPartRunsWhenCompanyFails() {
+        String marker = "/api/mon-kunlik-" + UUID.randomUUID();
+        int id = uz.yuzplus.UniqueCodes.nextInt(9_700_000, 9_799_999);
+        Tenant broken = new Tenant(id, Tenant.schemaFor(id)); // sxemasi (va baza roli) yoʻq — kompaniya qismi yiqiladi
+        SystemErrors daily = new SystemErrors(new FixedTenants(List.of(broken)), jdbc, "", "");
+        TenantContext.runPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.system_error (occurred_at, method, path, exception, message)
+                VALUES (now() - interval '40 days', 'GET', :p, 'x.Eski', 'eski'), (now(), 'GET', :p, 'x.Yangi', 'yangi')""")
+                .param("p", marker).update());
+        try {
+            assertThatThrownBy(() -> bare(() -> {
+                daily.dailySummary();
+                return null;
+            })).as("kompaniya xatosi yashirilmaydi (rejali ish xatosi sifatida yoziladi)").isInstanceOf(RuntimeException.class);
+            assertThat(platformCount("path = :p AND exception = 'x.Eski'", marker)).as("platforma jurnali tozalandi").isZero();
+            assertThat(platformCount("path = :p AND exception = 'x.Yangi'", marker)).as("yangi yozuv qoladi").isEqualTo(1);
+        } finally {
+            platformDelete("path = :p", marker);
+        }
     }
 
     /** Haqiqiy uzilish (platforma soʻrovining oʻzi yiqiladi) — «baza javob bermayapti» hali ham ketadi. */
@@ -262,5 +303,8 @@ class HealthAlertsIT {
         HealthAlerts alerts = new HealthAlerts(deadJdbc, errors, new Tenants(deadJdbc), true, 10, 1, 100, 1, 85);
         assertThat(check(alerts)).singleElement().asString().startsWith("🔴").contains("baza javob bermayapti");
         assertThat(check(alerts)).isEmpty();
+        // faqat kompaniyalar roʻyxati nomaʼlum — sanash chala deb belgilanadi, jimgina 1-kompaniya bilan cheklanmaydi
+        HealthAlerts unknownList = new HealthAlerts(jdbc, errors, new Tenants(deadJdbc), true, 10, 1, 100, 1, 85);
+        assertThat(bare(unknownList::recentErrors).failed()).isEqualTo(1);
     }
 }

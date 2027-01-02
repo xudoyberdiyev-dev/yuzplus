@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.UniqueCodes;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /** Kirish himoyasi: joriy parol urinishlari, oʻz parolini tiklash, kirish maʼlumotlarini boshqarish huquqi, cheklov kalitlari. */
 @SpringBootTest
@@ -235,12 +236,35 @@ class CredentialGuardIT {
         assertThat(telegramLinks(self)).isZero();
     }
 
-    private void linkTelegram(long employeeId) {
+    @Test
+    void telegramLinkEndsWhenBlocked() throws Exception {
+        String dir = uniq("tg-bd");
+        employee(dir, "DIRECTOR", null);
+        Cookie d = login(dir);
+        long op = employee(uniq("tg-bo"), "OPERATOR", branch());
+
+        long chat = linkTelegram(op);
+        assertThat(telegramRoutes(chat)).isOne();
+        mvc.perform(json(post("/api/employees/" + op + "/block"), d, "{\"reason\":\"Sinov\"}"))
+                .andExpect(status().isOk());
+        assertThat(telegramLinks(op)).isZero();
+        assertThat(telegramRoutes(chat)).isZero();
+        mvc.perform(post("/api/employees/" + op + "/unblock").with(csrf()).cookie(d)).andExpect(status().isOk());
+        assertThat(telegramLinks(op)).isZero();
+    }
+
+    private long linkTelegram(long employeeId) {
         long chat = UniqueCodes.nextLong(7_000_000_000L, 7_000_000_000L + 1_000_000_000L);
         jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id, username) VALUES (:e, :c, 'sinov')")
                 .param("e", employeeId).param("c", chat).update();
         jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, now() + interval '15 minutes')")
                 .param("c", UUID.randomUUID().toString().replace("-", "").substring(0, 24)).param("e", employeeId).update();
+        return chat;
+    }
+
+    private long telegramRoutes(long chat) {
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.telegram_route WHERE chat_id = :c")
+                .param("c", chat).query(Long.class).single());
     }
 
     private long telegramLinks(long employeeId) {

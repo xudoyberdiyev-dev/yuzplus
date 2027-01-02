@@ -1391,6 +1391,8 @@
   "healthColFirst": "Birinchi marta",
   "healthColLast": "Oxirgi marta",
   "healthNCompanies": "{n} kompaniya",
+  "healthNoCompany": "Kompaniyasiz (platforma)",
+  "healthPlusNoCompany": "+ kompaniyasiz (platforma): {n} marta",
   "changePassword": "Parolni almashtirish",
   "currentPassword": "Joriy parol",
   "changePasswordText": "Joriy parolni, yangi parolni (kamida 12 belgi) va telefon ilovasidagi kodni kiriting. Boshqa qurilmalardagi seanslaringiz yopiladi.",

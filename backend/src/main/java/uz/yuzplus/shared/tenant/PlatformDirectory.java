@@ -81,7 +81,7 @@ public class PlatformDirectory {
                 .list());
     }
 
-    /** Sessiyadagi kompaniya: faol (toʻxtatilmagan) boʻlsa. */
+    /** Sessiyadagi kompaniya: faol (toʻxtatilmagan) boʻlsa; roʻyxat nomaʼlum boʻlsa — 503 ({@link Tenants#active()}). */
     public Optional<Tenant> activeById(long companyId) {
         return tenants.active().stream().filter(t -> t.companyId() == companyId).findFirst();
     }

@@ -136,15 +136,21 @@ public class SystemErrors {
                 + value + "\r\n").getBytes(StandardCharsets.UTF_8);
     }
 
+    /** Kompaniya jurnali (joriy kompaniya sxemasida) va kompaniyaga bogʻlanmagan xatolar jurnali (P29). */
+    static final String COMPANY_TABLE = "system_error";
+    static final String PLATFORM_TABLE = "platform.system_error";
+
     /**
      * HTTP soʻrovdagi ushlanmagan xatoni yozadi.
      *
      * <p><b>Shart: tranzaksiya ichidan chaqirilmaydi</b> — oʻz ulanishi bilan (avtokommit) yozadi; chaqiruvchi tranzaksiyasi
      * bu paytda allaqachon bekor qilingan boʻladi (xato ishlovchisi).
      *
-     * <p>Joriy kompaniya konteksti boʻlsa — oʻsha kompaniya jurnaliga; kontekst yoʻq yoki {@link Tenant#NONE} boʻlsa — 1-kompaniya
-     * jurnaliga ({@link Tenant#DEFAULT}; 2.01 dan texnik kompaniya, u yerda mijoz maʼlumoti yoʻq). Kirishsiz soʻrovda ham filtr
-     * {@code DEFAULT} qoʻyadi, shuning uchun «kirgan/kirmagan» kontekstdan emas, {@code authenticated} dan aniqlanadi.
+     * <p>Qayerga: soʻrov kompaniyaga bogʻlangan boʻlsa (sessiyada kompaniya, mobil/ekran kaliti, aniq {@link TenantContext#callAs}) —
+     * oʻsha kompaniya jurnaliga. Bogʻlanmagan boʻlsa — kontekst yoʻq, {@link Tenant#NONE} yoki {@link TenantContext#unresolved()}
+     * (kirishsiz soʻrov, super admin: filtr {@link Tenant#DEFAULT} ni faqat oʻrinbosar qilib qoʻyadi) — platforma jurnaliga
+     * ({@value #PLATFORM_TABLE}, {@link TenantContext#callPlatform}); uni hech qaysi kompaniya (baza roli ham) koʻrmaydi, monitoring
+     * ({@code HealthAlerts}) esa sanaydi. Shuning uchun «kirgan/kirmagan» kontekstdan emas, {@code authenticated} dan aniqlanadi.
      * Kirgan foydalanuvchi xatosi — cheklovsiz. Kirishsiz soʻrov xatosi ({@code authenticated=false}) — {@code anonymous} belgisi
      * bilan va chegaralanadi ({@link ContextlessErrorLimit}: oynada (1 daqiqa) koʻpi bilan 30 ta turli yozuv + bitta yigʻma
      * «ortiqcha» yozuv; bir xil metod + yoʻl andozasi + istisno takrori yangi qator emas, mavjud yozuvning {@code occurrences}
@@ -156,12 +162,13 @@ public class SystemErrors {
         String m = cut(method == null ? "?" : method, 10);
         String p = cut(path == null ? "?" : path, 300);
         String type = cut(e.getClass().getName(), 200);
+        Tenant target = target();
         if (authenticated) {
-            write(target(), m, p, type, safeMessage(e), false);
+            write(target, m, p, type, safeMessage(e), false);
             return;
         }
-        Tenant target = target();
-        ContextlessErrorLimit.Decision d = anonymousLimit.admit(target.schema(), m, p, type, System.currentTimeMillis());
+        ContextlessErrorLimit.Decision d = anonymousLimit.admit(target == null ? "platform" : target.schema(), m, p, type,
+                System.currentTimeMillis());
         if (d.firstDrop()) {
             log.warn("Kirishsiz soʻrov xatolari: shu daqiqadagi takror/ortiqcha yozuvlar mavjud yozuvga sanaladi (yangi qator yozilmaydi)");
         }
@@ -182,22 +189,31 @@ public class SystemErrors {
     }
 
     /**
-     * Rejali vazifa xatosi — cheklovsiz (tashqaridan chaqirib boʻlmaydi). <b>Tranzaksiya ichidan chaqirilmaydi</b> (oʻz ulanishi bilan
-     * yozadi). Kompaniya konteksti boʻlmasa — 1-kompaniya jurnaliga.
+     * Rejali vazifa xatosi — cheklovsiz (tashqaridan chaqirib boʻlmaydi). <b>Shart: tranzaksiya ichidan chaqirilmaydi</b> (oʻz
+     * ulanishi bilan yozadi). Kompaniya konteksti boʻlmasa (yoki {@link Tenant#NONE}) — platforma jurnaliga ({@value #PLATFORM_TABLE}).
      */
     public void recordScheduled(String job, Throwable e) {
         write(target(), "SCHEDULED", cut(job == null ? "?" : job, 300), cut(e.getClass().getName(), 200), safeMessage(e), false);
     }
 
+    /** Yozuv egasi: kompaniya yoki {@code null} — kompaniyaga bogʻlanmagan (platforma jurnali). */
     private static Tenant target() {
-        return TenantContext.current().filter(t -> !Tenant.NONE.equals(t)).orElse(Tenant.DEFAULT);
+        if (TenantContext.unresolved()) {
+            return null;
+        }
+        return TenantContext.current().filter(t -> !Tenant.NONE.equals(t)).orElse(null);
+    }
+
+    /** {@code null} — platforma darajasida (kompaniya rolisiz), aks holda — oʻsha kompaniya kontekstida. */
+    private static <T> T in(Tenant target, java.util.function.Supplier<T> task) {
+        return target == null ? TenantContext.callPlatform(task) : TenantContext.callAs(target, task);
     }
 
     /** Yozadi; yozuv id si (yozib boʻlmasa — {@code null}). */
     private Long write(Tenant target, String method, String path, String type, String message, boolean anonymous) {
         try {
-            return TenantContext.callAs(target, () -> jdbc.sql("""
-                            INSERT INTO system_error (method, path, exception, message, anonymous) VALUES (:m, :p, :e, :msg, :a) RETURNING id""")
+            return in(target, () -> jdbc.sql("INSERT INTO " + (target == null ? PLATFORM_TABLE : COMPANY_TABLE)
+                            + " (method, path, exception, message, anonymous) VALUES (:m, :p, :e, :msg, :a) RETURNING id")
                     .param("m", method)
                     .param("p", path)
                     .param("e", type)
@@ -214,8 +230,8 @@ public class SystemErrors {
     /** Birlashtirilgan takror: mavjud kirishsiz yozuvning urinishlar soni oshadi. */
     private void increment(Tenant target, long id, long by) {
         try {
-            TenantContext.runAs(target, () -> jdbc.sql("""
-                            UPDATE system_error SET occurrences = LEAST(occurrences::bigint + :n, 2147483647)::int WHERE id = :id AND anonymous""")
+            in(target, () -> jdbc.sql("UPDATE " + (target == null ? PLATFORM_TABLE : COMPANY_TABLE)
+                            + " SET occurrences = LEAST(occurrences::bigint + :n, 2147483647)::int WHERE id = :id AND anonymous")
                     .param("n", by)
                     .param("id", id)
                     .update());
@@ -269,23 +285,28 @@ public class SystemErrors {
         return sb.toString();
     }
 
+    /** Joriy kompaniya jurnali («Tizim holati»): kompaniyaga bogʻlanmagan (platforma) xatolar bu yerda yoʻq. */
     public SystemErrorStatus status() {
+        return status(COMPANY_TABLE);
+    }
+
+    private SystemErrorStatus status(String table) {
         long[] c = jdbc.sql("""
                 SELECT coalesce(sum(occurrences) FILTER (WHERE NOT anonymous AND occurred_at > now() - interval '24 hours'), 0) AS d,
                        coalesce(sum(occurrences) FILTER (WHERE NOT anonymous), 0) AS w,
                        coalesce(sum(occurrences) FILTER (WHERE anonymous AND occurred_at > now() - interval '24 hours'), 0) AS a
-                FROM system_error WHERE occurred_at > now() - interval '7 days'""")
+                FROM %s WHERE occurred_at > now() - interval '7 days'""".formatted(table))
                 .query((rs, n) -> new long[] {rs.getLong("d"), rs.getLong("w"), rs.getLong("a")})
                 .single();
         List<SystemErrorGroup> top = jdbc.sql("""
-                SELECT exception, path, sum(occurrences) AS n FROM system_error
+                SELECT exception, path, sum(occurrences) AS n FROM %s
                 WHERE NOT anonymous AND occurred_at > now() - interval '24 hours'
-                GROUP BY exception, path ORDER BY n DESC, max(occurred_at) DESC LIMIT 5""")
+                GROUP BY exception, path ORDER BY n DESC, max(occurred_at) DESC LIMIT 5""".formatted(table))
                 .query((rs, n) -> new SystemErrorGroup(rs.getString("exception"), rs.getString("path"), rs.getLong("n")))
                 .list();
         List<SystemErrorRow> recent = jdbc.sql("""
-                SELECT occurred_at, method, path, exception, message FROM system_error WHERE NOT anonymous
-                ORDER BY occurred_at DESC, id DESC LIMIT 20""")
+                SELECT occurred_at, method, path, exception, message FROM %s WHERE NOT anonymous
+                ORDER BY occurred_at DESC, id DESC LIMIT 20""".formatted(table))
                 .query((rs, n) -> new SystemErrorRow(rs.getTimestamp("occurred_at").toInstant(), rs.getString("method"), rs.getString("path"),
                         rs.getString("exception"), rs.getString("message")))
                 .list();
@@ -295,23 +316,54 @@ public class SystemErrors {
     /** Har kuni 08:10 (Toshkent): oxirgi 24 soatda xato bo'lsa — Telegram'ga xulosa (soni va turlari, shaxsiy maʼlumotsiz); eskilarini tozalash. */
     @Scheduled(cron = "0 10 8 * * *", zone = "Asia/Tashkent")
     void dailySummary() {
-        tenants.forEachActive("SystemErrors.dailySummary", this::sendDailySummary);
+        Throwable pending = null;
+        try {
+            // birorta kompaniya yiqilsa forEachActive (qolganlarini bajarib) birinchi xatoni qayta tashlaydi — rejali ish xatosi
+            // sifatida yoziladi; platforma jurnali (tozalash + xulosa) baribir ishlashi shart
+            tenants.forEachActive("SystemErrors.dailySummary", () -> sendDailySummary(false));
+        } catch (RuntimeException | Error e) {
+            pending = e;
+            throw e;
+        } finally {
+            platformDailySummary(pending);
+        }
     }
 
-    private void sendDailySummary() {
-        jdbc.sql("DELETE FROM system_error WHERE occurred_at < now() - make_interval(days => :d)").param("d", KEEP_DAYS).update();
+    /** {@code pending} — kompaniyalar bosqichining asl xatosi (boʻlsa): platforma bosqichining xatosi uni yopmaydi. */
+    private void platformDailySummary(Throwable pending) {
+        try {
+            TenantContext.runPlatform(() -> sendDailySummary(true));
+        } catch (RuntimeException e) {
+            log.warn("Platforma xato jurnali xulosasi ishlamadi: {}", e.getClass().getSimpleName());
+        } catch (Error e) {
+            if (pending == null) {
+                throw e;
+            }
+            pending.addSuppressed(e);
+        }
+    }
+
+    private void sendDailySummary(boolean platform) {
+        String table = platform ? PLATFORM_TABLE : COMPANY_TABLE;
+        jdbc.sql("DELETE FROM " + table + " WHERE occurred_at < now() - make_interval(days => :d)").param("d", KEEP_DAYS).update();
         if (botToken.isBlank() || chatId.isBlank()) {
             return;
         }
-        SystemErrorStatus s = status();
+        SystemErrorStatus s = status(table);
         if (s.last24h() == 0 && s.anonymous24h() == 0) {
             return;
         }
-        send(summaryText(s));
+        send(summaryText(s, platform));
     }
 
     static String summaryText(SystemErrorStatus s) {
-        StringBuilder text = new StringBuilder("⚠️ 100+: oxirgi 24 soatda ").append(s.last24h()).append(" ta server xatosi (7 kunda ")
+        return summaryText(s, false);
+    }
+
+    /** {@code platform} — kompaniyaga bogʻlanmagan xatolar (kirishsiz, super admin, kontekstsiz rejali ishlar) xulosasi. */
+    static String summaryText(SystemErrorStatus s, boolean platform) {
+        StringBuilder text = new StringBuilder(platform ? "⚠️ 100+ (kompaniyasiz — platforma jurnali): oxirgi 24 soatda " : "⚠️ 100+: oxirgi 24 soatda ")
+                .append(s.last24h()).append(" ta server xatosi (7 kunda ")
                 .append(s.last7d()).append(").");
         for (SystemErrorGroup g : s.top24h()) {
             String type = g.exception().substring(g.exception().lastIndexOf('.') + 1);
@@ -319,9 +371,9 @@ public class SystemErrors {
         }
         if (s.anonymous24h() > 0) {
             text.append("\n• Kirishsiz soʻrovlarda: ").append(s.anonymous24h())
-                    .append(" ta urinish (yuqoridagi songa kirmaydi; yozuvlar 1-kompaniya — texnik — jurnalida).");
+                    .append(" ta urinish (yuqoridagi songa kirmaydi).");
         }
-        text.append("\nTafsilot: Sozlamalar → Xavfsizlik → Tizim holati.");
+        text.append(platform ? "\nTafsilot: super admin → Platforma holati." : "\nTafsilot: Sozlamalar → Xavfsizlik → Tizim holati.");
         return text.toString();
     }
 

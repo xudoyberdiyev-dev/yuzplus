@@ -47,6 +47,7 @@ import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.shared.security.BranchStaff;
 
 /**
  * IN — inventarizatsiya (T12: draft → count → check → posted; cancelled). Sanoq ochilganda (inventory.openCount) qamrovdagi qoldiq
@@ -416,8 +417,9 @@ class InventoryCounts {
                     .zones()
                     .add(new ScopeProductZone(x.zoneId(), x.batches()));
         }
-        List<MemberRef> staff = jdbc.sql("""
-                SELECT id, full_name FROM employee WHERE status = 'ACTIVE' AND (branch_id = :b OR all_branches) ORDER BY full_name""")
+        List<MemberRef> staff = jdbc.sql(BranchStaff.sql("""
+                SELECT e.id, e.full_name FROM employee e JOIN role r ON r.id = e.role_id
+                WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES}) ORDER BY e.full_name"""))
                 .param("b", w.branchId())
                 .query((rs, n) -> new MemberRef(rs.getLong("id"), rs.getString("full_name")))
                 .list();
@@ -733,8 +735,10 @@ class InventoryCounts {
         }
         List<Long> members = r.memberIds() == null ? List.of() : r.memberIds().stream().distinct().toList();
         if (!members.isEmpty()) {
-            long ok = jdbc.sql("""
-                    SELECT count(*) FROM employee e JOIN warehouse w ON w.branch_id = e.branch_id WHERE e.id IN (:m) AND w.id = :w""")
+            // komissiya aʼzosi — faol, ombor filiali xodimi yoki «barcha filiallar» xodimi (tanlov roʻyxati bilan bir xil)
+            long ok = jdbc.sql(BranchStaff.sql("""
+                    SELECT count(*) FROM employee e JOIN role r ON r.id = e.role_id JOIN warehouse w ON w.id = :w
+                    WHERE e.id IN (:m) AND e.status = 'ACTIVE' AND (e.branch_id = w.branch_id OR {ALL_BRANCHES})"""))
                     .param("m", members)
                     .param("w", warehouseId)
                     .query(Long.class)

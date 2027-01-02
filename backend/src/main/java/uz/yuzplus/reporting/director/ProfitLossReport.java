@@ -279,14 +279,15 @@ class ProfitLossReport {
     private static final Money[] ZERO2 = {Money.ZERO, Money.ZERO};
 
     /**
-     * CH2 (maʼlumot qatorlari, sof foydaga qoʻshilmaydi): [0] — oy davomida tasdiqlangan taʼminotchi chegirmalari (BNS, bonus balansga);
+     * CH2 (maʼlumot qatorlari, sof foydaga qoʻshilmaydi): [0] — oy davomida tasdiqlangan taʼminotchi chegirmalari (BNS, bonus balansga;
+     * kirim bekor qilinsa — teskari yozuv oʻz sanasidagi oyda ayriladi, akt sverkadagi kabi);
      * [1] — bonus partiyalar (tannarx 0) sotuvidan foyda QQSsiz (qaytarishlar hisobga olinmaydi).
      */
     private Map<YearMonth, Money[]> bonus(LocalDate f, LocalDate t, Long branchId) {
         Map<YearMonth, Money[]> out = new HashMap<>();
         jdbc.sql("""
                 SELECT to_char((occurred_at AT TIME ZONE 'Asia/Tashkent')::date, 'YYYY-MM') AS m, sum(amount) AS amount FROM supplier_bonus_ledger
-                WHERE doc_type = 'BNS' AND amount > 0 AND (occurred_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN :f AND :t
+                WHERE doc_type = 'BNS' AND (occurred_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN :f AND :t
                   AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)
                 GROUP BY 1""")
                 .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId)

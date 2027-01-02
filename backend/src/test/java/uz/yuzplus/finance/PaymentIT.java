@@ -513,6 +513,50 @@ class PaymentIT {
         assertThat(balance(k)).isEqualTo("5000.00");
     }
 
+    /**
+     * Eng uzun sabab (300 belgi): «Bekor: » + sabab = 307 — jurnal izohi ustunlari ({@code party_ledger.note}, {@code money_move.note},
+     * VARCHAR 300) ga qisqartirilib yoziladi (avval 500 berardi); toʻliq sabab hujjatning {@code cancel_reason} ida.
+     */
+    @Test
+    void longestCancelReasonFitsLedgerNotesForAdvanceOffsetAndSupplierPayment() throws Exception {
+        long b = branch();
+        long s = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, 'YB uzun sabab', true) RETURNING id")
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
+                .query(Long.class).single();
+        Cookie cashier = loginAs("CASHIER", b);
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        Cookie director = loginAs("DIRECTOR", b);
+        long k = kassa(cashier, b);
+        long mt = id(send(post("/api/payments/customer"), cashier, draft(b, customer(), k, "5000")).andReturn());
+        send(post("/api/payments/customer/" + mt + "/post"), cashier, "{}").andExpect(status().isOk());
+        long yt = id(send(post("/api/payments/supplier"), cashier,
+                "{\"branchId\":" + b + ",\"supplierId\":" + s + ",\"accountId\":" + k + ",\"amount\":\"1000\"}").andReturn());
+        send(post("/api/payments/supplier/" + yt + "/post"), director, "{}").andExpect(jsonPath("$.advance").value("1000.00"));
+        long kr = UniqueCodes.nextLong(1_000_000L, 9_000_000_000L);
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :s, 'SUPPLIER', 1500, current_date, 'KR', :i, :n)""")
+                .param("b", b).param("s", s).param("i", kr).param("n", "KR-TST-" + kr).update();
+        long ah = id(send(post("/api/advance-offsets/supplier"), cashier, "{\"branchId\":" + b + ",\"counterpartyId\":" + s + "}").andReturn());
+        String why = "ʻ".repeat(300);
+        String body = "{\"reason\":\"" + why + "\"}";
+
+        send(post("/api/advance-offsets/" + ah + "/cancel"), manager, body).andExpect(status().isOk());
+        send(post("/api/payments/supplier/" + yt + "/cancel"), manager, body).andExpect(status().isOk());
+
+        for (String type : List.of("AH", "YT")) {
+            long doc = type.equals("AH") ? ah : yt;
+            List<String> notes = jdbc.sql("SELECT note FROM party_ledger WHERE doc_type = :t AND doc_id = :i AND note LIKE 'Bekor: %'")
+                    .param("t", type).param("i", doc).query(String.class).list();
+            assertThat(notes).as(type).isNotEmpty().allSatisfy(n -> assertThat(n).startsWith("Bekor: ʻ").endsWith("ʻ…").hasSize(300));
+        }
+        assertThat(jdbc.sql("SELECT note FROM money_move WHERE doc_type = 'YT' AND doc_id = :i AND note LIKE 'Bekor: %'").param("i", yt)
+                .query(String.class).list()).hasSize(1).allSatisfy(n -> assertThat(n).startsWith("Bekor: ʻ").endsWith("ʻ…").hasSize(300));
+        assertThat(jdbc.sql("SELECT cancel_reason FROM advance_offset WHERE id = :i").param("i", ah).query(String.class).single()).isEqualTo(why);
+        assertThat(jdbc.sql("SELECT cancel_reason FROM supplier_payment WHERE id = :i").param("i", yt).query(String.class).single()).isEqualTo(why);
+        assertThat(balance(k)).isEqualTo("5000.00");
+    }
+
     /** Hujjatga qoʻllangan yozuv (masalan, toʻliq qaytarish) — toʻlangan hujjatda avans hosil qiladi. */
     private void returned(long branch, long party, String side, String type, long docId, String appliesType, long appliesId, String amount) {
         jdbc.sql("""

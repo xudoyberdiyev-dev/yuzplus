@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -36,6 +38,8 @@ import uz.yuzplus.shared.tenant.TenantContext;
  */
 @Service
 public class SupportAccess {
+
+    private static final Logger log = LoggerFactory.getLogger(SupportAccess.class);
 
     /** Sessiya atributi — {@code support_session.id} (Long). Platforma atributi emas (prefiks {@code YUZPLUS_PLATFORM_} yoʻq). */
     public static final String SESSION_ATTR = AuditLog.SUPPORT_SESSION_ATTR;
@@ -341,7 +345,14 @@ public class SupportAccess {
         Ended d = e.get();
         Map<String, Object> details = Map.of("session", sessionId, "reason", reason, "requests", d.requests(), "denied", d.denied());
         TenantContext.runPlatform(() -> ownTx.executeWithoutResult(st -> admins.audit(d.accountId(), "supportAccess.end", d.companyId(), details, ip)));
-        Optional<Tenant> company = TenantContext.callPlatform(() -> ownTx.execute(st -> directory.activeById(d.companyId())));
+        Optional<Tenant> company;
+        try {
+            company = TenantContext.callPlatform(() -> ownTx.execute(st -> directory.activeById(d.companyId())));
+        } catch (RuntimeException unknown) {
+            // seans yopilgan va platforma auditida bor — chiqish / almashtirish kompaniyalar roʻyxati xatosi bilan yiqilmasin
+            log.error("Yordam seansi {} yopilishi kompaniya auditiga yozilmadi: kompaniyalar roʻyxati nomaʼlum", sessionId, unknown);
+            return;
+        }
         if (company != null) {
             company.ifPresent(t -> TenantContext.runAs(t, () -> ownTx.executeWithoutResult(st -> audit.record(
                     AuditEntry.of("supportAccess.end", "support_session", sessionId).change(null, details), null))));

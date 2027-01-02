@@ -38,6 +38,7 @@ import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.BranchStaff;
 
 /**
  * Markirovka (SPEC 5.2 №5, 5.4, 6). HAR bir buyurtma shu bosqichdan o'tadi (egasi qarori 07.11.2026, E1).
@@ -291,9 +292,10 @@ class OrderMarking {
         if (r.isEmpty()) {
             throw YuzplusException.badRequest("queue.reasonRequired");
         }
-        boolean marker = jdbc.sql("""
+        boolean marker = jdbc.sql(BranchStaff.sql("""
                 SELECT EXISTS (SELECT 1 FROM employee e JOIN role_permission rp ON rp.role_id = e.role_id AND rp.permission_key = 'marking.scan'
-                               WHERE e.id = :p AND e.status = 'ACTIVE' AND (e.branch_id = :b OR e.all_branches))""")
+                               JOIN role r ON r.id = e.role_id
+                               WHERE e.id = :p AND e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES}))"""))
                 .param("p", markerId)
                 .param("b", h.branchId())
                 .query(Boolean.class)
@@ -335,12 +337,13 @@ class OrderMarking {
         if (!actor.canAccessBranch(branchId)) {
             return List.of();
         }
-        return jdbc.sql("""
+        return jdbc.sql(BranchStaff.sql("""
                 SELECT e.id, e.full_name,
                        (SELECT o.number FROM sales_order o WHERE o.marker_id = e.id AND o.status = 'MARKING' LIMIT 1) AS busy,
                        (SELECT count(*) FROM sales_order o WHERE o.assigned_marker_id = e.id AND o.status = 'MARKING' AND o.marker_id IS NULL) AS assigned
                 FROM employee e JOIN role_permission rp ON rp.role_id = e.role_id AND rp.permission_key = 'marking.scan'
-                WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR e.all_branches) ORDER BY e.full_name""")
+                JOIN role r ON r.id = e.role_id
+                WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES}) ORDER BY e.full_name"""))
                 .param("b", branchId)
                 .query((rs, n) -> new MarkerOption(rs.getLong("id"), rs.getString("full_name"), rs.getString("busy"), rs.getInt("assigned")))
                 .list();

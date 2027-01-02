@@ -54,7 +54,7 @@ public class MobileTokens {
      */
     @Transactional(noRollbackFor = YuzplusException.class, propagation = Propagation.REQUIRED)
     public Issued login(String login, String password, String device) {
-        var authentication = auth.login(login, password);
+        var authentication = verifiedLogin(login, password);
         var p = (YuzplusPrincipal) authentication.getPrincipal();
         if (!DRIVER_ROLE.equals(p.roleCode())) {
             audit.record(AuditEntry.of("mobile.loginDenied", "employee", p.id()).change(null, Map.of("role", p.roleCode())), p.toActor());
@@ -74,7 +74,7 @@ public class MobileTokens {
      */
     @Transactional(noRollbackFor = YuzplusException.class, propagation = Propagation.REQUIRED)
     public Issued loginWithNewPassword(String login, String currentPassword, String newPassword, String device) {
-        var authentication = auth.login(login, currentPassword);
+        var authentication = verifiedLogin(login, currentPassword);
         var p = (YuzplusPrincipal) authentication.getPrincipal();
         if (!DRIVER_ROLE.equals(p.roleCode())) {
             audit.record(AuditEntry.of("mobile.loginDenied", "employee", p.id()).change(null, Map.of("role", p.roleCode())), p.toActor());
@@ -88,6 +88,26 @@ public class MobileTokens {
         passwords.check(newPassword, p.login());
         auth.changePassword(p.id(), currentPassword, newPassword);
         return issue(auth.reload(p.id()), device);
+    }
+
+    /**
+     * {@link AuthService#login} + xodim qatori qulfi ostida parol va holatni qayta tekshirish. Qulf tranzaksiya oxirigacha — token
+     * yozilguncha ular oʻzgarmaydi ({@code NO KEY}: {@link AuthService#login} dagi UPDATE bilan bir xil daraja).
+     */
+    private UsernamePasswordAuthenticationToken verifiedLogin(String login, String password) {
+        var authentication = auth.login(login, password);
+        record Current(String passwordHash, String status) {}
+        var current = jdbc.sql("SELECT password_hash, status FROM employee WHERE id = :e FOR NO KEY UPDATE")
+                .param("e", ((YuzplusPrincipal) authentication.getPrincipal()).id())
+                .query((rs, n) -> new Current(rs.getString(1), rs.getString(2)))
+                .optional();
+        if (current.isEmpty() || !SessionPermStamp.passwordStamp(current.get().passwordHash()).equals(authentication.getDetails())) {
+            throw YuzplusException.unauthorized("auth.badCredentials");
+        }
+        if ("BLOCKED".equals(current.get().status())) {
+            throw YuzplusException.forbidden("auth.blocked");
+        }
+        return auth.reload(((YuzplusPrincipal) authentication.getPrincipal()).id()); // rol va filial ham qulfdan keyingi holatdan
     }
 
     private Issued issue(UsernamePasswordAuthenticationToken authentication, String device) {

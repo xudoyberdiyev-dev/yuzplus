@@ -49,8 +49,6 @@ import {
   useBranches,
   useEmployeeJournal,
   useEmployees,
-  useEndSessions,
-  useResetPin,
   useUnblockEmployee,
   useUpdateEmployee,
   useSeats,
@@ -59,6 +57,7 @@ import {
 } from "./api";
 import { displayName, staffStatus, type StaffStatus } from "./staff";
 import { EmployeeAssets } from "@/features/assets/employee-assets";
+import { EmployeeActionModal, useEndSessionsAction, useResetPinAction } from "./use-employee-action";
 import { PasswordResetModal, usePasswordReset } from "./use-password-reset";
 
 type Tab = "info" | "perm" | "logins" | "acts";
@@ -120,8 +119,6 @@ export function StaffCardPage({ id }: { id: number }) {
   const update = useUpdateEmployee();
   const block = useBlockEmployee();
   const unblock = useUnblockEmployee();
-  const resetPin = useResetPin();
-  const endSess = useEndSessions();
   const [tab, setTab] = useState<Tab>("info");
   const [dlg, setDlg] = useState<Dlg>(null);
   const [reason, setReason] = useState("");
@@ -136,6 +133,16 @@ export function StaffCardPage({ id }: { id: number }) {
     onClose: () => setDlg(null),
   });
   const closeCreds = () => setCreds(null);
+  const resetPin = useResetPinAction({
+    open: dlg?.kind === "pin",
+    onDone: () => setDlg((d) => (d?.kind === "pin" ? null : d)),
+    onClose: () => setDlg(null),
+  });
+  const endSess = useEndSessionsAction({
+    open: dlg?.kind === "sess",
+    onDone: () => setDlg((d) => (d?.kind === "sess" ? null : d)),
+    onClose: () => setDlg(null),
+  });
 
   const e = (list.data ?? []).find((x) => x.id === id);
   const cashQ = useQuery({
@@ -712,48 +719,9 @@ export function StaffCardPage({ id }: { id: number }) {
 
       <PasswordResetModal open={dlg?.kind === "pw"} employeeId={e.id} reset={resetPw} />
 
-      <Modal
-        open={dlg?.kind === "pin"}
-        onClose={() => setDlg(null)}
-        title={t("pinT")}
-        size="sm"
-        primaryAction={{
-          label: t("pinOk"),
-          loading: resetPin.isPending,
-          onClick: () =>
-            resetPin.mutate(e.id, {
-              onSuccess: () => {
-                setDlg(null);
-                toast({ tone: "success", title: t("pinDone") });
-              },
-            }),
-        }}
-        secondaryAction={{ label: t("cancel"), onClick: () => setDlg(null) }}
-      >
-        <p className="text-body">{t("pinText")}</p>
-      </Modal>
+      <EmployeeActionModal open={dlg?.kind === "pin"} employeeId={e.id} action={resetPin} />
 
-      <Modal
-        open={dlg?.kind === "sess"}
-        onClose={() => setDlg(null)}
-        title={t("sessT")}
-        size="sm"
-        tone="danger"
-        primaryAction={{
-          label: t("sessOk"),
-          loading: endSess.isPending,
-          onClick: () =>
-            endSess.mutate(e.id, {
-              onSuccess: () => {
-                setDlg(null);
-                toast({ tone: "success", title: t("sessDone") });
-              },
-            }),
-        }}
-        secondaryAction={{ label: t("cancel"), onClick: () => setDlg(null) }}
-      >
-        <p className="text-body">{t("sessText", { n: sessions })}</p>
-      </Modal>
+      <EmployeeActionModal open={dlg?.kind === "sess"} employeeId={e.id} action={endSess} sessions={sessions} />
 
       <Modal
         open={!!creds}

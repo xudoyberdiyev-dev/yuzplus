@@ -82,7 +82,8 @@ DECLARE
         'app_setting','company_feature','country','district','employee','expense_item','flyway_schema_history','permission',
         'price_type','print_setting','region','role','role_permission','role_permission_default','unit','vat_rate'];
     -- platforma: hammasi oʻchadi / faqat 1-kompaniya qatorlari oʻchadi / qoladi (account, membership — oʻchgan xodimlarniki oʻchadi)
-    p_hammasi text[] := ARRAY['login_throttle','spring_session','spring_session_attributes'];
+    p_hammasi text[] := ARRAY['login_throttle','spring_session','spring_session_attributes',
+        'system_error'];
     p_kompaniya text[] := ARRAY['announcement_dismissal','device_route','message_outbox','support_access_grant','support_message',
         'support_session','support_ticket','telegram_route'];
     p_qoladi text[] := ARRAY[
