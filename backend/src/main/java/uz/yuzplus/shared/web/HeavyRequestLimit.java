@@ -37,7 +37,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * alohida IP hisobi: umumiy «anonymousUser» chelagi yoʻq, boshqalarning oʻrnini band qilib boʻlmaydi.
  * <p><b>Guruh</b> (faqat SHARED): ERP yoʻllarida — kompaniya; anonim soʻrovlar — umumiy «anon» guruhi; super admin yoʻllari —
  * «platform» guruhi, server hisobiga kirmaydi (kompaniyalar oʻrnini egallamaydi). Platforma yoʻlida hisob aniqlanmasa — oʻrin
- * berilmaydi, darhol 401.
+ * berilmaydi, darhol 403 (metod ruxsati javobi bilan bir xil).
  */
 class HeavyRequestLimit implements AsyncHandlerInterceptor {
 
@@ -92,8 +92,9 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
         String ip = "ip:" + request.getRemoteAddr();
         if (platform(handler)) {
             Optional<Long> account = platform.currentAccount(request);
-            // Hisob aniqlanmagan platforma soʻrovi oʻrin olmaydi (IP boʻyicha ham) — darhol 401, metod ruxsatigacha yetmaydi
-            long id = account.orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+            // Hisob aniqlanmagan platforma soʻrovi oʻrin olmaydi (IP boʻyicha ham) — darhol 403 «auth.forbidden», metod ruxsati
+            // (@platformAdmins.can) bilan bir xil javob
+            long id = account.orElseThrow(() -> YuzplusException.forbidden("auth.forbidden"));
             return new Key(true, "heavy", "admin:" + id, "platform|admin:" + id, PLATFORM_GROUP, false);
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

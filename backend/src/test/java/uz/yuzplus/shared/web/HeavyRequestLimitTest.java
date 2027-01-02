@@ -482,7 +482,7 @@ class HeavyRequestLimitTest {
         assertThat(concurrency.keys()).isZero();
     }
 
-    /** Hisob aniqlanmagan platforma soʻrovi oʻrin olmaydi (IP boʻyicha ham): darhol 401, semafor boʻsh. */
+    /** Hisob aniqlanmagan platforma soʻrovi oʻrin olmaydi (IP boʻyicha ham): darhol 403, semafor boʻsh. */
     @Test
     void platformWithoutAccountRejected() {
         SecurityContextHolder.getContext().setAuthentication(
@@ -491,7 +491,7 @@ class HeavyRequestLimitTest {
             MockHttpServletRequest r = new MockHttpServletRequest("GET", "/api/platform/audit/export");
             r.setRemoteAddr("10.0.0.9");
             assertThatThrownBy(() -> limit.preHandle(r, new MockHttpServletResponse(), PLATFORM))
-                    .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.UNAUTHORIZED));
+                    .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.FORBIDDEN));
         }
         assertThat(concurrency.keys()).isZero();
         admin = 5L;
