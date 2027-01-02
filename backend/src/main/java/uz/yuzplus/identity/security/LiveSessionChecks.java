@@ -67,17 +67,25 @@ class LiveSessionChecks implements LiveSessionCheck {
         if (tickets.isEmpty()) {
             return Set.of();
         }
+        Set<String> sessions;
+        Map<Long, Tenant> companies;
         try {
-            Set<Ticket> stale = new HashSet<>();
-            Set<String> sessions = liveSessions(tickets.stream().map(Ticket::sessionId).filter(s -> s != null).collect(Collectors.toSet()));
-            Map<Long, Tenant> companies = activeCompanies(tickets.stream().map(Ticket::companyId).collect(Collectors.toSet()));
-            Map<Long, List<Ticket>> byCompany = tickets.stream().collect(Collectors.groupingBy(Ticket::companyId));
-            byCompany.forEach((companyId, list) -> {
-                Tenant tenant = companies.get(companyId);
-                if (tenant == null) {
-                    stale.addAll(list); // kompaniya toʻxtatilgan yoki oʻchirilgan
-                    return;
-                }
+            sessions = liveSessions(tickets.stream().map(Ticket::sessionId).filter(s -> s != null).collect(Collectors.toSet()));
+            companies = activeCompanies(tickets.stream().map(Ticket::companyId).collect(Collectors.toSet()));
+        } catch (RuntimeException e) {
+            // platforma bazasi vaqtincha ishlamasa — hammani yopib yubormaymiz; keyingi tekshiruvda yana
+            log.warn("Ochiq oqimlar seansini tekshirib boʻlmadi", e);
+            return Set.of();
+        }
+        Set<Ticket> stale = new HashSet<>();
+        Map<Long, List<Ticket>> byCompany = tickets.stream().collect(Collectors.groupingBy(Ticket::companyId));
+        byCompany.forEach((companyId, list) -> {
+            Tenant tenant = companies.get(companyId);
+            if (tenant == null) {
+                stale.addAll(list); // kompaniya toʻxtatilgan yoki oʻchirilgan
+                return;
+            }
+            try {
                 Map<Long, String> fps = TenantContext.callAs(tenant,
                         () -> fingerprints(list.stream().map(Ticket::employeeId).collect(Collectors.toSet())));
                 Set<String> tokens = TenantContext.callAs(tenant,
@@ -88,13 +96,12 @@ class LiveSessionChecks implements LiveSessionCheck {
                         stale.add(t);
                     }
                 }
-            });
-            return stale;
-        } catch (RuntimeException e) {
-            // baza vaqtincha ishlamasa — hammani yopib yubormaymiz; keyingi tekshiruvda yana
-            log.warn("Ochiq oqimlar seansini tekshirib boʻlmadi", e);
-            return Set.of();
-        }
+            } catch (RuntimeException e) {
+                // bitta kompaniya sxemasi xato bersa — uning oqimlari ochiq qoladi, boshqa kompaniyalar baribir tekshiriladi
+                log.warn("Kompaniya {} ochiq oqimlarini tekshirib boʻlmadi", companyId, e);
+            }
+        });
+        return stale;
     }
 
     private Map<Long, String> fingerprints(Collection<Long> employeeIds) {

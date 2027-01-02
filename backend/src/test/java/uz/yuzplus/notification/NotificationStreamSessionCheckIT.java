@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -84,6 +85,13 @@ class NotificationStreamSessionCheckIT {
         stream.awaitSent();
     }
 
+    private String mobileToken(String login) throws Exception {
+        String json = mvc.perform(post("/api/mobile/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\",\"device\":\"Sinov telefon\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(json, "$.token");
+    }
+
     private int subscribers(Tenant tenant, long employeeId) throws Exception {
         stream.awaitSent();
         return TenantContext.callAs(tenant, () -> stream.subscribers(employeeId));
@@ -137,5 +145,56 @@ class NotificationStreamSessionCheckIT {
         assertThat(subscribers(gone, 5L)).isEqualTo(1);
         stream.verifySessions();
         assertThat(subscribers(gone, 5L)).isZero();
+    }
+
+    /** Bekor qilingan mobil token bilan ochilgan oqim keyingi tekshiruvda yopiladi; shu xodimning boshqa tokeni ochiq qoladi. */
+    @Test
+    void revokedMobileTokenClosesItsStream() throws Exception {
+        String login = "dr" + UniqueCodes.hex(6);
+        long driver = employee(login, "DRIVER");
+        String phone1 = mobileToken(login);
+        String phone2 = mobileToken(login);
+        for (String token : java.util.List.of(phone1, phone2)) {
+            TenantContext.runAs(Tenant.DEFAULT, () -> {
+                MockHttpServletRequest request = new MockHttpServletRequest();
+                request.addHeader("Authorization", "Bearer " + token);
+                LiveSessionCheck.Ticket ticket = check.capture(request, driver).orElseThrow();
+                assertThat(ticket.tokenHash()).isNotNull();
+                assertThat(ticket.sessionId()).isNull();
+                stream.subscribe(new Actor(driver, 1L, false), ticket);
+            });
+        }
+        stream.verifySessions();
+        assertThat(subscribers(Tenant.DEFAULT, driver)).isEqualTo(2);
+
+        mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone1)).andExpect(status().isNoContent());
+        stream.verifySessions();
+        assertThat(subscribers(Tenant.DEFAULT, driver)).isEqualTo(1);
+    }
+
+    /** Bitta kompaniyani tekshirib boʻlmasa (sxemasi yoʻq) — uning oqimi ochiq qoladi, boshqa kompaniyadagi eskirgan oqim baribir yopiladi. */
+    @Test
+    void brokenCompanyDoesNotBlockOthers() throws Exception {
+        long id = UniqueCodes.nextInt(8_700_000, 8_799_999);
+        Tenant broken = new Tenant(id, Tenant.schemaFor(id));
+        jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'Sxemasiz', :s, 'ACTIVE')")
+                .param("i", id).param("s", broken.schema()).update();
+        try {
+            long gone = 900_000_000L + UniqueCodes.nextInt(0, 99_999);
+            TenantContext.runAs(broken, () -> stream.subscribe(new Actor(7L, 1L, false),
+                    new LiveSessionCheck.Ticket(broken.companyId(), 7L, "yoq-seans", null, "iz")));
+            TenantContext.runAs(Tenant.DEFAULT, () -> stream.subscribe(new Actor(gone, 1L, false),
+                    new LiveSessionCheck.Ticket(Tenant.DEFAULT.companyId(), gone, "yoq-seans-" + gone, null, "iz")));
+            stream.awaitSent();
+            assertThat(subscribers(broken, 7L)).isEqualTo(1);
+            assertThat(subscribers(Tenant.DEFAULT, gone)).isEqualTo(1);
+
+            stream.verifySessions();
+            assertThat(subscribers(broken, 7L)).isEqualTo(1);
+            assertThat(subscribers(Tenant.DEFAULT, gone)).isZero();
+        } finally {
+            TenantContext.runAs(broken, () -> stream.close(new NotificationStream.Key(broken.companyId(), 7L)));
+            jdbc.sql("DELETE FROM platform.company WHERE id = :i").param("i", id).update();
+        }
     }
 }
