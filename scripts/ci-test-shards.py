@@ -9,7 +9,11 @@ summary <backend-dir> <shard-index> <out-dir> [shard-count]
 verify <dir-with-shard-subdirs> [shard-count]
     shard-count berilmasa — natijalardagi "count" dan (hammasida bir xil boʻlishi shart).
     Aynan shard-count ta natija bor (reja ham 0..shard-count−1); har shard rejasi bir xil; har bajarilgan klass aynan oʻz shard’ida va faqat bitta shard’da.
-    Jami test sonini chiqaradi.
+    Har shard’da kamida bitta haqiqatan bajarilgan (oʻtkazib yuborilmagan) test boʻlishi shart — 0 testli shard xato
+    (jimgina ishlamay qolgan testlarni yashirmaslik uchun). Jami test sonini chiqaradi.
+
+summary ham bajarilgan test 0 boʻlsa (XML yoʻq, testcase yoʻq yoki hammasi skipped) summary.json ni yozib,
+::error:: bilan nol boʻlmagan kod qaytaradi.
 """
 import glob
 import json
@@ -61,11 +65,26 @@ def summary(backend_dir: str, shard: str, out_dir: str, count: str | None = None
         f"::notice::Shard {shard}: {tests} test ({skipped} oʻtkazib yuborilgan, "
         f"{failures} yiqilgan, {errors} xato), {len(classes)} klass"
     )
+    problem = empty_shard_problem(data)
+    if problem:
+        sys.exit(f"::error::{problem}")
+
+
+def empty_shard_problem(s: dict) -> str | None:
+    """0 ta bajarilgan test — xato matni, aks holda None."""
+    tests, skipped = s["tests"], s["skipped"]
+    if tests <= 0:
+        return f"Shard {s['shard']}: 0 ta test bajarildi ({len(s['classes'])} klass) — testlar jimgina ishlamay qolgan"
+    if tests - skipped <= 0:
+        return f"Shard {s['shard']}: hamma {tests} test oʻtkazib yuborilgan (skipped) — bajarilgan test yoʻq"
+    return None
 
 
 def verify(base: str, expected: int | None = None) -> None:
     summaries, plans = [], []
     for d in sorted(glob.glob(os.path.join(base, "*"))):
+        if not os.path.isdir(d):
+            sys.exit(f"::error::Shard natijalari ichida kutilmagan fayl (papka boʻlishi kerak): {d}")
         with open(os.path.join(d, "summary.json")) as f:
             summaries.append(json.load(f))
         with open(os.path.join(d, "plan.txt")) as f:
@@ -103,6 +122,9 @@ def verify(base: str, expected: int | None = None) -> None:
                 problems.append(f"{c} shard {s['shard']} da bajarildi, reja: {plan.get(c)}")
     if problems:
         sys.exit("::error::" + "; ".join(problems[:20]))
+    empty = [p for p in map(empty_shard_problem, summaries) if p]
+    if empty:
+        sys.exit("::error::" + "; ".join(empty))
     total = sum(s["tests"] for s in summaries)
     parts = " + ".join(str(s["tests"]) for s in summaries)
     print(f"::notice::Backend testlar jami: {total} ({parts}), {len(seen)} klass, rejada {len(plan)} klass fayli")
