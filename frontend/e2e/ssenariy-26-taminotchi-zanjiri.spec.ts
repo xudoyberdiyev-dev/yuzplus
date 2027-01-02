@@ -591,7 +591,13 @@ test.describe("YB zanjiri", () => {
     await c.post("/api/supplier-returns", qyBody(i, st.kr1, BETA, 1));
     expect(await debtOf(c, i), "toʻlangan kirimdan qaytarish — avansga").toBe(-ADVANCE);
 
-    st.kr3 = (await receive(c, receiptBody(i, 0, "Z26-F-3", [{ product: 1, batch: DELTA, qty: Q_DELTA, cost: C_DELTA }]))).id;
+    // Toʻlov kunlari KR-1 < KR-2 < KR-3: YT «eng eski qarz»ni toʻlov kuni boʻyicha oladi
+    st.kr3 = (
+      await receive(
+        c,
+        receiptBody(i, 0, "Z26-F-3", [{ product: 1, batch: DELTA, qty: Q_DELTA, cost: C_DELTA }], { dueDate: shift(st.day, 30) }),
+      )
+    ).id;
     const before = await openDocs(c, i);
     expect([cents(before.advance), before.docs.map((d) => [d.docId, cents(d.open)])], "avans va KR-3").toEqual([ADVANCE, [[st.kr3, KR3]]]);
 
