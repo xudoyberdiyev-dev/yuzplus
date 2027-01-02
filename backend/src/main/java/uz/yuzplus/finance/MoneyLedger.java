@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.ColumnText;
 
 /**
  * Pul jurnali (SPEC 5.5, 6-10): kassa, Terminal va bank qoldig'i faqat hujjatlardan. Har yozuv hisob qatorini qulflaydi
@@ -77,7 +78,7 @@ public class MoneyLedger {
                 .param("i", doc.id())
                 .param("n", doc.number())
                 .param("e", currentActor.current().map(x -> x.employeeId()).orElse(null))
-                .param("note", note)
+                .param("note", ColumnText.fit(note, ColumnText.LEDGER_NOTE))
                 .update();
         jdbc.sql("UPDATE money_account SET balance = :b, version = version + 1 WHERE id = :id")
                 .param("b", next.amount())

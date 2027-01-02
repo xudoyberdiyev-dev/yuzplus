@@ -358,7 +358,8 @@ class Receipts {
                 qty, bonus, diff, h.createdBy(),
                 h.createdAt().toInstant(), h.acceptedBy(), instant(h.acceptedAt()), h.postedBy(), instant(h.postedAt()), h.cancelledBy(),
                 instant(h.cancelledAt()), h.cancelReason(), out, h.facturaNumber(), kk.map(KkRef::id).orElse(null),
-                kk.map(KkRef::number).orElse(null), prices && damaged.isPositive() ? damaged.toString() : null));
+                kk.map(KkRef::number).orElse(null), prices && damaged.isPositive() ? damaged.toString() : null,
+                prices ? advances.openAdvance(h.branchId(), h.supplierId()).toString() : null));
     }
 
     private record KkRef(long id, String number) {}
