@@ -4315,6 +4315,52 @@ class OrderIT {
     }
 
     @Test
+    void tripCashAcceptAmountsFollowStrictInputRuleNoRoundingNoExponent() throws Exception {
+        // Reys puli qabuli: received, shortage, unpaid[].amount — umumiy kiritma qoidasi (Money.parseInput): ≤ 2 kasr xona, yaxlitlanmaydi,
+        // eksponent yoʻq; boʻsh joy, U+00A0 va vergul — toʻgʻri. Avval Money.of «999,995» ni 1 000,00 ga yaxlitlab qabulni oʻtkazib yuborardi.
+        Place p = place();
+        CashTrip ct = cashTrip(p, 2, "2000", "2000", "2000");
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        long k = kassa(p.branchId());
+        String accept = "/api/trips/" + ct.trip() + "/cash/accept";
+        String acc = "{\"accountId\":" + k + ",";
+        String stop = String.valueOf(ct.stops()[0]);
+
+        // received: 3 kasr xona (yaxlitlansa 6 000,00 ga teng boʻlib oʻtib ketardi), eksponent, manfiy, harf
+        for (String bad : new String[] {"5999,995", "6000.001", "6E3", "6.000E3", "-6000", "6 000,00 soʻm", "", "1e400"}) {
+            send(post(accept), cashier, acc + "\"received\":\"" + bad + "\"}")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.cashReceivedInvalid"));
+        }
+        String head = acc + "\"received\":\"4500\",\"note\":\"1500 kam\"";
+        // unpaid[].amount: «999,995» → yaxlitlansa 1 000,00 + shortage 500 = 1 500 farq — oʻtib ketardi
+        for (String bad : new String[] {"999,995", "1E3", "1.0E3", "-1000", "abc", " "}) {
+            send(post(accept), cashier, head + ",\"unpaid\":[{\"stopId\":" + stop + ",\"amount\":\"" + bad + "\"}],\"shortage\":\"500\"}")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.cashUnpaidInvalid"));
+        }
+        // shortage: «499,995» → yaxlitlansa 500,00 — oʻtib ketardi
+        for (String bad : new String[] {"499,995", "5E2", "5.00E2", "abc"}) {
+            send(post(accept), cashier, head + ",\"unpaid\":[{\"stopId\":" + stop + ",\"amount\":\"1000\"}],\"shortage\":\"" + bad + "\"}")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.cashShortageInvalid"));
+        }
+        // Manfiy kamomad — taqsimot mos emas (servis qoidasi oʻzgarmadi)
+        send(post(accept), cashier, head + ",\"unpaid\":[{\"stopId\":" + stop + ",\"amount\":\"1000\"}],\"shortage\":\"-500\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.cashSplitMismatch"));
+        assertThat(jdbc.sql("SELECT count(*) FROM trip_cash_accept WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single()).isZero();
+        assertThat(balanceOf(k)).isEqualTo("0.00");
+
+        // Toʻgʻri kiritma: boʻsh joy, U+00A0, vergul va nuqta
+        send(post(accept), cashier, acc + "\"received\":\" 4\u00A0500,00 \",\"note\":\"1500 kam\",\"unpaid\":[{\"stopId\":" + stop
+                + ",\"amount\":\"1 000\"}],\"shortage\":\"500.00\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expected").value("6000.00"))
+                .andExpect(jsonPath("$.received").value("4500.00"))
+                .andExpect(jsonPath("$.unpaid").value("1000.00"))
+                .andExpect(jsonPath("$.shortage").value("500.00"));
+        assertThat(balanceOf(k)).isEqualTo("4500.00");
+        assertThat(debt(ct.customers()[0])).isEqualTo("1000.00");
+    }
+
+    @Test
     void tripCashShortageSplitsUnpaidAndDriverShortageThenRepaidAndWrittenOff() throws Exception {
         Place p = place();
         CashTrip ct = cashTrip(p, 2, "2000", "2000", "2000");
