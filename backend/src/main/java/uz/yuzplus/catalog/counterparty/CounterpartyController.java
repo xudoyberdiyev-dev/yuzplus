@@ -114,6 +114,14 @@ class CounterpartyController {
         }
     }
 
+    /** Litsenziya: clients.lic + kartani koʻrish (zona); sof taʼminotchi kartasi — suppliers.create bilan ham. */
+    private static void requireLicenseEdit(Authentication auth, CounterpartyDetail cp) {
+        require(auth, "clients.lic");
+        if (!cp.customer()) {
+            requireEdit(auth, cp);
+        }
+    }
+
     private CounterpartyDetail detail(long id) {
         zoneScope.requireCounterpartyVisible(id); // OK2: mijoz — oʻz zonasidan, sof taʼminotchi — suppliers.view bilan
         return counterparties.find(id, actor()).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -452,7 +460,7 @@ class CounterpartyController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Litsenziya qo'shish")
     CounterpartyDetail addLicense(@PathVariable long id, @Valid @RequestBody LicenseRequest r, Authentication auth) {
-        require(auth, "clients.lic");
+        requireLicenseEdit(auth, detail(id));
         counterparties.saveLicense(id, null, r);
         return detail(id);
     }
@@ -462,7 +470,7 @@ class CounterpartyController {
     @Operation(summary = "Litsenziyani tahrirlash")
     CounterpartyDetail updateLicense(@PathVariable long id, @PathVariable long licenseId, @Valid @RequestBody LicenseRequest r,
             Authentication auth) {
-        require(auth, "clients.lic");
+        requireLicenseEdit(auth, detail(id));
         counterparties.saveLicense(id, licenseId, r);
         return detail(id);
     }

@@ -42,8 +42,13 @@ export function useLocationWarehouses(enabled: boolean) {
   });
 }
 
-export function useEmployeeOptions(enabled = true) {
-  return useQuery({ queryKey: ["employee-lookup"], queryFn: () => unwrap(api.GET("/api/employee-lookup")), enabled });
+/** {@code branchId} berilsa — faqat shu filial xodimlari (va «barcha filiallar» xodimlari). */
+export function useEmployeeOptions(enabled = true, branchId?: number) {
+  return useQuery({
+    queryKey: branchId == null ? ["employee-lookup"] : ["employee-lookup", branchId],
+    queryFn: () => unwrap(api.GET("/api/employee-lookup", { params: { query: branchId == null ? {} : { branchId } } })),
+    enabled,
+  });
 }
 
 function useProductMutation<T>(fn: (v: T) => Promise<ProductDetail>) {

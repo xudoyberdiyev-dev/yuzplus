@@ -478,7 +478,16 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
           </aside>
         </div>
       ) : null}
-      {tab === "licenses" ? <LicensesTab cp={c} canEdit={can(me.data, "clients.lic")} /> : null}
+      {tab === "licenses" ? (
+        <LicensesTab
+          cp={c}
+          canEdit={
+            can(me.data, "clients.lic") &&
+            (c.customer ||
+              (c.supplier ? can(me.data, "suppliers.create") : can(me.data, "clients.create") || can(me.data, "suppliers.create")))
+          }
+        />
+      ) : null}
       {tab === "terms" ? <TermsTab cp={c} /> : null}
       {tab === "contracts" ? <ContractsTab cp={c} canEdit={canEdit} /> : null}
       {tab === "history" ? <CardHistory id={c.id} role={role} /> : null}

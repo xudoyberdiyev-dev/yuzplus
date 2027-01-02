@@ -31,6 +31,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * Kontragentlar import ustasi (prototip `ImportWizard`, turlari «cust» va «sup»): fayl o'qish va moslashtirish profili —
@@ -68,11 +69,13 @@ public class CounterpartyImport {
     private final Counterparties counterparties;
     private final JdbcClient jdbc;
     private final AuditLog audit;
+    private final ClientZoneScope zoneScope;
 
-    CounterpartyImport(Counterparties counterparties, JdbcClient jdbc, AuditLog audit) {
+    CounterpartyImport(Counterparties counterparties, JdbcClient jdbc, AuditLog audit, ClientZoneScope zoneScope) {
         this.counterparties = counterparties;
         this.jdbc = jdbc;
         this.audit = audit;
+        this.zoneScope = zoneScope;
     }
 
     static List<String> fields(Role role) {
@@ -134,6 +137,10 @@ public class CounterpartyImport {
                     Integer prev = seenTins.get(tin);
                     if (prev != null) {
                         msgs.add(err("cTinDupFile", "r", String.valueOf(prev)));
+                    } else if (owner.isPresent() && !zoneScope.counterpartyVisible(owner.get().id())) {
+                        // OK2: koʻrinmaydigan karta — nomi qaytarilmaydi va unga hech narsa yozilmaydi
+                        seenTins.put(tin, in.row());
+                        msgs.add(err("cTinHidden"));
                     } else if (owner.isPresent()) {
                         seenTins.put(tin, in.row());
                         existing = owner.get();

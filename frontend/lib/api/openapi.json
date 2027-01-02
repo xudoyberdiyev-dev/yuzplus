@@ -6726,6 +6726,16 @@
     "/api/employee-lookup" : {
       "get" : {
         "operationId" : "list_49",
+        "parameters" : [ {
+          "description" : "Faqat shu filial xodimlari (va «barcha filiallar» xodimlari); filialga ruxsat boʻlmasa — boʻsh roʻyxat",
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
