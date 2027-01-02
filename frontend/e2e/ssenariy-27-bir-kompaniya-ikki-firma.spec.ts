@@ -1,5 +1,37 @@
 import { expect, test } from "@playwright/test";
-import { as, ceo, cents, ean13, plain, problem, today, type Api, type Raw } from "./kochirish";
+import { as, ceo, cents, plain, today } from "./kochirish";
+import {
+  ACC_A,
+  CUSTOMER,
+  KASSA_A,
+  KASSA_B,
+  KEEPER_B,
+  MARKER_B,
+  PASSWORD,
+  PICKER_B,
+  PRODUCT,
+  SUPPLIER,
+  TEMP_PASSWORD,
+  balance,
+  card,
+  debtRow,
+  ids,
+  mtBody,
+  mtOpen,
+  numbered,
+  ok,
+  receiptBody,
+  receiptsIn,
+  refused,
+  twice,
+  walled,
+  ytBody,
+  ytOpen,
+  type Firm,
+  type Order,
+  type Payment,
+  type Receipt,
+} from "./ikki-firma";
 
 /**
  * Sinovchi xodim — 27-ssenariy: «Bir kompaniya — bir nechta firma» (egasi qarori 02.01.2027: mijozning bir joyda bir nechta firmasi
@@ -21,23 +53,6 @@ import { as, ceo, cents, ean13, plain, problem, today, type Api, type Raw } from
  * Ataylab: ikki marta bosish (kirim oʻtkazish, MT oʻtkazish, YT tasdigʻi), notoʻgʻri filial (A toʻlovi B kassasiga, B kirimi A zonasiga,
  * A toʻlovini B hujjatiga taqsimlash, B da A qoldigʻidan sotish), bitta filial xodimi boshqa filial hujjatini id bilan ochish/oʻzgartirish.
  */
-const PASSWORD = "Rol-parol-2026";
-const TEMP_PASSWORD = "Vaqtincha-parol-2026";
-const PRODUCT = { name: "Zz-27 Ikki firma dori", barcode: ean13("478027000001") };
-const CUSTOMER = { tin: "310270001", name: "Zz-27 Dorixona" };
-const SUPPLIER = { tin: "310270011", name: "Zz-27 Taʼminotchi" };
-const KASSA_A = "Zz-27 kassa A";
-const KASSA_B = "Zz-27 kassa B";
-const KEEPER_B = {
-  login: "keeper.s27",
-  firstName: "Botir",
-  lastName: "Yigirmayettiyev",
-  roleCode: "WAREHOUSE_MANAGER",
-  phone: "918772701",
-};
-const PICKER_B = { login: "picker.s27", firstName: "Pulat", lastName: "Yigirmayettiyev", roleCode: "PICKER", phone: "918772702" };
-const MARKER_B = { login: "marker.s27", firstName: "Malika", lastName: "Yigirmayettiyeva", roleCode: "MARKER", phone: "918772704" };
-const ACC_A = { login: "acc.s27", firstName: "Barno", lastName: "Yigirmayettiyeva", roleCode: "ACCOUNTANT", phone: "918772703" };
 
 // ===== Kutilgan raqamlar (tiyin / dona) =====
 const Q_IN_A = 20;
@@ -67,118 +82,6 @@ const KASSA_B_END = CASH_IN_B + MT_B - YT_B; // 171 296,21
 
 // ===== Yordamchilar =====
 const WHY = { reason: "Ssenariy-27" };
-const ok = (r: Raw) => r.status >= 200 && r.status < 300;
-const info = (rs: Raw[]) => rs.map((r) => `${r.status} ${r.body.slice(0, 300)}`).join(" | ");
-/** Kutilgan rad: aniq holat va xato kodi. */
-function refused(r: Raw, status: number, code: string, what: string) {
-  expect([r.status, problem(r).code], `${what}: ${r.body.slice(0, 300)}`).toEqual([status, code]);
-}
-/** Boshqa filial hujjati / filiali: backend devori — 404 error.notFound (mavjudligi ham oshkor boʻlmaydi). */
-function walled(r: Raw, what: string) {
-  refused(r, 404, "error.notFound", what);
-}
-/** Ikki marta bosish: kamida bittasi oʻtadi, 500 yoʻq (natija alohida — bir marta yozilgani tekshiriladi). */
-function twice(pair: Raw[], what: string) {
-  expect(pair.some(ok), `${what}: kamida bittasi oʻtadi — ${info(pair)}`).toBe(true);
-  expect(Math.max(...pair.map((r) => r.status)), `${what}: 500 emas — ${info(pair)}`).toBeLessThan(500);
-}
-
-type Zone = { id: number; type: string };
-type Warehouse = { id: number; name: string; zones: Zone[] };
-type Firm = { id: number; code: string; wh: number; main: number; kassa: number };
-type Ids = { a: Firm; b: Firm; product: number; customer: number; supplier: number };
-async function ids(c: Api): Promise<Ids> {
-  const branches = await c.get<{ id: number; name: string; code: string }[]>("/api/branches");
-  const firm = async (name: RegExp, wh: RegExp, kassa: string) => {
-    const b = branches.find((x) => name.test(x.name));
-    expect(b, `filial ${name}`).toBeTruthy();
-    const w = (await c.get<Warehouse[]>(`/api/warehouses?branchId=${b!.id}`)).find((x) => wh.test(x.name));
-    expect(w, `ombor ${wh}`).toBeTruthy();
-    const acc = await c.get<{ id: number; name: string }[]>(`/api/money-accounts?branchId=${b!.id}`);
-    return {
-      id: b!.id,
-      code: b!.code,
-      wh: w!.id,
-      main: w!.zones.find((z) => z.type === "MAIN")?.id ?? 0,
-      kassa: acc.find((x) => x.name === kassa)?.id ?? 0,
-    };
-  };
-  const a = await firm(/^Toshkent/, /Markaziy ombor/, KASSA_A);
-  const b = await firm(/E2E Samarqand/, /Samarqand ombori/, KASSA_B);
-  const cps = async (role: string) =>
-    (await c.get<{ items: { id: number; tin: string }[] }>(`/api/counterparties?role=${role}&q=Zz-27&size=50`)).items;
-  const out = {
-    a,
-    b,
-    product: (await c.get<{ items: { id: number; name: string }[] }>(`/api/products?q=${encodeURIComponent("Zz-27")}`)).items.find(
-      (x) => x.name === PRODUCT.name,
-    )?.id,
-    customer: (await cps("CUSTOMER")).find((x) => x.tin === CUSTOMER.tin)?.id,
-    supplier: (await cps("SUPPLIER")).find((x) => x.tin === SUPPLIER.tin)?.id,
-  };
-  for (const [k, v] of Object.entries({ ...out, aMain: a.main, aKassa: a.kassa, bMain: b.main, bKassa: b.kassa }))
-    expect(v, `tayyorlov: ${k}`).toBeTruthy();
-  expect(a.id, "ikki alohida filial").not.toBe(b.id);
-  expect(a.code, "filial kodlari har xil").not.toBe(b.code);
-  return out as Ids;
-}
-
-/** Hujjat raqami shu filial kodi bilan: «KR-TSH-000012». */
-const numbered = (n: string, prefix: string, f: Firm) =>
-  expect(n, `${prefix} raqami — ${f.code}`).toMatch(new RegExp(`^${prefix}-${f.code}-\\d{6}$`));
-
-type Receipt = { id: number; number: string; status: string; lines: { id: number; qty: number }[] };
-const receiptBody = (i: Ids, f: Firm, zone: number, invoice: string, qty: number, cost: bigint, batch: string) => ({
-  warehouseId: f.wh,
-  supplierId: i.supplier,
-  receiptDate: today(),
-  invoiceNumber: invoice,
-  paymentType: "TRANSFER",
-  prepaid: false,
-  lines: [{ productId: i.product, batchNumber: batch, expiryDate: "2029-12-31", zoneId: zone, qty, bonusQty: 0, price: plain(cost) }],
-});
-const receiptsIn = async (c: Api, f: Firm, i: Ids) =>
-  (await c.get<{ items: { id: number; status: string }[] }>(`/api/receipts?branchId=${f.id}&supplierId=${i.supplier}&size=100`)).items;
-
-type Order = { id: number; number: string; status: string; total: string; lines: { id: number }[] };
-type Payment = {
-  id: number;
-  number: string;
-  branchId: number;
-  status: string;
-  amount: string;
-  allocations: { docId: number; amount: string }[];
-};
-type OpenDocs = { debt: string; advance: string; docs: { docType: string; docId: number; docNumber: string; open: string }[] };
-const mtOpen = (c: Api, f: Firm, i: Ids) => c.get<OpenDocs>(`/api/payments/customer/open-docs?branchId=${f.id}&customerId=${i.customer}`);
-const ytOpen = (c: Api, f: Firm, i: Ids) => c.get<OpenDocs>(`/api/payments/supplier/open-docs?branchId=${f.id}&supplierId=${i.supplier}`);
-const mtBody = (i: Ids, f: Firm, account: number, amount: bigint) => ({
-  branchId: f.id,
-  customerId: i.customer,
-  accountId: account,
-  amount: plain(amount),
-});
-const ytBody = (i: Ids, f: Firm, account: number, amount: bigint) => ({
-  branchId: f.id,
-  supplierId: i.supplier,
-  accountId: account,
-  amount: plain(amount),
-});
-
-type Buckets = { debt: string; advance: string };
-type DebtReport = { rows: { counterpartyId: number; buckets: Buckets }[] };
-/** Qarz hisoboti qatori: [qarz, avans] (filial yoki barcha filiallar). */
-async function debtRow(c: Api, side: "customers" | "suppliers", party: number, branch?: number): Promise<[bigint, bigint]> {
-  const q = branch === undefined ? "" : `?branchId=${branch}`;
-  const b = (await c.get<DebtReport>(`/api/debts/${side}${q}`)).rows.find((r) => r.counterpartyId === party)?.buckets;
-  return [cents(b?.debt), cents(b?.advance)];
-}
-async function balance(c: Api, f: Firm): Promise<bigint> {
-  const acc = await c.get<{ id: number; balance: string }[]>(`/api/money-accounts?branchId=${f.id}`);
-  return cents(acc.find((x) => x.id === f.kassa)?.balance);
-}
-type Card = { total: number; lines: { batch: string; qty: number }[]; moves: { in: number; out: number }[] };
-const card = (c: Api, i: Ids, f?: Firm) => c.get<Card>(`/api/stock/product-card/${i.product}${f ? `?branchId=${f.id}` : ""}`);
 
 /** Testlar orasidagi holat (serial). */
 const st = { day: "", krA: 0, krB: 0, orderA: 0, orderB: 0, mtA: 0, mtB: 0, ytA: 0, ytB: 0, staff: [] as number[] };
@@ -361,7 +264,9 @@ test.describe("Bir kompaniya — ikki firma", () => {
     const over = await draft(i.b, Q_IN_B + 1);
     const sub = await c.raw(`/api/orders/${over.id}/submit`, {});
     refused(sub, 400, "order.hasErrors", "B qoldigʻidan koʻp");
-    await c.raw(`/api/orders/${over.id}/cancel`, WHY);
+    const cancelled = await c.raw(`/api/orders/${over.id}/cancel`, WHY);
+    expect(ok(cancelled), `rad etilgan qoralama bekor qilinadi: ${cancelled.status} ${cancelled.body.slice(0, 300)}`).toBe(true);
+    expect((await c.get<Order>(`/api/orders/${over.id}`)).status).toBe("CANCELLED");
 
     const sell = async (f: Firm, qty: number, keeper: string, picker: string, marker: string, pickerName: RegExp): Promise<Order> => {
       const o = await draft(f, qty);
@@ -506,7 +411,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
     await c.dispose();
   });
 
-  test("Filial devori: A buxgalteri B toʻlovi/kirimi/qarzini id bilan ochmaydi, bekor qilmaydi, B nomidan toʻlov yaratmaydi", async () => {
+  test("Filial devori: A buxgalteri B toʻlovi/kirimi/qarzini id bilan ochmaydi, oʻzgartirmaydi, B nomidan toʻlov yaratmaydi", async () => {
     const c = await ceo();
     const i = await ids(c);
     const u = await as(ACC_A.login, PASSWORD);
