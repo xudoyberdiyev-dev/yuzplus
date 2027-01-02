@@ -25,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * SA2-1: tariflar (narx — faqat «tariffs.view»), yangi kompaniya tarif va sinov kuni bilan, STIR takrorlanmaydi, tarifda yoʻq modul yoqilmaydi,
@@ -197,9 +198,16 @@ class PlatformCompanyIT {
                 .andExpect(jsonPath("$[0].trialCompanies").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
                 .andExpect(jsonPath("$[0].activeCompanies").isNumber());
 
-        // platforma holati: faqat system.health (Egasi, Qoʻllab-quvvatlash); Buxgalterda yoʻq
+        // platforma holati: faqat system.health (Egasi, Qoʻllab-quvvatlash); Buxgalterda yoʻq.
+        // Sanoq — SUM(occurrences) (HealthAlerts/SystemErrors bilan bir xil): birlashtirilgan yozuv (4) + oddiy (1) = 5, qatorlar soni (2) emas
         jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x')")
                 .update();
+        jdbc.sql("""
+                INSERT INTO system_error (method, path, exception, message, anonymous, occurrences)
+                VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x', true, 4)""").update();
+        TenantContext.runPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.system_error (method, path, exception, message, anonymous, occurrences)
+                VALUES ('POST', '/api/sinov-platforma', 'java.lang.IllegalArgumentException', 'x', true, 3)""").update());
         mvc.perform(get("/api/platform/health").cookie(accountant)).andExpect(status().isForbidden());
         MvcResult health = mvc.perform(get("/api/platform/health").cookie(support))
                 .andExpect(status().isOk())
@@ -211,6 +219,8 @@ class PlatformCompanyIT {
                 .andExpect(jsonPath("$.errors24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].exception").value(contains("IllegalStateException")))
                 .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].companyId").value(contains(1)))
+                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].count").value(contains(5)))
+                .andExpect(jsonPath("$.errors24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(8)))
                 .andReturn();
         String body = health.getResponse().getContentAsString();
         assertThat(body).doesNotContain("jdbc:").doesNotContain("password").doesNotContain("localhost").doesNotContain("schema");
