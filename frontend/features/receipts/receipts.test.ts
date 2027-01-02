@@ -12,21 +12,28 @@ describe("expectedReason (server qoidasi bilan bir xil)", () => {
 });
 
 describe("prepaidShortfall (SPEC 5.1: avans yetmasa — ogohlantirish)", () => {
-  const base = { prepaid: true, status: "DRAFT" as const, supplierBalance: "-300000.00", amount: "1000000.00" };
+  const base = { prepaid: true, status: "DRAFT" as const, openAdvance: "300000.00", amount: "1000000.00" };
 
   it("avans yetmasa — farq", () => {
     expect(prepaidShortfall(base)).toEqual({ advance: "300000.00", total: "1000000.00", shortfall: "700000.00" });
   });
 
-  it("YB oldida qarz bor — avans 0, butun summa qarz", () => {
-    expect(prepaidShortfall({ ...base, supplierBalance: "50000.00" })?.shortfall).toBe("1000000.00");
+  it("ochiq avans yoʻq — butun summa qarz", () => {
+    expect(prepaidShortfall({ ...base, openAdvance: "0.00" })?.shortfall).toBe("1000000.00");
   });
 
-  it("avans yetsa, oldindan toʻlanmagan yoki oʻtkazilgan — ogohlantirish yoʻq", () => {
-    expect(prepaidShortfall({ ...base, supplierBalance: "-1000000.00" })).toBeNull();
+  it("eski qarz + avans: saldo emas, ochiq avans olinadi (server shundan yopadi)", () => {
+    // Saldo = 700 000 qarz − 300 000 avans = 400 000 qarz; saldodan avans 0 chiqardi — «yetmaydi» 1 000 000 boʻlardi
+    const withDebt = { ...base, supplierBalance: "400000.00" };
+    expect(prepaidShortfall(withDebt)).toEqual({ advance: "300000.00", total: "1000000.00", shortfall: "700000.00" });
+    expect(prepaidShortfall({ ...withDebt, openAdvance: "1000000.00" })).toBeNull();
+  });
+
+  it("avans yetsa, oldindan toʻlanmagan, oʻtkazilgan yoki ruxsat yoʻq — ogohlantirish yoʻq", () => {
+    expect(prepaidShortfall({ ...base, openAdvance: "1000000.00" })).toBeNull();
     expect(prepaidShortfall({ ...base, prepaid: false })).toBeNull();
     expect(prepaidShortfall({ ...base, status: "POSTED" })).toBeNull();
-    expect(prepaidShortfall({ ...base, supplierBalance: undefined })).toBeNull();
+    expect(prepaidShortfall({ ...base, openAdvance: undefined })).toBeNull();
   });
 
   it("qabuldan keyin — haqiqiy summa; aniq summa berilsa — shu", () => {

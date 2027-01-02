@@ -46,18 +46,19 @@ export interface PrepaidShortfall {
 
 /**
  * SPEC 5.1: 100% oldindan toʻlangan kirim summasi avansdan yopiladi; avans yetmasa — ogohlantirish, farq qarz boʻlib qoladi.
- * Faqat oʻtkazilmagan hujjatda va saldo koʻrinadigan (narx ruxsati bor) xodimga. `total` berilmasa — qabuldan keyin haqiqiy,
- * aks holda hujjat summasi.
+ * Avans — serverdagi OCHIQ avans yigʻindisi (`openAdvance`): server oʻtkazishda aynan shundan yopadi. Saldo (`supplierBalance`)
+ * emas — taʼminotchida eski qarz ham boʻlsa saldo avansni kam koʻrsatardi. Faqat oʻtkazilmagan hujjatda va saldo koʻrinadigan
+ * (narx ruxsati bor) xodimga. `total` berilmasa — qabuldan keyin haqiqiy, aks holda hujjat summasi.
  */
 export function prepaidShortfall(
-  doc: Pick<ReceiptDetail, "prepaid" | "status" | "supplierBalance" | "amount" | "actualAmount">,
+  doc: Pick<ReceiptDetail, "prepaid" | "status" | "openAdvance" | "amount" | "actualAmount">,
   total?: string | null,
 ): PrepaidShortfall | null {
-  if (!doc.prepaid || !doc.supplierBalance || (doc.status !== "DRAFT" && doc.status !== "ACCEPTED")) return null;
+  if (!doc.prepaid || doc.openAdvance == null || (doc.status !== "DRAFT" && doc.status !== "ACCEPTED")) return null;
   const sum = total ?? (doc.status === "ACCEPTED" ? (doc.actualAmount ?? doc.amount) : doc.amount);
   if (!sum) return null;
-  const balance = toCents(doc.supplierBalance);
-  const advance = balance < 0n ? -balance : 0n;
+  const open = toCents(doc.openAdvance);
+  const advance = open > 0n ? open : 0n;
   const need = toCents(sum);
   if (need <= 0n || advance >= need) return null;
   return { advance: fromCents(advance), total: fromCents(need), shortfall: fromCents(need - advance) };
