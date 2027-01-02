@@ -240,11 +240,8 @@ class TripExpenseController {
         return expenses.report(actor(), branchId, f, t, driverId, vehicleId, status);
     }
 
+    /** Avans/xarajat summasi va yoqilgʻi narxi — umumiy kiritma qoidasi {@link Money#parseInput}: ≤ 2 kasr xona, yaxlitlanmaydi, eksponent yoʻq. */
     private static Money parseMoney(String s) {
-        try {
-            return Money.of(s.strip().replaceAll("[\\s\\u00A0]", "").replace(',', '.'));
-        } catch (NumberFormatException e) {
-            throw YuzplusException.badRequest("trip.expenseAmountInvalid");
-        }
+        return Money.parseInput(s).orElseThrow(() -> YuzplusException.badRequest("trip.expenseAmountInvalid"));
     }
 }

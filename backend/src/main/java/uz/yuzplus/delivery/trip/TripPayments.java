@@ -92,12 +92,8 @@ class TripPayments {
         if (value == null || value.isBlank()) {
             return Money.ZERO;
         }
-        Money m;
-        try {
-            m = Money.of(value.strip().replaceAll("[\\s\\u00A0]", "").replace(',', '.'));
-        } catch (RuntimeException e) {
-            throw YuzplusException.badRequest("trip.cashInvalid", limit.format());
-        }
+        // Umumiy kiritma qoidasi (Money.parseInput): ≤ 2 kasr xona, yaxlitlanmaydi, eksponent yoʻq
+        Money m = Money.parseInput(value).orElseThrow(() -> YuzplusException.badRequest("trip.cashInvalid", limit.format()));
         if (m.isNegative()) {
             throw YuzplusException.badRequest("trip.cashInvalid", limit.format());
         }
