@@ -53,6 +53,7 @@ class PlatformHealthController {
     record HealthError(@Schema(description = "Istisno turi (qisqa klass nomi)") String exception,
             @Schema(description = "Soʻrov yoʻli (method + path)") String path, long count,
             @Schema(description = "Taʼsirlangan kompaniyalar soni") int companies,
+            @Schema(description = "Shundan kompaniyasiz (platforma) jurnalidagi soni — aralash guruhda platforma qismi; 0 — yoʻq") long platformCount,
             @Schema(nullable = true, description = "Taʼsirlangan kompaniya — faqat bitta boʻlsa") Long companyId,
             @Schema(nullable = true) String companyName, Instant firstAt, Instant lastAt) {}
 
@@ -138,7 +139,7 @@ class PlatformHealthController {
         String bestText = null;
         long errors24h = 0;
         record Key(String exception, String path) {}
-        record Agg(long count, Set<Long> companies, Instant first, Instant last) {}
+        record Agg(long count, long platform, Set<Long> companies, Instant first, Instant last) {}
         Map<Key, Agg> groups = new HashMap<>();
         for (Company c : companies) {
             if (!SCHEMA.matcher(c.schema()).matches()) {
@@ -177,8 +178,8 @@ class PlatformHealthController {
                     Agg a = groups.get(k);
                     Set<Long> ids = a == null ? new HashSet<>() : a.companies();
                     ids.add(c.id());
-                    groups.put(k, a == null ? new Agg(r.n(), ids, r.first(), r.last())
-                            : new Agg(a.count() + r.n(), ids, a.first().isBefore(r.first()) ? a.first() : r.first(),
+                    groups.put(k, a == null ? new Agg(r.n(), 0, ids, r.first(), r.last())
+                            : new Agg(a.count() + r.n(), a.platform(), ids, a.first().isBefore(r.first()) ? a.first() : r.first(),
                                     a.last().isAfter(r.last()) ? a.last() : r.last()));
                 }
             } catch (RuntimeException e) {
@@ -201,8 +202,9 @@ class PlatformHealthController {
                 errors24h += r.n();
                 Key k = new Key(shortName(r.exception()), normalizePath(r.path()));
                 Agg a = groups.get(k);
-                groups.put(k, a == null ? new Agg(r.n(), new HashSet<>(), r.first(), r.last())
-                        : new Agg(a.count() + r.n(), a.companies(), a.first().isBefore(r.first()) ? a.first() : r.first(),
+                // aralash guruh (kompaniya + platforma): platforma qismi alohida sanaladi — ekranda belgisiz yoʻqolmasin
+                groups.put(k, a == null ? new Agg(r.n(), r.n(), new HashSet<>(), r.first(), r.last())
+                        : new Agg(a.count() + r.n(), a.platform() + r.n(), a.companies(), a.first().isBefore(r.first()) ? a.first() : r.first(),
                                 a.last().isAfter(r.last()) ? a.last() : r.last()));
             }
         } catch (RuntimeException e) {
@@ -220,7 +222,7 @@ class PlatformHealthController {
                 .forEach(e -> {
                     Agg a = e.getValue();
                     Long only = a.companies().size() == 1 ? a.companies().iterator().next() : null;
-                    errors.add(new HealthError(e.getKey().exception(), e.getKey().path(), a.count(), a.companies().size(), only,
+                    errors.add(new HealthError(e.getKey().exception(), e.getKey().path(), a.count(), a.companies().size(), a.platform(), only,
                             only == null ? null : names.get(only), a.first(), a.last()));
                 });
         return new PlatformHealth(now, started, version, dbOk, ms, sizeMb, platformMig, bestText, companies.size(), behind, failed,

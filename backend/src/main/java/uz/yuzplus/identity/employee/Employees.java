@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,6 +31,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.EmployeeSessionsEnded;
 
 /** Xodimlar. Loginni administrator yaratadi; vaqtinchalik parol birinchi kirishda almashtiriladi (SPEC 2, 13). */
 @Service
@@ -118,10 +120,13 @@ public class Employees {
 
     private final TenantRoles roles;
 
+    private final ApplicationEventPublisher events;
+
     Employees(JdbcClient jdbc, PasswordEncoder encoder, AuditLog audit, Warehouses warehouses, CashierAssignments cashiers,
             @Value("${yuzplus.employees.limit:40}") int limit, PasswordPolicy passwords,
-            @Value("${yuzplus.platform.owner-login:}") String ownerLogin, TenantRoles roles) {
+            @Value("${yuzplus.platform.owner-login:}") String ownerLogin, TenantRoles roles, ApplicationEventPublisher events) {
         this.roles = roles;
+        this.events = events;
         this.ownerLogin = ownerLogin == null ? "" : ownerLogin.strip().toLowerCase(Locale.ROOT);
         this.passwords = passwords;
         this.jdbc = jdbc;
@@ -163,6 +168,7 @@ public class Employees {
     @Transactional
     public Employee block(Actor actor, long id, String reason, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
+        lockRow(id);
         checkNotPlatformAccount(id, grantor);
         if (e.id() == actor.employeeId()) {
             throw YuzplusException.badRequest("employee.cannotBlockSelf");
@@ -175,11 +181,11 @@ public class Employees {
                 .param("id", id)
                 .update();
         // Bloklangan xodimning ochiq sessiyalari darhol tugatiladi.
-        companySessions(e.login(), true);
+        endCompanySessions(e.login(), e.id());
         revokeMobileTokens(e.id());
-        unlinkTelegram(id);
+        Map<String, Object> after = unlinkTelegram(id) ? Map.of("status", "BLOCKED", "telegramUnlinked", true) : Map.of("status", "BLOCKED");
         audit.record(AuditEntry.of("employee.block", "employee", id)
-                .change(Map.of("status", e.status()), Map.of("status", "BLOCKED"))
+                .change(Map.of("status", e.status()), after)
                 .withReason(reason.strip()));
         return get(id);
     }
@@ -188,7 +194,8 @@ public class Employees {
     public Employee unblock(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
-        if ("BLOCKED".equals(e.status()) && limit > 0) {
+        boolean wasBlocked = "BLOCKED".equals(lockRow(id));
+        if (wasBlocked && limit > 0) {
             jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit')::bigint # yuzplus_lock_salt())").query(Object.class).single();
             if (seats().used() >= limit) {
                 throw YuzplusException.conflict("employee.limit", limit);
@@ -197,6 +204,10 @@ public class Employees {
         jdbc.sql("UPDATE employee SET status = 'ACTIVE', blocked_reason = NULL, failed_login_count = 0, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("id", id)
                 .update();
+        if (wasBlocked) {
+            // blokdan oldingi Telegram bogʻlanishi yoki kodlari qayta kuchga kirmaydi — xodim qayta bogʻlaydi
+            unlinkTelegram(id);
+        }
         audit.record(AuditEntry.of("employee.unblock", "employee", id)
                 .change(Map.of("status", e.status()), Map.of("status", "ACTIVE")));
         return get(id);
@@ -230,6 +241,7 @@ public class Employees {
                     .query(Integer.class).single());
             return null;
         });
+        events.publishEvent(new EmployeeSessionsEnded(TenantContext.effective().companyId(), e.id()));
         audit.record(AuditEntry.of("employee.resetPassword", "employee", id));
         return get(id);
     }
@@ -248,7 +260,7 @@ public class Employees {
                 .param("v", enabled)
                 .param("id", id)
                 .update();
-        companySessions(e.login(), true);
+        endCompanySessions(e.login(), e.id());
         revokeMobileTokens(e.id());
         audit.record(AuditEntry.of("employee.allBranches", "employee", id)
                 .change(Map.of("allBranches", e.allBranches()), Map.of("allBranches", enabled)));
@@ -330,7 +342,7 @@ public class Employees {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
         // faqat shu kompaniyadagi veb-seanslar va mobil tokenlar (hisob boshqa kompaniyada ham boʻlishi mumkin)
-        int n = companySessions(e.login(), true);
+        int n = endCompanySessions(e.login(), e.id());
         n += revokeMobileTokens(id);
         unlinkTelegram(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
@@ -363,6 +375,16 @@ public class Employees {
         return get(id);
     }
 
+    /**
+     * Shu kompaniyadagi veb-seanslarni tugatadi va {@link EmployeeSessionsEnded} eʼlon qiladi — bildirishnomalar oqimi
+     * (SSE) ham tranzaksiya yakunlangach yopiladi (eski doira bilan signal olishda davom etmasin).
+     */
+    private int endCompanySessions(String login, long employeeId) {
+        int n = companySessions(login, true);
+        events.publishEvent(new EmployeeSessionsEnded(TenantContext.effective().companyId(), employeeId));
+        return n;
+    }
+
     /** Xodimning shu kompaniyadagi veb-seanslari: sanash yoki tugatish (P14 — boshqa kompaniya seanslariga tegmaydi). */
     private int companySessions(String login, boolean delete) {
         return jdbc.sql("SELECT platform.company_sessions(:l, :c, CAST(NULL AS text), :d)")
@@ -374,9 +396,15 @@ public class Employees {
     }
 
     /** Telegram bogʻlanishi (tasdiqlar, xabarlar) va kutilayotgan bogʻlash kodlari bekor qilinadi — xodim qayta bogʻlaydi. */
-    private void unlinkTelegram(long employeeId) {
-        jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", employeeId).update();
+    private boolean unlinkTelegram(long employeeId) {
+        int linked = jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", employeeId).update();
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", employeeId).update();
+        return linked > 0;
+    }
+
+    /** Xodim qatorini qulflaydi (Telegram bogʻlash bilan bir tartibda: avval xodim qatori); joriy holatni qaytaradi. */
+    private String lockRow(long id) {
+        return jdbc.sql("SELECT status FROM employee WHERE id = :id FOR UPDATE").param("id", id).query(String.class).single();
     }
 
     /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
@@ -633,7 +661,7 @@ public class Employees {
                 || !java.util.Objects.equals(before.branchId(), c.branchId());
         if (access) {
             // Yangi login / rol / filial keyingi kirishda kuchga kiradi
-            companySessions(before.login(), true);
+            endCompanySessions(before.login(), before.id());
             revokeMobileTokens(before.id());
         }
         Employee after = get(id);

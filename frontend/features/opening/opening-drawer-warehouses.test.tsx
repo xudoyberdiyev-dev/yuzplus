@@ -114,16 +114,19 @@ const MISSING =
   "Hujjatdagi ombor roʻyxatda yoʻq: u oʻchirilgan yoki tanlangan filialga kirmaydi. Boshqa omborni tanlang — qatorlar qaytadan kiritiladi.";
 
 describe("BQ tovar: hujjatdagi ombor roʻyxatda yoʻq", () => {
-  it("«Omborni tanlang» emas, aniq xabar; tanlov boʻsh va ochiq; saqlashda ham shu xabar", async () => {
+  it("«Omborni tanlang» emas, aniq xabar; tanlov boʻsh va ochiq; saqlashda ham shu xabar — bir marta", async () => {
     renderDrawer();
     await act(async () => settle.resolve([{ ...WAREHOUSE, id: 5, name: "Boshqa" }]));
     expect(await screen.findByText(MISSING)).toBeInTheDocument();
+    expect(screen.getAllByText(MISSING).length).toBe(1);
     const select = screen.getByRole("combobox", { name: "Ombor" });
     expect(select).toBeEnabled();
     expect(select).not.toHaveTextContent("Markaziy");
     expect(screen.queryByText("Omborni almashtirish uchun avval qatorlarni olib tashlang")).not.toBeInTheDocument();
     await act(async () => button("Oʻtkazish").click());
-    expect(screen.getAllByText(MISSING)).toHaveLength(2);
+    // xabar faqat maydon ostida — yuqoridagi Alert’da takrorlanmaydi
+    expect(screen.getAllByText(MISSING).length).toBe(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByText("Omborni tanlang.")).not.toBeInTheDocument();
   });
 });

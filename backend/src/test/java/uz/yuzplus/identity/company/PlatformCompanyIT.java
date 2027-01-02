@@ -200,37 +200,56 @@ class PlatformCompanyIT {
 
         // platforma holati: faqat system.health (Egasi, Qoʻllab-quvvatlash); Buxgalterda yoʻq.
         // Sanoq — SUM(occurrences) (HealthAlerts/SystemErrors bilan bir xil): birlashtirilgan yozuv (4) + oddiy (1) = 5, qatorlar soni (2) emas
-        jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x')")
-                .update();
-        jdbc.sql("""
-                INSERT INTO system_error (method, path, exception, message, anonymous, occurrences)
-                VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x', true, 4)""").update();
-        TenantContext.runPlatform(() -> jdbc.sql("""
-                INSERT INTO platform.system_error (method, path, exception, message, anonymous, occurrences)
-                VALUES ('POST', '/api/sinov-platforma', 'java.lang.IllegalArgumentException', 'x', true, 3)""").update());
-        mvc.perform(get("/api/platform/health").cookie(accountant)).andExpect(status().isForbidden());
-        MvcResult health = mvc.perform(get("/api/platform/health").cookie(support))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.databaseOk").value(true))
-                .andExpect(jsonPath("$.platformMigration").isString())
-                .andExpect(jsonPath("$.companyMigration").isString())
-                .andExpect(jsonPath("$.companiesBehind").isNumber())
-                .andExpect(jsonPath("$.failedMigrations").value(0))
-                .andExpect(jsonPath("$.errors24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].exception").value(contains("IllegalStateException")))
-                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].companyId").value(contains(1)))
-                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].count").value(contains(5)))
-                .andExpect(jsonPath("$.errors24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(8)))
-                .andReturn();
-        String body = health.getResponse().getContentAsString();
-        assertThat(body).doesNotContain("jdbc:").doesNotContain("password").doesNotContain("localhost").doesNotContain("schema");
+        // aralash guruh: bir xil xato ham kompaniya, ham platforma (kompaniyasiz) jurnalida — platforma qismi alohida sanaladi
+        try {
+            jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x')")
+                    .update();
+            jdbc.sql("""
+                    INSERT INTO system_error (method, path, exception, message, anonymous, occurrences)
+                    VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x', true, 4)""").update();
+            jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-aralash', 'java.lang.IllegalStateException', 'x')")
+                    .update();
+            TenantContext.runPlatform(() -> jdbc.sql("""
+                    INSERT INTO platform.system_error (method, path, exception, message, anonymous, occurrences)
+                    VALUES ('POST', '/api/sinov-platforma', 'java.lang.IllegalArgumentException', 'x', true, 3)""").update());
+            TenantContext.runPlatform(() -> jdbc.sql("""
+                    INSERT INTO platform.system_error (method, path, exception, message) VALUES
+                        ('GET', '/api/sinov-aralash', 'java.lang.IllegalStateException', 'x'),
+                        ('GET', '/api/sinov-aralash', 'java.lang.IllegalStateException', 'x')""").update());
+            mvc.perform(get("/api/platform/health").cookie(accountant)).andExpect(status().isForbidden());
+            // errors24h ≥ 5 (sinov-holat) + 3 (sinov-platforma) + 3 (sinov-aralash) = 11
+            MvcResult health = mvc.perform(get("/api/platform/health").cookie(support))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.databaseOk").value(true))
+                    .andExpect(jsonPath("$.platformMigration").isString())
+                    .andExpect(jsonPath("$.companyMigration").isString())
+                    .andExpect(jsonPath("$.companiesBehind").isNumber())
+                    .andExpect(jsonPath("$.failedMigrations").value(0))
+                    .andExpect(jsonPath("$.errors24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(11)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].exception").value(contains("IllegalStateException")))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].companyId").value(contains(1)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].count").value(contains(5)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].platformCount").value(contains(0)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'POST /api/sinov-platforma')].count").value(contains(3)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'POST /api/sinov-platforma')].platformCount").value(contains(3)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-aralash')].count").value(contains(3)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-aralash')].companies").value(contains(1)))
+                    .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-aralash')].platformCount").value(contains(2)))
+                    .andReturn();
+            String body = health.getResponse().getContentAsString();
+            assertThat(body).doesNotContain("jdbc:").doesNotContain("password").doesNotContain("localhost").doesNotContain("schema");
 
-        // 30 soniyalik kesh: yangi xato qoʻshilsa ham ikkinchi chaqiruv — oʻsha javob (sxemalar qayta aylanilmaydi)
-        jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-kesh/42', 'java.lang.IllegalStateException', 'x')")
-                .update();
-        String again = mvc.perform(get("/api/platform/health").cookie(owner)).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        assertThat(again).isEqualTo(body).doesNotContain("sinov-kesh");
+            // 30 soniyalik kesh: yangi xato qoʻshilsa ham ikkinchi chaqiruv — oʻsha javob (sxemalar qayta aylanilmaydi)
+            jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-kesh/42', 'java.lang.IllegalStateException', 'x')")
+                    .update();
+            String again = mvc.perform(get("/api/platform/health").cookie(owner)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(again).isEqualTo(body).doesNotContain("sinov-kesh");
+        } finally {
+            jdbc.sql("DELETE FROM system_error WHERE path IN ('/api/sinov-holat', '/api/sinov-aralash', '/api/sinov-kesh/42')").update();
+            TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.system_error WHERE path IN ('/api/sinov-platforma', '/api/sinov-aralash')")
+                    .update());
+        }
     }
 
     private static String company(String name, String tin, String tariff, int days) {

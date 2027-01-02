@@ -237,7 +237,8 @@ function Editor({
   }).length;
 
   function body() {
-    if (!warehouse) return (setLocal(t(whMissing ? "errors.warehouseMissing" : "errors.warehouse")), null);
+    // ombor roʻyxatda yoʻq — xabar Select ostida (maydon xatosi), yuqorida takrorlanmaydi
+    if (!warehouse) return (setLocal(whMissing ? null : t("errors.warehouse")), null);
     const iso = parseUzDate(date);
     if (!iso) return (setLocal(t("errors.cutoffFormat")), null);
     if (iso > today) return (setLocal(t("errors.cutoffFuture")), null);

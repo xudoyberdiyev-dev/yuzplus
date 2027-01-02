@@ -16,10 +16,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.EmployeeSessionsEnded;
 import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
@@ -169,6 +171,28 @@ class NotificationStream {
                 // allaqachon yopilgan
             }
         }));
+    }
+
+    /**
+     * Xodimning seanslari tugatilgach (bloklash, doira oʻzgarishi va h.k.) uning shu kompaniyadagi ochiq oynalari yopiladi:
+     * obuna paytidagi eski filial doirasi bilan signal olish davom etmasin. Tranzaksiya yakunlangach — oldinroq yopilsa,
+     * brauzer hali oʻchirilmagan seans bilan eski doirada qayta ulanib olishi mumkin.
+     */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onSessionsEnded(EmployeeSessionsEnded e) {
+        close(new Key(e.companyId(), e.employeeId()));
+    }
+
+    /** Bitta xodimning (shu kompaniyadagi) barcha ochiq ulanishlarini yopish. */
+    void close(Key employeeId) {
+        for (SseEmitter e : List.copyOf(emitters.getOrDefault(employeeId, Set.of()))) {
+            remove(employeeId, e);
+            try {
+                e.complete();
+            } catch (Exception ignored) {
+                // allaqachon yopilgan
+            }
+        }
     }
 
     /** Testlar uchun: navbatdagi barcha yuborishlar tugashini kutadi. */
