@@ -51,7 +51,13 @@ class ScreenKeyFilter extends OncePerRequestFilter {
             return;
         }
         // Kalit qaysi kompaniyaniki — tokendan; qidiruv faqat shu kompaniya sxemasida (kompaniya devori)
-        Optional<Tenant> tenant = ScreenKeys.companyOf(token.strip()).flatMap(directory::activeById);
+        Optional<Tenant> tenant;
+        try {
+            tenant = ScreenKeys.companyOf(token.strip()).flatMap(directory::activeById);
+        } catch (YuzplusException e) {
+            resolver.resolveException(request, response, null, e); // kompaniyalar roʻyxati nomaʼlum — 503, kalit «yaroqsiz» emas
+            return;
+        }
         if (tenant.isEmpty()) {
             resolver.resolveException(request, response, null, YuzplusException.unauthorized("screen.keyInvalid"));
             return;

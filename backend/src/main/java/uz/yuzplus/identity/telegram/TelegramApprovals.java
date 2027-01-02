@@ -517,8 +517,8 @@ public class TelegramApprovals implements TelegramNotifier {
         String data = cb.path("data").asString("");
         long chat = cb.path("from").path("id").asLong(0);
         String answer;
-        Routed r = route(data, '.');
         try {
+            Routed r = route(data, '.');
             answer = r.tenant().isEmpty() ? "Topilmadi yoki ruxsat yoʻq." : TenantContext.callAs(r.tenant().get(), () -> decide(chat, r.rest()));
         } catch (YuzplusException e) {
             answer = switch (e.code()) {

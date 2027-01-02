@@ -1,11 +1,15 @@
 package uz.yuzplus.shared.tenant;
 
 import javax.sql.DataSource;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.EnvironmentAware;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.servlet.LocaleResolver;
 
 /**
  * Kompaniya konteksti ulanishlari (SA0-1).
@@ -28,8 +32,9 @@ class TenantConfig {
     }
 
     @Bean
-    TenantFilter tenantFilter(PlatformDirectory directory) {
-        return new TenantFilter(directory);
+    TenantFilter tenantFilter(PlatformDirectory directory, @Lazy LocaleResolver locales,
+            @Lazy @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+        return new TenantFilter(directory, locales, resolver);
     }
 
     /** SA0-2: platforma + har kompaniya migratsiyalari (Spring Boot’ning oddiy {@code flyway.migrate()} oʻrniga). */
