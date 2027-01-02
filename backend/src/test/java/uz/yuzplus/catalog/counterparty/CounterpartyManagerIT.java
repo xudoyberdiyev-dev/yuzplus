@@ -166,6 +166,11 @@ class CounterpartyManagerIT {
                     SELECT :c, 'Sinov ' || :c, 'all', home_kind, id FROM role WHERE code = 'OPERATOR'""").param("c", allRole).update();
             long scoped = employee(allRole, b, "ACTIVE");
             long scopedBlocked = employee(allRole, b, "BLOCKED");
+            String inactiveRole = "T_MG_OFF_" + UniqueCodes.letters(4);
+            jdbc.sql("""
+                    INSERT INTO role (code, name, scope, home_kind, copied_from, active)
+                    SELECT :c, 'Sinov ' || :c, 'all', home_kind, id, false FROM role WHERE code = 'OPERATOR'""").param("c", inactiveRole).update();
+            long scopedInactive = employee(inactiveRole, b, "ACTIVE");
             long director = employee("DIRECTOR", b, "ACTIVE");
             long eB = employee("OPERATOR", b, "ACTIVE");
             Cookie boss = loginAs("BRANCH_MANAGER", a);
@@ -177,11 +182,16 @@ class CounterpartyManagerIT {
             setOne(boss, c1, eB).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("counterparty.managerInvalid"));
             setOne(boss, c1, scopedBlocked).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("counterparty.managerInvalid"));
+            // nofaol rol (doirasi «all» boʻlsa ham) — boshqa filialda masʼul boʻlmaydi
+            setOne(boss, c1, scopedInactive).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("counterparty.managerInvalid"));
             assertThat(manager(c1)).isEqualTo(director);
 
             assign(boss, "{\"scope\":\"SELECTED\",\"ids\":[" + c2 + "],\"employeeId\":" + scoped + "}").andExpect(status().isOk());
             assertThat(manager(c2)).isEqualTo(scoped);
             assign(boss, "{\"scope\":\"SELECTED\",\"ids\":[" + c2 + "],\"employeeId\":" + eB + "}").andExpect(status().isBadRequest());
+            assign(boss, "{\"scope\":\"SELECTED\",\"ids\":[" + c2 + "],\"employeeId\":" + scopedInactive + "}")
+                    .andExpect(status().isBadRequest());
             assertThat(manager(c2)).isEqualTo(scoped);
         } finally {
             jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();

@@ -689,10 +689,10 @@ class Counterparties {
         if (id == null || (current != null && current.longValue() == id)) {
             return;
         }
-        Map<String, Object> row = jdbc.sql("""
-                SELECT (e.branch_id = :b OR e.all_branches OR r.scope = 'all' OR r.code IN ('DIRECTOR', 'ADMIN')) AS in_branch
+        Map<String, Object> row = jdbc.sql(uz.yuzplus.shared.security.BranchStaff.sql("""
+                SELECT (e.branch_id = :b OR {ALL_BRANCHES}) AS in_branch
                 FROM employee e JOIN role r ON r.id = e.role_id
-                WHERE e.id = :id AND e.status = 'ACTIVE'""")
+                WHERE e.id = :id AND e.status = 'ACTIVE'"""))
                 .param("id", id)
                 .param("b", branchId)
                 .query()

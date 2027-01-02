@@ -172,9 +172,9 @@ class SettingsController {
                 .optional()
                 .orElse(new Cfg(true, "PRICE"));
         record Emp(long id, String name, String role, Long branchId, boolean all) {}
-        List<Emp> emps = jdbc.sql("""
-                SELECT e.id, e.full_name, r.code, e.branch_id, (e.all_branches OR r.scope = 'all') FROM employee e JOIN role r ON r.id = e.role_id
-                WHERE e.status = 'ACTIVE' ORDER BY e.full_name""")
+        List<Emp> emps = jdbc.sql(uz.yuzplus.shared.security.BranchStaff.sql("""
+                SELECT e.id, e.full_name, r.code, e.branch_id, {ALL_BRANCHES} FROM employee e JOIN role r ON r.id = e.role_id
+                WHERE e.status = 'ACTIVE' ORDER BY e.full_name"""))
                 .query((rs, i) -> new Emp(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getObject(4, Long.class), rs.getBoolean(5)))
                 .list();
         record Br(long id, String name, Long head, Long acc) {}
@@ -412,9 +412,9 @@ class SettingsController {
         if (id == null) {
             return;
         }
-        int ok = jdbc.sql("""
+        int ok = jdbc.sql(uz.yuzplus.shared.security.BranchStaff.sql("""
                 SELECT count(*) FROM employee e JOIN role r ON r.id = e.role_id
-                WHERE e.id = :id AND e.status = 'ACTIVE' AND (e.branch_id IS NULL OR e.branch_id = :b OR e.all_branches OR r.scope = 'all')""")
+                WHERE e.id = :id AND e.status = 'ACTIVE' AND (e.branch_id IS NULL OR e.branch_id = :b OR {ALL_BRANCHES})"""))
                 .param("id", id).param("b", branchId).query(Integer.class).single();
         if (ok == 0) {
             throw YuzplusException.badRequest("settings.signerInvalid");

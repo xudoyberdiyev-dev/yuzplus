@@ -196,10 +196,10 @@ public class TelegramApprovals implements TelegramNotifier {
 
     void sendRequest(long orderId, long branchId, long submission, List<String> permissions, String text) {
         try {
-            List<Long> chats = jdbc.sql("""
+            List<Long> chats = jdbc.sql(uz.yuzplus.shared.security.BranchStaff.sql("""
                     SELECT DISTINCT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id JOIN role r ON r.id = e.role_id
-                    WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR r.code IN ('DIRECTOR', 'ADMIN') OR e.all_branches OR r.scope = 'all')
-                      AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key IN (:p))""")
+                    WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES})
+                      AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key IN (:p))"""))
                     .param("b", branchId).param("p", permissions).query(Long.class).list();
             Object markup = keyboard(orderId, submission);
             for (long chat : chats) {
@@ -235,10 +235,10 @@ public class TelegramApprovals implements TelegramNotifier {
 
     void sendCashCloseRequest(long closeId, long branchId, String text) {
         try {
-            List<Long> chats = jdbc.sql("""
+            List<Long> chats = jdbc.sql(uz.yuzplus.shared.security.BranchStaff.sql("""
                     SELECT DISTINCT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id JOIN role r ON r.id = e.role_id
-                    WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR r.code IN ('DIRECTOR', 'ADMIN') OR e.all_branches OR r.scope = 'all')
-                      AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key = 'cash.closeApprove')""")
+                    WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES})
+                      AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key = 'cash.closeApprove')"""))
                     .param("b", branchId).query(Long.class).list();
             List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
             rows.add(List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("ka:" + closeId)),

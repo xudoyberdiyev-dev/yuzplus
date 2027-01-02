@@ -295,6 +295,11 @@ class CounterpartyWriteScopeIT {
         long blocked = employee(allRole, other, false);
         jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'sinov' WHERE id = :id").param("id", blocked).update();
         long opOther = employee("OPERATOR", other, false);
+        String offRole = "T_WS_OFF_" + UniqueCodes.letters(4);
+        jdbc.sql("""
+                INSERT INTO role (code, name, scope, home_kind, copied_from, active)
+                SELECT :c, 'Sinov ' || :c, 'all', home_kind, id, false FROM role WHERE code = 'OPERATOR'""").param("c", offRole).update();
+        long inactive = employee(offRole, other, false);
         Session manager = loginAs("BRANCH_MANAGER", a);
 
         for (var request : java.util.List.of(get("/api/employee-lookup").param("branchId", String.valueOf(a)), get("/api/employee-lookup"))) {
@@ -302,6 +307,7 @@ class CounterpartyWriteScopeIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[*].id").value(hasItem((int) scoped)))
                     .andExpect(jsonPath("$[*].id").value(not(hasItem((int) blocked))))
+                    .andExpect(jsonPath("$[*].id").value(not(hasItem((int) inactive))))
                     .andExpect(jsonPath("$[*].id").value(not(hasItem((int) opOther))));
         }
         // boshqa filialga ruxsat yoʻq — boʻsh roʻyxat (devor oʻzgarmagan)
@@ -319,6 +325,9 @@ class CounterpartyWriteScopeIT {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("counterparty.refUnknown"));
         mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(), "{\"operatorId\":" + opOther + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("counterparty.employeeOtherBranch"));
+        mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(), "{\"supplyEmployeeId\":" + inactive + "}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("counterparty.employeeOtherBranch"));
     }

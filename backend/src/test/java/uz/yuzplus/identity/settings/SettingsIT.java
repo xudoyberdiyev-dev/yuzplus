@@ -278,18 +278,27 @@ class SettingsIT {
         long byRole = signer("DIRECTOR", home, false);
         long byFlag = signer("ACCOUNTANT", home, true);
         long foreign = signer("ACCOUNTANT", home, false);
+        String offRole = "T_SG_OFF_" + UniqueCodes.letters(4);
+        jdbc.sql("""
+                INSERT INTO role (code, name, scope, home_kind, copied_from, active)
+                SELECT :c, 'Sinov ' || :c, 'all', home_kind, id, false FROM role WHERE code = 'OPERATOR'""").param("c", offRole).update();
+        long inactive = signer(offRole, home, false);
         String row = "$.print.signers[?(@.branchId == " + branch + ")]";
 
         mvc.perform(get("/api/settings").cookie(director))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(row + ".headOptions[*].id", hasItem((int) byRole)))
                 .andExpect(jsonPath(row + ".accountantOptions[*].id", hasItem((int) byFlag)))
-                .andExpect(jsonPath(row + ".headOptions[*].id", not(hasItem((int) foreign))));
+                .andExpect(jsonPath(row + ".headOptions[*].id", not(hasItem((int) foreign))))
+                .andExpect(jsonPath(row + ".headOptions[*].id", not(hasItem((int) inactive))));
         putSigners(director, branch, byRole, byFlag)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(row + ".headId").value((int) byRole))
                 .andExpect(jsonPath(row + ".accountantId").value((int) byFlag));
         putSigners(director, branch, byRole, foreign)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("settings.signerInvalid"));
+        putSigners(director, branch, byRole, inactive)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("settings.signerInvalid"));
         // saqlangan rahbar keyin bloklandi: uni oʻzgartirmay bosh hisobchini almashtirish mumkin, yangidan tanlash — yoʻq

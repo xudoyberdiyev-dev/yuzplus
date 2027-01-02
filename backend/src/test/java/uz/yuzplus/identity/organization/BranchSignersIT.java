@@ -89,6 +89,11 @@ class BranchSignersIT {
         long wh = employee("WAREHOUSE_MANAGER", "Omborchi Direktorov", branch);
         long picker = employee("PICKER", "Yigʻuvchi Hisobchiyev", null);
         long foreign = employee("OPERATOR", "Begona Filial", other);
+        String offRole = "T_SG_OFF_" + UniqueCodes.letters(4);
+        jdbc.sql("""
+                INSERT INTO role (code, name, scope, home_kind, copied_from, active)
+                SELECT :c, 'Sinov ' || :c, 'all', home_kind, id, false FROM role WHERE code = 'OPERATOR'""").param("c", offRole).update();
+        long inactive = employee(offRole, "Nofaol Rol", other);
         jdbc.sql("UPDATE branch SET director_name = 'Matn Direktor', accountant_name = 'Matn Hisobchi' WHERE id = :b").param("b", branch).update();
         try {
             // tanlanmagan — matn zaxirasi
@@ -99,6 +104,13 @@ class BranchSignersIT {
             // boshqa filial xodimi — rad
             mvc.perform(put("/api/branches/" + branch + "/signers").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"directorEmployeeId\":" + foreign + ",\"accountantEmployeeId\":null}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("settings.signerInvalid"));
+            // nofaol rol (doirasi «all» boʻlsa ham) — tanlovda yoʻq va rad
+            mvc.perform(get("/api/branches/" + branch + "/signers").cookie(dir))
+                    .andExpect(jsonPath("$.options[?(@.id == " + inactive + ")]").isEmpty());
+            mvc.perform(put("/api/branches/" + branch + "/signers").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"directorEmployeeId\":" + inactive + ",\"accountantEmployeeId\":null}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("settings.signerInvalid"));
             // ombor menejeri — direktor, yigʻuvchi (barcha filiallar) — bosh hisobchi

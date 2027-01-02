@@ -1,8 +1,9 @@
 package uz.yuzplus.shared.security;
 
 /**
- * «Barcha filiallar» xodimi — SQL sharti, kirishdagi {@code YuzplusPrincipal.allBranches} bilan bir xil: Direktor bergan belgi,
- * rol doirasi «all» yoki Direktor / Bosh administrator. Bir kompaniyada bir nechta firma (har biri filial) boʻlganda ularning umumiy
+ * «Barcha filiallar» xodimi — tanlov, tayinlash va tasdiq xabari oluvchilar uchun SQL sharti: Direktor bergan belgi, faol rolning
+ * doirasi «all» yoki Direktor / Bosh administrator. Kirishdagi {@code YuzplusPrincipal.allBranches} (EmployeeAccounts,
+ * SessionPermStamp) undan farq qiladi: u rol faolligini tekshirmaydi, bu esa alohida qaror. Bir kompaniyada bir nechta firma (har biri filial) boʻlganda ularning umumiy
  * xodimlari har filial tanlovida chiqadi; boshqa filialga bogʻlangan oddiy xodim chiqmaydi.
  * <p>Rol doirasi «all» faqat rol faol boʻlsa ({@code r.active}) hisobga olinadi — nofaol rolga bogʻlangan xodim shu yoʻl bilan
  * boshqa filial tanlovida chiqmaydi (Direktor / Bosh administrator — tizim roli, doim faol).

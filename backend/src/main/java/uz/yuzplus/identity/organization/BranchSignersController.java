@@ -71,10 +71,10 @@ class BranchSignersController {
         Ids ids = jdbc.sql("SELECT director_employee_id, accountant_employee_id FROM branch WHERE id = :b").param("b", id)
                 .query((rs, n) -> new Ids(rs.getObject(1, Long.class), rs.getObject(2, Long.class)))
                 .single();
-        List<SignerEmployee> options = jdbc.sql("""
+        List<SignerEmployee> options = jdbc.sql(uz.yuzplus.shared.security.BranchStaff.sql("""
                 SELECT e.id, e.full_name, r.code, r.name FROM employee e JOIN role r ON r.id = e.role_id
-                WHERE (e.status = 'ACTIVE' AND (e.branch_id IS NULL OR e.branch_id = :b OR e.all_branches OR r.scope = 'all')) OR e.id IN (:sel)
-                ORDER BY e.full_name""")
+                WHERE (e.status = 'ACTIVE' AND (e.branch_id IS NULL OR e.branch_id = :b OR {ALL_BRANCHES})) OR e.id IN (:sel)
+                ORDER BY e.full_name"""))
                 .param("b", id)
                 .param("sel", java.util.stream.Stream.of(ids.director(), ids.accountant(), -1L).filter(Objects::nonNull).toList())
                 .query((rs, n) -> new SignerEmployee(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
@@ -118,9 +118,9 @@ class BranchSignersController {
         if (employeeId == null) {
             return;
         }
-        boolean ok = jdbc.sql("""
+        boolean ok = jdbc.sql(uz.yuzplus.shared.security.BranchStaff.sql("""
                 SELECT EXISTS (SELECT 1 FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e AND e.status = 'ACTIVE'
-                               AND (e.branch_id IS NULL OR e.branch_id = :b OR e.all_branches OR r.scope = 'all'))""")
+                               AND (e.branch_id IS NULL OR e.branch_id = :b OR {ALL_BRANCHES}))"""))
                 .param("e", employeeId).param("b", branchId).query(Boolean.class).single();
         if (!ok) {
             throw YuzplusException.badRequest("settings.signerInvalid");

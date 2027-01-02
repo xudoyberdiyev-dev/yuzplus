@@ -166,8 +166,8 @@ public class Employees {
     }
 
     /**
-     * «Barcha filiallar» xodimi: Direktor bergan belgi, rol doirasi «all» yoki Direktor / Bosh administrator — kirishdagi
-     * {@code YuzplusPrincipal.allBranches} bilan bir xil shart ({@code e} — employee, {@code r} — role).
+     * «Barcha filiallar» xodimi: Direktor bergan belgi, faol rolning doirasi «all» yoki Direktor / Bosh administrator —
+     * {@link uz.yuzplus.shared.security.BranchStaff#ALL} ({@code e} — employee, {@code r} — role).
      */
     public static final String ALL_BRANCHES_SQL = uz.yuzplus.shared.security.BranchStaff.ALL;
 

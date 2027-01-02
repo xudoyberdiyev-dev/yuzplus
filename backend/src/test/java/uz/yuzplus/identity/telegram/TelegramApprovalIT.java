@@ -215,6 +215,53 @@ class TelegramApprovalIT {
         return jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", order).query(String.class).single();
     }
 
+    /**
+     * BranchStaff: boshqa filialga bogʻlangan xodim tasdiq xabarini (buyurtma, kassa kunini yopish) faqat faol rolining doirasi
+     * «all» boʻlsa oladi; nofaol «all» rol va oddiy «oʻz filiali» roli — yoʻq.
+     */
+    @Test
+    void approvalMessagesReachAllBranchesStaffOnlyWithActiveRole() {
+        when(bot.send(anyLong(), any(), any())).thenReturn(Optional.empty());
+        long branch = place().branchId();
+        long other = place().branchId();
+        long base = UniqueCodes.nextLong(9_500_000_000L, 9_500_000_000L + 1_000_000_000L);
+        long active = linkedStaff(approverRole("all", true), other, base);
+        long inactive = linkedStaff(approverRole("all", false), other, base + 1);
+        long own = linkedStaff(approverRole("own", true), other, base + 2);
+        assertThat(List.of(active, inactive, own)).doesNotHaveDuplicates();
+
+        String text = "Tasdiq kerak BS-" + UniqueCodes.hex(6);
+        approvals.sendRequest(-1L, branch, 0L, List.of("approvals.director"), text);
+        verify(bot).send(eq(base), contains(text), any());
+        verify(bot, never()).send(eq(base + 1), contains(text), any());
+        verify(bot, never()).send(eq(base + 2), contains(text), any());
+
+        String close = "Kunni yopish BS-" + UniqueCodes.hex(6);
+        approvals.sendCashCloseRequest(-1L, branch, close);
+        verify(bot).send(eq(base), contains(close), any());
+        verify(bot, never()).send(eq(base + 1), contains(close), any());
+        verify(bot, never()).send(eq(base + 2), contains(close), any());
+    }
+
+    private String approverRole(String scope, boolean active) {
+        String code = "TB_" + UniqueCodes.hex(6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope, active) VALUES (:c, :n, false, :s, :a) RETURNING id")
+                .param("c", code).param("n", "TB " + code).param("s", scope).param("a", active).query(Long.class).single();
+        for (String k : List.of("approvals.director", "cash.closeApprove")) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+        }
+        return code;
+    }
+
+    private long linkedStaff(String role, long branchId, long chat) {
+        long id = jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
+                SELECT :l, 'Sinov ' || :l, id, :b, 'x', false FROM role WHERE code = :r RETURNING id""")
+                .param("l", "tb" + UniqueCodes.hex(8)).param("b", branchId).param("r", role).query(Long.class).single();
+        jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id) VALUES (:e, :c)").param("e", id).param("c", chat).update();
+        return id;
+    }
+
     @Test
     void approveFromTelegramChecksBindingPermissionAndState() throws Exception {
         when(bot.enabled()).thenReturn(true);
