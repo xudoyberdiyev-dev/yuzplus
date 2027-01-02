@@ -43,7 +43,7 @@ class TtnController {
         return ttn.order(actor(), id).response();
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping(value = "/orders/ttn/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAnyAuthority('orders.view', 'invoices.view')")
     @Operation(summary = "TTN — PDF (reysdagi barcha buyurtmalar)", description = "Har buyurtma alohida varaqda.")

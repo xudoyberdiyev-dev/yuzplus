@@ -63,7 +63,7 @@ class ProfitLossReportController {
             new Line("Boshqa xarajatlar", ProfitLossReport.PnlMonth::other, f -> f.other().mid()),
             new Line("Qoʻlimizda qoldi (sof foyda)", ProfitLossReport.PnlMonth::net, f -> f.net().mid()));
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/director/profit-loss/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Foyda va zarar .xlsx")

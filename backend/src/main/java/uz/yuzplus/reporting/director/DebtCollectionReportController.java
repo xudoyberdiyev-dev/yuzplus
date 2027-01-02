@@ -60,7 +60,7 @@ class DebtCollectionReportController {
         return build(branchId, limit);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/director/debt-collection/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Eslatma ro'yxati .xlsx: xavfli mijozlar (telefon, qarz, muddati o'tgani, xavf, nima qilish kerak)")

@@ -69,7 +69,7 @@ class MigrationController {
         return auth.getAuthorities().stream().anyMatch(a -> key.equals(a.getAuthority()));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/runs", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -110,7 +110,7 @@ class MigrationController {
                 has(auth, "opening.approve"));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/runs/{id}/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "Koʻchirishni qoʻllash (bitta tranzaksiya)",
@@ -137,7 +137,7 @@ class MigrationController {
         response.getOutputStream().write(body);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/runs/{id}/missing-products", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "«Yetishmayotgan mahsulotlar» fayli (.xlsx)",
@@ -153,7 +153,7 @@ class MigrationController {
         send(response, "yetishmayotgan-mahsulotlar.xlsx", buf.toByteArray());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/runs/{id}/errors", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "Xatolar fayli (.xlsx)",

@@ -123,7 +123,7 @@ class OrderInvoiceFormController {
                 .body(body);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/orders/invoice-forms/{type}/xlsx")
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Faktura .xlsx — ommaviy (reys / ro'yxat)", description = "50 tagacha buyurtma; har buyurtma alohida varaqda. "
@@ -146,7 +146,7 @@ class OrderInvoiceFormController {
         return pdf.render(actor(), List.of(id), type, has(auth, "prices.view"), fefo).response();
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping(value = "/api/orders/invoice-forms/{type}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Faktura PDF — ommaviy (reys / ro'yxat)", description = "50 tagacha buyurtma; har buyurtma yangi sahifadan.")

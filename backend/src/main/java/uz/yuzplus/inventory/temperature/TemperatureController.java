@@ -97,7 +97,7 @@ class TemperatureController {
         return log.journal(actor(), warehouseId, from, to);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/readings/export")
     @PreAuthorize("hasAuthority('temp.log')")
     @Operation(summary = "Harorat jurnali .xlsx", description = "TK-5: tekshiruv (GDP) uchun — sana, nuqta, harorat, meʼyor, holat, sabab, chora, xodim.")

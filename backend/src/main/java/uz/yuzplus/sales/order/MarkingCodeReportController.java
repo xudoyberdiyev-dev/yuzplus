@@ -71,7 +71,7 @@ class MarkingCodeReportController {
                 Math.clamp(size, 1, 200));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/marking-codes/export")
     @PreAuthorize("hasAnyAuthority('marking.view', 'zcodes.view', 'invoices.view')")
     @Operation(summary = "Markirovka kodlari hisoboti .xlsx")

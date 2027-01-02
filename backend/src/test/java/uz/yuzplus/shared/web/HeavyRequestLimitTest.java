@@ -75,7 +75,37 @@ class HeavyRequestLimitTest {
         }
     }
 
+    /** Ommaviy (SHARED) handlerlar. */
+    static class SharedFixture {
+        @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
+        public void bulk() {
+            // sinov
+        }
+    }
+
+    @RequestMapping("/api/platform")
+    static class PlatformShared {
+        @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
+        public void export() {
+            // sinov
+        }
+    }
+
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
+    static class SharedType {
+        @HeavyRequest
+        public void single() {
+            // sinov: metod annotatsiyasi ustun
+        }
+
+        public void any() {
+            // sinov
+        }
+    }
+
     private static final HandlerMethod HEAVY = handler(new Fixture(), "heavy");
+    private static final HandlerMethod SHARED = handler(new SharedFixture(), "bulk");
+    private static final HandlerMethod PLATFORM_SHARED = handler(new PlatformShared(), "export");
     private static final HandlerMethod PLATFORM = handler(new PlatformFixture(), "export");
     private static final HandlerMethod LOOK_ALIKE = handler(new LookAlike(), "export");
     private static final HandlerMethod LIGHT = handler(new Fixture(), "light");
@@ -452,23 +482,22 @@ class HeavyRequestLimitTest {
         assertThat(concurrency.keys()).isZero();
     }
 
-    /** Sessiyasiz (anonim) platforma soʻrovi umumiy chelakni band qila olmaydi: IP boʻyicha, super admin hisobidan alohida. */
+    /** Hisob aniqlanmagan platforma soʻrovi oʻrin olmaydi (IP boʻyicha ham): darhol 401, semafor boʻsh. */
     @Test
-    void platformAnonymousSeparateFromAdmins() {
+    void platformWithoutAccountRejected() {
         SecurityContextHolder.getContext().setAuthentication(
                 new AnonymousAuthenticationToken("k", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
-        MockHttpServletRequest a = enterPlatform("10.0.0.9");
-        MockHttpServletRequest b = enterPlatform("10.0.0.9");
-        assertPlatformBusy("10.0.0.9");
+        for (int i = 0; i < 5; i++) {
+            MockHttpServletRequest r = new MockHttpServletRequest("GET", "/api/platform/audit/export");
+            r.setRemoteAddr("10.0.0.9");
+            assertThatThrownBy(() -> limit.preHandle(r, new MockHttpServletResponse(), PLATFORM))
+                    .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.UNAUTHORIZED));
+        }
+        assertThat(concurrency.keys()).isZero();
         admin = 5L;
         MockHttpServletRequest c = enterPlatform("10.0.0.9");
-        admin = null;
-        MockHttpServletRequest d = enterPlatform("10.0.0.8");
         assertThat(concurrency.running("platform|admin:5")).isEqualTo(1);
-        leave(a);
-        leave(b);
         leave(c);
-        leave(d);
         assertThat(concurrency.keys()).isZero();
     }
 
@@ -486,176 +515,220 @@ class HeavyRequestLimitTest {
         assertThat(concurrency.keys()).isZero();
     }
 
-    // ---- Kompaniya va server darajasidagi umumiy chegara ----
+    // ---- SHARED: kompaniya va server darajasi (yumshoq chegara + kafolatli oʻrin) ----
+
+    private static final Tenant C2 = new Tenant(2, "c_0002");
+    private static final Tenant C3 = new Tenant(3, "c_0003");
+    private static final Tenant C4 = new Tenant(4, "c_0004");
+
+    private static HeavyConcurrency defaults() {
+        return new HeavyConcurrency(HeavyRequestLimit.DEFAULT_LIMITS);
+    }
 
     private HeavyRequestLimit tiered(HeavyConcurrency sem) {
         return new HeavyRequestLimit(new RateLimits(() -> 1_000_000_000L), sem, this::admin);
     }
 
-    /** {@code tenant} kompaniyasida {@code user} nomidan ogʻir soʻrov; oʻtmasa — istisno. */
-    private static MockHttpServletRequest enterAs(HeavyRequestLimit l, Tenant tenant, String user, MockHttpServletResponse response) {
+    private static MockHttpServletRequest enterAs(HeavyRequestLimit l, HandlerMethod h, Tenant tenant, String user,
+            MockHttpServletResponse response) {
         TenantContext.Scope s = TenantContext.enter(tenant);
         try {
             login(user);
-            MockHttpServletRequest r = post("/api/reports/sales/export");
-            assertThat(l.preHandle(r, response, HEAVY)).isTrue();
+            MockHttpServletRequest r = post("/api/x");
+            assertThat(l.preHandle(r, response, h)).isTrue();
             return r;
         } finally {
             s.close();
         }
     }
 
-    private static MockHttpServletRequest enterAs(HeavyRequestLimit l, Tenant tenant, String user) {
-        return enterAs(l, tenant, user, new MockHttpServletResponse());
+    private static MockHttpServletRequest enterAs(HeavyRequestLimit l, HandlerMethod h, Tenant tenant, String user) {
+        return enterAs(l, h, tenant, user, new MockHttpServletResponse());
     }
 
-    private static void assertBusyAs(HeavyRequestLimit l, Tenant tenant, String user) {
+    private static void assertBusyAs(HeavyRequestLimit l, HandlerMethod h, Tenant tenant, String user, String code) {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        assertThatThrownBy(() -> enterAs(l, tenant, user, response))
+        assertThatThrownBy(() -> enterAs(l, h, tenant, user, response))
                 .isInstanceOfSatisfying(YuzplusException.class, e -> {
                     assertThat(e.status()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-                    assertThat(e.code()).isEqualTo("error.heavyBusy");
+                    assertThat(e.code()).isEqualTo(code);
                 });
         assertThat(response.getHeader("Retry-After")).isEqualTo(Integer.toString(HeavyRequestLimit.BUSY_RETRY_SECONDS));
     }
 
-    private static final Tenant C2 = new Tenant(2, "c_0002");
-    private static final Tenant C3 = new Tenant(3, "c_0003");
-
-    /** Bir kompaniyaning 3 xodimi — oʻtadi, 4-xodim (oʻzida oʻrin boʻlsa ham) 429; boshqa kompaniya oʻtadi; boʻshagach yana oʻtadi. */
-    @Test
-    void companyLimitSharedByUsers() {
-        HeavyConcurrency sem = new HeavyConcurrency(HeavyRequestLimit.CONCURRENT, HeavyRequestLimit.COMPANY_CONCURRENT,
-                HeavyRequestLimit.SERVER_CONCURRENT);
-        HeavyRequestLimit l = tiered(sem);
-        String group = "company:" + Tenant.DEFAULT.companyId();
-        MockHttpServletRequest a = enterAs(l, Tenant.DEFAULT, "u1");
-        MockHttpServletRequest b = enterAs(l, Tenant.DEFAULT, "u2");
-        MockHttpServletRequest c = enterAs(l, Tenant.DEFAULT, "u3");
-        assertThat(sem.runningGroup(group)).isEqualTo(3);
-        assertBusyAs(l, Tenant.DEFAULT, "u4");
-        assertBusyAs(l, Tenant.DEFAULT, "u1");
-        // Rad etilgan soʻrov foydalanuvchi oʻrnini ushlab qolmaydi (qisman olingan oʻrin qaytarilgan)
-        assertThat(sem.running(Tenant.DEFAULT.companyId() + "|u4")).isZero();
-        assertThat(sem.running(Tenant.DEFAULT.companyId() + "|u1")).isEqualTo(1);
-        assertThat(sem.runningTotal()).isEqualTo(3);
-        // Boshqa kompaniya — alohida kompaniya hisobi
-        MockHttpServletRequest other = enterAs(l, C2, "u4");
-        l.afterCompletion(other, new MockHttpServletResponse(), HEAVY, null);
-        // Bitta boʻshasa — 4-xodim oʻtadi
-        l.afterCompletion(b, new MockHttpServletResponse(), HEAVY, new IllegalStateException("yiqildi"));
-        MockHttpServletRequest d = enterAs(l, Tenant.DEFAULT, "u4");
-        for (MockHttpServletRequest r : List.of(a, c, d)) {
-            l.afterCompletion(r, new MockHttpServletResponse(), HEAVY, null);
-        }
-        assertThat(sem.keys()).isZero();
-    }
-
-    /** Server boʻyicha 5 ta: turli kompaniyalar birgalikda 5 tadan oshira olmaydi; boʻshagach yana oʻtadi. */
-    @Test
-    void serverLimitAcrossCompanies() {
-        HeavyConcurrency sem = new HeavyConcurrency(HeavyRequestLimit.CONCURRENT, HeavyRequestLimit.COMPANY_CONCURRENT,
-                HeavyRequestLimit.SERVER_CONCURRENT);
-        HeavyRequestLimit l = tiered(sem);
-        List<MockHttpServletRequest> in = new ArrayList<>();
-        in.add(enterAs(l, Tenant.DEFAULT, "u1"));
-        in.add(enterAs(l, Tenant.DEFAULT, "u2"));
-        in.add(enterAs(l, Tenant.DEFAULT, "u3"));
-        in.add(enterAs(l, C2, "u1"));
-        in.add(enterAs(l, C2, "u2"));
-        assertThat(sem.runningTotal()).isEqualTo(HeavyRequestLimit.SERVER_CONCURRENT);
-        assertBusyAs(l, C3, "u1");
-        // Rad etilganda kalit va kompaniya oʻrinlari qaytarilgan
-        assertThat(sem.running(C3.companyId() + "|u1")).isZero();
-        assertThat(sem.runningGroup("company:" + C3.companyId())).isZero();
-        assertThat(sem.runningTotal()).isEqualTo(HeavyRequestLimit.SERVER_CONCURRENT);
-        l.afterCompletion(in.remove(0), new MockHttpServletResponse(), HEAVY, null);
-        in.add(enterAs(l, C3, "u1"));
-        assertBusyAs(l, C3, "u2");
+    private static void leaveAll(HeavyRequestLimit l, List<MockHttpServletRequest> in) {
         for (MockHttpServletRequest r : in) {
             l.afterCompletion(r, new MockHttpServletResponse(), HEAVY, null);
         }
+        in.clear();
+    }
+
+    @Test
+    void scopeFromMethodThenType() {
+        assertThat(HeavyRequestLimit.scope(HEAVY)).isEqualTo(HeavyRequest.Scope.USER);
+        assertThat(HeavyRequestLimit.scope(SHARED)).isEqualTo(HeavyRequest.Scope.SHARED);
+        assertThat(HeavyRequestLimit.scope(handler(new SharedType(), "any"))).isEqualTo(HeavyRequest.Scope.SHARED);
+        assertThat(HeavyRequestLimit.scope(handler(new SharedType(), "single"))).isEqualTo(HeavyRequest.Scope.USER);
+    }
+
+    /** Kompaniya 2 ta SHARED: 3-xodimga heavyBusyCompany; boshqa kompaniya oʻtadi; boʻshagach yana oʻtadi; oʻrin oqmaydi. */
+    @Test
+    void companyLimitForShared() {
+        HeavyConcurrency sem = defaults();
+        HeavyRequestLimit l = tiered(sem);
+        List<MockHttpServletRequest> in = new ArrayList<>();
+        in.add(enterAs(l, SHARED, Tenant.DEFAULT, "u1"));
+        in.add(enterAs(l, SHARED, Tenant.DEFAULT, "u2"));
+        assertBusyAs(l, SHARED, Tenant.DEFAULT, "u3", "error.heavyBusyCompany");
+        assertThat(sem.running(Tenant.DEFAULT.companyId() + "|u3")).isZero();
+        assertThat(sem.runningGroup("company:" + Tenant.DEFAULT.companyId())).isEqualTo(2);
+        // Bitta hujjat fayli (USER) kompaniya bandligidan toʻxtamaydi
+        MockHttpServletRequest single = enterAs(l, HEAVY, Tenant.DEFAULT, "u3");
+        l.afterCompletion(single, new MockHttpServletResponse(), HEAVY, null);
+        // Boshqa kompaniya — alohida
+        in.add(enterAs(l, SHARED, C2, "u3"));
+        l.afterCompletion(in.remove(0), new MockHttpServletResponse(), HEAVY, new IllegalStateException("yiqildi"));
+        in.add(enterAs(l, SHARED, Tenant.DEFAULT, "u3"));
+        leaveAll(l, in);
         assertThat(sem.keys()).isZero();
     }
 
-    /** Ishlab chiqarishdagi konstruktor ham uch darajani qoʻllaydi: 6-parallel soʻrov (turli kompaniya/foydalanuvchi) — 429. */
+    /** Foydalanuvchi darajasi USER va SHARED ga umumiy: 3-soʻrov heavyBusy {2}. */
     @Test
-    void defaultConstructorAppliesServerLimit() {
-        HeavyRequestLimit l = new HeavyRequestLimit(new RateLimits(() -> 1_000_000_000L), this::admin);
-        List<MockHttpServletRequest> in = new ArrayList<>();
-        Tenant[] tenants = {Tenant.DEFAULT, C2, C3};
-        for (int i = 0; i < HeavyRequestLimit.SERVER_CONCURRENT; i++) {
-            in.add(enterAs(l, tenants[i % 3], "u" + i));
-        }
-        assertBusyAs(l, new Tenant(4, "c_0004"), "x");
-        l.afterCompletion(in.remove(0), new MockHttpServletResponse(), HEAVY, null);
-        in.add(enterAs(l, new Tenant(4, "c_0004"), "x"));
-        for (MockHttpServletRequest r : in) {
-            l.afterCompletion(r, new MockHttpServletResponse(), HEAVY, null);
-        }
-    }
-
-    /** Super admin va anonim soʻrovlar ham umumiy (platform / anon) guruhga tushadi. */
-    @Test
-    void platformAndAnonymousGrouped() {
-        HeavyConcurrency sem = new HeavyConcurrency(HeavyRequestLimit.CONCURRENT, HeavyRequestLimit.COMPANY_CONCURRENT,
-                HeavyRequestLimit.SERVER_CONCURRENT);
+    void userLevelCodeForShared() {
+        HeavyConcurrency sem = new HeavyConcurrency(new HeavyConcurrency.Limits(2, 5, 6, 12));
         HeavyRequestLimit l = tiered(sem);
         List<MockHttpServletRequest> in = new ArrayList<>();
-        for (long id = 1; id <= HeavyRequestLimit.COMPANY_CONCURRENT; id++) {
+        in.add(enterAs(l, HEAVY, Tenant.DEFAULT, "u1"));
+        in.add(enterAs(l, SHARED, Tenant.DEFAULT, "u1"));
+        assertBusyAs(l, SHARED, Tenant.DEFAULT, "u1", "error.heavyBusy");
+        assertBusyAs(l, HEAVY, Tenant.DEFAULT, "u1", "error.heavyBusy");
+        leaveAll(l, in);
+        assertThat(sem.keys()).isZero();
+    }
+
+    /**
+     * Server: 3 kompaniya × 2 = 6 (yumshoq chegara) — shu kompaniyalarga heavyBusyServer; 4-kompaniya (0 oʻrin) kafolatli
+     * 1 oʻrin oladi, 2-sini ololmaydi; qattiq chegarada kafolat ham yoʻq; boʻshagach yana oʻtadi.
+     */
+    @Test
+    void serverSoftLimitWithGuaranteedSlot() {
+        HeavyConcurrency sem = new HeavyConcurrency(new HeavyConcurrency.Limits(2, 3, 4, 5));
+        HeavyRequestLimit l = tiered(sem);
+        List<MockHttpServletRequest> in = new ArrayList<>();
+        // 2 kompaniya serverni (yumshoq 4) toʻldiradi
+        in.add(enterAs(l, SHARED, Tenant.DEFAULT, "a1"));
+        in.add(enterAs(l, SHARED, Tenant.DEFAULT, "a2"));
+        in.add(enterAs(l, SHARED, C2, "b1"));
+        in.add(enterAs(l, SHARED, C2, "b2"));
+        assertThat(sem.runningTotal()).isEqualTo(4);
+        // Oʻrni bor kompaniya yumshoq chegaradan oshira olmaydi
+        assertBusyAs(l, SHARED, Tenant.DEFAULT, "a3", "error.heavyBusyServer");
+        assertThat(sem.running(Tenant.DEFAULT.companyId() + "|a3")).isZero();
+        // 3-kompaniya 1 kafolatli oʻrin oladi, 2-sini emas
+        in.add(enterAs(l, SHARED, C3, "c1"));
+        assertBusyAs(l, SHARED, C3, "c2", "error.heavyBusyServer");
+        // Qattiq chegara (5) — 4-kompaniyaga ham kafolat yoʻq
+        assertBusyAs(l, SHARED, C4, "d1", "error.heavyBusyServer");
+        assertThat(sem.runningGroup("company:" + C4.companyId())).isZero();
+        // USER soʻrovi server bandligidan toʻxtamaydi
+        MockHttpServletRequest single = enterAs(l, HEAVY, C4, "d1");
+        l.afterCompletion(single, new MockHttpServletResponse(), HEAVY, null);
+        l.afterCompletion(in.remove(0), new MockHttpServletResponse(), HEAVY, null);
+        in.add(enterAs(l, SHARED, C4, "d1"));
+        leaveAll(l, in);
+        assertThat(sem.keys()).isZero();
+    }
+
+    /** Standart qiymatlar: 3 kompaniya × 2 = 6 (yumshoq chegara) — 4-kompaniya baribir 1 oʻrin oladi, 2-sini emas. */
+    @Test
+    void defaultsGiveThirdCompanyASlot() {
+        HeavyConcurrency sem = defaults();
+        HeavyRequestLimit l = tiered(sem);
+        List<MockHttpServletRequest> in = new ArrayList<>();
+        Tenant[] full = {Tenant.DEFAULT, C2, C3};
+        for (Tenant t : full) {
+            in.add(enterAs(l, SHARED, t, "u1"));
+            in.add(enterAs(l, SHARED, t, "u2"));
+        }
+        assertThat(sem.runningTotal()).isEqualTo(HeavyRequestLimit.SERVER_SOFT);
+        in.add(enterAs(l, SHARED, C4, "u1"));
+        assertBusyAs(l, SHARED, C4, "u2", "error.heavyBusyServer");
+        leaveAll(l, in);
+        assertThat(sem.keys()).isZero();
+    }
+
+    /** Super admin SHARED — oʻz guruhi (2), server hisobiga kirmaydi: server toʻla boʻlsa ham oʻtadi va kompaniyalarni siqmaydi. */
+    @Test
+    void platformGroupOutsideServer() {
+        HeavyConcurrency sem = new HeavyConcurrency(new HeavyConcurrency.Limits(2, 2, 1, 1));
+        HeavyRequestLimit l = tiered(sem);
+        List<MockHttpServletRequest> in = new ArrayList<>();
+        in.add(enterAs(l, SHARED, Tenant.DEFAULT, "u1"));
+        assertThat(sem.runningTotal()).isEqualTo(1);
+        for (long id = 1; id <= 2; id++) {
             admin = id;
             MockHttpServletRequest r = new MockHttpServletRequest("GET", "/api/platform/audit/export");
-            assertThat(l.preHandle(r, new MockHttpServletResponse(), PLATFORM)).isTrue();
+            assertThat(l.preHandle(r, new MockHttpServletResponse(), PLATFORM_SHARED)).isTrue();
             in.add(r);
         }
-        assertThat(sem.runningGroup(HeavyRequestLimit.PLATFORM_GROUP)).isEqualTo(HeavyRequestLimit.COMPANY_CONCURRENT);
-        admin = 99L;
+        assertThat(sem.runningTotal()).isEqualTo(1);
+        assertThat(sem.runningGroup(HeavyRequestLimit.PLATFORM_GROUP)).isEqualTo(2);
+        admin = 3L;
         assertThatThrownBy(() -> l.preHandle(new MockHttpServletRequest("GET", "/api/platform/audit/export"),
-                new MockHttpServletResponse(), PLATFORM))
-                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.heavyBusy"));
+                new MockHttpServletResponse(), PLATFORM_SHARED))
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.heavyBusyCompany"));
         admin = null;
-        SecurityContextHolder.getContext().setAuthentication(
-                new AnonymousAuthenticationToken("k", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
-        MockHttpServletRequest anon = post("/api/reports/sales/export");
-        anon.setRemoteAddr("10.0.0.7");
-        assertThat(l.preHandle(anon, new MockHttpServletResponse(), HEAVY)).isTrue();
-        assertThat(sem.runningGroup(HeavyRequestLimit.ANON_GROUP)).isEqualTo(1);
-        assertThat(sem.runningGroup("company:" + Tenant.DEFAULT.companyId())).isZero();
-        l.afterCompletion(anon, new MockHttpServletResponse(), HEAVY, null);
-        for (MockHttpServletRequest r : in) {
-            l.afterCompletion(r, new MockHttpServletResponse(), PLATFORM, null);
-        }
+        leaveAll(l, in);
         assertThat(sem.keys()).isZero();
     }
 
-    /** Parallel holat: 24 oqim, 4 kompaniya × 6 foydalanuvchi — har lahzada server ≤ 5, kompaniya ≤ 3; oxirida xarita boʻsh. */
+    /** Anonim SHARED — umumiy «anon» guruhi, kompaniya hisobiga tushmaydi. */
+    @Test
+    void anonymousSharedGroup() {
+        HeavyConcurrency sem = defaults();
+        HeavyRequestLimit l = tiered(sem);
+        SecurityContextHolder.getContext().setAuthentication(
+                new AnonymousAuthenticationToken("k", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+        MockHttpServletRequest r = post("/api/x");
+        r.setRemoteAddr("10.0.0.7");
+        assertThat(l.preHandle(r, new MockHttpServletResponse(), SHARED)).isTrue();
+        assertThat(sem.runningGroup(HeavyRequestLimit.ANON_GROUP)).isEqualTo(1);
+        assertThat(sem.runningGroup("company:" + Tenant.DEFAULT.companyId())).isZero();
+        l.afterCompletion(r, new MockHttpServletResponse(), SHARED, null);
+        assertThat(sem.keys()).isZero();
+    }
+
+    @Test
+    void limitsValidated() {
+        assertThatThrownBy(() -> new HeavyConcurrency.Limits(2, 2, 6, 5)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HeavyConcurrency.Limits(0, 2, 6, 12)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Parallel: 24 oqim, 6 kompaniya — server ≤ qattiq, kompaniya ≤ 2; yumshoq chegaradan yuqorida faqat 0 oʻrinli kompaniya kiradi. */
     @Test
     void parallelTiersNeverExceeded() throws Exception {
-        HeavyConcurrency sem = new HeavyConcurrency(2, 3, 5);
+        HeavyConcurrency sem = new HeavyConcurrency(new HeavyConcurrency.Limits(2, 2, 3, 5));
         int threads = 24;
         int rounds = 300;
-        AtomicInteger inside = new AtomicInteger();
-        AtomicInteger maxInside = new AtomicInteger();
-        AtomicInteger[] perCompany = {new AtomicInteger(), new AtomicInteger(), new AtomicInteger(), new AtomicInteger()};
+        AtomicInteger maxServer = new AtomicInteger();
         AtomicInteger maxCompany = new AtomicInteger();
         CyclicBarrier start = new CyclicBarrier(threads);
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         try {
             List<Future<?>> futures = new ArrayList<>();
             for (int t = 0; t < threads; t++) {
-                int company = t % 4;
+                int company = t % 6;
                 String key = company + "|u" + t;
                 futures.add(pool.submit(() -> {
                     start.await();
                     for (int i = 0; i < rounds; i++) {
-                        var permit = sem.tryAcquire(key, "company:" + company);
+                        var permit = sem.acquire(key, "company:" + company, true).permit();
                         if (permit.isPresent()) {
                             try {
-                                maxInside.accumulateAndGet(inside.incrementAndGet(), Math::max);
-                                maxCompany.accumulateAndGet(perCompany[company].incrementAndGet(), Math::max);
+                                maxServer.accumulateAndGet(sem.runningTotal(), Math::max);
+                                maxCompany.accumulateAndGet(sem.runningGroup("company:" + company), Math::max);
                                 Thread.onSpinWait();
-                                perCompany[company].decrementAndGet();
-                                inside.decrementAndGet();
                             } finally {
                                 permit.get().close();
                                 permit.get().close(); // takror — ortiqcha boʻshatish yoʻq
@@ -671,8 +744,8 @@ class HeavyRequestLimitTest {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(maxInside.get()).isBetween(1, 5);
-        assertThat(maxCompany.get()).isBetween(1, 3);
+        assertThat(maxServer.get()).isBetween(1, 5);
+        assertThat(maxCompany.get()).isBetween(1, 2);
         assertThat(sem.keys()).isZero();
     }
 }

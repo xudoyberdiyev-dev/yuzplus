@@ -105,7 +105,7 @@ class PriceChangeController {
         return changes.grid(actor(), branchId, priceTypeId, auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority())));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/prices/export")
     @PreAuthorize("hasAuthority('prices.view')")
     @Operation(summary = "Amaldagi narxlar — Excel'ga eksport (.xlsx)",
@@ -127,7 +127,7 @@ class PriceChangeController {
                 response.getOutputStream());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping("/prices/grid/export")
     @PreAuthorize(SET_PRICES)
     @Operation(summary = "«Narx o'rnatish» — Excel'ga eksport (.xlsx)",
@@ -138,7 +138,7 @@ class PriceChangeController {
         excel.exportSet(r.rows(), response.getOutputStream());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/prices/grid/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(SET_PRICES)
     @Operation(summary = "«Narx o'rnatish» — Excel'dan yuklash",

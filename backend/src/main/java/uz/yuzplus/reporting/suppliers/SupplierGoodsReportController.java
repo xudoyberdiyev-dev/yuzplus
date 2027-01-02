@@ -55,7 +55,7 @@ class SupplierGoodsReportController {
         return build(kind, branchId, from, to);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/supplier-goods/export")
     @PreAuthorize(ACCESS)
     @Operation(summary = "Ta'minotchi xodim / korxona tovari .xlsx")

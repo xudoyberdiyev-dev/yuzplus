@@ -54,7 +54,7 @@ class AccountantReportController {
         return build(branchId, from, to);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/accountants/export")
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Buxgalter natijasi .xlsx")

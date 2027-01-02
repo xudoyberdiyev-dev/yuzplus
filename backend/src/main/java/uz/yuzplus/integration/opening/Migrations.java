@@ -613,7 +613,7 @@ class Migrations {
     }
 
     /** Varaqdan katalog qatorlari: sarlavhadan keyingi qatorlar, moslangan ustunlar; hamma qiymati boʻsh qator tashlanadi. */
-    private static List<CatalogImport.Row> rows(byte[] bytes, SheetPlan p) {
+    static List<CatalogImport.Row> rows(byte[] bytes, SheetPlan p) {
         try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(new ByteArrayInputStream(bytes)))) {
             Sheet sheet = wb.getSheet(p.sheet());
             if (sheet == null || p.headerRow() < 1) {
@@ -621,9 +621,11 @@ class Migrations {
             }
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
             List<CatalogImport.Row> out = new ArrayList<>();
-            for (int i = p.headerRow(); i <= sheet.getLastRowNum(); i++) {
-                Row row = sheet.getRow(i);
-                if (row == null) {
+            int max = p.kind() == SheetKind.PRODUCTS ? CatalogImport.MAX_PRODUCTS : CatalogImport.MAX_COUNTERPARTIES;
+            // Faqat faylda bor qatorlar (raqam boʻyicha 1 mln gacha yurilmaydi); chegaradan oshsa — darhol toʻxtaydi
+            for (Row row : sheet) {
+                int i = row.getRowNum();
+                if (i < p.headerRow()) {
                     continue;
                 }
                 Map<String, String> values = new LinkedHashMap<>();
@@ -639,12 +641,11 @@ class Migrations {
                 }
                 if (!blank) {
                     out.add(new CatalogImport.Row(i + 1 - p.headerRow(), values));
+                    // Qoʻllashdagi chegara bilan bir xil — tekshirishda «tayyor», qoʻllashda xato boʻlmasin
+                    if (out.size() > max) {
+                        throw YuzplusException.badRequest("import.tooManyRows", max);
+                    }
                 }
-            }
-            // Qoʻllashdagi chegara bilan bir xil — tekshirishda «tayyor», qoʻllashda xato boʻlmasin
-            int max = p.kind() == SheetKind.PRODUCTS ? CatalogImport.MAX_PRODUCTS : CatalogImport.MAX_COUNTERPARTIES;
-            if (out.size() > max) {
-                throw YuzplusException.badRequest("import.tooManyRows", max);
             }
             return out;
         } catch (IOException | RuntimeException e) {

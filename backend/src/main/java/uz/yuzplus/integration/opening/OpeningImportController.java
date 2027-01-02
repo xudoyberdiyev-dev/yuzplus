@@ -72,7 +72,7 @@ class OpeningImportController {
         OpeningImportTemplate.write(response.getOutputStream());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('opening.create')")
     @Operation(summary = "Faylni tekshirish", description = "Hech narsa yozilmaydi: bo'limlar jami, filial/ombor guruhlari, xato va ogohlantirishlar.")
@@ -84,7 +84,7 @@ class OpeningImportController {
         }
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('opening.create')")
     @Operation(summary = "Qoralamalarni yaratish (va o'tkazish)",

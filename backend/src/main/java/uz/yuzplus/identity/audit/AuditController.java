@@ -255,7 +255,7 @@ class AuditController {
         return new AuditPage(rows(actor, f, limit, offset), total, views);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/export")
     @Transactional(readOnly = true)
     @Operation(summary = "Excel eksport uchun yozuvlar (filtr boʻyicha, koʻpi bilan 5000 ta)")

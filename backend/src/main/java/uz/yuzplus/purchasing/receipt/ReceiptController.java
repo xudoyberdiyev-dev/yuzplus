@@ -93,7 +93,7 @@ class ReceiptController {
         return receipts.list(actor(), f, Math.max(page, 0), Math.clamp(size, 1, 200), pricesVisible(auth));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('receipt.view')")
     @Operation(summary = "Kirimlar .xlsx", description = "Ro'yxat filtrlari bilan, 10 000 qatorgacha; summa — faqat narx ko'rish ruxsati bilan.")

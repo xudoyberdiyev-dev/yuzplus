@@ -74,7 +74,7 @@ class SalesReportController {
         return build(branchId, from, to, groupBy, groupBy2, paymentType, regionId, managerId, noManager, auth);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/sales/export")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view', 'reports.own')")
     @Operation(summary = "Savdo hisoboti .xlsx")

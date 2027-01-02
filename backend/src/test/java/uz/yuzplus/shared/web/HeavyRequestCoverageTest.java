@@ -105,6 +105,78 @@ class HeavyRequestCoverageTest {
         return Arrays.stream(segments).anyMatch(s -> s.startsWith("import")) || (multipart && FILE_IN.contains(last));
     }
 
+    /**
+     * SHARED (kompaniya + server chegarasi) kerakmi: import/koʻchirish (POST, yoʻlda «import» yoki «migration», yoki faylni
+     * oʻqiydigan amal), ZIP, yoki bitta hujjatga ({@code {id}}) bogʻlanmagan eksport/xlsx/pdf (ommaviy eksport, hisobot fayli,
+     * koʻp hujjatli chop). Qolganlari — bitta hujjat fayli yoki shablon: USER (faqat foydalanuvchi chegarasi).
+     */
+    static boolean requiresShared(RequestMethod method, String path) {
+        String[] segments = path.toLowerCase(Locale.ROOT).split("/");
+        String last = segments.length == 0 ? "" : segments[segments.length - 1];
+        if (method == RequestMethod.POST && (Arrays.stream(segments).anyMatch(s -> s.contains("import") || s.contains("migration"))
+                || FILE_IN.contains(last))) {
+            return true;
+        }
+        if (last.contains("zip")) {
+            return true;
+        }
+        return FILE_OUT.matcher(last).matches() && !path.contains("{id}");
+    }
+
+    @Test
+    void sharedRuleExamples() {
+        assertThat(requiresShared(RequestMethod.GET, "/api/orders/{id}/invoice/pdf")).isFalse();
+        assertThat(requiresShared(RequestMethod.GET, "/api/cash-ops/{id}/pdf")).isFalse();
+        assertThat(requiresShared(RequestMethod.GET, "/api/orders/{id}/ttn/pdf")).isFalse();
+        assertThat(requiresShared(RequestMethod.GET, "/api/products/import-template")).isFalse();
+        assertThat(requiresShared(RequestMethod.GET, "/api/orders/{id}/client-docs/zip")).isTrue();
+        assertThat(requiresShared(RequestMethod.GET, "/api/reports/sales/export")).isTrue();
+        assertThat(requiresShared(RequestMethod.GET, "/api/orders/invoices/pdf")).isTrue();
+        assertThat(requiresShared(RequestMethod.POST, "/api/opening-balances/{id}/import")).isTrue();
+        assertThat(requiresShared(RequestMethod.POST, "/api/migration/runs/{id}/apply")).isTrue();
+    }
+
+    /** Har ogʻir endpoint darajasi qoidaga mos: bitta hujjat — USER, ommaviy/import/koʻchirish/ZIP — SHARED. */
+    @Test
+    void everyHeavyEndpointHasRightScope() throws Exception {
+        List<String> wrong = new ArrayList<>();
+        ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AnnotationTypeFilter(Controller.class));
+        int shared = 0;
+        for (BeanDefinition bd : scanner.findCandidateComponents("uz.yuzplus")) {
+            Class<?> type = ClassUtils.forName(bd.getBeanClassName(), HeavyRequestCoverageTest.class.getClassLoader());
+            RequestMapping typeMapping = AnnotatedElementUtils.findMergedAnnotation(type, RequestMapping.class);
+            String[] prefixes = typeMapping == null || typeMapping.path().length == 0 ? new String[] {""} : typeMapping.path();
+            HeavyRequest typeHeavy = AnnotatedElementUtils.findMergedAnnotation(type, HeavyRequest.class);
+            for (Method m : ReflectionUtils.getUniqueDeclaredMethods(type)) {
+                RequestMapping rm = AnnotatedElementUtils.findMergedAnnotation(m, RequestMapping.class);
+                HeavyRequest heavy = Optional.ofNullable(AnnotatedElementUtils.findMergedAnnotation(m, HeavyRequest.class)).orElse(typeHeavy);
+                if (rm == null || heavy == null) {
+                    continue;
+                }
+                RequestMethod[] methods = rm.method().length == 0 ? new RequestMethod[] {RequestMethod.GET, RequestMethod.POST} : rm.method();
+                String[] paths = rm.path().length == 0 ? new String[] {""} : rm.path();
+                boolean expected = false;
+                for (String prefix : prefixes) {
+                    for (String path : paths) {
+                        for (RequestMethod method : methods) {
+                            expected |= requiresShared(method, prefix + path);
+                        }
+                    }
+                }
+                boolean actual = heavy.scope() == HeavyRequest.Scope.SHARED;
+                if (actual) {
+                    shared++;
+                }
+                if (expected != actual) {
+                    wrong.add(type.getSimpleName() + "#" + m.getName() + " → " + (expected ? "SHARED" : "USER"));
+                }
+            }
+        }
+        assertThat(wrong).as("@HeavyRequest(scope) qoidaga mos emas").isEmpty();
+        assertThat(shared).isGreaterThanOrEqualTo(50);
+    }
+
     @Test
     void ruleExamples() {
         assertThat(requiresHeavy(RequestMethod.GET, "/api/reports/sales/export", false)).isTrue();

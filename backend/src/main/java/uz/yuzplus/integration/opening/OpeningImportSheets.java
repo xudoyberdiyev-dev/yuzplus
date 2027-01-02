@@ -366,8 +366,12 @@ final class OpeningImportSheets {
         List<SheetRow> rows = new ArrayList<>();
         String groupWarehouse = null;
         String groupBranch = null;
-        for (int i = h.dataStart(); i <= sheet.getLastRowNum(); i++) {
-            Row row = sheet.getRow(i);
+        // Faqat faylda bor qatorlar (raqam boʻyicha 1 mln gacha yurilmaydi) va chegaradan oshsa — darhol toʻxtaydi
+        for (Row row : sheet) {
+            int i = row.getRowNum();
+            if (i < h.dataStart()) {
+                continue;
+            }
             Map<Field, Object> values = new EnumMap<>(Field.class);
             if (row != null) {
                 Optional<String[]> group = groupLabel(row, fmt);
@@ -401,6 +405,9 @@ final class OpeningImportSheets {
             }
             derive(section, values);
             rows.add(new SheetRow(i + 1, values));
+            if (rows.size() > Migrations.MAX_ROWS) {
+                throw YuzplusException.badRequest("import.tooManyRows", Migrations.MAX_ROWS);
+            }
         }
         return rows;
     }

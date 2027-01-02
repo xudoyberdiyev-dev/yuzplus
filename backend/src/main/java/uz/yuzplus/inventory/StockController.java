@@ -153,7 +153,7 @@ class StockController {
                 .toList();
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('stock.view', 'expiry.view')")
     @Transactional(readOnly = true)

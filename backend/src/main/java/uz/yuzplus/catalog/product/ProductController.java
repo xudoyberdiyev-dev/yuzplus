@@ -84,7 +84,7 @@ class ProductController {
         return products.search(f, facets);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('products.view')")
     @Operation(summary = "Excel'ga eksport (.xlsx)", description = "Jadvaldagi filtrlar bilan (yoki tanlanganlar — ids); ko'pi bilan 50 000 qator.")
@@ -128,7 +128,7 @@ class ProductController {
         excel.template(response.getOutputStream());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(MANAGE)
     @Operation(summary = "Excel'dan import",
@@ -147,7 +147,7 @@ class ProductController {
         });
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/import/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(MANAGE)
     @Operation(summary = "Import ustasi: faylni o'qish",
@@ -158,7 +158,7 @@ class ProductController {
         }
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping("/import/check")
     @PreAuthorize(MANAGE)
     @Operation(summary = "Import ustasi: qatorlarni tekshirish yoki yaratish",

@@ -61,7 +61,7 @@ class PlatformAuditExport {
         this.texts = texts;
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/audit/export")
     @PreAuthorize("@platformAdmins.can('audit.view')")
     @Operation(summary = "SA6-2: audit jurnali .xlsx",

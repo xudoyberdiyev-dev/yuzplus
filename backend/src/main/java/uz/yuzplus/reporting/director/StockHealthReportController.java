@@ -58,7 +58,7 @@ class StockHealthReportController {
         return build(branchId, limit);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/director/stock-health/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Aksiya roʻyxati .xlsx: muddatigacha sotilib ulgurmaydigan partiyalar")

@@ -123,7 +123,7 @@ class OrderController {
                 sort, desc, Math.max(page, 0), Math.clamp(size, 1, 200));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('orders.view', 'approvals.view')")
     @Operation(summary = "Buyurtmalar .xlsx", description = "Ro'yxatdagi filtrlar bilan (holat ham), jami qatori bilan; ko'pi bilan "
@@ -214,7 +214,7 @@ class OrderController {
         buf.writeTo(response.getOutputStream());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping(value = "/invoices/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Hisob-fakturalar — ommaviy PDF", description = "Bir nechta buyurtma (masalan, reys boʻyicha), 50 tagacha; "
@@ -231,7 +231,7 @@ class OrderController {
         return waybill.render(actor(), id).response();
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping(value = "/pick-sheet/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAnyAuthority('orders.view', 'picking.do', 'orders.queue')")
     @Operation(summary = "Terish varag'i — PDF (bir necha buyurtma, 20 tagacha)")

@@ -59,6 +59,13 @@ server:
 yuzplus:
   # S1: shundan uzoq davom etgan API soʻrovlari WARN «slow-request» bilan loglanadi (0 — oʻchiq)
   slow-request-ms: ${YUZPLUS_SLOW_REQUEST_MS:1000}
+  # XV-15: bir vaqtdagi ogʻir soʻrovlar — foydalanuvchiga; SHARED (ommaviy eksport/hisobot fayli/import/koʻchirish/ZIP) uchun
+  # kompaniyaga va serverga (yumshoq chegara; toʻlsa ham oʻrni yoʻq kompaniya 1 kafolatli oʻrin oladi — qattiq chegaragacha)
+  heavy:
+    user-concurrent: ${YUZPLUS_HEAVY_USER_CONCURRENT:2}
+    company-concurrent: ${YUZPLUS_HEAVY_COMPANY_CONCURRENT:2}
+    server-soft: ${YUZPLUS_HEAVY_SERVER_SOFT:6}
+    server-hard: ${YUZPLUS_HEAVY_SERVER_HARD:12}
   session:
     cookie-secure: ${YUZPLUS_COOKIE_SECURE:${MEDIX_COOKIE_SECURE:true}}
   bootstrap:

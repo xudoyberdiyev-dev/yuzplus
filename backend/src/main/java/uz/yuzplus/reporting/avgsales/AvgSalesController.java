@@ -98,7 +98,7 @@ class AvgSalesController {
     public record AvgOrderListRequest(@Schema(nullable = true) Long branchId,
             @NotNull @Size(min = 1, max = 500) List<@Valid AvgOrderLine> lines) {}
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping("/api/avg-sales/order-list.xlsx")
     @PreAuthorize("hasAuthority('avgsales.view')")
     @Operation(summary = "Buyurtma roʻyxati .xlsx (taʼminotchiga): dori, ishlab chiqaruvchi, soni, quti")

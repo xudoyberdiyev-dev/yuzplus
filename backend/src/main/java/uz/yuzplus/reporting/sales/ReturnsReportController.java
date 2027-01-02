@@ -72,7 +72,7 @@ class ReturnsReportController {
         return build(branchId, from, to, groupBy, customerId, productId, managerId, noManager, auth);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/returns/export")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view', 'reports.own')")
     @Operation(summary = "Qaytarishlar .xlsx")

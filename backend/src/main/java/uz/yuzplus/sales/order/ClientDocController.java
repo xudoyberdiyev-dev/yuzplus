@@ -74,7 +74,7 @@ class ClientDocController {
                 .body(docs.pdf(d, kind));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/orders/{id}/client-docs/zip")
     @PreAuthorize(CAN)
     @Operation(summary = "Uchala hujjat bitta arxivda (.zip): .xlsx va .pdf")

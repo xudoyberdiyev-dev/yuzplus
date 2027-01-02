@@ -170,12 +170,20 @@ final class MigrationSheets {
         return out;
     }
 
-    /** Sarlavhadan keyingi boʻsh boʻlmagan qatorlar soni. */
-    private static int dataRows(Sheet sheet, int from, DataFormatter fmt) {
+    /**
+     * Sarlavhadan keyingi boʻsh boʻlmagan qatorlar soni — {@link Migrations#MAX_ROWS} + 1 dan oshsa sanash toʻxtaydi (chaqiruvchi
+     * «> MAX» da rad etadi). Faqat faylda bor qatorlar koʻriladi: A1048576 dagi bitta katak 1 mln qatorli tsiklga aylanmaydi.
+     */
+    static int dataRows(Sheet sheet, int from, DataFormatter fmt) {
         int n = 0;
-        for (int i = from; i <= sheet.getLastRowNum(); i++) {
-            Row row = sheet.getRow(i);
-            if (row != null && Stream.iterate(0, c -> c < row.getLastCellNum(), c -> c + 1)
+        for (Row row : sheet) {
+            if (row.getRowNum() < from) {
+                continue;
+            }
+            if (n > Migrations.MAX_ROWS) {
+                break;
+            }
+            if (Stream.iterate(0, c -> c < row.getLastCellNum(), c -> c + 1)
                     .map(row::getCell)
                     .anyMatch(c -> c != null && !fmt.formatCellValue(c).isBlank())) {
                 n++;

@@ -123,7 +123,7 @@ class MarkingCodeController {
         codes.remove(actor(), id, codeId, r.reason());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/receipts/{id}/codes/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('receipt.accept')")
     @Operation(summary = "MK1: taʼminotchining kodlar fayli (.xlsx / .csv)",
@@ -177,7 +177,7 @@ class MarkingCodeController {
         return balance.page(actor(), branchId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/code-balance/export")
     @PreAuthorize("hasAuthority('stock.view')")
     @Operation(summary = "MK2: kodlar qoldigʻi .xlsx", description = "Roʻyxat bilan bir xil filtr va filial doirasi; sarlavhalar "

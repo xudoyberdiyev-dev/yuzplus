@@ -111,7 +111,7 @@ class ExpectedReceiptController {
         return kk.inTransit(actor(), productId, branchId, warehouseId);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/import-read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('kk.create')")
     @Operation(summary = "YB faylini o'qish (KK qatorlari uchun)", description = ".xlsx/.xls/.csv — varaqlar va katakchalar. Hech narsa yozilmaydi.")
@@ -121,7 +121,7 @@ class ExpectedReceiptController {
         }
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping("/import-lines")
     @PreAuthorize("hasAuthority('kk.create')")
     @Operation(summary = "YB fayli qatorlari → KK qatorlari",

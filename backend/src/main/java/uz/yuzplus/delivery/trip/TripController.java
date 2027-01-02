@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -454,7 +455,7 @@ class TripController {
         TripPayments.Receipt r = stopPayments.receipt(actor(), onlineId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(r.contentType()))
-                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "sandbox; default-src 'none'")
                 .header("Content-Disposition", "inline; filename=\"chek-" + onlineId + "." + switch (r.contentType()) {

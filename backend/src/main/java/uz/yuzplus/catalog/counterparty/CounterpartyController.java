@@ -279,7 +279,7 @@ class CounterpartyController {
         return new PriceTypeAttachResult(counterparties.attachPriceType(r));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('clients.view', 'suppliers.view')")
     @Operation(summary = "Excel'ga eksport (.xlsx)",
@@ -340,7 +340,7 @@ class CounterpartyController {
         requireEdit(auth, role == Role.CUSTOMER, role == Role.SUPPLIER);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/import/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyAuthority('clients.create', 'suppliers.create')")
     @Operation(summary = "Import ustasi: faylni o'qish",
@@ -351,7 +351,7 @@ class CounterpartyController {
         }
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping("/import/check")
     @PreAuthorize("hasAnyAuthority('clients.create', 'suppliers.create')")
     @Operation(summary = "Import ustasi: qatorlarni tekshirish yoki yaratish",

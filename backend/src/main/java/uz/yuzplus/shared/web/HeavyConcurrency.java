@@ -1,87 +1,99 @@
 package uz.yuzplus.shared.web;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Bir vaqtdagi ogʻir soʻrovlar semafori (bitta server nusxasi uchun), uch daraja: kalit (foydalanuvchi) boʻyicha
- * {@code perKey}, guruh (kompaniya) boʻyicha {@code perGroup} va butun server boʻyicha {@code total} tagacha. Oʻrin
- * darajalar tartibida olinadi (kalit → guruh → server); biror daraja band boʻlsa, oldin olinganlari darhol qaytariladi —
- * qisman olingan oʻrin oqib ketmaydi. Hisoblagich 0 ga tushsa yozuv xaritadan oʻchiriladi — xotira oqmaydi. Sof Java (Spring'siz).
+ * Bir vaqtdagi ogʻir soʻrovlar semafori (bitta server nusxasi uchun). Daraja:
+ * <ul>
+ *   <li><b>kalit</b> (foydalanuvchi) — har soʻrovda, {@code perKey} tagacha;</li>
+ *   <li><b>guruh</b> (kompaniya) — faqat umumiy ({@code SHARED}) soʻrovlarda, {@code perGroup} tagacha;</li>
+ *   <li><b>server</b> — umumiy soʻrovlarda (guruh server hisobiga kirsa): yumshoq chegara {@code serverSoft}; u toʻlgan boʻlsa
+ *   ham hozir bitta ham oʻrni yoʻq guruh <b>kafolatli</b> 1 oʻrin oladi (qattiq chegara {@code serverHard} gacha) — bir-ikki
+ *   kompaniya serverni toʻldirsa ham boshqa kompaniya toʻxtab qolmaydi.</li>
+ * </ul>
+ * Oʻrin kalit → guruh/server tartibida olinadi; band boʻlsa oldin olingani darhol qaytariladi (qisman olingan oʻrin oqmaydi).
+ * Hisoblagich 0 ga tushsa yozuv xaritadan oʻchiriladi — xotira oqmaydi. Sof Java (Spring'siz).
  */
 final class HeavyConcurrency {
 
-    /** Server darajasidagi yagona hisoblagich kaliti (kalit/guruh nomlari bilan toʻqnashmaydi — alohida xarita). */
-    private static final String SERVER = "*";
-
-    private final int perKey;
-    private final int perGroup;
-    private final int total;
-    private final Map<String, Integer> running = new ConcurrentHashMap<>();
-    private final Map<String, Integer> groups = new ConcurrentHashMap<>();
-    private final Map<String, Integer> server = new ConcurrentHashMap<>();
-
-    /** Faqat kalit boʻyicha chegara (guruh va server — cheklanmagan). */
-    HeavyConcurrency(int perKey) {
-        this(perKey, Integer.MAX_VALUE, Integer.MAX_VALUE);
-    }
-
-    HeavyConcurrency(int perKey, int perGroup, int total) {
-        this.perKey = perKey;
-        this.perGroup = perGroup;
-        this.total = total;
-    }
-
-    /** Qaysi daraja band boʻlgani (429 sababini kuzatish va test uchun). */
-    enum Level { KEY, GROUP, SERVER }
-
-    /** Natija: olingan {@link Permit} yoki band boʻlgan daraja. */
-    record Result(Optional<Permit> permit, Optional<Level> busy) {}
-
-    /** Faqat kalit (guruhsiz) — guruh darajasi hisobga olinmaydi, server darajasi hisobga olinadi. */
-    Optional<Permit> tryAcquire(String key) {
-        return acquire(key, null).permit();
-    }
-
-    /** Oʻrin olindi — {@link Permit} (bir marta boʻshatiladi); oʻrin yoʻq — boʻsh. */
-    Optional<Permit> tryAcquire(String key, String group) {
-        return acquire(key, group).permit();
-    }
-
-    Result acquire(String key, String group) {
-        List<Slot> taken = new ArrayList<>(3);
-        try {
-            if (!take(running, key, perKey)) {
-                return busy(taken, Level.KEY);
+    /** Chegaralar; {@code serverHard} ≥ {@code serverSoft}. */
+    record Limits(int perKey, int perGroup, int serverSoft, int serverHard) {
+        Limits {
+            if (perKey < 1 || perGroup < 1 || serverSoft < 1 || serverHard < serverSoft) {
+                throw new IllegalArgumentException("heavy limits: " + perKey + "/" + perGroup + "/" + serverSoft + "/" + serverHard);
             }
-            taken.add(new Slot(running, key));
-            if (group != null) {
-                if (!take(groups, group, perGroup)) {
-                    return busy(taken, Level.GROUP);
-                }
-                taken.add(new Slot(groups, group));
-            }
-            if (!take(server, SERVER, total)) {
-                return busy(taken, Level.SERVER);
-            }
-            taken.add(new Slot(server, SERVER));
-            Permit permit = new Permit(List.copyOf(taken));
-            taken.clear();
-            return new Result(Optional.of(permit), Optional.empty());
-        } finally {
-            // Kutilmagan istisno boʻlsa ham olingan oʻrinlar qaytariladi (muvaffaqiyatda roʻyxat boʻsh)
-            releaseAll(taken);
         }
     }
 
-    private static Result busy(List<Slot> taken, Level level) {
-        releaseAll(taken);
-        taken.clear();
-        return new Result(Optional.empty(), Optional.of(level));
+    /** Qaysi daraja band (429 matni shunga qarab). */
+    enum Level { KEY, GROUP, SERVER }
+
+    /** Natija: olingan {@link Permit} yoki band boʻlgan daraja. */
+    record Result(Optional<Permit> permit, Optional<Level> busy) {
+        static Result busy(Level level) {
+            return new Result(Optional.empty(), Optional.of(level));
+        }
+    }
+
+    private final Limits limits;
+    private final Map<String, Integer> running = new ConcurrentHashMap<>();
+    /** Guruh va server hisoblagichlari — bitta qulf ostida (kafolatli oʻrin qarori ikkalasiga bogʻliq). */
+    private final Map<String, Integer> groups = new ConcurrentHashMap<>();
+    private int server;
+
+    /** Faqat kalit boʻyicha chegara (guruh va server — cheklanmagan). */
+    HeavyConcurrency(int perKey) {
+        this(new Limits(perKey, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE));
+    }
+
+    HeavyConcurrency(Limits limits) {
+        this.limits = limits;
+    }
+
+    Limits limits() {
+        return limits;
+    }
+
+    /** Faqat kalit darajasi. */
+    Optional<Permit> tryAcquire(String key) {
+        return acquire(key, null, false).permit();
+    }
+
+    /**
+     * @param group null — faqat kalit darajasi ({@code USER}); aks holda guruh darajasi ham
+     * @param countServer guruh server hisobiga kiradimi (super admin guruhi — yoʻq, oʻz chegarasi bilan)
+     */
+    Result acquire(String key, String group, boolean countServer) {
+        if (!take(running, key, limits.perKey())) {
+            return Result.busy(Level.KEY);
+        }
+        boolean ok = false;
+        try {
+            if (group != null) {
+                synchronized (this) {
+                    int g = groups.getOrDefault(group, 0);
+                    if (g >= limits.perGroup()) {
+                        return Result.busy(Level.GROUP);
+                    }
+                    if (countServer && (server >= limits.serverHard() || (server >= limits.serverSoft() && g > 0))) {
+                        return Result.busy(Level.SERVER);
+                    }
+                    groups.put(group, g + 1);
+                    if (countServer) {
+                        server++;
+                    }
+                }
+            }
+            ok = true;
+            return new Result(Optional.of(new Permit(key, group, countServer)), Optional.empty());
+        } finally {
+            if (!ok) {
+                releaseKey(key);
+            }
+        }
     }
 
     private static boolean take(Map<String, Integer> map, String key, int max) {
@@ -97,15 +109,16 @@ final class HeavyConcurrency {
         return got[0];
     }
 
-    /** Teskari tartibda (server → guruh → kalit) boʻshatadi. */
-    private static void releaseAll(List<Slot> slots) {
-        for (int i = slots.size() - 1; i >= 0; i--) {
-            Slot s = slots.get(i);
-            s.map().computeIfPresent(s.key(), (k, n) -> n <= 1 ? null : n - 1);
-        }
+    private void releaseKey(String key) {
+        running.computeIfPresent(key, (k, n) -> n <= 1 ? null : n - 1);
     }
 
-    private record Slot(Map<String, Integer> map, String key) {}
+    private synchronized void releaseGroup(String group, boolean countServer) {
+        groups.computeIfPresent(group, (k, n) -> n <= 1 ? null : n - 1);
+        if (countServer && server > 0) {
+            server--;
+        }
+    }
 
     /** Test va kuzatuv uchun: kalitdagi band oʻrinlar soni. */
     int running(String key) {
@@ -117,30 +130,40 @@ final class HeavyConcurrency {
         return groups.getOrDefault(group, 0);
     }
 
-    /** Test va kuzatuv uchun: serverdagi band oʻrinlar soni. */
-    int runningTotal() {
-        return server.getOrDefault(SERVER, 0);
+    /** Test va kuzatuv uchun: server hisobidagi band oʻrinlar soni. */
+    synchronized int runningTotal() {
+        return server;
     }
 
-    /** Test uchun: barcha darajalardagi xarita yozuvlari soni (0 boʻlsa oqish yoʻq). */
-    int keys() {
-        return running.size() + groups.size() + server.size();
+    /** Test uchun: barcha darajalardagi yozuvlar soni (0 boʻlsa oqish yoʻq). */
+    synchronized int keys() {
+        return running.size() + groups.size() + (server > 0 ? 1 : 0);
     }
 
-    /** Bitta olingan oʻrin (barcha darajalar); {@link #close()} takror chaqirilsa ham bir marta boʻshatadi. */
-    static final class Permit implements AutoCloseable {
+    /** Bitta olingan oʻrin (barcha darajalar); {@link #close()} takror chaqirilsa ham bir marta, teskari tartibda boʻshatadi. */
+    final class Permit implements AutoCloseable {
 
-        private final List<Slot> slots;
+        private final String key;
+        private final String group;
+        private final boolean countServer;
         private final AtomicBoolean released = new AtomicBoolean();
 
-        private Permit(List<Slot> slots) {
-            this.slots = slots;
+        private Permit(String key, String group, boolean countServer) {
+            this.key = key;
+            this.group = group;
+            this.countServer = countServer;
         }
 
         @Override
         public void close() {
             if (released.compareAndSet(false, true)) {
-                releaseAll(slots);
+                try {
+                    if (group != null) {
+                        releaseGroup(group, countServer);
+                    }
+                } finally {
+                    releaseKey(key);
+                }
             }
         }
     }

@@ -53,7 +53,7 @@ class PlatformBillingExport {
         this.admins = admins;
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/billing/export")
     @PreAuthorize("@platformAdmins.can('billing.view')")
     @Operation(summary = "SA3-3: toʻlovlar va hisob-fakturalar .xlsx", description = "Davr (from, to) — «overview» bilan bir xil qoida "

@@ -133,7 +133,7 @@ class OperatorKpiController {
         return kpi.kpi(id, from, to);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/kpi/operators/export")
     @PreAuthorize("hasAuthority('kpi.view')")
     @Operation(summary = "Operatorlar KPI .xlsx")

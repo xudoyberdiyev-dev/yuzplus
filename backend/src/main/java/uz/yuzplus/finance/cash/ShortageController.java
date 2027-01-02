@@ -102,7 +102,7 @@ class ShortageController {
         return cashShortages.report(a, cashShortages.month(month), branchId);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/shortages/cash/export")
     @PreAuthorize("hasAuthority('shortage.view')")
     @Operation(summary = "Kassa kamomadlari .xlsx", description = "KASSA-KAM: sahifa bilan bir xil filtrlar va doira; kunlar va kassirlar varaqlari.")

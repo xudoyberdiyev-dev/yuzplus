@@ -62,7 +62,7 @@ class ReferencePriceController {
         return auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(VIEW)
     @Operation(summary = "Referent narxlar faylini o'qish", description = ".xlsx/.xls/.csv — varaqlar va katakchalar. Hech narsa yozilmaydi.")

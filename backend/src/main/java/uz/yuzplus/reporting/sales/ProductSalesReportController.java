@@ -75,7 +75,7 @@ class ProductSalesReportController {
         return build(branchId, from, to, groupBy, customerId, categoryId, manufacturerId, managerId, noManager, auth);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/product-sales/export")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view', 'reports.own')")
     @Operation(summary = "Mahsulotlar savdosi .xlsx")

@@ -73,7 +73,7 @@ class AssetsController {
         return assets.list(actor(), q, status, category, branchId, holderId);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/export")
     @PreAuthorize("hasAnyAuthority('assets.view', 'assets.manage')")
     @Operation(summary = "Inventar roʻyxati .xlsx", description = "V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar "

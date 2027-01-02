@@ -80,7 +80,7 @@ class PlatformCompanyExport {
         return s == null || s.isBlank();
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/companies/export")
     @PreAuthorize("@platformAdmins.can('companies.export')")
     @Operation(summary = "SA2-3: kompaniyalar .xlsx", description = "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry, "

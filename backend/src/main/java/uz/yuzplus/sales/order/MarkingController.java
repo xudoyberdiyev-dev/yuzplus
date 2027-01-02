@@ -252,7 +252,7 @@ class MarkingController {
         return marking.customerCodes(actor(), customerId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/orders/{id}/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Kodlarni Excel/CSV fayldan yuklash",
@@ -297,7 +297,7 @@ class MarkingController {
      * Kodlar .xlsx (SPEC 5.2 №7 «kodlar .xlsx»): jurnal filtrlari bilan, odatda bitta buyurtma (orderId) — mijozga / hisobotga.
      * O'z filiali; ko'pi bilan {@value #MAX_EXPORT_ROWS} qator.
      */
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/codes/export")
     @PreAuthorize("hasAuthority('marking.export')")
     @Operation(summary = "Kodlar .xlsx")

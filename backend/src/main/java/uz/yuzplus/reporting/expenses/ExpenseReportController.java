@@ -55,7 +55,7 @@ class ExpenseReportController {
         return build(branchId, from, to, direction, groupBy);
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @GetMapping("/api/reports/expenses/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Xarajatlar hisoboti .xlsx")

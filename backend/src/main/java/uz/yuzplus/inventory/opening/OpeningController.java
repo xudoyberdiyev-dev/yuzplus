@@ -136,7 +136,7 @@ class OpeningController {
         excel.template(response.getOutputStream());
     }
 
-    @HeavyRequest
+    @HeavyRequest(scope = HeavyRequest.Scope.SHARED)
     @PostMapping(path = "/{id}/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(EDIT)
     @Operation(summary = "Qatorlarni Excel'dan yuklash",
