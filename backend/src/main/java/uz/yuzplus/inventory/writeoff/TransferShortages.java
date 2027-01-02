@@ -23,6 +23,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.ColumnText;
 
 /**
  * OK kamomadini hal qilish (T12: resolveHc / resolveBack, transfer.resolve). Kamomad — qabul qilingan OK da jo'natilgan − kelgan.
@@ -72,7 +73,8 @@ class TransferShortages {
         if (kind == ShortageKind.WRITE_OFF) {
             ZoneInfo zone = writeOffs.zone(actor, t.fromZoneId());
             Created c = writeOffs.insert(actor, zone, Reason.SHORTAGE, null, null,
-                    note == null ? "OK " + t.number() + " kamomadi" : "OK " + t.number() + ": " + note, lines, t.id());
+                    note == null ? "OK " + t.number() + " kamomadi" : ColumnText.fit("OK " + t.number() + ": " + note, ColumnText.VARCHAR_500), lines,
+                    t.id());
             writeOffs.postOrNotify(actor, c, zone, approver);
             writeOffId = c.id();
         } else {
