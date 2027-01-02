@@ -115,13 +115,26 @@ public class TelegramApprovals implements TelegramNotifier {
         String code = companyPrefix("-") + secret;
         tx.executeWithoutResult(st -> {
             lockActive(employeeId);
-            jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
+            // Faqat shu xodim kodlari: boshqa xodimlarning qatorlari qulflanmaydi (parallel newCode’lar bir-birini kutmaydi)
+            jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e").param("e", employeeId).update();
             jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
                     .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
         });
+        purgeExpiredCodes();
         TelegramLink s = status(employeeId);
         String url = botUsername.isEmpty() ? null : "https://t.me/" + botUsername + "?start=" + code;
         return new TelegramLink(s.linked(), s.username(), s.linkedAt(), true, url, code);
+    }
+
+    /** Eskirgan kodlar alohida tranzaksiyada, band qatorlarni kutmasdan tozalanadi (link/SELECT muddatni baribir tekshiradi). */
+    private void purgeExpiredCodes() {
+        try {
+            tx.executeWithoutResult(st -> jdbc.sql("""
+                    DELETE FROM telegram_link_code WHERE code IN (
+                        SELECT code FROM telegram_link_code WHERE expires_at < now() FOR UPDATE SKIP LOCKED)""").update());
+        } catch (RuntimeException e) {
+            log.warn("Eskirgan Telegram kodlari tozalanmadi: {}", e.getClass().getSimpleName());
+        }
     }
 
     void unlink(long employeeId) {
@@ -254,6 +267,8 @@ public class TelegramApprovals implements TelegramNotifier {
         SecurityContextHolder.setContext(context);
         try {
             tx.executeWithoutResult(s -> {
+                // reload qulfsiz edi: xodim qatori hujjatdan OLDIN (bloklash bilan bir tartibda) qulf ostida qayta tekshiriladi
+                lockActive(employeeId);
                 if (approve) {
                     actions.approve(closeId);
                 } else {
@@ -478,9 +493,11 @@ public class TelegramApprovals implements TelegramNotifier {
         Optional<Long> owner = jdbc.sql("SELECT employee_id FROM telegram_link_code WHERE code = :c AND expires_at > now()")
                 .param("c", code).query(Long.class).optional();
         // Xodim qatori kod qatoridan OLDIN qulflanadi (bloklash bilan bir xil tartib) va holat qulf ostida tekshiriladi
-        Optional<Long> employee = owner.filter(this::isActiveLocked).flatMap(e -> jdbc.sql(
-                        "DELETE FROM telegram_link_code WHERE code = :c AND employee_id = :e AND expires_at > now() RETURNING employee_id")
-                .param("c", code).param("e", e).query(Long.class).optional());
+        Optional<Long> employee = Optional.empty();
+        if (owner.isPresent() && isActiveLocked(owner.get())) {
+            employee = jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c AND employee_id = :e AND expires_at > now() RETURNING employee_id")
+                    .param("c", code).param("e", owner.get()).query(Long.class).optional();
+        }
         if (employee.isEmpty()) {
             owner.ifPresent(e -> jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c").param("c", code).update());
             return "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling.";
@@ -562,6 +579,8 @@ public class TelegramApprovals implements TelegramNotifier {
         String result;
         try {
             tx.executeWithoutResult(s -> {
+                // reload qulfsiz edi: xodim qatori buyurtmadan OLDIN (bloklash bilan bir tartibda) qulf ostida qayta tekshiriladi
+                lockActive(employeeId);
                 if (approve) {
                     actions.approve(orderId, submission);
                 } else {
@@ -594,7 +613,10 @@ public class TelegramApprovals implements TelegramNotifier {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         try {
-            String title = tasks.getObject().done(messageId);
+            String title = tx.execute(s -> {
+                lockActive(employeeId);
+                return tasks.getObject().done(messageId);
+            });
             return "✓ Bajarildi: " + title;
         } finally {
             SecurityContextHolder.setContext(previous);

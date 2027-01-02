@@ -23,6 +23,11 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,6 +47,8 @@ import uz.yuzplus.inventory.StockLedger.Move;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.inventory.ZoneType;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.UniqueCodes;
 
 /**
@@ -264,6 +271,83 @@ class TelegramApprovalIT {
         assertThat(orderStatus(order2)).isEqualTo("REJECTED");
         assertThat(jdbc.sql("SELECT decision_reason FROM sales_order WHERE id = :id").param("id", order2).query(String.class).single())
                 .isEqualTo(TelegramApprovals.STANDARD_REJECT);
+    }
+
+    /**
+     * Tugma bosilgan paytda xodim bloklanayotgan boʻlsa: ruxsat qulfsiz (reload) oʻtadi, lekin amal tranzaksiyasida xodim qatori qulf
+     * ostida qayta tekshiriladi — bloklash tugagach tasdiq rad etiladi, buyurtma holati va audit oʻzgarmaydi.
+     */
+    @Test
+    void approvalDuringConcurrentBlockIsRejected() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        when(bot.send(anyLong(), any(), any())).thenReturn(Optional.of(56L));
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId()).cookie();
+        Session director = loginAs("DIRECTOR", null);
+        long c = customer(p.branchId());
+        long a = product(p);
+        long chat = UniqueCodes.nextLong(9_200_000_000L, 9_200_000_000L + 1_000_000_000L);
+        start(chat, link(director.cookie()));
+        long order = submitted(p, c, a, operator);
+        String data = button("oa", order);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch locked = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            // Bloklash tranzaksiyasi: xodim qatori FOR UPDATE, holat hali ACTIVE (reload qulfsiz oʻqib oʻtadi)
+            Future<?> block = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
+                jdbc.sql("SELECT id FROM employee WHERE id = :e FOR UPDATE").param("e", director.id()).query(Long.class).single();
+                locked.countDown();
+                await(release);
+                jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", director.id()).update();
+            })));
+            assertThat(locked.await(30, TimeUnit.SECONDS)).isTrue();
+            Future<?> pressed = pool.submit(() -> {
+                press(chat, data);
+                return null;
+            });
+            awaitShareLockWait(pressed);
+            release.countDown();
+            block.get(30, TimeUnit.SECONDS);
+            pressed.get(30, TimeUnit.SECONDS);
+
+            assertThat(orderStatus(order)).isEqualTo("PENDING_APPROVAL");
+            assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.approve.telegram' AND entity_id = :id")
+                    .param("id", String.valueOf(order)).query(Long.class).single()).isZero();
+            verify(bot).answer(eq("cb" + chat), contains("huquqi yoʻq"));
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(30, TimeUnit.SECONDS);
+        }
+    }
+
+    /** Tugma tranzaksiyasi xodim qatorining FOR SHARE qulfini kutishga tushguncha (pg_locks) kutadi. */
+    private void awaitShareLockWait(Future<?> task) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (System.nanoTime() < deadline) {
+            if (task.isDone()) {
+                throw new AssertionError("tugma qulfni kutmay tugadi");
+            }
+            if (jdbc.sql("""
+                    SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+                    WHERE NOT l.granted AND a.query LIKE '%FROM employee WHERE id = %FOR SHARE%'""").query(Long.class).single() > 0) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("qulf kutish kuzatilmadi");
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("latch");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     /** SA6-5: texnik ishlar davomida bot tugmalari va /start kompaniya maʼlumotiga yozmaydi (200, sabab aytiladi); oʻchirilgach — ishlaydi. */
