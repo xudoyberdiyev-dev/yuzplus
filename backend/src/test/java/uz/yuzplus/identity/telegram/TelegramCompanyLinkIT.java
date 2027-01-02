@@ -317,8 +317,8 @@ class TelegramCompanyLinkIT {
             // Blokdan chiqarilgach — eski kod qayta kuchga kirmaydi
             TenantContext.runAs(Tenant.DEFAULT, () -> employees.unblock(new Actor(dir, null, true), emp, null));
             long chat = UniqueCodes.nextLong(8_900_000_000L, 8_900_000_000L + 1_000_000_000L);
-            assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> approvals.link(chat, "r" + chat, code))))
-                    .contains("eskirgan");
+            String answer = TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> approvals.link(chat, "r" + chat, code)));
+            assertThat(answer).contains("eskirgan");
             assertThat(links(emp)).isZero();
         } finally {
             release(pool);
