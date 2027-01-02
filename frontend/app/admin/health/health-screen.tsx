@@ -197,6 +197,12 @@ function HealthBody({ h, stale }: { h: PlatformHealth; stale: boolean }) {
                       ) : (
                         t("healthNCompanies", { n: e.companies })
                       )}
+                      {e.companies > 0 && e.platformCount > 0 && (
+                        // aralash guruh: kompaniya(lar) + kompaniyasiz (platforma) jurnali — platforma qismi belgisiz qolmasin
+                        <span className="block text-caption text-text-secondary">
+                          {t("healthPlusNoCompany", { n: formatQuantity(e.platformCount) })}
+                        </span>
+                      )}
                     </td>
                     <td className="px-[16px] py-[10px] text-right tabular-nums">{formatDateTime(new Date(e.firstAt))}</td>
                     <td className="px-[16px] py-[10px] text-right tabular-nums">{formatDateTime(new Date(e.lastAt))}</td>
