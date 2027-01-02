@@ -278,6 +278,51 @@ class CounterpartyWriteScopeIT {
                 .andExpect(jsonPath("$[*].id").value(not(hasItem((int) opOther))));
     }
 
+    /**
+     * Bir kompaniyada bir nechta firma (har biri filial): rol doirasi «barcha filiallar» boʻlgan xodim (belgisiz, boshqa filialga
+     * bogʻlangan) har filial tanlovida chiqadi va shartlarda saqlanadi; oddiy boshqa filial va bloklangan xodim — yoʻq.
+     */
+    @Test
+    void scopeAllRoleEmployeeInEveryBranch() throws Exception {
+        long a = branch();
+        long other = branch();
+        long cp = counterparty(true, true);
+        String allRole = "T_WS_ALL_" + UniqueCodes.letters(4);
+        jdbc.sql("""
+                INSERT INTO role (code, name, scope, home_kind, copied_from)
+                SELECT :c, 'Sinov ' || :c, 'all', home_kind, id FROM role WHERE code = 'OPERATOR'""").param("c", allRole).update();
+        long scoped = employee(allRole, other, false);
+        long blocked = employee(allRole, other, false);
+        jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'sinov' WHERE id = :id").param("id", blocked).update();
+        long opOther = employee("OPERATOR", other, false);
+        Session manager = loginAs("BRANCH_MANAGER", a);
+
+        for (var request : java.util.List.of(get("/api/employee-lookup").param("branchId", String.valueOf(a)), get("/api/employee-lookup"))) {
+            mvc.perform(request.cookie(manager.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].id").value(hasItem((int) scoped)))
+                    .andExpect(jsonPath("$[*].id").value(not(hasItem((int) blocked))))
+                    .andExpect(jsonPath("$[*].id").value(not(hasItem((int) opOther))));
+        }
+        // boshqa filialga ruxsat yoʻq — boʻsh roʻyxat (devor oʻzgarmagan)
+        mvc.perform(get("/api/employee-lookup").param("branchId", String.valueOf(other)).cookie(manager.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        Session boss = loginAs("DIRECTOR", a);
+        mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(),
+                        "{\"operatorId\":" + scoped + ",\"supplyEmployeeId\":" + scoped + "}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT operator_employee_id FROM counterparty_branch_terms WHERE counterparty_id = :c AND branch_id = :b")
+                .param("c", cp).param("b", a).query(Long.class).single()).isEqualTo(scoped);
+        mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(), "{\"operatorId\":" + blocked + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("counterparty.refUnknown"));
+        mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(), "{\"operatorId\":" + opOther + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("counterparty.employeeOtherBranch"));
+    }
+
     private String tinOf(long counterparty) {
         return jdbc.sql("SELECT tin FROM counterparty WHERE id = :c").param("c", counterparty).query(String.class).single();
     }
