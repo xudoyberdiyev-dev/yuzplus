@@ -6,8 +6,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.Date;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +31,8 @@ import uz.yuzplus.shared.security.CurrentActor;
 /**
  * Mahsulot kartochkasi (prototip `Products` → «Umumiy» yon xulosasi, «Qoldiqlar», «Harakatlar»): filial doirasidagi qoldiq
  * (zona × partiya, rezerv va mavjud), filiallar bo'yicha qoldiq, hujjatlar bo'yicha harakatlar (kirim/chiqim va qoldiq).
- * Tannarx faqat {@code prices.cost} ruxsati bilan.
+ * Tannarx faqat {@code prices.cost} ruxsati bilan. «Mavjud» — {@link StockOverviewController} bilan bir xil qoida: sotiladigan zona,
+ * muddati o'tmagan partiya ({@code expiry_date < bugun} Toshkent kuni bo'yicha — muddati o'tgan; bugun tugaydigani hali mavjud), minus rezerv.
  */
 @RestController
 @RequestMapping("/api/stock/product-card")
@@ -36,6 +40,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 class ProductStockCardController {
 
     private static final int MAX_MOVES = 200;
+    private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     record BranchQty(long branchId, String code, String name, long qty) {}
 
@@ -78,10 +83,12 @@ class ProductStockCardController {
 
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
+    private final Clock clock;
 
-    ProductStockCardController(JdbcClient jdbc, CurrentActor currentActor) {
+    ProductStockCardController(JdbcClient jdbc, CurrentActor currentActor, Clock clock) {
         this.jdbc = jdbc;
         this.currentActor = currentActor;
+        this.clock = clock;
     }
 
     @GetMapping("/{productId}")
@@ -112,7 +119,8 @@ class ProductStockCardController {
         }
         List<StockLine> lines = jdbc.sql("""
                 SELECT x.branch_id, br.name AS branch, w.name AS warehouse, z.name AS zone, z.type AS zone_type, z.sellable,
-                       b.id AS batch_id, b.number AS batch, b.expiry_date, b.cost, x.qty, coalesce(r.qty, 0) AS reserved
+                       b.id AS batch_id, b.number AS batch, b.expiry_date, b.expiry_date < :today AS expired, b.cost, x.qty,
+                       coalesce(r.qty, 0) AS reserved
                 FROM stock_balance x
                 JOIN batch b ON b.id = x.batch_id
                 JOIN zone z ON z.id = x.zone_id
@@ -122,13 +130,15 @@ class ProductStockCardController {
                            GROUP BY zone_id, batch_id) r ON r.zone_id = x.zone_id AND r.batch_id = x.batch_id
                 WHERE x.product_id = :p AND x.qty > 0""" + scope + " ORDER BY br.name, br.id, w.name, w.id, b.expiry_date, b.number, z.id")
                 .params(params)
+                .param("today", Date.valueOf(LocalDate.now(clock.withZone(TASHKENT))))
                 .query((rs, n) -> {
                     long qty = rs.getLong("qty");
                     long reserved = Math.min(qty, rs.getLong("reserved"));
+                    boolean open = rs.getBoolean("sellable") && !rs.getBoolean("expired");
                     return new StockLine(rs.getLong("branch_id"), rs.getString("branch"), rs.getString("warehouse"), rs.getString("zone"),
                             rs.getString("zone_type"), rs.getBoolean("sellable"), rs.getLong("batch_id"), rs.getString("batch"),
                             rs.getDate("expiry_date").toLocalDate(), showCost ? new Money(rs.getBigDecimal("cost")).toString() : null, qty,
-                            reserved, rs.getBoolean("sellable") ? qty - reserved : 0);
+                            reserved, open ? qty - reserved : 0);
                 })
                 .list();
 
