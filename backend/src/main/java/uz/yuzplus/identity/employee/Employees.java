@@ -163,7 +163,7 @@ public class Employees {
     @Transactional
     public Employee block(Actor actor, long id, String reason, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
-        lockRow(id);
+        String before = lockRow(id);
         checkNotPlatformAccount(id, grantor);
         if (e.id() == actor.employeeId()) {
             throw YuzplusException.badRequest("employee.cannotBlockSelf");
@@ -180,16 +180,17 @@ public class Employees {
         revokeMobileTokens(e.id());
         Map<String, Object> after = unlinkTelegram(id) ? Map.of("status", "BLOCKED", "telegramUnlinked", true) : Map.of("status", "BLOCKED");
         audit.record(AuditEntry.of("employee.block", "employee", id)
-                .change(Map.of("status", e.status()), after)
+                .change(Map.of("status", before), after)
                 .withReason(reason.strip()));
         return get(id);
     }
 
     @Transactional
     public Employee unblock(Actor actor, long id, Grantor grantor) {
-        Employee e = manageable(actor, id, grantor);
+        manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
-        boolean wasBlocked = "BLOCKED".equals(lockRow(id));
+        String before = lockRow(id);
+        boolean wasBlocked = "BLOCKED".equals(before);
         if (wasBlocked && limit > 0) {
             jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit')::bigint # yuzplus_lock_salt())").query(Object.class).single();
             if (seats().used() >= limit) {
@@ -199,12 +200,12 @@ public class Employees {
         jdbc.sql("UPDATE employee SET status = 'ACTIVE', blocked_reason = NULL, failed_login_count = 0, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("id", id)
                 .update();
-        if (wasBlocked) {
-            // blokdan oldingi Telegram bogʻlanishi yoki kodlari qayta kuchga kirmaydi — xodim qayta bogʻlaydi
-            unlinkTelegram(id);
-        }
+        // blokdan oldingi Telegram bogʻlanishi yoki kodlari qayta kuchga kirmaydi — xodim qayta bogʻlaydi
+        boolean telegramUnlinked = wasBlocked && unlinkTelegram(id);
+        Map<String, Object> after = telegramUnlinked ? Map.of("status", "ACTIVE", "telegramUnlinked", true) : Map.of("status", "ACTIVE");
+        // «oldingi holat» — qulf ostida oʻqilgan qiymat (manageable() dagi qulfsiz oʻqish parallel oʻzgarishda eskirgan boʻlishi mumkin)
         audit.record(AuditEntry.of("employee.unblock", "employee", id)
-                .change(Map.of("status", e.status()), Map.of("status", "ACTIVE")));
+                .change(Map.of("status", before), after));
         return get(id);
     }
 

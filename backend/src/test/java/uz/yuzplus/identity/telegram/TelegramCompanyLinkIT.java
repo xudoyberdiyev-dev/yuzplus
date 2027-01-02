@@ -340,6 +340,11 @@ class TelegramCompanyLinkIT {
             TenantContext.runAs(Tenant.DEFAULT, () -> employees.unblock(new Actor(dir, null, true), emp, null));
             assertThat(links(emp)).isZero();
             assertThat(codes(emp)).isZero();
+            // Auditda: oldingi holat — qulf ostida oʻqilgani, Telegram uzilgani belgilanadi
+            assertThat(jdbc.sql("""
+                    SELECT (old_value ->> 'status') || '/' || (new_value ->> 'status') || '/' || coalesce(new_value ->> 'telegramUnlinked', '-')
+                    FROM audit_log WHERE action = 'employee.unblock' AND entity_id = :e ORDER BY id DESC LIMIT 1""")
+                    .param("e", String.valueOf(emp)).query(String.class).single()).isEqualTo("BLOCKED/ACTIVE/true");
         } finally {
             drop(emp, dir);
         }
