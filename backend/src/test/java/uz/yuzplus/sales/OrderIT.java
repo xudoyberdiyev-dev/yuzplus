@@ -5237,6 +5237,86 @@ class OrderIT {
     }
 
     /**
+     * Uzun sabab (300 belgi, API chegarasi): «Yetkazilmadi: » / «Qisman yetkazildi: » + sabab markirovka kodining {@code close_reason}
+     * (VARCHAR 300) ustuniga sigʻadi — avval 500 berardi. Kodlar sotilgan holatda (markirovka zanjiri boshqa testlarda).
+     */
+    @Test
+    void longReasonForUndeliveredAndPartialMarkedOrdersFitsMarkColumn() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie drv = loginAs("DRIVER", p.branchId());
+        long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        long a = product(p, "BY Uzun sabab A", "1000", 20, null, null);
+        long b = product(p, "BY Uzun sabab B", "500", 20, null, null);
+        long[] orders = new long[2];
+        for (int i = 0; i < 2; i++) {
+            long o = draft(operator, order(p, customer(p.branchId(), null), new long[][] {{a, 2}, {b, 1}}));
+            send(post("/api/orders/" + o + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+            send(post("/api/orders/" + o + "/time"), keeper, "{\"pickMinutes\":10}").andExpect(status().isOk());
+            send(post("/api/orders/" + o + "/pick/start"), picker, "").andExpect(status().isOk());
+            send(post("/api/orders/" + o + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+            passMarking(p.branchId(), o);
+            String lines = jdbc.sql("SELECT string_agg(id::text, ',') FROM sales_order_line WHERE order_id = :o").param("o", o)
+                    .query(String.class).single();
+            send(post("/api/orders/" + o + "/check"), keeper, "{\"checkedLines\":[" + lines + "],\"places\":1}")
+                    .andExpect(jsonPath("$.status").value("DOCUMENTING"));
+            orders[i] = o;
+        }
+        long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                .param("b", p.branchId()).param("p", "70" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
+        long trip = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                + "\",\"orderIds\":[" + orders[0] + "," + orders[1] + "]}").andExpect(status().isCreated()).andReturn());
+        String t = "/api/trips/" + trip;
+        long[] stops = new long[2];
+        for (int i = 0; i < 2; i++) {
+            stops[i] = jdbc.sql("SELECT id FROM trip_stop WHERE trip_id = :t AND order_id = :o").param("t", trip).param("o", orders[i])
+                    .query(Long.class).single();
+            send(post(t + "/stops/" + stops[i] + "/load"), drv, "{\"places\":1}").andExpect(status().isOk());
+        }
+        send(post(t + "/start"), drv, "").andExpect(status().isOk());
+        String serial = "U" + UniqueCodes.nextInt(100_000, 999_999);
+        for (long o : orders) {
+            jdbc.sql("""
+                    INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_raw, status, scanned_by,
+                                                  closed_by, closed_at)
+                    SELECT :o, sl.order_line_id, sl.batch_id, '04601234567893', :s || sl.id, 'L1', 'D', '(01)04601234567893(21)' || :s || sl.id,
+                           '0104601234567893' || '21' || :s || sl.id || chr(29) || '93Ab1c', 'SOLD', so.created_by, so.created_by, now()
+                    FROM sale_line sl JOIN sale sa ON sa.id = sl.sale_id JOIN sales_order so ON so.id = sa.order_id WHERE sa.order_id = :o""")
+                    .param("o", o).param("s", serial).update();
+        }
+        String why = "ʻ".repeat(300);
+        // 1) qisman: B qatori toʻliq qaytdi — uning kodi «Qaytarilgan», sabab «Qisman yetkazildi: » + 300 belgi
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(t + "/stops/" + stops[0] + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
+                        .with(csrf()).cookie(drv))
+                .andExpect(status().isCreated());
+        long saleLineB = jdbc.sql("SELECT sl.id FROM sale_line sl JOIN sale sa ON sa.id = sl.sale_id WHERE sa.order_id = :o AND sl.product_id = :p")
+                .param("o", orders[0]).param("p", b).query(Long.class).single();
+        send(post(t + "/stops/" + stops[0] + "/partial"), drv,
+                "{\"reason\":\"" + why + "\",\"lines\":[{\"saleLineId\":" + saleLineB + ",\"qty\":1}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops[0].outcome").value("PARTIAL"));
+        // 2) yetkazilmadi: hamma kodlar «Qaytarilgan», sabab «Yetkazilmadi: » + 300 belgi
+        send(post(t + "/stops/" + stops[1] + "/undeliver"), drv, "{\"reason\":\"" + why + "\"}").andExpect(status().isOk());
+
+        record Mark(long order, String status, String reason) {}
+        List<Mark> marks = jdbc.sql("SELECT order_id, status, close_reason FROM sales_order_mark WHERE order_id IN (:a, :b) AND status = 'RETURNED'")
+                .param("a", orders[0]).param("b", orders[1])
+                .query((rs, n) -> new Mark(rs.getLong(1), rs.getString(2), rs.getString(3))).list();
+        assertThat(marks.stream().filter(m -> m.order() == orders[0])).hasSize(1)
+                .allSatisfy(m -> assertThat(m.reason()).startsWith("Qisman yetkazildi: ʻ").endsWith("…").hasSize(300));
+        assertThat(marks.stream().filter(m -> m.order() == orders[1])).hasSize(2)
+                .allSatisfy(m -> assertThat(m.reason()).startsWith("Yetkazilmadi: ʻ").endsWith("…").hasSize(300));
+        // Jurnal izohi ham ustunga sigʻdi
+        assertThat(jdbc.sql("SELECT max(length(note)) FROM party_ledger WHERE note LIKE '%ʻʻʻ%' AND counterparty_id IN "
+                        + "(SELECT customer_id FROM sales_order WHERE id IN (:a, :b))")
+                .param("a", orders[0]).param("b", orders[1]).query(Integer.class).single()).isEqualTo(300);
+    }
+
+    /**
      * HD4: haydovchi kuni oxirigacha (API darajasida) — yuklash → 3 bekat (toʻliq / qisman / yetkazilmadi) → yoʻl xarajati → yakun →
      * kassir kam qabul: (a) mijoz toʻlamagan + (b) haydovchi kamomadi → kamomadni «Qaytardi» bilan yopish.
      */

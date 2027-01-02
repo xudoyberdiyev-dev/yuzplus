@@ -78,7 +78,7 @@ public class MoneyLedger {
                 .param("i", doc.id())
                 .param("n", doc.number())
                 .param("e", currentActor.current().map(x -> x.employeeId()).orElse(null))
-                .param("note", ColumnText.fit(note, ColumnText.LEDGER_NOTE))
+                .param("note", ColumnText.fit(note, ColumnText.VARCHAR_300))
                 .update();
         jdbc.sql("UPDATE money_account SET balance = :b, version = version + 1 WHERE id = :id")
                 .param("b", next.amount())

@@ -17,7 +17,7 @@ class ColumnTextTest {
     @Test
     void longestCancelNoteFitsTheLedgerColumn() {
         // «Bekor: » + 300 belgilik sabab = 307 — ustun 300
-        String note = ColumnText.fit("Bekor: " + "ʻ".repeat(300), ColumnText.LEDGER_NOTE);
+        String note = ColumnText.fit("Bekor: " + "ʻ".repeat(300), ColumnText.VARCHAR_300);
         assertThat(note.codePointCount(0, note.length())).isEqualTo(300);
         assertThat(note).startsWith("Bekor: ʻ").endsWith("ʻ…");
     }
