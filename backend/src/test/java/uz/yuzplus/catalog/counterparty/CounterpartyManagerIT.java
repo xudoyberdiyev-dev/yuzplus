@@ -147,6 +147,47 @@ class CounterpartyManagerIT {
         }
     }
 
+    /**
+     * Bir nechta firma (filial): rol doirasi «barcha filiallar» xodimi boshqa filialga bogʻlangan boʻlsa ham masʼul qilib
+     * saqlanadi (bitta va ommaviy); oddiy boshqa filial va bloklangan xodim — rad.
+     */
+    @Test
+    void scopeAllEmployeeAssignableInEveryBranch() throws Exception {
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            long a = branch();
+            long b = branch();
+            String tag = "ma" + UniqueCodes.hex(6);
+            long c1 = customer(a, tag, null);
+            long c2 = customer(a, tag, null);
+            String allRole = "T_MG_ALL_" + UniqueCodes.letters(4);
+            jdbc.sql("""
+                    INSERT INTO role (code, name, scope, home_kind, copied_from)
+                    SELECT :c, 'Sinov ' || :c, 'all', home_kind, id FROM role WHERE code = 'OPERATOR'""").param("c", allRole).update();
+            long scoped = employee(allRole, b, "ACTIVE");
+            long scopedBlocked = employee(allRole, b, "BLOCKED");
+            long director = employee("DIRECTOR", b, "ACTIVE");
+            long eB = employee("OPERATOR", b, "ACTIVE");
+            Cookie boss = loginAs("BRANCH_MANAGER", a);
+
+            setOne(boss, c1, scoped).andExpect(status().isOk()).andExpect(jsonPath("$.manager.id").value(scoped));
+            assertThat(manager(c1)).isEqualTo(scoped);
+            setOne(boss, c1, director).andExpect(status().isOk());
+            assertThat(manager(c1)).isEqualTo(director);
+            setOne(boss, c1, eB).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("counterparty.managerInvalid"));
+            setOne(boss, c1, scopedBlocked).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("counterparty.managerInvalid"));
+            assertThat(manager(c1)).isEqualTo(director);
+
+            assign(boss, "{\"scope\":\"SELECTED\",\"ids\":[" + c2 + "],\"employeeId\":" + scoped + "}").andExpect(status().isOk());
+            assertThat(manager(c2)).isEqualTo(scoped);
+            assign(boss, "{\"scope\":\"SELECTED\",\"ids\":[" + c2 + "],\"employeeId\":" + eB + "}").andExpect(status().isBadRequest());
+            assertThat(manager(c2)).isEqualTo(scoped);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
     private void scenario() throws Exception {
         long a = branch();
         long b = branch();

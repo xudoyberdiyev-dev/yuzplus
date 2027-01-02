@@ -14,7 +14,8 @@ import uz.yuzplus.shared.security.CurrentActor;
 
 /**
  * Xodim tanlash ro'yxati (masalan, mahsulotning ta'minot mas'uli, reys haydovchisi): faqat faol xodimlar, faqat ism va rol —
- * login, telefon va holat yuborilmaydi. Filial doirasi saqlanadi.
+ * login, telefon va holat yuborilmaydi. Filial doirasi saqlanadi; «barcha filiallar» xodimlari (rol doirasi boʻyicha ham) har
+ * filialda ({@link Employees#options}).
  */
 @RestController
 @RequestMapping("/api/employee-lookup")
@@ -38,7 +39,7 @@ class EmployeeLookupController {
             @Parameter(description = "Faqat shu filial xodimlari (va «barcha filiallar» xodimlari); filialga ruxsat boʻlmasa — boʻsh roʻyxat")
             @RequestParam(required = false) Long branchId) {
         var actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        return employees.list(actor, branchId).stream()
+        return employees.options(actor, branchId).stream()
                 .filter(e -> "ACTIVE".equals(e.status()))
                 .map(e -> new EmployeeOption(e.id(), e.fullName(), e.roleCode(), e.roleName()))
                 .toList();
