@@ -158,7 +158,7 @@ class PlatformHealthController {
                                     + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE success AND version IS NOT NULL), "
                                     + "(SELECT count(*) FROM " + s + ".flyway_schema_history WHERE NOT success)")
                             .query((rs, n) -> new Mig(rs.getString(1), rs.getInt(2), rs.getLong(3))).single();
-                    List<Row> rows = jdbc.sql("SELECT exception, method || ' ' || path, count(*), "
+                    List<Row> rows = jdbc.sql("SELECT exception, method || ' ' || path, sum(occurrences), "
                                     + "min(occurred_at), max(occurred_at) FROM " + s + ".system_error "
                                     + "WHERE occurred_at > now() - interval '24 hours' GROUP BY exception, method, path")
                             .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getTimestamp(4).toInstant(),
@@ -193,7 +193,7 @@ class PlatformHealthController {
             record PRow(String exception, String path, long n, Instant first, Instant last) {}
             List<PRow> prows = TenantContext.callPlatform(() -> readTx.execute(st -> {
                 jdbc.sql("SELECT set_config('statement_timeout', :t, true)").param("t", SCHEMA_TIMEOUT).query(String.class).single();
-                return jdbc.sql("SELECT exception, method || ' ' || path, count(*), min(occurred_at), max(occurred_at) "
+                return jdbc.sql("SELECT exception, method || ' ' || path, sum(occurrences), min(occurred_at), max(occurred_at) "
                                 + "FROM platform.system_error WHERE occurred_at > now() - interval '24 hours' GROUP BY exception, method, path")
                         .query((rs, n) -> new PRow(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getTimestamp(4).toInstant(),
                                 rs.getTimestamp(5).toInstant())).list();
