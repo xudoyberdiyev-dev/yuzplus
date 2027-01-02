@@ -34,6 +34,7 @@ const KEEPER_B = {
   phone: "918772701",
 };
 const PICKER_B = { login: "picker.s27", firstName: "Pulat", lastName: "Yigirmayettiyev", roleCode: "PICKER", phone: "918772702" };
+const MARKER_B = { login: "marker.s27", firstName: "Malika", lastName: "Yigirmayettiyeva", roleCode: "MARKER", phone: "918772704" };
 const ACC_A = { login: "acc.s27", firstName: "Barno", lastName: "Yigirmayettiyeva", roleCode: "ACCOUNTANT", phone: "918772703" };
 
 // ===== Kutilgan raqamlar (tiyin / dona) =====
@@ -201,7 +202,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
     await c.dispose();
   });
 
-  test("Tayyorlov (CEO, API): mahsulot, mijoz, YB, A va B kassalari, har filial narxi va sharti, B xodimlari, A buxgalteri", async () => {
+  test("Tayyorlov (CEO, API): mahsulot, mijoz, YB, A va B kassalari, har filial narxi va sharti, B xodimlari (ombor, yigʻuvchi, markirovka), A buxgalteri", async () => {
     test.setTimeout(180_000);
     st.day = today();
     const c = await ceo();
@@ -268,6 +269,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
     for (const [e, branchId] of [
       [KEEPER_B, i.b.id],
       [PICKER_B, i.b.id],
+      [MARKER_B, i.b.id],
       [ACC_A, i.a.id],
     ] as const) {
       const emp = await c.post<{ id: number }>("/api/employees", {
@@ -361,7 +363,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
     expect(problem(sub).detail ?? "", "xato matni B qoldigʻi bilan").toMatch(new RegExp(`mavjud ${Q_IN_B}, kerak ${Q_IN_B + 1}`));
     await c.raw(`/api/orders/${over.id}/cancel`, WHY);
 
-    const sell = async (f: Firm, qty: number, keeper: string, picker: string, pickerName: RegExp): Promise<Order> => {
+    const sell = async (f: Firm, qty: number, keeper: string, picker: string, marker: string, pickerName: RegExp): Promise<Order> => {
       const o = await draft(f, qty);
       numbered(o.number, "BY", f);
       const url = `/api/orders/${o.id}`;
@@ -376,6 +378,13 @@ test.describe("Bir kompaniya — ikki firma", () => {
       const picking = await pk.post<Order>(`${url}/pick/start`);
       await pk.post(`${url}/pick/finish`, { lines: picking.lines.map((l) => ({ lineId: l.id })) });
       await pk.dispose();
+      if ((await k.get<Order>(url)).status === "MARKING") {
+        const mk = await as(marker, PASSWORD);
+        const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${o.id}/start`);
+        await mk.post(`/api/marking/orders/${o.id}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
+        await mk.post(`/api/marking/orders/${o.id}/finish`, { verified: false });
+        await mk.dispose();
+      }
       await k.post(`${url}/check`, { checkedLines: o.lines.map((l) => l.id), places: 1 });
       await k.dispose();
       await c.post("/api/trips/pickup", { orderId: o.id });
@@ -384,8 +393,8 @@ test.describe("Bir kompaniya — ikki firma", () => {
       expect(done.status).toBe("DELIVERED");
       return done;
     };
-    const oA = await sell(i.a, Q_SOLD_A, "keeper.1", "picker.1", /Yigʻuvchiyev/);
-    const oB = await sell(i.b, Q_SOLD_B, KEEPER_B.login, PICKER_B.login, /(?=.*Pulat)(?=.*Yigirmayettiyev)/);
+    const oA = await sell(i.a, Q_SOLD_A, "keeper.1", "picker.1", "marker.1", /Yigʻuvchiyev/);
+    const oB = await sell(i.b, Q_SOLD_B, KEEPER_B.login, PICKER_B.login, MARKER_B.login, /(?=.*Pulat)(?=.*Yigirmayettiyev)/);
     st.orderA = oA.id;
     st.orderB = oB.id;
     expect([cents(oA.total), cents(oB.total)], "buyurtma summasi — filial narxi × miqdor").toEqual([SALE_A, SALE_B]);
