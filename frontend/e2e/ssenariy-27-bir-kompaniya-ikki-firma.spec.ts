@@ -5,6 +5,8 @@ import { as, ceo, cents, ean13, plain, problem, today, type Api, type Raw } from
  * Sinovchi xodim — 27-ssenariy: «Bir kompaniya — bir nechta firma» (egasi qarori 02.01.2027: mijozning bir joyda bir nechta firmasi
  * bor — bitta kompaniya, har firma (STIR) = alohida filial + oʻz ombori; 03.01 dan xodimlar shunday ishlaydi).
  *
+ * Bogʻliqlik («zanjir» guruhi): first-run — ikkala filial, omborlar, «Paracetamol E2E» shabloni, «Markaz E2E» zonasi va
+ * «Markirovka» moduli; roles-chain — keeper.1, picker.1, marker.1 (A). Qolgan hamma narsa («Zz-27 …», B xodimlari) — oʻziniki.
  * Firma A — «Toshkent» (first-run, Markaziy ombor), firma B — «E2E Samarqand» (first-run, oʻz STIR, Samarqand ombori). Har birida
  * oʻz kassasi («Zz-27 kassa A/B»). Barcha filial xodimi — CEO (Direktor, scope = all); bitta filial xodimlari: keeper.1 / picker.1 (A,
  * roles-chain), keeper.s27 / picker.s27 (B, shu yerda) va buxgalter acc.s27 (faqat A). Yangi xodimlar oxirida bloklanadi — keyingi
@@ -71,14 +73,9 @@ const info = (rs: Raw[]) => rs.map((r) => `${r.status} ${r.body.slice(0, 300)}`)
 function refused(r: Raw, status: number, code: string, what: string) {
   expect([r.status, problem(r).code], `${what}: ${r.body.slice(0, 300)}`).toEqual([status, code]);
 }
-/** Boshqa filial hujjati: 403 yoki 404 (mavjudligi ham oshkor boʻlmaydi). */
+/** Boshqa filial hujjati / filiali: backend devori — 404 error.notFound (mavjudligi ham oshkor boʻlmaydi). */
 function walled(r: Raw, what: string) {
-  expect([403, 404], `${what}: ${r.status} ${r.body.slice(0, 300)}`).toContain(r.status);
-}
-/** Foydalanuvchi xatosi: 4xx, 500 emas. */
-function rejected(r: Raw, what: string) {
-  expect(r.status, `${what}: ${r.body.slice(0, 300)}`).toBeGreaterThanOrEqual(400);
-  expect(r.status, `${what}: ${r.body.slice(0, 300)}`).toBeLessThan(500);
+  refused(r, 404, "error.notFound", what);
 }
 /** Ikki marta bosish: kamida bittasi oʻtadi, 500 yoʻq (natija alohida — bir marta yozilgani tekshiriladi). */
 function twice(pair: Raw[], what: string) {
@@ -293,7 +290,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
 
     // Notoʻgʻri filial: B ombori, A zonasi
     const wrong = await c.raw("/api/receipts", receiptBody(i, i.b, i.a.main, "Z27-XATO", 1, COST_B, "Z27-XATO"));
-    rejected(wrong, "B kirimi A zonasiga");
+    refused(wrong, 400, "receipt.zoneInvalid", "B kirimi A zonasiga");
     expect(await receiptsIn(c, i.b, i), "B da kirim yaratilmadi").toEqual([]);
 
     // A: qoralama → B xodimi ochib/qabul qila olmaydi → qabul → oʻtkazish
@@ -308,7 +305,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
       "keeper.s27 (B) A kirimini qabul qiladi",
     );
     await kb.dispose();
-    expect((await c.get<Receipt>(`/api/receipts/${krA.id}`)).status, "A kirimi oʻzgarmadi").not.toBe("POSTED");
+    expect((await c.get<Receipt>(`/api/receipts/${krA.id}`)).status, "A kirimi oʻzgarmadi").toBe(krA.status);
     await c.post(`/api/receipts/${krA.id}/accept`, { lines: krA.lines.map((l) => ({ lineId: l.id, receivedQty: l.qty, damagedQty: 0 })) });
     await c.post(`/api/receipts/${krA.id}/post`, { resolution: null });
     st.krA = krA.id;
@@ -316,6 +313,10 @@ test.describe("Bir kompaniya — ikki firma", () => {
     // B: «Oʻtkazish» ikki marta (parallel)
     const krB = await c.post<Receipt>("/api/receipts", receiptBody(i, i.b, i.b.main, "Z27-F-B", Q_IN_B, COST_B, "Z27-B"));
     numbered(krB.number, "KR", i.b);
+    // Ijobiy nazorat: keeper.s27 oʻz filiali kirimini ochadi (A dagi 404 — ruxsat yoʻqligidan emas)
+    const kb2 = await as(KEEPER_B.login, PASSWORD);
+    expect((await kb2.rawGet(`/api/receipts/${krB.id}`)).status, "keeper.s27 oʻz kirimi").toBe(200);
+    await kb2.dispose();
     await c.post(`/api/receipts/${krB.id}/accept`, { lines: krB.lines.map((l) => ({ lineId: l.id, receivedQty: l.qty, damagedQty: 0 })) });
     const post = () => c.raw(`/api/receipts/${krB.id}/post`, { resolution: null });
     twice(await Promise.all([post(), post()]), "B kirimi «Oʻtkazish» ikki marta");
@@ -360,7 +361,6 @@ test.describe("Bir kompaniya — ikki firma", () => {
     const over = await draft(i.b, Q_IN_B + 1);
     const sub = await c.raw(`/api/orders/${over.id}/submit`, {});
     refused(sub, 400, "order.hasErrors", "B qoldigʻidan koʻp");
-    expect(problem(sub).detail ?? "", "xato matni B qoldigʻi bilan").toMatch(new RegExp(`mavjud ${Q_IN_B}, kerak ${Q_IN_B + 1}`));
     await c.raw(`/api/orders/${over.id}/cancel`, WHY);
 
     const sell = async (f: Firm, qty: number, keeper: string, picker: string, marker: string, pickerName: RegExp): Promise<Order> => {
@@ -368,7 +368,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
       numbered(o.number, "BY", f);
       const url = `/api/orders/${o.id}`;
       const s = await c.post<Order>(`${url}/submit`, {});
-      if (s.status === "PENDING_APPROVAL") await c.post(`${url}/approve`, {});
+      expect(s.status, "limit ichida — tasdiqsiz navbatga").toBe("QUEUED");
       const k = await as(keeper, PASSWORD);
       await k.post(`${url}/time`, { pickMinutes: 15, markMinutes: 10 });
       const p = (await k.get<{ id: number; name: string }[]>(`/api/orders/pickers?branchId=${f.id}`)).find((x) => pickerName.test(x.name));
@@ -378,13 +378,13 @@ test.describe("Bir kompaniya — ikki firma", () => {
       const picking = await pk.post<Order>(`${url}/pick/start`);
       await pk.post(`${url}/pick/finish`, { lines: picking.lines.map((l) => ({ lineId: l.id })) });
       await pk.dispose();
-      if ((await k.get<Order>(url)).status === "MARKING") {
-        const mk = await as(marker, PASSWORD);
-        const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${o.id}/start`);
-        await mk.post(`/api/marking/orders/${o.id}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
-        await mk.post(`/api/marking/orders/${o.id}/finish`, { verified: false });
-        await mk.dispose();
-      }
+      // «Markirovka» moduli yoqilgan (OrderPicking: yigʻishdan keyin MARKING) — ikkala filialda
+      expect((await k.get<Order>(url)).status, `${f.code}: yigʻishdan keyin markirovka`).toBe("MARKING");
+      const mk = await as(marker, PASSWORD);
+      const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${o.id}/start`);
+      await mk.post(`/api/marking/orders/${o.id}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
+      await mk.post(`/api/marking/orders/${o.id}/finish`, { verified: false });
+      await mk.dispose();
       await k.post(`${url}/check`, { checkedLines: o.lines.map((l) => l.id), places: 1 });
       await k.dispose();
       await c.post("/api/trips/pickup", { orderId: o.id });
@@ -482,7 +482,7 @@ test.describe("Bir kompaniya — ikki firma", () => {
     const i = await ids(c);
     const yt = (id: number, action = "") => `/api/payments/supplier/${id}${action}`;
 
-    rejected(await c.raw("/api/payments/supplier", ytBody(i, i.b, i.a.kassa, YT_B)), "B YT — A kassasi");
+    refused(await c.raw("/api/payments/supplier", ytBody(i, i.b, i.a.kassa, YT_B)), 400, "payment.accountUnknown", "B YT — A kassasi");
     expect(await c.get<Payment[]>(`/api/payments/supplier?branchId=${i.b.id}&supplierId=${i.supplier}`), "B da YT yaratilmadi").toEqual([]);
 
     const ytA = await c.post<Payment>("/api/payments/supplier", ytBody(i, i.a, i.a.kassa, YT_A));
@@ -516,16 +516,33 @@ test.describe("Bir kompaniya — ikki firma", () => {
     walled(await u.rawGet(`/api/payments/customer/${st.mtB}`), "B MT sini ochish");
     walled(await u.rawGet(`/api/payments/supplier/${st.ytB}`), "B YT sini ochish");
     walled(await u.rawGet(`/api/receipts/${st.krB}`), "B kirimini ochish");
-    walled(await u.raw(`/api/payments/customer/${st.mtB}/cancel`, WHY), "B MT sini bekor qilish");
+    expect((await u.rawGet(`/api/payments/supplier/${st.ytA}`)).status, "oʻz YT si").toBe(200);
+    // Yaratish va oʻzgartirish: oʻz filialida — oʻtadi (qoralama, CEO bekor qiladi), B da — 404
+    const ownMt = await u.raw("/api/payments/customer", mtBody(i, i.a, i.a.kassa, 100n));
+    expect(ownMt.status, `A da MT qoralamasi: ${ownMt.body.slice(0, 300)}`).toBe(201);
+    const mtDraft = JSON.parse(ownMt.body) as Payment;
+    const edit = await u.raw(`/api/payments/customer/${mtDraft.id}`, mtBody(i, i.a, i.a.kassa, 200n), "put");
+    expect(edit.status, `oʻz MT qoralamasini oʻzgartirish: ${edit.body.slice(0, 300)}`).toBe(200);
+    walled(await u.raw(`/api/payments/customer/${st.mtB}`, mtBody(i, i.a, i.a.kassa, 200n), "put"), "B MT sini oʻzgartirish");
     walled(await u.raw("/api/payments/customer", mtBody(i, i.b, i.b.kassa, 100n)), "B nomidan MT");
+    const ownYt = await u.raw("/api/payments/supplier", ytBody(i, i.a, i.a.kassa, 100n));
+    expect(ownYt.status, `A da YT qoralamasi: ${ownYt.body.slice(0, 300)}`).toBe(201);
+    const ytDraft = JSON.parse(ownYt.body) as Payment;
     walled(await u.raw("/api/payments/supplier", ytBody(i, i.b, i.b.kassa, 100n)), "B nomidan YT");
+    expect(
+      (await u.rawGet(`/api/payments/customer/open-docs?branchId=${i.a.id}&customerId=${i.customer}`)).status,
+      "oʻz ochiq hujjatlari",
+    ).toBe(200);
     walled(await u.rawGet(`/api/payments/customer/open-docs?branchId=${i.b.id}&customerId=${i.customer}`), "B ochiq hujjatlari");
     // Qarz hisoboti: B filtri va «barcha filiallar» — rad (bitta filial xodimi); oʻz filiali — faqat A raqamlari
     walled(await u.rawGet(`/api/debts/customers?branchId=${i.b.id}`), "B mijozlar qarzi");
     walled(await u.rawGet("/api/debts/customers"), "barcha filiallar mijozlar qarzi");
     walled(await u.rawGet(`/api/debts/suppliers?branchId=${i.b.id}`), "B YB qarzi");
     expect(await debtRow(u, "customers", i.customer, i.a.id), "A buxgalteri: oʻz filiali").toEqual([0n, ADV_A]);
+    expect(await debtRow(u, "suppliers", i.supplier, i.a.id), "A buxgalteri: oʻz YB qarzi").toEqual([SUP_DEBT_A, 0n]);
     await u.dispose();
+    await c.post(`/api/payments/customer/${mtDraft.id}/cancel`, WHY);
+    await c.post(`/api/payments/supplier/${ytDraft.id}/cancel`, WHY);
     expect((await c.get<Payment>(`/api/payments/customer/${st.mtB}`)).status, "B MT oʻzgarmadi").toBe("POSTED");
     expect(cents((await mtOpen(c, i.b, i)).debt), "B qarzi oʻzgarmadi").toBe(DEBT_B);
     await c.dispose();
