@@ -304,7 +304,9 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     expect(await balance(c, i.a), "A kassasi = boshi + sanalgan (MT − kamomad KO)").toBe(base.kassa[0] + RECV_A);
     expect(await balance(c, i.b), "B kassasi oʻzgarmadi").toBe(base.kassa[1]);
     expect(net(await debtRow(c, "customers", i.customer, i.a.id)), "A qarzi: toʻlanmagan qism qoldi").toBe(base.netA + UNPAID_A);
-    expect(net(await debtRow(c, "customers", i.customer, i.b.id)), "B qarzi oʻzgarmadi").toBe(base.netB);
+    expect(net(await debtRow(c, "customers", i.customer, i.b.id)), "B qarzi: yetkazilgan sotuv, puli hali haydovchida").toBe(
+      base.netB + SALE_B,
+    );
     expect(await driverBalance(c, i.a, st.drvA), "haydovchi A kamomadi").toBe(base.drv[0] + DSHORT_A);
     expect(await driverBalance(c, i.b, st.drvB), "haydovchi B — oʻzgarmadi").toBe(base.drv[1]);
     const entries = (await overview(c, i.a.id)).entries.filter((e) => e.tripId === st.tripA);
