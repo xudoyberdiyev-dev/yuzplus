@@ -2423,6 +2423,72 @@ class OrderIT {
         return jdbc.sql("SELECT status FROM sales_order WHERE id = :o").param("o", order).query(String.class).single();
     }
 
+    /** Boshqa filialga bogʻlangan xodim ({@code branchId}), parolsiz — faqat tanlash/tayinlash uchun. */
+    private long staff(String role, long branchId) {
+        return jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
+                SELECT :l, 'Sinov ' || :l, id, :b, 'x', false FROM role WHERE code = :r RETURNING id""")
+                .param("l", "bs" + UniqueCodes.hex(8)).param("b", branchId).param("r", role).query(Long.class).single();
+    }
+
+    /** PICKER nusxasi: berilgan doira ({@code all}/{@code own}) va faollik bilan, «picking.do» ruxsati bilan. */
+    private String pickerRole(String scope, boolean active) {
+        String code = "T_PK_" + UniqueCodes.letters(6);
+        jdbc.sql("""
+                INSERT INTO role (code, name, scope, home_kind, copied_from, active)
+                SELECT :c, 'Sinov ' || :c, :s, home_kind, id, :a FROM role WHERE code = 'PICKER'""")
+                .param("c", code).param("s", scope).param("a", active).update();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) SELECT id, 'picking.do' FROM role WHERE code = :c").param("c", code).update();
+        return code;
+    }
+
+    /**
+     * BranchStaff: navbatsiz berish (yigʻuvchi) va reys (haydovchi) — rol doirasi «barcha filiallar» xodimi boshqa filialda
+     * tayinlanadi; boshqa filialning oddiy xodimi va nofaol rolga bogʻlangan «all» xodim — yoʻq.
+     */
+    @Test
+    void allBranchesStaffAssignedInOtherBranchOnlyWithActiveRole() throws Exception {
+        Place p = place();
+        long other = place().branchId();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Doira", "1000", 50, null, null);
+
+        // Navbatsiz berish (OrderQueue.assignPicker)
+        long queued = draft(operator, order(p, c, new long[][] {{prod, 1}}));
+        send(post("/api/orders/" + queued + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + queued + "/time"), keeper, "{\"pickMinutes\":10}").andExpect(status().isOk());
+        long plainPicker = staff("PICKER", other);
+        long inactivePicker = staff(pickerRole("all", false), other);
+        long scopedPicker = staff(pickerRole("all", true), other);
+        send(post("/api/orders/" + queued + "/assign-picker"), keeper, "{\"pickerId\":" + plainPicker + ",\"reason\":\"Tez\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("queue.notPicker"));
+        send(post("/api/orders/" + queued + "/assign-picker"), keeper, "{\"pickerId\":" + inactivePicker + ",\"reason\":\"Tez\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("queue.notPicker"));
+        send(post("/api/orders/" + queued + "/assign-picker"), keeper, "{\"pickerId\":" + scopedPicker + ",\"reason\":\"Tez\"}")
+                .andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT assigned_picker_id FROM sales_order WHERE id = :o").param("o", queued).query(Long.class).single())
+                .isEqualTo(scopedPicker);
+
+        // Reys (Trips.create) — haydovchi roli DRIVER, doirasi vaqtincha «all»
+        long o = documenting(p, c, prod, 1, 1, "DELIVERY", operator, keeper, picker);
+        long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Damas') RETURNING id")
+                .param("b", p.branchId()).param("p", "01" + UniqueCodes.nextInt(100_000, 999_999)).query(Long.class).single();
+        long driver = staff("DRIVER", other);
+        String body = "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today() + "\",\"orderIds\":[" + o + "]}";
+        send(post("/api/trips"), keeper, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.driverUnknown"));
+        jdbc.sql("UPDATE role SET scope = 'all', active = false WHERE code = 'DRIVER'").update();
+        try {
+            send(post("/api/trips"), keeper, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.driverUnknown"));
+            jdbc.sql("UPDATE role SET active = true WHERE code = 'DRIVER'").update();
+            send(post("/api/trips"), keeper, body).andExpect(status().isCreated());
+        } finally {
+            jdbc.sql("UPDATE role SET scope = 'own', active = true WHERE code = 'DRIVER'").update();
+        }
+    }
+
     @Test
     void tripWithoutCapacityWaybillCancelAndPickup() throws Exception {
         Place p = place();

@@ -25,7 +25,8 @@ import org.springframework.test.web.servlet.MvcResult;
 /**
  * Bir kompaniyada bir nechta firma (har biri filial): rol doirasi «barcha filiallar» xodimi (belgisiz, boshqa filialga bogʻlangan)
  * haydovchi, kassir, markirovkachi, zona operatori va inventarizatsiya komissiyasi tanlovida har filialda chiqadi va tekshiruvdan
- * oʻtadi; boshqa filialning oddiy xodimi va bloklangan xodim — yoʻq ({@code BranchStaff.ALL}).
+ * oʻtadi, filialga xabar oladi; boshqa filialning oddiy xodimi, bloklangan xodim va nofaol rolga bogʻlangan xodim — yoʻq
+ * ({@code BranchStaff.ALL}).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -130,6 +131,35 @@ class BranchStaffScopeIT {
                 .andExpect(jsonPath("$.staff[*].id").value(not(hasItem((int) plain))));
     }
 
+    @Test
+    void messagesReachAllBranchesStaffOnlyWithActiveRole() throws Exception {
+        long scoped = employee(roleAll(), other, "ACTIVE");
+        long inactive = employee(role("all", false), other, "ACTIVE");
+        long plain = employee("OPERATOR", other, "ACTIVE");
+        long local = employee("OPERATOR", a, "ACTIVE");
+        // Filialga xabar (BRANCH): «all» xodimi ikkinchi filialda ham oladi; oddiy va nofaol rol xodimi — yoʻq
+        MvcResult r = postJson("/api/messages/threads",
+                "{\"audience\":\"BRANCH\",\"branchId\":" + a + ",\"message\":{\"kind\":\"MESSAGE\",\"body\":\"Salom\"}}")
+                .andExpect(status().isCreated())
+                .andReturn();
+        long thread = ((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.threadId")).longValue();
+        java.util.List<Long> members = jdbc.sql("SELECT employee_id FROM msg_participant WHERE thread_id = :t").param("t", thread)
+                .query(Long.class).list();
+        org.assertj.core.api.Assertions.assertThat(members).contains(scoped, local).doesNotContain(inactive, plain);
+        // Shaxsiy xabar: filial A operatori «all» xodimiga yoza oladi, nofaol rol va boshqa filial xodimiga — yoʻq
+        Cookie operator = login("OPERATOR", a);
+        String person = "{\"audience\":\"PERSON\",\"employeeIds\":[%d],\"message\":{\"kind\":\"MESSAGE\",\"body\":\"Salom\"}}";
+        mvc.perform(post("/api/messages/threads").with(csrf()).cookie(operator).contentType(MediaType.APPLICATION_JSON)
+                        .content(person.formatted(scoped)))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/messages/threads").with(csrf()).cookie(operator).contentType(MediaType.APPLICATION_JSON)
+                        .content(person.formatted(inactive)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/messages/threads").with(csrf()).cookie(operator).contentType(MediaType.APPLICATION_JSON)
+                        .content(person.formatted(plain)))
+                .andExpect(status().isForbidden());
+    }
+
     // ===== yordamchilar =====
 
     private org.springframework.test.web.servlet.ResultActions putJson(String path, String body) throws Exception {
@@ -150,10 +180,15 @@ class BranchStaffScopeIT {
     }
 
     private String role(String scope, String... perms) {
+        return role(scope, true, perms);
+    }
+
+    private String role(String scope, boolean active, String... perms) {
         String code = "T_BS_" + UniqueCodes.letters(6);
         jdbc.sql("""
-                INSERT INTO role (code, name, scope, home_kind, copied_from)
-                SELECT :c, 'Sinov ' || :c, :s, home_kind, id FROM role WHERE code = 'OPERATOR'""").param("c", code).param("s", scope).update();
+                INSERT INTO role (code, name, scope, home_kind, copied_from, active)
+                SELECT :c, 'Sinov ' || :c, :s, home_kind, id, :a FROM role WHERE code = 'OPERATOR'""")
+                .param("c", code).param("s", scope).param("a", active).update();
         for (String p : perms) {
             jdbc.sql("INSERT INTO role_permission (role_id, permission_key) SELECT id, :p FROM role WHERE code = :c ON CONFLICT DO NOTHING")
                     .param("p", p).param("c", code).update();
