@@ -360,14 +360,10 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     await c.dispose();
   });
 
-  test("XATO (kutilgan): reys puli qabulida «29000,665» va «2.900066E4» — umumiy kiritma qoidasi boʻyicha yaroqsiz summa", async () => {
-    // Money.parseInput (MT, KO, kunni yopish): koʻpi bilan 2 kasr xona, yaxlitlanmaydi («1,005» xato), faqat raqamlar. Reys puli qabuli
-    // (TripController.parseMoney → Money.of) esa 3 xonani HALF_UP yaxlitlaydi va eksponentni qabul qiladi — kassir kiritgan summa jimgina
-    // oʻzgaradi. Probalar xavfsiz: yaxlitlansa ham boshqa sabab bilan (taqsimot / izoh) rad etiladi — hech narsa yozilmaydi.
-    test.fail(
-      true,
-      "Dastur xatosi: /api/trips/{id}/cash/accept received — yaxlitlash/eksponent (Money.of), kutilgan trip.cashReceivedInvalid",
-    );
+  test("Reys puli qabulida «29000,665» va «2.900066E4» — umumiy kiritma qoidasi boʻyicha yaroqsiz summa", async () => {
+    // Money.parseInput (MT, KO, kunni yopish, reys puli qabuli): koʻpi bilan 2 kasr xona, yaxlitlanmaydi («1,005» xato), faqat raqamlar.
+    // Avval reys puli qabuli (TripController.parseMoney → Money.of) 3 xonani HALF_UP yaxlitlardi va eksponentni qabul qilardi — tuzatildi.
+    // Probalar xavfsiz: yaxlitlansa ham boshqa sabab bilan (taqsimot / izoh) rad etiladi — hech narsa yozilmaydi.
     const c = await ceo();
     const i = await ids(c);
     const kassa: [bigint, bigint] = [await balance(c, i.a), await balance(c, i.b)];

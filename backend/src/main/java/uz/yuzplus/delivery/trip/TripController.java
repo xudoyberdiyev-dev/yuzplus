@@ -481,18 +481,18 @@ class TripController {
                     + "(b) haydovchi kamomadi; ortiqcha — tanlangan bekat mijoziga.")
     TripModels.TripCashAccepted acceptTripCash(@PathVariable long id, @Valid @RequestBody TripCashAcceptRequest r) {
         List<Trips.Unpaid> unpaid = r.unpaid() == null ? List.of()
-                : r.unpaid().stream().map(u -> new Trips.Unpaid(u.stopId(), parseMoney(u.amount()))).toList();
-        return trips.acceptTripCash(actor(), id, r.accountId(), parseMoney(r.received()), r.note(), unpaid,
-                r.shortage() == null || r.shortage().isBlank() ? null : parseMoney(r.shortage()), r.overageStopId(),
+                : r.unpaid().stream().map(u -> new Trips.Unpaid(u.stopId(), parseMoney(u.amount(), "trip.cashUnpaidInvalid"))).toList();
+        return trips.acceptTripCash(actor(), id, r.accountId(), parseMoney(r.received(), "trip.cashReceivedInvalid"), r.note(), unpaid,
+                r.shortage() == null || r.shortage().isBlank() ? null : parseMoney(r.shortage(), "trip.cashShortageInvalid"), r.overageStopId(),
                 r.expenses() == null ? List.of()
                         : r.expenses().stream().map(d -> new TripExpenses.Decision(d.expenseId(), d.approve(), d.reason())).toList());
     }
 
-    private static Money parseMoney(String s) {
-        try {
-            return Money.of(s.strip().replaceAll("[\\s\\u00A0]", "").replace(',', '.'));
-        } catch (NumberFormatException e) {
-            throw YuzplusException.badRequest("trip.cashReceivedInvalid");
-        }
+    /**
+     * Kassir kiritgan summa — umumiy kiritma qoidasi {@link Money#parseInput}: boʻsh joy/U+00A0, nuqta yoki vergul, koʻpi bilan 2 kasr
+     * xona (yaxlitlanmaydi), eksponent yoʻq. Ishorani servis tekshiradi (HD2: manfiy kutilgan summa).
+     */
+    private static Money parseMoney(String s, String code) {
+        return Money.parseInput(s).orElseThrow(() -> YuzplusException.badRequest(code));
     }
 }
