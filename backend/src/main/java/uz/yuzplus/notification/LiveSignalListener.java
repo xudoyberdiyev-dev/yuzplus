@@ -109,7 +109,13 @@ class LiveSignalListener implements SmartLifecycle {
         int bar = payload.indexOf('|');
         if (bar >= 0) {
             String schema = payload.substring(0, bar);
-            var t = tenants.active().stream().filter(x -> x.schema().equals(schema)).findFirst();
+            java.util.Optional<Tenant> t;
+            try {
+                t = tenants.active().stream().filter(x -> x.schema().equals(schema)).findFirst();
+            } catch (RuntimeException e) {
+                log.warn("Real vaqt signali oʻtkazib yuborildi: kompaniyalar roʻyxati nomaʼlum");
+                return;
+            }
             if (t.isEmpty()) {
                 return;
             }

@@ -26,12 +26,19 @@ class TenantIsolationCheck {
 
     @EventListener(ApplicationReadyEvent.class)
     void check() {
-        if (!problem(tenants.active().size(), TenantContext.strict(), roles.enabled())) {
+        int active;
+        try {
+            active = tenants.active().size();
+        } catch (RuntimeException e) {
+            log.error("Kompaniyalar ajratilishi tekshirilmadi: kompaniyalar roʻyxati oʻqilmadi", e); // ilova toʻxtatilmaydi
+            return;
+        }
+        if (!problem(active, TenantContext.strict(), roles.enabled())) {
             return;
         }
         log.error("Kompaniyalar ajratilishi toʻliq yoqilmagan: faol kompaniyalar {} ta, qatʼiy rejim {}, baza rollari {}. "
                         + "YUZPLUS_TENANT_STRICT=true va YUZPLUS_TENANT_DB_ROLES=true ni yoqing (docs/RAILWAY.md).",
-                tenants.active().size(), TenantContext.strict(), roles.enabled());
+                active, TenantContext.strict(), roles.enabled());
     }
 
     static boolean problem(int activeCompanies, boolean strict, boolean dbRoles) {

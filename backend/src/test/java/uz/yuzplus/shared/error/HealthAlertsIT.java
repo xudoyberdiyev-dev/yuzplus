@@ -303,5 +303,8 @@ class HealthAlertsIT {
         HealthAlerts alerts = new HealthAlerts(deadJdbc, errors, new Tenants(deadJdbc), true, 10, 1, 100, 1, 85);
         assertThat(check(alerts)).singleElement().asString().startsWith("🔴").contains("baza javob bermayapti");
         assertThat(check(alerts)).isEmpty();
+        // faqat kompaniyalar roʻyxati nomaʼlum — sanash chala deb belgilanadi, jimgina 1-kompaniya bilan cheklanmaydi
+        HealthAlerts unknownList = new HealthAlerts(jdbc, errors, new Tenants(deadJdbc), true, 10, 1, 100, 1, 85);
+        assertThat(bare(unknownList::recentErrors).failed()).isEqualTo(1);
     }
 }
