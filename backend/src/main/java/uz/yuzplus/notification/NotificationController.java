@@ -97,8 +97,15 @@ public class NotificationController {
         response.setHeader("X-Accel-Buffering", "no");
         var actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         // seans/token va doira izi — heartbeat’da tekshiriladi (xodimning oʻzi boshlagan oʻzgarishlar, rol doirasi, kompaniya)
+        // Tekshiruv bor-u iz olinmasa (seans/token yoʻq yoki xodim topilmadi) — oqim izsiz ochilmaydi: izsiz oqim faqat hodisa
+        // bilan yopiladi va heartbeat tekshiruvidan chetda qoladi.
         LiveSessionCheck check = sessionCheck.getIfAvailable();
-        return stream.subscribe(actor, check == null ? null : check.capture(request, actor.employeeId()).orElse(null));
+        if (check == null) {
+            return stream.subscribe(actor, null);
+        }
+        LiveSessionCheck.Ticket ticket = check.capture(request, actor.employeeId())
+                .orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+        return stream.subscribe(actor, ticket);
     }
 
     @PostMapping("/{id}/read")

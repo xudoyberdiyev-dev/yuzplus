@@ -176,12 +176,13 @@ class NotificationStream {
             closeAll();
             return;
         }
-        verifySessions();
+        // avval ping (navbatga qoʻyiladi), keyin seans tekshiruvi — baza sekinlashsa ham ping kechikmaydi
         try {
             sender.execute(() -> emitters.forEach((id, set) -> set.forEach(e -> send(id, e, SseEmitter.event().comment("ping")))));
         } catch (RuntimeException ex) {
             log.debug("SSE ping yuborilmadi", ex);
         }
+        verifySessions();
     }
 
     /**
