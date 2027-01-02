@@ -1,6 +1,7 @@
 package uz.yuzplus.identity.telegram;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -13,19 +14,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.identity.employee.Employees;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
@@ -61,6 +73,12 @@ class TelegramCompanyLinkIT {
 
     @Autowired
     TelegramApprovals approvals;
+
+    @Autowired
+    Employees employees;
+
+    @Autowired
+    TransactionTemplate tx;
 
     @Test
     void secondCompanyCodeLinks() throws Exception {
@@ -152,35 +170,247 @@ class TelegramCompanyLinkIT {
         }
     }
 
-    /** Faol boʻlmagan xodim: yangi kod berilmaydi; kod berilgandan keyin bloklansa — kod qabul qilinmaydi, bogʻlanish yaratilmaydi. */
+    /** Faol boʻlmagan xodim: yangi kod berilmaydi (403); kod berilgandan keyin bloklansa — kod qabul qilinmaydi, bogʻlanish yaratilmaydi. */
     @Test
     void inactiveEmployeeCannotLink() throws Exception {
         when(bot.enabled()).thenReturn(true);
-        long emp = jdbc.sql("""
-                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
-                SELECT :l, 'Faol emas', id, :h, false FROM role WHERE code = 'DIRECTOR' RETURNING id""")
-                .param("l", "tgx" + UniqueCodes.hex(8)).param("h", encoder.encode(PASSWORD)).query(Long.class).single();
-        jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", emp).update();
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> approvals.newCode(emp))
-                .isInstanceOf(uz.yuzplus.shared.error.YuzplusException.class);
-        assertThat(jdbc.sql("SELECT count(*) FROM telegram_link_code WHERE employee_id = :e").param("e", emp).query(Long.class).single())
-                .isZero();
+        long emp = employee("tgx");
+        try {
+            jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", emp).update();
+            assertThatThrownBy(() -> approvals.newCode(emp)).isInstanceOfSatisfying(YuzplusException.class, e -> {
+                assertThat(e.status()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(e.code()).isEqualTo("auth.blocked");
+            });
+            assertThat(codes(emp)).isZero();
 
-        // Poyga: kod bloklashdan oldin berilgan (bazaga toʻgʻridan-toʻgʻri)
+            // Kod bloklashdan oldin berilgan (bazaga toʻgʻridan-toʻgʻri)
+            String code = code(emp);
+            long chat = UniqueCodes.nextLong(8_600_000_000L, 8_600_000_000L + 1_000_000_000L);
+            mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"update_id\":5,\"message\":{\"message_id\":5,\"chat\":{\"id\":" + chat + ",\"type\":\"private\"},\"from\":{\"id\":"
+                                    + chat + ",\"username\":\"x" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
+                    .andExpect(status().isOk());
+            assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram WHERE employee_id = :e OR chat_id = :c").param("e", emp).param("c", chat)
+                    .query(Long.class).single()).isZero();
+            assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.telegram_route WHERE chat_id = :c")
+                    .param("c", chat).query(Long.class).single())).isZero();
+            assertThat(codes(emp)).isZero();
+            verify(bot).send(eq(chat), org.mockito.ArgumentMatchers.contains("eskirgan"), any());
+        } finally {
+            drop(emp);
+        }
+    }
+
+    /** Parallel: bogʻlash tranzaksiyasi ochiq turganda bloklash — bloklash kutadi va bogʻlanishni oʻchiradi (auditda qayd etiladi). */
+    @Test
+    void blockAfterConcurrentLinkRemovesIt() throws Exception {
+        long dir = employee("tgd");
+        long emp = employee("tgl");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            String code = code(emp);
+            long chat = UniqueCodes.nextLong(8_700_000_000L, 8_700_000_000L + 1_000_000_000L);
+            CountDownLatch linked = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<String> link = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
+                String answer = approvals.link(chat, "r" + chat, code);
+                linked.countDown();
+                await(release);
+                return answer;
+            })));
+            assertThat(linked.await(30, TimeUnit.SECONDS)).isTrue();
+            AtomicLong blockPid = new AtomicLong();
+            Future<?> block = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
+                blockPid.set(backendPid());
+                employees.block(new Actor(dir, null, true), emp, "sinov", null);
+            })));
+            awaitLockWait(blockPid, block);
+            release.countDown();
+            assertThat(link.get(30, TimeUnit.SECONDS)).startsWith("✓");
+            block.get(30, TimeUnit.SECONDS);
+
+            assertThat(links(emp)).isZero();
+            assertThat(codes(emp)).isZero();
+            assertThat(jdbc.sql("""
+                    SELECT count(*) FROM audit_log WHERE action = 'employee.block' AND entity_id = :e
+                      AND new_value ->> 'telegramUnlinked' = 'true'""").param("e", String.valueOf(emp)).query(Long.class).single())
+                    .isOne();
+        } finally {
+            release(pool);
+            drop(emp, dir);
+        }
+    }
+
+    /** Parallel: bloklash tranzaksiyasi ochiq turganda /start va yangi kod — kutadi, keyin rad etiladi; bogʻlanish va kod qolmaydi. */
+    @Test
+    void linkAndNewCodeDuringConcurrentBlockAreRejected() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        long dir = employee("tgd");
+        long emp = employee("tgk");
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            String code = code(emp);
+            long chat = UniqueCodes.nextLong(8_800_000_000L, 8_800_000_000L + 1_000_000_000L);
+            CountDownLatch blocked = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<?> block = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
+                employees.block(new Actor(dir, null, true), emp, "sinov", null);
+                blocked.countDown();
+                await(release);
+            })));
+            assertThat(blocked.await(30, TimeUnit.SECONDS)).isTrue();
+            AtomicLong linkPid = new AtomicLong();
+            Future<String> link = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
+                linkPid.set(backendPid());
+                return approvals.link(chat, "r" + chat, code);
+            })));
+            AtomicLong codePid = new AtomicLong();
+            Future<?> newCode = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
+                codePid.set(backendPid());
+                approvals.newCode(emp);
+            })));
+            awaitLockWait(linkPid, link);
+            awaitLockWait(codePid, newCode);
+            release.countDown();
+            block.get(30, TimeUnit.SECONDS);
+            assertThat(link.get(30, TimeUnit.SECONDS)).contains("eskirgan");
+            assertThatThrownBy(() -> newCode.get(30, TimeUnit.SECONDS)).hasCauseInstanceOf(YuzplusException.class)
+                    .satisfies(t -> assertThat(((YuzplusException) t.getCause()).code()).isEqualTo("auth.blocked"));
+
+            assertThat(links(emp)).isZero();
+            assertThat(codes(emp)).isZero();
+        } finally {
+            release(pool);
+            drop(emp, dir);
+        }
+    }
+
+    /** Parallel: yangi kod tranzaksiyasi ochiq turganda bloklash — kutadi va kodni oʻchiradi; blokdan chiqarilgach ham eski kod ishlamaydi. */
+    @Test
+    void blockAfterConcurrentNewCodeRemovesCode() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        long dir = employee("tgd");
+        long emp = employee("tgn");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch made = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<String> newCode = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
+                String c = approvals.newCode(emp).code();
+                made.countDown();
+                await(release);
+                return c;
+            })));
+            assertThat(made.await(30, TimeUnit.SECONDS)).isTrue();
+            AtomicLong blockPid = new AtomicLong();
+            Future<?> block = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
+                blockPid.set(backendPid());
+                employees.block(new Actor(dir, null, true), emp, "sinov", null);
+            })));
+            awaitLockWait(blockPid, block);
+            release.countDown();
+            String code = newCode.get(30, TimeUnit.SECONDS);
+            block.get(30, TimeUnit.SECONDS);
+            assertThat(codes(emp)).isZero();
+
+            // Blokdan chiqarilgach — eski kod qayta kuchga kirmaydi
+            TenantContext.runAs(Tenant.DEFAULT, () -> employees.unblock(new Actor(dir, null, true), emp, null));
+            long chat = UniqueCodes.nextLong(8_900_000_000L, 8_900_000_000L + 1_000_000_000L);
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> approvals.link(chat, "r" + chat, code))))
+                    .contains("eskirgan");
+            assertThat(links(emp)).isZero();
+        } finally {
+            release(pool);
+            drop(emp, dir);
+        }
+    }
+
+    /** Blokdan chiqarish: bloklangan paytda qolib ketgan bogʻlanish va kodlar ham oʻchiriladi — qayta bogʻlash kerak. */
+    @Test
+    void unblockDropsStaleTelegramLink() {
+        long dir = employee("tgd");
+        long emp = employee("tgu");
+        try {
+            jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", emp).update();
+            long chat = UniqueCodes.nextLong(9_000_000_000L, 9_000_000_000L + 1_000_000_000L);
+            jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id, username) VALUES (:e, :c, 'eski')").param("e", emp).param("c", chat)
+                    .update();
+            code(emp);
+            TenantContext.runAs(Tenant.DEFAULT, () -> employees.unblock(new Actor(dir, null, true), emp, null));
+            assertThat(links(emp)).isZero();
+            assertThat(codes(emp)).isZero();
+        } finally {
+            drop(emp, dir);
+        }
+    }
+
+    private long employee(String prefix) {
+        return jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                SELECT :l, 'Sinov TG', id, :h, false FROM role WHERE code = 'DIRECTOR' RETURNING id""")
+                .param("l", prefix + UniqueCodes.hex(8)).param("h", encoder.encode(PASSWORD)).query(Long.class).single();
+    }
+
+    private String code(long emp) {
         String code = UniqueCodes.hex(12) + UniqueCodes.hex(12);
         jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, now() + interval '15 minutes')")
                 .param("c", code).param("e", emp).update();
-        long chat = UniqueCodes.nextLong(8_600_000_000L, 8_600_000_000L + 1_000_000_000L);
-        mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"update_id\":5,\"message\":{\"message_id\":5,\"chat\":{\"id\":" + chat + ",\"type\":\"private\"},\"from\":{\"id\":"
-                                + chat + ",\"username\":\"x" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
-                .andExpect(status().isOk());
-        assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram WHERE employee_id = :e OR chat_id = :c").param("e", emp).param("c", chat)
-                .query(Long.class).single()).isZero();
-        assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.telegram_route WHERE chat_id = :c")
-                .param("c", chat).query(Long.class).single())).isZero();
-        verify(bot).send(eq(chat), org.mockito.ArgumentMatchers.contains("eskirgan"), any());
+        return code;
+    }
+
+    private long codes(long emp) {
+        return jdbc.sql("SELECT count(*) FROM telegram_link_code WHERE employee_id = :e").param("e", emp).query(Long.class).single();
+    }
+
+    private long links(long emp) {
+        return jdbc.sql("SELECT count(*) FROM employee_telegram WHERE employee_id = :e").param("e", emp).query(Long.class).single();
+    }
+
+    private long backendPid() {
+        return jdbc.sql("SELECT pg_backend_pid()").query(Long.class).single();
+    }
+
+    /** Ikkinchi tranzaksiya qulf kutishga tushguncha (pg_locks) yoki tugaguncha kutadi — tartib tasodifga bogʻliq emas. */
+    private void awaitLockWait(AtomicLong pid, Future<?> task) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (System.nanoTime() < deadline) {
+            if (task.isDone()) {
+                return;
+            }
+            long p = pid.get();
+            if (p != 0 && jdbc.sql("SELECT count(*) FROM pg_locks WHERE pid = :p AND NOT granted").param("p", (int) p).query(Long.class)
+                    .single() > 0) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("qulf kutish kuzatilmadi");
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            if (!latch.await(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("latch");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void release(ExecutorService pool) throws InterruptedException {
+        pool.shutdownNow();
+        pool.awaitTermination(30, TimeUnit.SECONDS);
+    }
+
+    private void drop(long... ids) {
+        for (long e : ids) {
+            jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :e").param("e", e).update();
+            jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e").param("e", e).update();
+            jdbc.sql("DELETE FROM mobile_device_token WHERE employee_id = :e").param("e", e).update();
+            jdbc.sql("DELETE FROM employee WHERE id = :e").param("e", e).update();
+        }
     }
 
     /** Webhook: sir tekshirilmaguncha tana oʻqilmaydi; katta tana — eʼtiborsiz (200); oddiy yangilanish — 200. */

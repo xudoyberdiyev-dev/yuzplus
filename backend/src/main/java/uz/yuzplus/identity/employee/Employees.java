@@ -163,6 +163,7 @@ public class Employees {
     @Transactional
     public Employee block(Actor actor, long id, String reason, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
+        lockRow(id);
         checkNotPlatformAccount(id, grantor);
         if (e.id() == actor.employeeId()) {
             throw YuzplusException.badRequest("employee.cannotBlockSelf");
@@ -177,9 +178,9 @@ public class Employees {
         // Bloklangan xodimning ochiq sessiyalari darhol tugatiladi.
         companySessions(e.login(), true);
         revokeMobileTokens(e.id());
-        unlinkTelegram(id);
+        Map<String, Object> after = unlinkTelegram(id) ? Map.of("status", "BLOCKED", "telegramUnlinked", true) : Map.of("status", "BLOCKED");
         audit.record(AuditEntry.of("employee.block", "employee", id)
-                .change(Map.of("status", e.status()), Map.of("status", "BLOCKED"))
+                .change(Map.of("status", e.status()), after)
                 .withReason(reason.strip()));
         return get(id);
     }
@@ -188,7 +189,8 @@ public class Employees {
     public Employee unblock(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
-        if ("BLOCKED".equals(e.status()) && limit > 0) {
+        boolean wasBlocked = "BLOCKED".equals(lockRow(id));
+        if (wasBlocked && limit > 0) {
             jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit')::bigint # yuzplus_lock_salt())").query(Object.class).single();
             if (seats().used() >= limit) {
                 throw YuzplusException.conflict("employee.limit", limit);
@@ -197,6 +199,10 @@ public class Employees {
         jdbc.sql("UPDATE employee SET status = 'ACTIVE', blocked_reason = NULL, failed_login_count = 0, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("id", id)
                 .update();
+        if (wasBlocked) {
+            // blokdan oldingi Telegram bogʻlanishi yoki kodlari qayta kuchga kirmaydi — xodim qayta bogʻlaydi
+            unlinkTelegram(id);
+        }
         audit.record(AuditEntry.of("employee.unblock", "employee", id)
                 .change(Map.of("status", e.status()), Map.of("status", "ACTIVE")));
         return get(id);
@@ -374,9 +380,15 @@ public class Employees {
     }
 
     /** Telegram bogʻlanishi (tasdiqlar, xabarlar) va kutilayotgan bogʻlash kodlari bekor qilinadi — xodim qayta bogʻlaydi. */
-    private void unlinkTelegram(long employeeId) {
-        jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", employeeId).update();
+    private boolean unlinkTelegram(long employeeId) {
+        int linked = jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", employeeId).update();
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", employeeId).update();
+        return linked > 0;
+    }
+
+    /** Xodim qatorini qulflaydi (Telegram bogʻlash bilan bir tartibda: avval xodim qatori); joriy holatni qaytaradi. */
+    private String lockRow(long id) {
+        return jdbc.sql("SELECT status FROM employee WHERE id = :id FOR UPDATE").param("id", id).query(String.class).single();
     }
 
     /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */

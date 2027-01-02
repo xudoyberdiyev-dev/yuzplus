@@ -113,14 +113,12 @@ public class TelegramApprovals implements TelegramNotifier {
         // (webhook prefiksni kompaniyani tanlash uchun ajratib oladi va qolganini qidiradi)
         String secret = HexFormat.of().formatHex(b);
         String code = companyPrefix("-") + secret;
-        jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
-        int made = jdbc.sql("""
-                INSERT INTO telegram_link_code (code, employee_id, expires_at)
-                SELECT :c, e.id, :x FROM employee e WHERE e.id = :e AND e.status = 'ACTIVE'""").param("c", secret)
-                .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
-        if (made == 0) {
-            throw YuzplusException.forbidden("auth.blocked");
-        }
+        tx.executeWithoutResult(st -> {
+            lockActive(employeeId);
+            jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
+            jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
+                    .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
+        });
         TelegramLink s = status(employeeId);
         String url = botUsername.isEmpty() ? null : "https://t.me/" + botUsername + "?start=" + code;
         return new TelegramLink(s.linked(), s.username(), s.linkedAt(), true, url, code);
@@ -460,16 +458,31 @@ public class TelegramApprovals implements TelegramNotifier {
         return companyPrefix(".") + data;
     }
 
-    private String link(long chat, String username, String code) {
+    /** Xodim qatorini (bloklash/blokdan chiqarish bilan bir tartibda) qulflaydi; faol boʻlmasa — 403. */
+    private void lockActive(long employeeId) {
+        if (!isActiveLocked(employeeId)) {
+            throw YuzplusException.forbidden("auth.blocked");
+        }
+    }
+
+    private boolean isActiveLocked(long employeeId) {
+        return jdbc.sql("SELECT status FROM employee WHERE id = :e FOR SHARE").param("e", employeeId).query(String.class).optional()
+                .filter("ACTIVE"::equals).isPresent();
+    }
+
+    /** Faqat tranzaksiya ichida chaqiriladi (webhook — {@code tx.execute}). */
+    String link(long chat, String username, String code) {
         if (code.isEmpty()) {
             return "100+: Telegramni ulash uchun dasturda Profil → «Telegramni ulash» tugmasini bosing.";
         }
-        Optional<Long> employee = jdbc.sql("""
-                DELETE FROM telegram_link_code k WHERE k.code = :c AND k.expires_at > now()
-                  AND EXISTS (SELECT 1 FROM employee e WHERE e.id = k.employee_id AND e.status = 'ACTIVE')
-                RETURNING k.employee_id""")
+        Optional<Long> owner = jdbc.sql("SELECT employee_id FROM telegram_link_code WHERE code = :c AND expires_at > now()")
                 .param("c", code).query(Long.class).optional();
+        // Xodim qatori kod qatoridan OLDIN qulflanadi (bloklash bilan bir xil tartib) va holat qulf ostida tekshiriladi
+        Optional<Long> employee = owner.filter(this::isActiveLocked).flatMap(e -> jdbc.sql(
+                        "DELETE FROM telegram_link_code WHERE code = :c AND employee_id = :e AND expires_at > now() RETURNING employee_id")
+                .param("c", code).param("e", e).query(Long.class).optional());
         if (employee.isEmpty()) {
+            owner.ifPresent(e -> jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c").param("c", code).update());
             return "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling.";
         }
         jdbc.sql("DELETE FROM employee_telegram WHERE chat_id = :c AND employee_id <> :e").param("c", chat).param("e", employee.get()).update();
