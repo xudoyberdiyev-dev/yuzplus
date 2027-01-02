@@ -10,7 +10,10 @@ import { RUN_DAY } from "./run-day";
  *  - Z25-UZOQ — 2 yil, Asosiy saqlash, 10 dona;
  *  - Z25-YAQIN — 40 kun, Asosiy saqlash, 6 dona (muddati eng yaqin sotiladigani);
  *  - Z25-KARANTIN — 20 kun (eng yaqin!), Karantin zonasi, 3 dona (sotuvga yopiq zona, SPEC 66);
- *  - Z25-OTGAN — muddati 10 kun oldin oʻtgan, Asosiy saqlash, 4 dona (alohida kirim; dastur ruxsat bersa — SPEC 301: sotilmaydi).
+ *  - Z25-OTGAN — muddati 10 kun oldin oʻtgan, Asosiy saqlash, 4 dona (alohida kirim — qabul qilinadi, SPEC 301: sotilmaydi).
+ *
+ * Kun: barcha sanalar Tayyorlovdagi kundan (`st.day`) hisoblanadi — tungi CI yarim tundan oshsa ham kutilgan muddatlar oʻzgarmaydi;
+ * backend «bugun»ga nisbatan hisoblaydigan qiymat (`daysLeft`) kun almashgani (`lag()`) bilan aniq tuzatiladi.
  *
  * Qoidalar (SPEC 301–302, 304): muddati oʻtgan va sotuvga yopiq zonadagi tovar buyurtmaga tushmaydi; «Navbatda»ga oʻtganda FEFO —
  * muddati eng yaqin partiya zahiraga qoʻyiladi, mijozning minimal muddat talabi hisobga olinadi; yigʻuvchi muddati oʻtgan yoki karantindagi
@@ -271,7 +274,8 @@ const perBatch = (lines: SaleLine[]) =>
 
 /** Testlar orasidagi holat (serial). */
 const st: {
-  expiredAllowed?: boolean;
+  /** Tayyorlov kuni (Asia/Tashkent) — kirim, narx va muddatlar shu kundan. */
+  day: string;
   batch: Record<string, number>;
   orderA?: number;
   orderB?: number;
@@ -281,12 +285,19 @@ const st: {
   qm?: string;
   qy?: string;
   cardAvailable?: number;
-} = { batch: {} };
+} = { day: "", batch: {} };
+
+/** Tayyorlovdan beri necha kun oʻtdi (tungi CI yarim tundan oshsa — 1). */
+function lag(): number {
+  expect(st.day, "Tayyorlov oʻtgan").not.toBe("");
+  return Math.round((Date.parse(`${today()}T00:00:00Z`) - Date.parse(`${st.day}T00:00:00Z`)) / 86_400_000);
+}
 
 // =====================================================================================================================
 
 test("Tayyorlov (CEO, API): mahsulot, 2 mijoz (B — minimal muddat 60 kun), YB, kassa, narx; kirim 3 partiya («Saqlash» ikki marta — bitta), muddati oʻtgan partiya", async () => {
   test.setTimeout(180_000);
+  st.day = today();
   const c = await ceo();
   expect(await flag(c), "«Yangi imkoniyatlar» — oʻchiq (standart)").toBe(false);
   const branch = (await c.get<{ id: number; name: string }[]>("/api/branches")).find((b) => /Toshkent/.test(b.name))!.id;
@@ -325,14 +336,14 @@ test("Tayyorlov (CEO, API): mahsulot, 2 mijoz (B — minimal muddat 60 kun), YB,
   const base = (await c.get<{ id: number; base: boolean }[]>("/api/price-types")).find((x) => x.base)!.id;
   const no = await c.post<{ id: number }>("/api/price-changes", {
     branchId: i.branch,
-    effectiveFrom: today(),
+    effectiveFrom: st.day,
     note: "Ssenariy-25",
     lines: [{ productId: i.product, priceTypeId: base, newPrice: plain(PRICE) }],
   });
   await c.post(`/api/price-changes/${no.id}/submit`, {});
 
   // KR-1: UZOQ + YAQIN (Asosiy) + KARANTIN (Karantin zonasi). Ataylab: «Saqlash» ikki marta (bir xil clientRequestId, parallel)
-  const d = today();
+  const d = st.day;
   const line = (batch: string, days: number, zone: number, qty: number, cost: bigint) => ({
     productId: i.product,
     batchNumber: batch,
@@ -369,22 +380,18 @@ test("Tayyorlov (CEO, API): mahsulot, 2 mijoz (B — minimal muddat 60 kun), YB,
   atLeastOne(posts, "«Oʻtkazish» ikki marta");
   expect((await c.get<Receipt>(`/api/receipts/${kr1.id}`)).status).toBe("POSTED");
 
-  // KR-2: muddati oʻtgan partiya — dastur ruxsat bersa qoldiqqa kiradi (sotilmasligi keyingi testlarda), rad etsa — tushunarli 4xx
+  // KR-2: muddati oʻtgan partiya — kirim qabul qilinadi va qoldiqqa kiradi (sotilmasligi keyingi testlarda, hisobdan chiqarish — HC)
   const kr2 = await c.raw("/api/receipts", {
     ...kr1Body,
     invoiceNumber: "Z25-F-2",
     lines: [line(B_EXP, -10, i.zones.MAIN!, Q_EXP, C_EXP)],
     clientRequestId: uuid(),
   });
-  expect(kr2.status, `muddati oʻtgan partiya kirimi — 500 emas: ${info([kr2])}`).toBeLessThan(500);
-  st.expiredAllowed = ok(kr2);
-  if (st.expiredAllowed) {
-    const r = JSON.parse(kr2.body) as Receipt;
-    await c.post(`/api/receipts/${r.id}/accept`, { lines: r.lines.map((l) => ({ lineId: l.id, receivedQty: l.qty, damagedQty: 0 })) });
-    await c.post(`/api/receipts/${r.id}/post`, { resolution: null });
-  } else {
-    console.warn(`ssenariy-25: muddati oʻtgan partiya kirimi rad etildi — ${info([kr2])}`);
-  }
+  expect(ok(kr2), `muddati oʻtgan partiya kirimi qabul qilinadi: ${info([kr2])}`).toBe(true);
+  const r2 = JSON.parse(kr2.body) as Receipt;
+  await c.post(`/api/receipts/${r2.id}/accept`, { lines: r2.lines.map((l) => ({ lineId: l.id, receivedQty: l.qty, damagedQty: 0 })) });
+  await c.post(`/api/receipts/${r2.id}/post`, { resolution: null });
+  expect((await c.get<Receipt>(`/api/receipts/${r2.id}`)).status, "muddati oʻtgan partiya kirimi oʻtkazildi").toBe("POSTED");
 
   const rows = await stock(c, i);
   for (const r of rows) st.batch[r.batchNumber] = r.batchId;
@@ -392,29 +399,27 @@ test("Tayyorlov (CEO, API): mahsulot, 2 mijoz (B — minimal muddat 60 kun), YB,
     [`${B_FAR}|MAIN`]: Q_FAR,
     [`${B_NEAR}|MAIN`]: Q_NEAR,
     [`${B_QUAR}|QUARANTINE`]: Q_QUAR,
-    ...(st.expiredAllowed ? { [`${B_EXP}|MAIN`]: Q_EXP } : {}),
+    [`${B_EXP}|MAIN`]: Q_EXP,
   });
   const cost = Object.fromEntries(rows.map((r) => [r.batchNumber, cents(r.cost)]));
   expect(cost, "partiya tannarxlari — tiyinigacha").toEqual({
     [B_FAR]: C_FAR,
     [B_NEAR]: C_NEAR,
     [B_QUAR]: C_QUAR,
-    ...(st.expiredAllowed ? { [B_EXP]: C_EXP } : {}),
+    [B_EXP]: C_EXP,
   });
   expect(rows.find((r) => r.batchNumber === B_QUAR)?.sellable, "Karantin — sotuvga yopiq").toBe(false);
   const expired = await stock(c, i, "&expiringWithinDays=-1");
   expect(
     expired.map((r) => [r.batchNumber, r.qty]),
     "«muddati oʻtganlar» filtri — faqat OTGAN",
-  ).toEqual(st.expiredAllowed ? [[B_EXP, Q_EXP]] : []);
-  if (st.expiredAllowed) expect(expired[0]!.daysLeft, "muddatiga −10 kun").toBe(-10);
+  ).toEqual([[B_EXP, Q_EXP]]);
+  expect(expired[0]!.daysLeft, "muddatiga −10 kun (yarim tundan oshgan boʻlsa −11)").toBe(-10 - lag());
   const k = await card(c, i);
-  expect(k.total).toBe(Q_FAR + Q_NEAR + Q_QUAR + (st.expiredAllowed ? Q_EXP : 0));
+  expect(k.total).toBe(Q_FAR + Q_NEAR + Q_QUAR + Q_EXP);
   // Mahsulot kartasidagi «Mavjud» — oxirgi testda tekshiriladi (yiqilsa ham zanjir toʻxtamasin)
   st.cardAvailable = k.available;
-  expect(await debtOf(c, "suppliers", i, i.supplier), "YB qarzi = kirimlar (bir marta)").toBe(
-    RECEIPT_1 + (st.expiredAllowed ? RECEIPT_2 : 0n),
-  );
+  expect(await debtOf(c, "suppliers", i, i.supplier), "YB qarzi = kirimlar (bir marta)").toBe(RECEIPT_1 + RECEIPT_2);
   await c.dispose();
 });
 
@@ -425,11 +430,11 @@ test("Ataylab: kirim va buyurtmada miqdor 0 / manfiy / juda katta — 400, hujja
   const bad = (qty: number, price = plain(C_FAR)) => ({
     warehouseId: i.wh,
     supplierId: i.supplier,
-    receiptDate: today(),
+    receiptDate: st.day,
     invoiceNumber: "Z25-F-X",
     paymentType: "TRANSFER",
     prepaid: false,
-    lines: [{ productId: i.product, batchNumber: "Z25-X", expiryDate: shift(today(), 365), zoneId: i.zones.MAIN, qty, bonusQty: 0, price }],
+    lines: [{ productId: i.product, batchNumber: "Z25-X", expiryDate: shift(st.day, 365), zoneId: i.zones.MAIN, qty, bonusQty: 0, price }],
   });
   for (const q of [0, -5, 10_000_001, 99_999_999_999]) rejected(await c.raw("/api/receipts", bad(q)), `kirim: miqdor ${q}`);
   rejected(await c.raw("/api/receipts", bad(1, "99999999999999999999.99")), "kirim: juda katta narx");
@@ -450,7 +455,7 @@ test("Mavjudlik: B (60 kun) uchun faqat UZOQ (10), A uchun UZOQ + YAQIN (16) —
   const b = await c.post<Order>("/api/orders", orderBody(i, i.b, Q_FAR + 1));
   st.orderB = b.id;
   expect(b.lines[0]!.available, "B: mavjud — faqat UZOQ").toBe(Q_FAR);
-  expect(b.lines[0]!.nearestExpiry, "B: eng yaqin muddat — UZOQ").toBe(shift(today(), 730));
+  expect(b.lines[0]!.nearestExpiry, "B: eng yaqin muddat — UZOQ").toBe(shift(st.day, 730));
   expect(
     b.issues.map((x) => [x.level, x.code]),
     "B: «qoldiq yetmaydi» xatosi",
@@ -463,7 +468,7 @@ test("Mavjudlik: B (60 kun) uchun faqat UZOQ (10), A uchun UZOQ + YAQIN (16) —
   const a = await c.post<Order>("/api/orders", orderBody(i, i.a, Q_FAR + Q_NEAR + 1));
   st.orderA = a.id;
   expect(a.lines[0]!.available, "A: mavjud — UZOQ + YAQIN").toBe(Q_FAR + Q_NEAR);
-  expect(a.lines[0]!.nearestExpiry, "A: eng yaqin sotiladigan muddat — YAQIN (KARANTIN va OTGAN emas)").toBe(shift(today(), 40));
+  expect(a.lines[0]!.nearestExpiry, "A: eng yaqin sotiladigan muddat — YAQIN (KARANTIN va OTGAN emas)").toBe(shift(st.day, 40));
   const sa = await c.raw(`/api/orders/${a.id}/submit`, {});
   rejected(sa, "A: 17 dona yuborish");
   expect(problem(sa).code).toBe("order.hasErrors");
@@ -526,13 +531,13 @@ test("Yigʻish va topshirish: yigʻuvchi OTGAN / KARANTIN partiyani ololmaydi; s
     expect(names, "«Boshqa partiya» roʻyxatida Karantindagi partiya yoʻq").not.toContain(B_QUAR);
     for (const bad of [B_EXP, B_QUAR]) {
       const id = st.batch[bad];
-      if (id === undefined) continue;
+      expect(id, `${bad} partiyasi id`).toBeDefined();
       const r = await pk.raw(`/api/orders/${st.orderA}/pick/finish`, { lines: [{ lineId, batchId: id }] });
       rejected(r, `yigʻuvchi ${bad} partiyasidan oldim deydi`, [400, 409]);
     }
     const mid = byKey(await stock(c, i));
     expect(mid[`${B_NEAR}|MAIN`], "rad etilgan yigʻish qoldiqni oʻzgartirmadi").toBe(Q_NEAR);
-    if (st.expiredAllowed) expect(mid[`${B_EXP}|MAIN`]).toBe(Q_EXP);
+    expect(mid[`${B_EXP}|MAIN`]).toBe(Q_EXP);
     expect(mid[`${B_QUAR}|QUARANTINE`]).toBe(Q_QUAR);
   });
   st.saleA = a.documents!.saleNumber!;
@@ -548,7 +553,7 @@ test("Yigʻish va topshirish: yigʻuvchi OTGAN / KARANTIN partiyani ololmaydi; s
   expect(byKey(await stock(c, i)), "yigʻilgan tovar chiqdi").toEqual({
     [`${B_FAR}|MAIN`]: Q_FAR - SOLD_B - (SOLD_A - Q_NEAR),
     [`${B_QUAR}|QUARANTINE`]: Q_QUAR,
-    ...(st.expiredAllowed ? { [`${B_EXP}|MAIN`]: Q_EXP } : {}),
+    [`${B_EXP}|MAIN`]: Q_EXP,
   });
   expect(await debtOf(c, "customers", i, i.a), "A qarzi = sotuv").toBe(SALE_A);
   expect(await debtOf(c, "customers", i, i.b), "B qarzi = sotuv").toBe(SALE_B);
@@ -556,7 +561,7 @@ test("Yigʻish va topshirish: yigʻuvchi OTGAN / KARANTIN partiyani ololmaydi; s
 });
 
 test("Hisobdan chiqarish (HC, «Muddati oʻtgan»): OTGAN 4 dona — ikki marta yuborish bitta hujjat; 0 / koʻp / juda katta — rad", async () => {
-  test.skip(!st.expiredAllowed, "dastur muddati oʻtgan partiya kirimini rad etdi — hisobdan chiqarish uchun partiya yoʻq");
+  expect(st.batch[B_EXP], "OTGAN partiyasi qoldiqda (Tayyorlov)").toBeDefined();
   const c = await ceo();
   const i = await ids(c);
   const before = await writeOffs(c, i);
@@ -673,7 +678,9 @@ test("Taʼminotchiga qaytarish (QY): Karantindan KARANTIN 2 dona (ikki marta —
   );
   const qys = await supplierReturns(c, i);
   expect(qys.length, "bitta QY").toBe(before + 1);
-  let qy = qys[0]!;
+  const found = qys.find((q) => q.status !== "REJECTED" && q.status !== "CANCELLED");
+  expect(found, `yangi QY — ${JSON.stringify(qys)}`).toBeTruthy();
+  let qy = found!;
   if (qy.status === "PENDING") qy = await c.post<Qy>(`/api/supplier-returns/${qy.id}/approve`);
   expect(qy.status).toBe("POSTED");
   expect(cents(qy.totalAmount), "QY summasi — kirim narxida").toBe(QY_SUM);
@@ -709,13 +716,20 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal (partiya × zona, partiya
     "zahira qolmadi",
   ).toBe(0);
 
-  // 2) Har partiya × zona: partiya kartasi qoldigʻi = jurnal yigʻindisi = oxirgi «qoldiq»; partiya boʻyicha — barcha zonalar
+  // 2) Har partiya × zona: partiya kartasi qoldigʻi = jurnal yigʻindisi = oxirgi «qoldiq»; partiya boʻyicha — barcha zonalar.
+  // Harakat boʻlgan juftliklar: qabul → RECEIVING, oʻtkazish → MAIN/QUARANTINE, yigʻish → SHIPPING, QM → QUARANTINE. 404 — xato.
+  const touched: Record<string, string[]> = {
+    [B_FAR]: ["RECEIVING", "MAIN", "SHIPPING"],
+    [B_NEAR]: ["RECEIVING", "MAIN", "SHIPPING", "QUARANTINE"],
+    [B_QUAR]: ["RECEIVING", "QUARANTINE"],
+    [B_EXP]: ["RECEIVING", "MAIN"],
+  };
+  expect(Object.keys(st.batch).sort(), "Tayyorlovdagi partiyalar").toEqual(Object.keys(touched).sort());
   const perBatchJournal: Record<string, number> = {};
   const docs: Record<string, string[]> = {};
-  for (const [batch, batchId] of Object.entries(st.batch)) {
-    for (const [type, zoneId] of Object.entries(i.zones)) {
-      const r = await c.rawGet(`/api/stock/batch?batchId=${batchId}&zoneId=${zoneId}`);
-      if (r.status === 404) continue;
+  for (const [batch, types] of Object.entries(touched)) {
+    for (const type of types) {
+      const r = await c.rawGet(`/api/stock/batch?batchId=${st.batch[batch]}&zoneId=${i.zones[type]}`);
       expect(r.status, `partiya kartasi ${batch}|${type}: ${info([r])}`).toBe(200);
       const bc = JSON.parse(r.body) as BatchCard;
       const sum = bc.moves.reduce((s, m) => s + m.qty, 0);
@@ -732,9 +746,10 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal (partiya × zona, partiya
     [B_FAR]: FINAL[`${B_FAR}|MAIN`],
     [B_NEAR]: RET_A,
     [B_QUAR]: Q_QUAR - QY_QTY,
-    ...(st.expiredAllowed ? { [B_EXP]: 0 } : {}),
+    [B_EXP]: 0,
   });
-  if (st.hc) expect(docs[`${B_EXP}|MAIN`], "OTGAN: HC jurnalda bir marta (−4)").toContain(`${st.hc}:${-Q_EXP}`);
+  expect(st.hc, "HC oʻtgan").toBeDefined();
+  expect(docs[`${B_EXP}|MAIN`], "OTGAN: HC jurnalda bir marta (−4)").toContain(`${st.hc}:${-Q_EXP}`);
   expect(docs[`${B_NEAR}|QUARANTINE`], "YAQIN: QM Karantinga +1").toContain(`${st.qm}:${RET_A}`);
   expect(docs[`${B_QUAR}|QUARANTINE`], "KARANTIN: QY −2").toContain(`${st.qy}:${-QY_QTY}`);
   for (const [k, list] of Object.entries(docs)) {
@@ -776,7 +791,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal (partiya × zona, partiya
   }
 
   // 6) YB qarzi = kirimlar − QY
-  expect(await debtOf(c, "suppliers", i, i.supplier), "YB qarzi").toBe(RECEIPT_1 + (st.expiredAllowed ? RECEIPT_2 : 0n) - QY_SUM);
+  expect(await debtOf(c, "suppliers", i, i.supplier), "YB qarzi").toBe(RECEIPT_1 + RECEIPT_2 - QY_SUM);
 
   // 7) Kassa = tushum − chiqim
   type Statement = { opening: string; income: string; expense: string; closing: string; moves: { amount: string }[] };
@@ -809,6 +824,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal (partiya × zona, partiya
 test("UI: «Mijozlar qarzi» sahifasida A va B qarzi — hujjatlar bilan bir xil", async ({ page }) => {
   await loginAs(page, process.env.E2E_CEO_LOGIN ?? "ceo", "Yangi-CEO-parol-2026");
   await page.goto("/debts/customers");
+  await page.getByRole("main").getByRole("searchbox", { name: "Qidirish" }).fill("Zz-25");
   for (const [name, debt] of [
     [CUST_A.name, DEBT_A],
     [CUST_B.name, DEBT_B],
