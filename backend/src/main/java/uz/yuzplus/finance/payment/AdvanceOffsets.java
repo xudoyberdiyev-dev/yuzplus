@@ -268,12 +268,27 @@ class AdvanceOffsets implements ReceiptAdvances {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Money openAdvance(long branchId, long supplierId) {
+        Money advance = Money.ZERO;
+        for (PartyLedger.OpenDoc d : parties.openDocs(branchId, supplierId, Side.SUPPLIER)) {
+            if (d.open().isNegative()) {
+                advance = advance.minus(d.open());
+            }
+        }
+        return advance;
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void release(Actor actor, PartyLedger.DocRef receipt, long branchId, long supplierId) {
+        // Sarlavha qulfi (cancel bilan bir xil tartib: AH qatori → kontragent qulfi; id boʻyicha — oʻzaro kutib qolmaydi). Parallel bekor
+        // qilishda kutgan soʻrov qatorni qayta oʻqiydi: allaqachon CANCELLED boʻlsa tanlanmaydi — avans ikki marta qaytarilmaydi.
         jdbc.sql("""
                 SELECT id FROM advance_offset
                 WHERE branch_id = :b AND counterparty_id = :c AND side = 'SUPPLIER' AND status = 'POSTED' AND client_request_id IS NULL
-                  AND client_request_terms = :t""")
+                  AND client_request_terms = :t
+                ORDER BY id FOR UPDATE""")
                 .param("b", branchId)
                 .param("c", supplierId)
                 .param("t", autoTerms(receipt))

@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.ColumnText;
 
 /**
  * Kontragentlar bilan hisob-kitob jurnali — finance modulining ochiq API'si (SPEC 6-10: qarz, avans faqat hujjatlardan).
@@ -174,7 +175,7 @@ public class PartyLedger {
                 .param("di", doc.id())
                 .param("dn", doc.number())
                 .param("e", employee)
-                .param("note", note)
+                .param("note", ColumnText.fit(note, ColumnText.LEDGER_NOTE))
                 .update();
     }
 
