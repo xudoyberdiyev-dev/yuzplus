@@ -175,7 +175,7 @@ public class PartyLedger {
                 .param("di", doc.id())
                 .param("dn", doc.number())
                 .param("e", employee)
-                .param("note", ColumnText.fit(note, ColumnText.LEDGER_NOTE))
+                .param("note", ColumnText.fit(note, ColumnText.VARCHAR_300))
                 .update();
     }
 

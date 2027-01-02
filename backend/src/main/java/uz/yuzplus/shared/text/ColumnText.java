@@ -1,15 +1,16 @@
 package uz.yuzplus.shared.text;
 
 /**
- * Jurnal izohi ({@code party_ledger.note}, {@code money_move.note} — {@code VARCHAR(300)}) ustunga sigʻishi uchun. Bekor qilish izohi
+ * Prefiks + sabab matni {@code VARCHAR(300)} ustunga sigʻishi uchun: jurnal izohi ({@code party_ledger.note}, {@code money_move.note}),
+ * markirovka kodi yopilish sababi ({@code sales_order_mark.close_reason} — «Yetkazilmadi: » / «Qisman yetkazildi: » + sabab). Bekor qilish izohi
  * «Bekor: » + sabab (sabab API da ≤ 300) ustundan uzun boʻlib, butun hujjat 500 bilan yiqilardi. Toʻliq sabab hujjatning oʻzida
  * ({@code cancel_reason}) saqlanadi, jurnalda — qisqartirilgan nusxa. PostgreSQL {@code VARCHAR(n)} belgilarni (kod nuqtalari) sanaydi —
  * surrogat juftlik ikkiga boʻlinmaydi.
  */
 public final class ColumnText {
 
-    /** Jurnal izohi ustunining uzunligi (V12, V25). */
-    public static final int LEDGER_NOTE = 300;
+    /** {@code VARCHAR(300)} ustunlar: jurnal izohi (V12, V25), markirovka kodi yopilish sababi ({@code sales_order_mark.close_reason}, V19). */
+    public static final int VARCHAR_300 = 300;
 
     private ColumnText() {}
 

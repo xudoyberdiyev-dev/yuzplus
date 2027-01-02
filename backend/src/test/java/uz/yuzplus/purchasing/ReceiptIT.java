@@ -1473,7 +1473,6 @@ class ReceiptIT {
         Cookie director = loginAs("DIRECTOR", p.branchId());
         String reason = "{\"reason\":\"" + "ʻ".repeat(300) + "\"}";
         ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
-        java.util.Set<Integer> seen = new java.util.HashSet<>();
         try {
             for (int round = 0; round < 4; round++) {
                 long sup = supplier(p.branchId(), 10);
@@ -1493,7 +1492,6 @@ class ReceiptIT {
                 int cancelled = cancelF.get(60, TimeUnit.SECONDS);
                 assertThat(posted).as("round " + round).isEqualTo(200);
                 assertThat(cancelled).as("round " + round).isIn(200, 409);
-                seen.add(cancelled);
                 if (cancelled == 200) {
                     // YT oldin bekor boʻldi — avans yoʻq, kirim toʻliq qarz
                     assertThat(offsets(sup)).as("round " + round).isEmpty();
@@ -1518,7 +1516,6 @@ class ReceiptIT {
         } finally {
             pool.shutdown();
         }
-        assertThat(seen).isNotEmpty();
     }
 
     /** Kirim bekor qilinishi ∥ uning avto AH sini qoʻlda bekor qilish: avans faqat bir marta qaytadi. */
