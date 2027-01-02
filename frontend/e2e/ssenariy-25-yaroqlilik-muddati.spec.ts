@@ -24,7 +24,7 @@ import { RUN_DAY } from "./run-day";
  * Ataylab: miqdor 0 / manfiy / juda katta (kirim, buyurtma, HC, QM), yetmaydigan miqdor, «ikki marta bosish» (bir xil
  * clientRequestId yoki parallel soʻrov) — ikkinchi soʻrov yangi hujjat yaratmaydi va qoldiq ikki marta oʻzgarmaydi.
  *
- * «zanjir» guruhida: first-run (CEO, «Toshkent», «Markaziy ombor», «Paracetamol E2E») va roles-chain (keeper.1, picker.1) kerak.
+ * «zanjir» guruhida: first-run (CEO, «Toshkent», «Markaziy ombor», «Paracetamol E2E») va roles-chain (keeper.1, picker.1, marker.1) kerak.
  * Nomlar «Zz-25 …» — oʻz mahsuloti, mijozlari, YB va kassasi. «Yangi imkoniyatlar» kaliti OʻCHIQ (standart).
  */
 test.describe.configure({ mode: "serial" });
@@ -210,7 +210,7 @@ const orderBody = (i: Ids, customer: number, qty: number) => ({
   lines: [{ productId: i.product, qty }],
 });
 
-/** Navbatdagi «Oʻzi olib ketadi» buyurtma: vaqt → yigʻish (keeper.1 → picker.1) → tekshiruv → yuk xati → topshirish (ikki oynadan). */
+/** Navbatdagi «Oʻzi olib ketadi» buyurtma: vaqt → yigʻish (keeper.1 → picker.1) → (markirovka, marker.1) → tekshiruv → yuk xati → topshirish (ikki oynadan). */
 async function pickupDeliver(c: Api, i: Ids, orderId: number, duringPick?: (pk: Api, picking: Order) => Promise<void>): Promise<Order> {
   const url = `/api/orders/${orderId}`;
   const k = await as("keeper.1", PASSWORD);
@@ -226,7 +226,14 @@ async function pickupDeliver(c: Api, i: Ids, orderId: number, duringPick?: (pk: 
   await pk.post(`${url}/pick/finish`, { lines: picking.lines.map((l) => ({ lineId: l.id })) });
   await pk.dispose();
   const after = await k.get<Order>(url);
-  expect(after.status, "markirovkasiz mahsulot — yigʻishdan keyin tekshiruvga").not.toBe("MARKING");
+  if (after.status === "MARKING") {
+    // Markirovkasiz qatorlar ham markirovkachi tasdigʻidan oʻtadi (1- va 7-ssenariy bilan bir xil)
+    const mk = await as("marker.1", PASSWORD);
+    const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${orderId}/start`);
+    await mk.post(`/api/marking/orders/${orderId}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
+    await mk.post(`/api/marking/orders/${orderId}/finish`, { verified: false });
+    await mk.dispose();
+  }
   await k.post(`${url}/check`, { checkedLines: after.lines.map((l) => l.id), places: 1 });
   await k.dispose();
   await c.post("/api/trips/pickup", { orderId });
