@@ -375,13 +375,16 @@ class BranchSaleIT {
         // Qayta: xaridor zimmasida — HC xaridor zonasida, qoldiq harakatisiz; qarz asl holiga qaytadi
         Cookie buyerManager = loginAs("BRANCH_MANAGER", buyer.branchId());
         send(post("/api/branch-sales/" + id + "/shortage/resolve"), buyerManager,
-                "{\"kind\":\"WRITE_OFF\",\"bearer\":\"BUYER\",\"note\":\"Yo'lda yo'qoldi\"}")
+                "{\"kind\":\"WRITE_OFF\",\"bearer\":\"BUYER\",\"note\":\"Yo'lda yo'qoldi " + "ʻ".repeat(484) + "\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.open").value(false))
                 .andExpect(jsonPath("$.history[0].writeOffStatus").value("POSTED"))
                 .andExpect(jsonPath("$.history[0].debtChange").value("2240.00"));
         assertThat(debt(buyer.branchId(), seller.branchId())).isEqualByComparingTo("5600.00");
         assertThat(bal(buyer.main(), b)).isEqualTo(3);
+        // Eng uzun izoh (500): «FS raqam: » + izoh write_off.note (VARCHAR 500) ga qisqartirilib sigʻadi — avval 500 xato berardi
+        assertThat(jdbc.sql("SELECT note FROM write_off WHERE source_branch_sale_id = :s ORDER BY id DESC LIMIT 1").param("s", id)
+                .query(String.class).single()).startsWith("FS ").contains(": Yo'lda yo'qoldi ʻ").endsWith("ʻ…").hasSize(500);
         assertThat(bal(seller.main(), b)).isZero();
         assertThat(jdbc.sql("SELECT count(*) FROM branch_ledger WHERE doc_type = 'FSK' AND doc_id = :s").param("s", id).query(Integer.class)
                 .single()).isEqualTo(2);

@@ -12,6 +12,9 @@ public final class ColumnText {
     /** {@code VARCHAR(300)} ustunlar: jurnal izohi (V12, V25), markirovka kodi yopilish sababi ({@code sales_order_mark.close_reason}, V19). */
     public static final int VARCHAR_300 = 300;
 
+    /** {@code VARCHAR(500)} ustunlar: hisobdan chiqarish izohi ({@code write_off.note}, V37 — «FS/OK raqam: » + izoh ≤ 500). */
+    public static final int VARCHAR_500 = 500;
+
     private ColumnText() {}
 
     /** {@code max} belgidan uzun boʻlsa — boshidan {@code max − 1} belgi + «…»; {@code null} — {@code null}. */

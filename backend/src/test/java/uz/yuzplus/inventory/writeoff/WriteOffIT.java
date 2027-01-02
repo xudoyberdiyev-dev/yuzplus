@@ -353,12 +353,18 @@ class WriteOffIT {
                 .andExpect(jsonPath("$.shortageQty").value(2));
         send(post("/api/warehouse-transfers/" + ok1 + "/shortage/resolve"), cashier, "{\"kind\":\"WRITE_OFF\"}")
                 .andExpect(status().isForbidden());
-        send(post("/api/warehouse-transfers/" + ok1 + "/shortage/resolve"), manager, "{\"kind\":\"WRITE_OFF\",\"note\":\"yoʻlda\"}")
+        // Eng uzun izoh (500): «OK raqam: » + izoh write_off.note (VARCHAR 500) ga qisqartirilib sigʻadi — avval 500 xato berardi
+        String longNote = "yoʻlda " + "ʻ".repeat(493);
+        send(post("/api/warehouse-transfers/" + ok1 + "/shortage/resolve"), manager, "{\"kind\":\"WRITE_OFF\",\"note\":\"" + longNote + "\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.open").value(false))
                 .andExpect(jsonPath("$.history[0].kind").value("WRITE_OFF"))
                 .andExpect(jsonPath("$.history[0].writeOffStatus").value("POSTED"));
         long hc = jdbc.sql("SELECT id FROM write_off WHERE source_transfer_id = :t").param("t", ok1).query(Long.class).single();
+        assertThat(jdbc.sql("SELECT note FROM write_off WHERE id = :id").param("id", hc).query(String.class).single())
+                .startsWith("OK ").contains(": yoʻlda ʻ").endsWith("ʻ…").hasSize(500);
+        assertThat(jdbc.sql("SELECT note FROM warehouse_transfer_resolution WHERE transfer_id = :t").param("t", ok1).query(String.class).list())
+                .containsExactly(longNote);
         mvc.perform(get("/api/write-offs/" + hc).cookie(manager))
                 .andExpect(jsonPath("$.reason").value("SHORTAGE"))
                 .andExpect(jsonPath("$.totalCost").value("2000000.00"))

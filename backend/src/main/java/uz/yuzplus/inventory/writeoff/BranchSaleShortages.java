@@ -28,6 +28,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.ColumnText;
 
 /**
  * FS kamomadini hal qilish (transfer.resolve; dizayn: docs/notes/FS-dizayn.md 4-band). Kamomad — qabul qilingan FS da jo'natilgan −
@@ -114,7 +115,8 @@ class BranchSaleShortages {
             long zoneId = bearer == Bearer.BUYER ? s.toZoneId() : s.fromZoneId();
             ZoneInfo zone = writeOffs.zone(actor, zoneId);
             Created c = writeOffs.insert(actor, zone, Reason.SHORTAGE, null, null,
-                    note == null ? "FS " + s.number() + " kamomadi" : "FS " + s.number() + ": " + note, lines, null, s.id());
+                    note == null ? "FS " + s.number() + " kamomadi" : ColumnText.fit("FS " + s.number() + ": " + note, ColumnText.VARCHAR_500), lines, null,
+                    s.id());
             writeOffs.postOrNotify(actor, c, zone, approver);
             writeOffId = c.id();
         } else {
