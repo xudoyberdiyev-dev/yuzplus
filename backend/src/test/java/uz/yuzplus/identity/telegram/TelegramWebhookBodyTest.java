@@ -17,7 +17,7 @@ class TelegramWebhookBodyTest {
     private static final String SECRET = "tg-unit-secret";
 
     private final TelegramApprovals approvals = mock(TelegramApprovals.class);
-    private final TelegramController controller = new TelegramController(approvals, null, JsonMapper.builder().build(), SECRET);
+    private final TelegramController controller = new TelegramController(approvals, null, JsonMapper.builder().build(), SECRET, null, null);
 
     /** Content-Length sarlavhasisiz soʻrov (chunked). */
     private static MockHttpServletRequest chunked(byte[] body) {
@@ -72,7 +72,7 @@ class TelegramWebhookBodyTest {
 
     @Test
     void disabledWithoutSecret() throws Exception {
-        TelegramController off = new TelegramController(approvals, null, JsonMapper.builder().build(), "");
+        TelegramController off = new TelegramController(approvals, null, JsonMapper.builder().build(), "", null, null);
         assertThat(off.telegramWebhook(SECRET, chunked(new byte[1])).getStatusCode().value()).isEqualTo(404);
     }
 }

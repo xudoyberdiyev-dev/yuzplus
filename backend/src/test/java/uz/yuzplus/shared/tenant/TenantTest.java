@@ -2,14 +2,26 @@ package uz.yuzplus.shared.tenant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import uz.yuzplus.shared.error.YuzplusException;
 
 /** SA0-1: kompaniya sxemasi nomi, kontekst qoidalari va ilova kodida {@code search_path} oʻzgartirilmasligi. */
 class TenantTest {
@@ -77,6 +89,114 @@ class TenantTest {
             throw new IllegalStateException("boom");
         })).hasMessage("boom");
         assertThat(TenantContext.current()).isEmpty();
+    }
+
+    private static final Tenant SECOND = new Tenant(2, "c_0002");
+    private static final long SECOND_NANOS = 1_000_000_000L;
+
+    /** {@code platform.company} soʻrovi: {@code rows} boʻsh (null) boʻlsa — xato beradi. */
+    static JdbcClient companies(AtomicReference<List<Tenant>> rows, AtomicInteger reads) {
+        JdbcClient jdbc = mock();
+        JdbcClient.StatementSpec spec = mock();
+        JdbcClient.MappedQuerySpec<Tenant> query = mock();
+        when(jdbc.sql(anyString())).thenReturn(spec);
+        when(spec.query(ArgumentMatchers.<RowMapper<Tenant>>any())).thenReturn(query);
+        when(query.list()).thenAnswer(call -> {
+            reads.incrementAndGet();
+            List<Tenant> list = rows.get();
+            if (list == null) {
+                throw new DataAccessResourceFailureException("uzildi");
+            }
+            return list;
+        });
+        return jdbc;
+    }
+
+    @Test
+    void lastKnownCompaniesSurviveReadFailureUntilStale() {
+        TenantContext.setStrict(true);
+        AtomicReference<List<Tenant>> rows = new AtomicReference<>(List.of(Tenant.DEFAULT, SECOND));
+        AtomicInteger reads = new AtomicInteger();
+        AtomicLong clock = new AtomicLong();
+        Tenants tenants = new Tenants(companies(rows, reads), clock::get);
+        assertThat(tenants.active()).containsExactly(Tenant.DEFAULT, SECOND);
+
+        rows.set(null);
+        clock.set(61 * SECOND_NANOS);
+        assertThat(tenants.active()).containsExactly(Tenant.DEFAULT, SECOND);
+        assertThat(tenants.active()).containsExactly(Tenant.DEFAULT, SECOND);
+        assertThat(reads).as("xatodan keyin har chaqiruvda bazaga urinilmaydi").hasValue(2);
+
+        clock.set(Tenants.STALE_NANOS - 1);
+        assertThat(tenants.active()).containsExactly(Tenant.DEFAULT, SECOND);
+        clock.set(Tenants.STALE_NANOS);
+        assertUnknown(tenants);
+
+        rows.set(List.of(Tenant.DEFAULT));
+        assertThat(tenants.active()).as("baza tiklandi — toʻxtatilgan kompaniya yoʻq").containsExactly(Tenant.DEFAULT);
+    }
+
+    @Test
+    void recoveredDatabaseIsReadSoonAfterFailure() {
+        TenantContext.setStrict(true);
+        AtomicReference<List<Tenant>> rows = new AtomicReference<>(List.of(Tenant.DEFAULT, SECOND));
+        AtomicLong clock = new AtomicLong();
+        Tenants tenants = new Tenants(companies(rows, new AtomicInteger()), clock::get);
+        tenants.active();
+        rows.set(null);
+        clock.set(61 * SECOND_NANOS);
+        tenants.active();
+        rows.set(List.of(Tenant.DEFAULT));
+        clock.addAndGet(Tenants.RETRY_NANOS + 1);
+        assertThat(tenants.active()).containsExactly(Tenant.DEFAULT);
+    }
+
+    /** Hech qachon oʻqilmagan yoki toʻxtatish / qoʻshishdan keyin bekor qilingan: eski roʻyxat ham, 1-kompaniya ham emas. */
+    @Test
+    void unknownCompaniesFailClosedInStrictMode() {
+        TenantContext.setStrict(true);
+        AtomicReference<List<Tenant>> rows = new AtomicReference<>();
+        Tenants tenants = new Tenants(companies(rows, new AtomicInteger()), () -> 0);
+        assertUnknown(tenants);
+        int[] runs = new int[1];
+        assertThatThrownBy(() -> tenants.forEachActive("t", () -> runs[0]++)).isInstanceOf(YuzplusException.class);
+        assertThat(runs[0]).as("rejali ish faqat 1-kompaniyada yurmaydi").isZero();
+        new TenantIsolationCheck(tenants, null).check(); // ilova ishga tushishi toʻxtamaydi
+
+        rows.set(List.of(Tenant.DEFAULT, SECOND));
+        assertThat(tenants.active()).hasSize(2);
+        rows.set(null);
+        tenants.invalidate();
+        assertUnknown(tenants);
+    }
+
+    /** Oʻqish paytida kompaniya toʻxtatilsa (invalidate), oʻsha oʻqishning eski natijasi keshda qolmaydi. */
+    @Test
+    void resultReadBeforeInvalidateIsNotCached() {
+        AtomicReference<Tenants> self = new AtomicReference<>();
+        AtomicReference<List<Tenant>> rows = new AtomicReference<>(List.of(Tenant.DEFAULT, SECOND));
+        AtomicInteger ticks = new AtomicInteger();
+        Tenants tenants = new Tenants(companies(rows, new AtomicInteger()), () -> {
+            if (ticks.getAndIncrement() == 0) {
+                self.get().invalidate();
+            }
+            return 0;
+        });
+        self.set(tenants);
+        tenants.active();
+        rows.set(List.of(Tenant.DEFAULT));
+        assertThat(tenants.active()).containsExactly(Tenant.DEFAULT);
+    }
+
+    @Test
+    void unknownCompaniesFallBackToFirstInLenientMode() {
+        Tenants tenants = new Tenants(companies(new AtomicReference<>(), new AtomicInteger()), () -> 0);
+        assertThat(tenants.active()).containsExactly(Tenant.DEFAULT);
+    }
+
+    private static void assertUnknown(Tenants tenants) {
+        assertThatThrownBy(tenants::active).isInstanceOfSatisfying(YuzplusException.class,
+                e -> assertThat(e.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
     }
 
     /** Ulanishdagi search_path keshi toʻgʻri boʻlishi uchun: uni faqat {@code shared.tenant} oʻzgartiradi. */

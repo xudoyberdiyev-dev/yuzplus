@@ -139,7 +139,14 @@ class HealthAlerts {
         long anonymous = 0;
         int failed = 0;
         List<String> causes = new ArrayList<>();
-        for (Tenant t : tenants.active()) {
+        List<Tenant> companies = List.of();
+        try {
+            companies = tenants.active();
+        } catch (RuntimeException e) {
+            failed++;
+            causes.add("roʻyxat:" + e.getClass().getSimpleName());
+        }
+        for (Tenant t : companies) {
             try {
                 long[] c = TenantContext.callAs(t, () -> count(SystemErrors.COMPANY_TABLE));
                 total += c[0];
