@@ -250,7 +250,7 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
       const v = opt.vehicles.find((x) => x.plateNumber === plate);
       const d = opt.drivers.find((x) => driver.test(x.fullName));
       expect(v && d, `${f.code}: mashina va haydovchi (27b)`).toBeTruthy();
-      const t = await c.post<Trip>("/api/trips", { vehicleId: v!.id, driverId: d!.id, tripDate: today(), orderIds: [orderId] });
+      const t = await c.post<Trip>("/api/trips", { vehicleId: v!.id, driverId: d!.id, tripDate: st.day, orderIds: [orderId] });
       numbered(t.number, "RS", f);
       const dr = await as(login, PASSWORD);
       await dr.post(`/api/trips/${t.id}/load-all`);
@@ -538,9 +538,9 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
       [i.b, CLOSE_SHORT_B, "\u00a0"],
     ] as const) {
       const bal = await balance(c, f);
-      const pv = await c.get<{ expected: string }>(`/api/cash-close/preview?accountId=${f.kassa}`);
+      const pv = await c.get<{ expected: string }>(`/api/cash-close/preview?accountId=${f.kassa}&date=${st.day}`);
       expect(cents(pv.expected), `${f.code}: kutilgan = kassa qoldigʻi`).toBe(bal);
-      const body = { accountId: f.kassa, denominations: [], coins: typedMoney(bal - short, sep) };
+      const body = { accountId: f.kassa, closeDate: st.day, denominations: [], coins: typedMoney(bal - short, sep) };
       refused(await c.raw("/api/cash-close", body), 400, "cashClose.noteRequired", `${f.code}: farq izohsiz`);
       const full = { ...body, note: "Ssenariy-27c: kam" };
       const pair = await Promise.all([c.raw("/api/cash-close", full), c.raw("/api/cash-close", full)]);
@@ -560,7 +560,7 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     }
     // Yopilgan kunga MT (A kassasi) — kiritilmaydi
     const before = await balance(c, i.a);
-    const d = await c.raw("/api/payments/customer", mtBody(i, i.a, i.a.kassa, 100n));
+    const d = await c.raw("/api/payments/customer", { ...mtBody(i, i.a, i.a.kassa, 100n), paymentDate: st.day });
     if (ok(d)) {
       const id = (JSON.parse(d.body) as Payment).id;
       expect4xx(await c.raw(`/api/payments/customer/${id}/post`, { allocations: null }), "yopilgan kunga MT oʻtkazish");
@@ -575,7 +575,8 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     const c = await ceo();
     const i = await ids(c);
     const base = st.base!;
-    const d = today();
+    // Tayyorlov kuni (st.day): tungi CI yarim tundan oshsa ham kassa kuni va oy oʻzgarmaydi
+    const d = st.day;
 
     // Kassa
     for (const [k, f, inc, out, start] of [
@@ -609,7 +610,7 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
       expect(cents(od.debt), `${f.code}: open-docs debt = hujjatlar − avans`).toBe(docs - adv);
       expect(row, `${f.code}: qarz hisoboti = ochiq hujjatlar − avans`).toEqual(docs >= adv ? [docs - adv, 0n] : [0n, adv - docs]);
       expect(net(row), `${f.code}: qarz = boshi + toʻlanmagan − MT`).toBe(start + delta);
-      const act = await c.get<{ closing: string }>(`/api/debts/customers/${i.customer}/act?branchId=${f.id}&from=${st.day}&to=${d}`);
+      const act = await c.get<{ closing: string }>(`/api/debts/customers/${i.customer}/act?branchId=${f.id}&from=${st.day}&to=${today()}`);
       expect(cents(act.closing), `akt ${f.code} = qarz − avans`).toBe(net(row));
       expect(
         od.docs.every((x) => x.docNumber.includes(`-${f.code}-`)),
@@ -672,10 +673,15 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     const u = await as(ACC_A.login, PASSWORD);
     const own = await u.rawGet(`/api/shortages/cash?month=${m}`);
     expect(own.status, own.body.slice(0, 200)).toBe(200);
+    const ownDays = (JSON.parse(own.body) as CashReport).days;
     expect(
-      (JSON.parse(own.body) as CashReport).days.filter((x) => x.branchId !== i.a.id),
+      ownDays.filter((x) => x.branchId !== i.a.id),
       "A buxgalteri — B kunlari yoʻq",
     ).toEqual([]);
+    expect(
+      ownDays.filter((x) => x.accountId === i.a.kassa && x.date === d).map((x) => [cents(x.shortage), x.status]),
+      "A buxgalteri — A kassasining yopilgan kuni bor",
+    ).toEqual([[CLOSE_SHORT_A, "CLOSED"]]);
     refused(await u.rawGet(`/api/shortages/cash?month=${m}&branchId=${i.b.id}`), 403, "auth.forbidden", "A buxgalteri B kassa kamomadlari");
     await u.dispose();
     await setFlag(c, st.flag0);
