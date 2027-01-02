@@ -15,6 +15,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.BranchStaff;
 
 /**
  * Pul hisoblari (SPEC 5.5): har filialda kassa(lar), Terminal va bank hisoblari. Filialda hisob bo'lmasa — birinchi murojaatda
@@ -164,14 +165,14 @@ public class Accounts {
         if (!actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
-        return jdbc.sql("""
+        return jdbc.sql(BranchStaff.sql("""
                 SELECT e.id, e.full_name,
                        (SELECT string_agg(a.name, ', ' ORDER BY a.id) FROM money_account a WHERE a.cashier_id = e.id AND a.branch_id = :b) AS cash_name,
                        r.code AS role_code, r.name AS role_name
                 FROM employee e JOIN role_permission rp ON rp.role_id = e.role_id AND rp.permission_key = 'cash.io'
                 JOIN role r ON r.id = e.role_id
-                WHERE (e.branch_id = :b OR e.all_branches) AND e.status = 'ACTIVE'
-                ORDER BY (r.code = 'CASHIER') DESC, r.name, e.full_name""")
+                WHERE (e.branch_id = :b OR {ALL_BRANCHES}) AND e.status = 'ACTIVE'
+                ORDER BY (r.code = 'CASHIER') DESC, r.name, e.full_name"""))
                 .param("b", branchId)
                 .query((rs, n) -> new CashierOption(rs.getLong("id"), rs.getString("full_name"), rs.getString("cash_name"),
                         rs.getString("role_code"), rs.getString("role_name")))

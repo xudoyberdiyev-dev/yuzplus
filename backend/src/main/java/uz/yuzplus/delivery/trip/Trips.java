@@ -33,6 +33,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.BranchStaff;
 
 /**
  * Hujjatlashtirish va reys (SPEC 5.2 №7). Reys tuzish: mashina (filial, faol), haydovchi (Haydovchi roli, filial, faol, boshqa faol
@@ -148,11 +149,11 @@ class Trips {
                 .query((rs, n) -> new VehicleOption(rs.getLong("id"), rs.getString("plate_number"), rs.getString("model"),
                         rs.getBoolean("has_refrigerator"), rs.getInt("busy")))
                 .list();
-        List<DriverOption> drivers = jdbc.sql("""
+        List<DriverOption> drivers = jdbc.sql(BranchStaff.sql("""
                 SELECT e.id, e.full_name, e.phone,
                        (SELECT t.number FROM trip t WHERE t.driver_id = e.id AND t.status IN ('PLANNED', 'IN_TRANSIT', 'RETURN_WAIT') LIMIT 1) AS active_trip
                 FROM employee e JOIN role r ON r.id = e.role_id
-                WHERE r.code = 'DRIVER' AND (e.branch_id = :b OR e.all_branches) AND e.status = 'ACTIVE' ORDER BY e.full_name""")
+                WHERE r.code = 'DRIVER' AND (e.branch_id = :b OR {ALL_BRANCHES}) AND e.status = 'ACTIVE' ORDER BY e.full_name"""))
                 .param("b", branchId)
                 .query((rs, n) -> new DriverOption(rs.getLong("id"), rs.getString("full_name"), rs.getString("phone"), rs.getString("active_trip")))
                 .list();
@@ -192,9 +193,9 @@ class Trips {
                 .optional()
                 .filter(x -> x.active() && x.branchId() == branchId)
                 .orElseThrow(() -> YuzplusException.badRequest("trip.vehicleUnknown"));
-        boolean driverOk = jdbc.sql("""
+        boolean driverOk = jdbc.sql(BranchStaff.sql("""
                 SELECT EXISTS (SELECT 1 FROM employee e JOIN role r ON r.id = e.role_id
-                               WHERE e.id = :d AND r.code = 'DRIVER' AND (e.branch_id = :b OR e.all_branches) AND e.status = 'ACTIVE')""")
+                               WHERE e.id = :d AND r.code = 'DRIVER' AND (e.branch_id = :b OR {ALL_BRANCHES}) AND e.status = 'ACTIVE')"""))
                 .param("d", r.driverId())
                 .param("b", branchId)
                 .query(Boolean.class)
@@ -368,9 +369,9 @@ class Trips {
         if (!vehicleOk) {
             throw YuzplusException.badRequest("trip.vehicleUnknown");
         }
-        boolean driverOk = jdbc.sql("""
+        boolean driverOk = jdbc.sql(BranchStaff.sql("""
                 SELECT EXISTS (SELECT 1 FROM employee e JOIN role r ON r.id = e.role_id
-                               WHERE e.id = :d AND r.code = 'DRIVER' AND (e.branch_id = :b OR e.all_branches) AND e.status = 'ACTIVE')""")
+                               WHERE e.id = :d AND r.code = 'DRIVER' AND (e.branch_id = :b OR {ALL_BRANCHES}) AND e.status = 'ACTIVE')"""))
                 .param("d", r.driverId())
                 .param("b", t.branchId())
                 .query(Boolean.class)
