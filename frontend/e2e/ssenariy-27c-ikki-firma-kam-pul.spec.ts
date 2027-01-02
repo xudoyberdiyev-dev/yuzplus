@@ -148,10 +148,10 @@ async function snapshot(c: Api, i: Ids): Promise<Snapshot> {
     drv: [await driverBalance(c, i.a, st.drvA), await driverBalance(c, i.b, st.drvB)],
   };
 }
-/** Rad etildi va hech narsa yozilmadi: kassalar, haydovchi kamomadlari, MT lar soni — boshlangʻich holatda. */
-async function untouched(c: Api, i: Ids, kassa: [bigint, bigint], what: string) {
+/** Rad etildi va hech narsa yozilmadi: kassalar va haydovchi kamomadlari — soʻrovdan oldingi holatda. */
+async function untouched(c: Api, i: Ids, kassa: [bigint, bigint], drv: [bigint, bigint], what: string) {
   expect([await balance(c, i.a), await balance(c, i.b)], `${what}: kassalar oʻzgarmadi`).toEqual(kassa);
-  expect([await driverBalance(c, i.a, st.drvA), await driverBalance(c, i.b, st.drvB)], `${what}: kamomad yozilmadi`).toEqual(st.base!.drv);
+  expect([await driverBalance(c, i.a, st.drvA), await driverBalance(c, i.b, st.drvB)], `${what}: kamomad yozilmadi`).toEqual(drv);
 }
 function expect4xx(r: Raw, what: string) {
   expect(r.status, `${what}: ${r.body.slice(0, 300)}`).toBeGreaterThanOrEqual(400);
@@ -322,6 +322,7 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     const c = await ceo();
     const i = await ids(c);
     const kassa: [bigint, bigint] = [await balance(c, i.a), await balance(c, i.b)];
+    const drv: [bigint, bigint] = [await driverBalance(c, i.a, st.drvA), await driverBalance(c, i.b, st.drvB)];
     const accept = (b: object) =>
       c.raw(`/api/trips/${st.tripB}/cash/accept`, { accountId: i.b.kassa, received: typedMoney(RECV_B, " ", "."), ...b });
     const split = { unpaid: [{ stopId: st.stopB, amount: plain(UNPAID_B) }], shortage: plain(DSHORT_B) };
@@ -348,14 +349,14 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     refused(await accept({ note: "kam", ...split, accountId: i.a.kassa }), 400, "payment.cashAccountRequired", "B reysi puli A kassasiga");
     refused(await accept({ note: "kam", ...split, received: "abc" }), 400, "trip.cashReceivedInvalid", "summa «abc»");
     refused(await accept({ note: "ortiq", received: plain(SALE_B + 1n), ...split }), 400, "trip.cashSplitMismatch", "ortiqchada taqsimot");
-    await untouched(c, i, kassa, "B rad etilgan qabullar");
+    await untouched(c, i, kassa, drv, "B rad etilgan qabullar");
     const a1 = await as(ACC_A.login, PASSWORD);
     const foreign = await a1.raw(`/api/trips/${st.tripB}/cash/accept`, { accountId: i.b.kassa, received: plain(SALE_B), note: null });
     expect([403, 404, 409], `A buxgalteri B reysi pulini qabul qiladi: ${foreign.status} ${foreign.body.slice(0, 200)}`).toContain(
       foreign.status,
     );
     await a1.dispose();
-    await untouched(c, i, kassa, "A buxgalteri B reysi");
+    await untouched(c, i, kassa, drv, "A buxgalteri B reysi");
     await c.dispose();
   });
 
@@ -370,6 +371,7 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
     const c = await ceo();
     const i = await ids(c);
     const kassa: [bigint, bigint] = [await balance(c, i.a), await balance(c, i.b)];
+    const drv: [bigint, bigint] = [await driverBalance(c, i.a, st.drvA), await driverBalance(c, i.b, st.drvB)];
     const url = `/api/trips/${st.tripB}/cash/accept`;
     const three = await c.raw(url, {
       accountId: i.b.kassa,
@@ -379,7 +381,7 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
       shortage: plain(DSHORT_B),
     });
     const exp = await c.raw(url, { accountId: i.b.kassa, received: "2.900066E4" });
-    await untouched(c, i, kassa, "yaroqsiz summa probalari");
+    await untouched(c, i, kassa, drv, "yaroqsiz summa probalari");
     expect([three.status, exp.status], `${info([three, exp])}`).toEqual([400, 400]);
     expect.soft(problem(three).code, "«29000,665» — 3 kasr xona").toBe("trip.cashReceivedInvalid");
     expect.soft(problem(exp).code, "«2.900066E4» — eksponent").toBe("trip.cashReceivedInvalid");
