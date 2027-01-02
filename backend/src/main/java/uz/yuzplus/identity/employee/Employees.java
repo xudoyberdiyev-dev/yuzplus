@@ -342,6 +342,7 @@ public class Employees {
     public int endSessions(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
+        lockForRevoke(id);
         // faqat shu kompaniyadagi veb-seanslar va mobil tokenlar (hisob boshqa kompaniyada ham boʻlishi mumkin)
         int n = endCompanySessions(e.login(), e.id());
         n += revokeMobileTokens(id);
@@ -356,6 +357,7 @@ public class Employees {
      */
     @Transactional
     public int endOwnDevices(long employeeId) {
+        lockForRevoke(employeeId);
         int n = revokeMobileTokens(employeeId);
         unlinkTelegram(employeeId);
         return n;
@@ -406,6 +408,11 @@ public class Employees {
     /** Xodim qatorini qulflaydi (Telegram bogʻlash bilan bir tartibda: avval xodim qatori); joriy holatni qaytaradi. */
     private String lockRow(long id) {
         return jdbc.sql("SELECT status FROM employee WHERE id = :id FOR UPDATE").param("id", id).query(String.class).single();
+    }
+
+    /** {@link #lockRow} kabi tartib, lekin xodimga havola qiluvchi yozuvlarni (FK) toʻxtatmaydi — holat oʻzgarmaydigan amallar uchun. */
+    private void lockForRevoke(long id) {
+        jdbc.sql("SELECT id FROM employee WHERE id = :id FOR NO KEY UPDATE").param("id", id).query(Long.class).single();
     }
 
     /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
