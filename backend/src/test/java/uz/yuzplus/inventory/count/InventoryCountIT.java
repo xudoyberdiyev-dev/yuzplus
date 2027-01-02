@@ -233,6 +233,12 @@ class InventoryCountIT {
         send(put("/api/inventory-counts/" + id), manager, body.replace("[" + m1 + "]", "[" + m1 + "," + stranger + "]"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("inventory.memberUnknown"));
+        // Bloklangan (ishdan boʻshagan) xodim — shu filialniki boʻlsa ham komissiyaga kirmaydi
+        long blocked = employee(p.branchId());
+        jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'sinov' WHERE id = :id").param("id", blocked).update();
+        send(put("/api/inventory-counts/" + id), manager, body.replace("[" + m1 + "]", "[" + m1 + "," + blocked + "]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("inventory.memberUnknown"));
         // Avtomatik saqlash: «Mahsulotlar» qamrovi — A mahsuloti, zonalar: Asosiy + Karantin; komissiya 2 xodim, rais m2
         String upd = "{\"warehouseId\":" + p.warehouseId() + ",\"scopeMode\":\"PRODUCTS\",\"zoneIds\":[" + p.main() + "," + p.quarantine()
                 + "],\"productIds\":[" + pa + "],\"memberIds\":[" + m1 + "," + m2 + "],\"chairId\":" + m2 + ",\"blind\":false}";

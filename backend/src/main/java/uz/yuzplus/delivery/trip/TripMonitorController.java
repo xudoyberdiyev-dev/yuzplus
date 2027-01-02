@@ -21,6 +21,7 @@ import uz.yuzplus.delivery.trip.TripModels.TripStatus;
 import uz.yuzplus.sales.OrderDispatch;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.BranchStaff;
 import uz.yuzplus.shared.security.CurrentActor;
 
 /**
@@ -125,7 +126,7 @@ class TripMonitorController {
                 .stream()
                 .sorted(Comparator.comparing(PanelReady::readyAt).thenComparing(PanelReady::id))
                 .toList();
-        List<PanelDriver> staff = jdbc.sql("""
+        List<PanelDriver> staff = jdbc.sql(BranchStaff.sql("""
                 SELECT e.id, e.full_name, br.name AS branch, w.id AS trip_id, w.number AS trip_number, w.status AS trip_status, w.since,
                        (SELECT count(*) FROM trip x WHERE x.driver_id = e.id AND x.finished_at IS NOT NULL
                           AND (x.finished_at AT TIME ZONE 'Asia/Tashkent')::date = (now() AT TIME ZONE 'Asia/Tashkent')::date) AS done
@@ -137,8 +138,8 @@ class TripMonitorController {
                                                         ELSE t.created_at END AS since
                                    FROM trip t WHERE t.driver_id = e.id AND t.status IN ('PLANNED', 'IN_TRANSIT', 'RETURN_WAIT')
                                    ORDER BY t.id LIMIT 1) w ON true
-                WHERE e.status = 'ACTIVE' AND r.home_kind = 'driver' AND (CAST(:b AS BIGINT) IS NULL OR e.branch_id = :b OR e.all_branches)
-                ORDER BY (w.id IS NULL), w.since, e.full_name, e.id""")
+                WHERE e.status = 'ACTIVE' AND r.home_kind = 'driver' AND (CAST(:b AS BIGINT) IS NULL OR e.branch_id = :b OR {ALL_BRANCHES})
+                ORDER BY (w.id IS NULL), w.since, e.full_name, e.id"""))
                 .param("b", b)
                 .query((rs, n) -> {
                     Timestamp since = rs.getTimestamp("since");
