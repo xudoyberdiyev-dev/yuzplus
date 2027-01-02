@@ -273,6 +273,7 @@ const st: {
   hc?: string;
   qm?: string;
   qy?: string;
+  cardAvailable?: number;
 } = { batch: {} };
 
 // =====================================================================================================================
@@ -402,7 +403,8 @@ test("Tayyorlov (CEO, API): mahsulot, 2 mijoz (B — minimal muddat 60 kun), YB,
   if (st.expiredAllowed) expect(expired[0]!.daysLeft, "muddatiga −10 kun").toBe(-10);
   const k = await card(c, i);
   expect(k.total).toBe(Q_FAR + Q_NEAR + Q_QUAR + (st.expiredAllowed ? Q_EXP : 0));
-  expect(k.available, "sotuvga mavjud = faqat UZOQ + YAQIN (Karantin va muddati oʻtgan — yoʻq)").toBe(Q_FAR + Q_NEAR);
+  // Mahsulot kartasidagi «Mavjud» — oxirgi testda tekshiriladi (yiqilsa ham zanjir toʻxtamasin)
+  st.cardAvailable = k.available;
   expect(await debtOf(c, "suppliers", i, i.supplier), "YB qarzi = kirimlar (bir marta)").toBe(
     RECEIPT_1 + (st.expiredAllowed ? RECEIPT_2 : 0n),
   );
@@ -805,4 +807,11 @@ test("UI: «Mijozlar qarzi» sahifasida A va B qarzi — hujjatlar bilan bir xil
   ] as const) {
     await expect(page.getByRole("row").filter({ hasText: name }).first(), name).toContainText(money(debt));
   }
+});
+
+test("Mahsulot kartasi: «Mavjud» = sotsa boʻladigan qoldiq (muddati oʻtgan va Karantin sanalmaydi) — buyurtma va partiya kartasi bilan bir xil", async () => {
+  expect(st.cardAvailable, "Tayyorlov oʻtgan").toBeDefined();
+  // Kirimdan keyin: UZOQ 10 + YAQIN 6 sotuvga ochiq; KARANTIN 3 (yopiq zona) va OTGAN 4 (muddati oʻtgan, SPEC 301) — sotilmaydi.
+  // Buyurtma (line.available) 16 koʻrsatadi, partiya kartasi (/api/stock/batch) OTGAN uchun available = 0 — kartochka ham shunday boʻlishi kerak.
+  expect(st.cardAvailable, "/api/stock/product-card «available» — muddati oʻtgan partiyasiz").toBe(Q_FAR + Q_NEAR);
 });
