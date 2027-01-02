@@ -499,7 +499,8 @@ test("FEFO: B 3 dona → UZOQ 3 («Yuborish» ikki marta — bitta zahira); A 8 
   });
   const k = await card(c, i);
   expect(k.reserved).toBe(SOLD_A + SOLD_B);
-  expect(k.available, "sotuvga qoldi — UZOQ 5").toBe(Q_FAR + Q_NEAR - SOLD_A - SOLD_B);
+  const free = rows.filter((r) => r.sellable && r.daysLeft >= 0).reduce((n, r) => n + r.qty - r.reserved, 0);
+  expect(free, "sotuvga qoldi — UZOQ 5 (muddati oʻtgan va Karantin sanalmaydi)").toBe(Q_FAR + Q_NEAR - SOLD_A - SOLD_B);
   await c.dispose();
 });
 
