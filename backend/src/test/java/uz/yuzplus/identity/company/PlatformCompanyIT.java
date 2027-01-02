@@ -25,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * SA2-1: tariflar (narx — faqat «tariffs.view»), yangi kompaniya tarif va sinov kuni bilan, STIR takrorlanmaydi, tarifda yoʻq modul yoqilmaydi,
@@ -200,6 +201,13 @@ class PlatformCompanyIT {
         // platforma holati: faqat system.health (Egasi, Qoʻllab-quvvatlash); Buxgalterda yoʻq
         jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x')")
                 .update();
+        // aralash guruh: bir xil xato ham kompaniya, ham platforma (kompaniyasiz) jurnalida — platforma qismi alohida sanaladi
+        jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-aralash', 'java.lang.IllegalStateException', 'x')")
+                .update();
+        TenantContext.runPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.system_error (method, path, exception, message) VALUES
+                    ('GET', '/api/sinov-aralash', 'java.lang.IllegalStateException', 'x'),
+                    ('GET', '/api/sinov-aralash', 'java.lang.IllegalStateException', 'x')""").update());
         mvc.perform(get("/api/platform/health").cookie(accountant)).andExpect(status().isForbidden());
         MvcResult health = mvc.perform(get("/api/platform/health").cookie(support))
                 .andExpect(status().isOk())
@@ -211,6 +219,10 @@ class PlatformCompanyIT {
                 .andExpect(jsonPath("$.errors24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].exception").value(contains("IllegalStateException")))
                 .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].companyId").value(contains(1)))
+                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].platformCount").value(contains(0)))
+                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-aralash')].count").value(contains(3)))
+                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-aralash')].companies").value(contains(1)))
+                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-aralash')].platformCount").value(contains(2)))
                 .andReturn();
         String body = health.getResponse().getContentAsString();
         assertThat(body).doesNotContain("jdbc:").doesNotContain("password").doesNotContain("localhost").doesNotContain("schema");
@@ -221,6 +233,7 @@ class PlatformCompanyIT {
         String again = mvc.perform(get("/api/platform/health").cookie(owner)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(again).isEqualTo(body).doesNotContain("sinov-kesh");
+        TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.system_error WHERE path = '/api/sinov-aralash'").update());
     }
 
     private static String company(String name, String tin, String tariff, int days) {
