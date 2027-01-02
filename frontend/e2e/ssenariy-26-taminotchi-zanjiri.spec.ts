@@ -816,9 +816,8 @@ test.describe("YB zanjiri", () => {
 
 // ===== Mustaqil tekshiruvlar: har biri oʻz YB si bilan, zanjir raqamlariga taʼsir qilmaydi =====
 
-// TOPILMA (02.01, CI 53258727096): `Receipts.post` oldindan toʻlangan kirimni ham oddiy qarz qilib yozadi — avans oʻz holicha, kirim
-// toʻliq ochiq qoladi (sof qarz toʻgʻri, qoʻlda AH kerak). Tuzatilgach `fixme` olib tashlanadi.
-test.fixme("100 % oldindan toʻlangan kirim avansdan yopiladi; avans yetmasa — faqat farqi qarz (SPEC 5.1)", async () => {
+// 02.01 topilmasi: oldindan toʻlangan kirim oddiy qarz boʻlib qolardi, avans ishlatilmasdi. Endi oʻtkazishda AH avtomatik yoziladi.
+test("100 % oldindan toʻlangan kirim avansdan yopiladi; avans yetmasa — faqat farqi qarz (SPEC 5.1)", async () => {
   const c = await ceo();
   const i = await ids(c);
   const y = await sentYt(c, { ...ytBody(i, i.kassa, "50000.00"), supplierId: i.suppliers[1] });
@@ -835,9 +834,8 @@ test.fixme("100 % oldindan toʻlangan kirim avansdan yopiladi; avans yetmasa —
   await c.dispose();
 });
 
-// TOPILMA (02.01, CI 53258727096): `ProfitLossReport.bonus` faqat musbat BNS yozuvlarini oladi — bekor qilish (manfiy) hisobga olinmaydi,
-// akt sverkadagi chegirma hisobi esa uni ayiradi. Tuzatilgach `fixme` olib tashlanadi.
-test.fixme("Bekor qilingan kirim chegirmasi «Foyda va zarar»dagi «Olingan chegirmalar»da qolmaydi", async () => {
+// 02.01 topilmasi: «Foyda va zarar» bekor qilingan chegirmani ayirmasdi (akt sverkadagi chegirma hisobi esa ayiradi).
+test("Bekor qilingan kirim chegirmasi «Foyda va zarar»dagi «Olingan chegirmalar»da qolmaydi", async () => {
   const c = await ceo();
   const i = await ids(c);
   const month = today().slice(0, 7);

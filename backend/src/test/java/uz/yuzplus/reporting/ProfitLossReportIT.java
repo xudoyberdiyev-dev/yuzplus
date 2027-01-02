@@ -189,6 +189,14 @@ class ProfitLossReportIT {
                 INSERT INTO supplier_bonus_ledger (branch_id, supplier_id, amount, doc_type, doc_id, doc_number)
                 VALUES (:b, :s, 70000.00, 'BNS', :id, 'BNS-TST')""")
                 .param("b", b).param("s", sup).param("id", UniqueCodes.nextLong(1_000_000, 9_000_000_000L)).update();
+        // Oʻtgan oyda tasdiqlangan, kirimi shu oyda bekor qilingan chegirma — shu oyda ayriladi; bonus ishlatilishi (KR) qatorga kirmaydi
+        long bns = UniqueCodes.nextLong(1_000_000, 9_000_000_000L);
+        jdbc.sql("""
+                INSERT INTO supplier_bonus_ledger (occurred_at, branch_id, supplier_id, amount, doc_type, doc_id, doc_number)
+                VALUES (:prev, :b, :s, 30000.10, 'BNS', :id, 'BNS-TST2'), (now(), :b, :s, -30000.10, 'BNS', :id, 'BNS-TST2'),
+                       (now(), :b, :s, -5000.00, 'KR', :id, 'KR-TST2')""")
+                .param("prev", today().withDayOfMonth(1).minusDays(1).atTime(23, 30).atZone(ZoneId.of("Asia/Tashkent")).toOffsetDateTime())
+                .param("b", b).param("s", sup).param("id", bns).update();
 
         mvc.perform(get(URL).cookie(cashier)).andExpect(status().isForbidden());
         mvc.perform(get(URL).param("branchId", "" + b).param("months", "3").cookie(director.cookie()))
@@ -208,7 +216,8 @@ class ProfitLossReportIT {
                 .andExpect(jsonPath("$.months[2].other").value("10000.00"))
                 .andExpect(jsonPath("$.months[2].expenses").value("110000.00"))
                 .andExpect(jsonPath("$.months[2].net").value("150000.00"))
-                .andExpect(jsonPath("$.months[2].bonusReceived").value("70000.00"))
+                .andExpect(jsonPath("$.months[2].bonusReceived").value("39999.90"))
+                .andExpect(jsonPath("$.months[1].bonusReceived").value("30000.10"))
                 .andExpect(jsonPath("$.months[2].bonusGoodsProfit").value("0.00"))
                 .andExpect(jsonPath("$.months[1].sales").value("0.00"))
                 .andExpect(jsonPath("$.months[1].grossPer100").value(Matchers.nullValue()))
