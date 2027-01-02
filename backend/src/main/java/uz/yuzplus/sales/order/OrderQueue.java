@@ -26,6 +26,7 @@ import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.SystemErrors;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.BranchStaff;
 import uz.yuzplus.shared.tenant.Tenants;
 
 /**
@@ -347,9 +348,10 @@ public class OrderQueue {
             throw YuzplusException.conflict("queue.onHold");
         }
         String r = reason(why);
-        boolean picker = jdbc.sql("""
+        boolean picker = jdbc.sql(BranchStaff.sql("""
                 SELECT EXISTS (SELECT 1 FROM employee e JOIN role_permission rp ON rp.role_id = e.role_id AND rp.permission_key = 'picking.do'
-                               WHERE e.id = :p AND e.status = 'ACTIVE' AND (e.branch_id = :b OR e.all_branches))""")
+                               JOIN role r ON r.id = e.role_id
+                               WHERE e.id = :p AND e.status = 'ACTIVE' AND (e.branch_id = :b OR {ALL_BRANCHES}))"""))
                 .param("p", pickerId)
                 .param("b", h.branchId())
                 .query(Boolean.class)

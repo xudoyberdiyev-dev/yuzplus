@@ -169,7 +169,7 @@ public class Employees {
      * «Barcha filiallar» xodimi: Direktor bergan belgi, rol doirasi «all» yoki Direktor / Bosh administrator — kirishdagi
      * {@code YuzplusPrincipal.allBranches} bilan bir xil shart ({@code e} — employee, {@code r} — role).
      */
-    public static final String ALL_BRANCHES_SQL = "(e.all_branches OR r.scope = 'all' OR r.code IN ('DIRECTOR', 'ADMIN'))";
+    public static final String ALL_BRANCHES_SQL = uz.yuzplus.shared.security.BranchStaff.ALL;
 
     /**
      * Tanlash roʻyxati ({@code /api/employee-lookup}): faqat faol xodimlar. Filial doirasi {@link #list(Actor, Long)} kabi, lekin
