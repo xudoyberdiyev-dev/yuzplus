@@ -295,7 +295,8 @@ function TermsCard({
   const save = useSaveTerms();
   const zones = useSalesZones(branchId, false, cp.customer);
   const priceTypes = usePriceTypes();
-  const employees = useEmployeeOptions();
+  // Shartlar filiali xodimlari — server ham shu qoida bilan tekshiradi
+  const employees = useEmployeeOptions(true, branchId);
   const [f, setF] = useState({
     creditLimit: terms?.creditLimit ? formatMoney(terms.creditLimit) : "",
     paymentDays: terms?.paymentDays != null ? String(terms.paymentDays) : "",
@@ -316,6 +317,13 @@ function TermsCard({
     (v: (typeof f)[K]) =>
       setF((s) => ({ ...s, [k]: v }));
   const empOptions = (employees.data ?? []).map((e) => ({ value: String(e.id), label: e.fullName, sub: e.roleName }));
+  // Avvaldan biriktirilgan (boshqa filial yoki nofaol) xodim ham tanlovda koʻrinsin — oʻzgartirilmasa saqlash xato bermaydi
+  const withCurrent = (ref: { id: number; name: string } | null | undefined) =>
+    ref && !empOptions.some((o) => o.value === String(ref.id))
+      ? [{ value: String(ref.id), label: ref.name }, ...empOptions]
+      : empOptions;
+  const operatorOptions = withCurrent(terms?.operator);
+  const supplyOptions = withCurrent(terms?.supplyEmployee);
   // O6: filialda faol savdo zonasi boʻlsa — mijoz uchun majburiy
   const zoneOpts = zoneOptions(
     zones.data?.filter((z) => z.branchId === branchId),
@@ -439,7 +447,7 @@ function TermsCard({
               disabled={!customerSide}
               value={f.operatorId}
               onChange={set("operatorId")}
-              options={empOptions}
+              options={operatorOptions}
               className="col-span-2"
             />
           </fieldset>
@@ -476,7 +484,7 @@ function TermsCard({
               disabled={!supplierSide}
               value={f.supplyEmployeeId}
               onChange={set("supplyEmployeeId")}
-              options={empOptions}
+              options={supplyOptions}
               className="col-span-2"
             />
           </fieldset>

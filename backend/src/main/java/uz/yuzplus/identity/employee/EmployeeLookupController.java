@@ -1,11 +1,13 @@
 package uz.yuzplus.identity.employee;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.CurrentActor;
@@ -32,9 +34,11 @@ class EmployeeLookupController {
     @GetMapping
     @PreAuthorize("hasAnyAuthority('clients.view', 'suppliers.view', 'products.view', 'receipt.view', 'staff.view')")
     @Operation(summary = "Faol xodimlar (tanlash uchun)")
-    List<EmployeeOption> list() {
+    List<EmployeeOption> list(
+            @Parameter(description = "Faqat shu filial xodimlari (va «barcha filiallar» xodimlari); filialga ruxsat boʻlmasa — boʻsh roʻyxat")
+            @RequestParam(required = false) Long branchId) {
         var actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        return employees.list(actor).stream()
+        return employees.list(actor, branchId).stream()
                 .filter(e -> "ACTIVE".equals(e.status()))
                 .map(e -> new EmployeeOption(e.id(), e.fullName(), e.roleCode(), e.roleName()))
                 .toList();

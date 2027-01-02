@@ -1,9 +1,14 @@
 package uz.yuzplus.catalog.counterparty;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -214,10 +219,10 @@ class CounterpartyWriteScopeIT {
 
         mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(), "{\"operatorId\":" + opOther + "}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("counterparty.refUnknown"));
+                .andExpect(jsonPath("$.code").value("counterparty.employeeOtherBranch"));
         mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(), "{\"supplyEmployeeId\":" + opOther + "}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("counterparty.refUnknown"));
+                .andExpect(jsonPath("$.code").value("counterparty.employeeOtherBranch"));
         assertThat(jdbc.sql("SELECT count(*) FROM counterparty_branch_terms WHERE counterparty_id = :c").param("c", cp)
                 .query(Integer.class).single()).isZero();
 
@@ -228,5 +233,97 @@ class CounterpartyWriteScopeIT {
                 .param("c", cp).param("b", a).query(Long.class).single()).isEqualTo(opOwn);
         assertThat(jdbc.sql("SELECT supply_employee_id FROM counterparty_branch_terms WHERE counterparty_id = :c AND branch_id = :b")
                 .param("c", cp).param("b", a).query(Long.class).single()).isEqualTo(opAll);
+    }
+
+    @Test
+    void unchangedEmployeeIsNotRecheckedOnSave() throws Exception {
+        long a = branch();
+        long other = branch();
+        long cp = counterparty(true, true);
+        Session boss = loginAs("DIRECTOR", a);
+        long opOther = employee("OPERATOR", other, false);
+        long opOther2 = employee("OPERATOR", other, false);
+        // Eski maʼlumot: boshqa filial xodimi avvaldan biriktirilgan
+        jdbc.sql("""
+                INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, operator_employee_id, supply_employee_id)
+                VALUES (:c, :b, :o, :o)""")
+                .param("c", cp).param("b", a).param("o", opOther).update();
+
+        mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(),
+                        "{\"operatorId\":" + opOther + ",\"supplyEmployeeId\":" + opOther + ",\"paymentDays\":20}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT payment_days FROM counterparty_branch_terms WHERE counterparty_id = :c AND branch_id = :b")
+                .param("c", cp).param("b", a).query(Integer.class).single()).isEqualTo(20);
+
+        mvc.perform(json(put("/api/counterparties/" + cp + "/terms/" + a), boss.cookie(),
+                        "{\"operatorId\":" + opOther2 + ",\"supplyEmployeeId\":" + opOther + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("counterparty.employeeOtherBranch"));
+        assertThat(jdbc.sql("SELECT operator_employee_id FROM counterparty_branch_terms WHERE counterparty_id = :c AND branch_id = :b")
+                .param("c", cp).param("b", a).query(Long.class).single()).isEqualTo(opOther);
+    }
+
+    @Test
+    void employeeLookupFiltersByBranch() throws Exception {
+        long a = branch();
+        long other = branch();
+        Session boss = loginAs("DIRECTOR", a);
+        long opOther = employee("OPERATOR", other, false);
+        long opOwn = employee("OPERATOR", a, false);
+        long opAll = employee("OPERATOR", other, true);
+        mvc.perform(get("/api/employee-lookup").param("branchId", String.valueOf(a)).cookie(boss.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(hasItem((int) opOwn)))
+                .andExpect(jsonPath("$[*].id").value(hasItem((int) opAll)))
+                .andExpect(jsonPath("$[*].id").value(not(hasItem((int) opOther))));
+    }
+
+    private String tinOf(long counterparty) {
+        return jdbc.sql("SELECT tin FROM counterparty WHERE id = :c").param("c", counterparty).query(String.class).single();
+    }
+
+    private String nameOf(long counterparty) {
+        return jdbc.sql("SELECT name FROM counterparty WHERE id = :c").param("c", counterparty).query(String.class).single();
+    }
+
+    private String importBody(long branch, String tin, String zoneName) {
+        return "{\"role\":\"CUSTOMER\",\"branchId\":" + branch + ",\"rows\":[{\"row\":1,\"values\":{\"stir\":\"" + tin
+                + "\",\"cname\":\"Import nomi\",\"days\":\"25\",\"zone\":\"" + zoneName + "\"}}]}";
+    }
+
+    @Test
+    void importRespectsZoneScopeOfExistingCard() throws Exception {
+        long b = branch();
+        long ownZone = newZone(b);
+        long otherZone = newZone(b);
+        String ownZoneName = jdbc.sql("SELECT name FROM sales_zone WHERE id = :z").param("z", ownZone).query(String.class).single();
+        long cOut = counterparty(true, false);
+        zone(cOut, b, otherZone);
+        long cIn = counterparty(true, false);
+        zone(cIn, b, ownZone);
+        long boss = employee("DIRECTOR", b, false);
+        Session op = loginAs(bareRole("T_WS_ZONE_IMP", "clients.zoneOnly", "clients.view", "clients.create", "clients.terms"), b);
+        own(ownZone, op.id(), boss);
+
+        String hidden = importBody(b, tinOf(cOut), ownZoneName);
+        for (boolean apply : new boolean[] {false, true}) {
+            mvc.perform(json(post("/api/counterparties/import/check").param("apply", String.valueOf(apply)), op.cookie(), hidden))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rows[0].status").value("ERROR"))
+                    .andExpect(jsonPath("$.rows[0].existingId").doesNotExist())
+                    .andExpect(jsonPath("$.rows[0].messages[0].key").value("cTinHidden"))
+                    .andExpect(jsonPath("$.updated").value(0))
+                    .andExpect(content().string(not(containsString(nameOf(cOut)))));
+        }
+        assertThat(jdbc.sql("SELECT sales_zone_id FROM counterparty_branch_terms WHERE counterparty_id = :c AND branch_id = :b")
+                .param("c", cOut).param("b", b).query(Long.class).single()).isEqualTo(otherZone);
+        assertThat(jdbc.sql("SELECT payment_days IS NULL FROM counterparty_branch_terms WHERE counterparty_id = :c AND branch_id = :b")
+                .param("c", cOut).param("b", b).query(Boolean.class).single()).isTrue();
+
+        // Oʻz zonasidagi mavjud karta — avvalgidek (filialda shart bor — «STIR band», nomi bilan)
+        mvc.perform(json(post("/api/counterparties/import/check").param("apply", "false"), op.cookie(), importBody(b, tinOf(cIn), ownZoneName)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].messages[0].key").value("cTinTaken"))
+                .andExpect(jsonPath("$.rows[0].messages[0].params.n").value(nameOf(cIn)));
     }
 }

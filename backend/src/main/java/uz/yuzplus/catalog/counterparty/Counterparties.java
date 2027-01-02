@@ -422,12 +422,6 @@ class Counterparties {
             throw YuzplusException.badRequest("employee.branchUnknown");
         }
         checkRef("price_type", r.priceTypeId());
-        if (customerSide) {
-            checkEmployee(r.operatorId(), branchId);
-        }
-        if (supplierSide) {
-            checkEmployee(r.supplyEmployeeId(), branchId);
-        }
         BigDecimal limit = r.creditLimit() == null || r.creditLimit().isBlank() ? null : Money.of(r.creditLimit()).amount();
         Map<String, Object> p = new HashMap<>();
         p.put("cp", counterpartyId);
@@ -482,6 +476,13 @@ class Counterparties {
                     p.put(k, null);
                 }
             }
+        }
+        // Xodim oʻzgargan boʻlsagina tekshiriladi — eski maʼlumotli kartani saqlash xato bermasin.
+        if (customerSide) {
+            checkEmployee(r.operatorId(), branchId, before == null ? null : (Number) before.get("operator_employee_id"));
+        }
+        if (supplierSide) {
+            checkEmployee(r.supplyEmployeeId(), branchId, before == null ? null : (Number) before.get("supply_employee_id"));
         }
         if (customerSide) {
             checkSalesZone(counterpartyId, branchId, r.salesZoneId(), before == null ? null : (Number) before.get("sales_zone_id"), requireZone);
@@ -672,21 +673,29 @@ class Counterparties {
         }
     }
 
-    /** Faol xodim va shu filialga tegishli (yoki barcha filiallar) boʻlishi kerak. */
-    private void checkEmployee(Long id, long branchId) {
-        if (id == null) {
+    /**
+     * Faol xodim va shu filialga tegishli (yoki barcha filiallar) boʻlishi kerak — xodimlar tanlovi
+     * ({@code Employees.list(actor, branchId)}) bilan bir xil shart. Qiymat oʻzgarmagan boʻlsa tekshirilmaydi.
+     */
+    private void checkEmployee(Long id, long branchId, Number current) {
+        if (id == null || (current != null && current.longValue() == id)) {
             return;
         }
-        boolean ok = jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM employee e JOIN role r ON r.id = e.role_id
-                               WHERE e.id = :id AND e.status = 'ACTIVE'
-                                 AND (e.branch_id = :b OR e.all_branches OR r.scope = 'all'))""")
+        Map<String, Object> row = jdbc.sql("""
+                SELECT (e.branch_id = :b OR e.all_branches) AS in_branch FROM employee e
+                WHERE e.id = :id AND e.status = 'ACTIVE'""")
                 .param("id", id)
                 .param("b", branchId)
-                .query(Boolean.class)
-                .single();
-        if (!ok) {
+                .query()
+                .listOfRows()
+                .stream()
+                .findFirst()
+                .orElse(null);
+        if (row == null) {
             throw YuzplusException.badRequest("counterparty.refUnknown");
+        }
+        if (!Boolean.TRUE.equals(row.get("in_branch"))) {
+            throw YuzplusException.badRequest("counterparty.employeeOtherBranch");
         }
     }
 
