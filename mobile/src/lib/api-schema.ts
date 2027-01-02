@@ -19483,6 +19483,11 @@ export interface components {
             lastAt: string;
             /** @description Soʻrov yoʻli (method + path) */
             path: string;
+            /**
+             * Format: int64
+             * @description Shundan kompaniyasiz (platforma) jurnalidagi soni — aralash guruhda platforma qismi; 0 — yoʻq
+             */
+            platformCount: number;
         };
         HelpfulRequest: {
             helpful: boolean;
