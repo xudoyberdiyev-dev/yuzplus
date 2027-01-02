@@ -606,11 +606,12 @@ test.describe("Ikki firma — kam pul va qisman toʻlov", () => {
       const row = await debtRow(c, "customers", i.customer, f.id);
       rows.push(row);
       const od = await mtOpen(c, f, i);
-      expect(
-        od.docs.reduce((s, x) => s + cents(x.open), 0n),
-        `${f.code}: ochiq hujjatlar yigʻindisi = qarz`,
-      ).toBe(cents(od.debt));
-      expect([cents(od.debt), cents(od.advance)], `${f.code}: ochiq hujjatlar = qarz hisoboti`).toEqual(row);
+      // open-docs: hujjatlar — musbat ochiq qoldiqlar, «advance» — taqsimlanmagan toʻlovlar, «debt» = hujjatlar − avans;
+      // qarz hisoboti avansni hujjatlardan ayiradi: [max(hujjatlar − avans, 0), max(avans − hujjatlar, 0)]
+      const docs = od.docs.reduce((s, x) => s + cents(x.open), 0n);
+      const adv = cents(od.advance);
+      expect(cents(od.debt), `${f.code}: open-docs debt = hujjatlar − avans`).toBe(docs - adv);
+      expect(row, `${f.code}: qarz hisoboti = ochiq hujjatlar − avans`).toEqual(docs >= adv ? [docs - adv, 0n] : [0n, adv - docs]);
       expect(net(row), `${f.code}: qarz = boshi + toʻlanmagan − MT`).toBe(start + delta);
       const act = await c.get<{ closing: string }>(`/api/debts/customers/${i.customer}/act?branchId=${f.id}&from=${st.day}&to=${d}`);
       expect(cents(act.closing), `akt ${f.code} = qarz − avans`).toBe(net(row));
