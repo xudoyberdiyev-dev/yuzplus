@@ -114,7 +114,7 @@ public class TelegramApprovals implements TelegramNotifier {
         String secret = HexFormat.of().formatHex(b);
         String code = companyPrefix("-") + secret;
         tx.executeWithoutResult(st -> {
-            lockActive(employeeId);
+            lockForNewCode(employeeId);
             // Faqat shu xodim kodlari: boshqa xodimlarning qatorlari qulflanmaydi (parallel newCode’lar bir-birini kutmaydi)
             jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e").param("e", employeeId).update();
             jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
@@ -478,6 +478,12 @@ public class TelegramApprovals implements TelegramNotifier {
         if (!isActiveLocked(employeeId)) {
             throw YuzplusException.forbidden("auth.blocked");
         }
+    }
+
+    /** {@link #lockActive} kabi, lekin shu xodimning parallel yangi kodlari ham navbat bilan — bitta amal qiluvchi kod qoladi. */
+    private void lockForNewCode(long employeeId) {
+        jdbc.sql("SELECT status FROM employee WHERE id = :e FOR NO KEY UPDATE").param("e", employeeId).query(String.class).optional()
+                .filter("ACTIVE"::equals).orElseThrow(() -> YuzplusException.forbidden("auth.blocked"));
     }
 
     private boolean isActiveLocked(long employeeId) {

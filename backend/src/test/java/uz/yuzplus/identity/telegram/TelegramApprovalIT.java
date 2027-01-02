@@ -28,6 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -295,9 +296,11 @@ class TelegramApprovalIT {
         try {
             CountDownLatch locked = new CountDownLatch(1);
             CountDownLatch release = new CountDownLatch(1);
+            AtomicLong blockPid = new AtomicLong();
             // Bloklash tranzaksiyasi: xodim qatori FOR UPDATE, holat hali ACTIVE (reload qulfsiz oʻqib oʻtadi)
             Future<?> block = pool.submit(() -> TenantContext.runAs(Tenant.DEFAULT, () -> tx.executeWithoutResult(st -> {
                 jdbc.sql("SELECT id FROM employee WHERE id = :e FOR UPDATE").param("e", director.id()).query(Long.class).single();
+                blockPid.set(jdbc.sql("SELECT pg_backend_pid()").query(Long.class).single());
                 locked.countDown();
                 await(release);
                 jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'Sinov' WHERE id = :e").param("e", director.id()).update();
@@ -307,7 +310,7 @@ class TelegramApprovalIT {
                 press(chat, data);
                 return null;
             });
-            awaitShareLockWait(pressed);
+            awaitShareLockWait(blockPid.get(), pressed);
             release.countDown();
             block.get(30, TimeUnit.SECONDS);
             pressed.get(30, TimeUnit.SECONDS);
@@ -322,16 +325,18 @@ class TelegramApprovalIT {
         }
     }
 
-    /** Tugma tranzaksiyasi xodim qatorining FOR SHARE qulfini kutishga tushguncha (pg_locks) kutadi. */
-    private void awaitShareLockWait(Future<?> task) throws InterruptedException {
+    /** Tugma tranzaksiyasi aynan {@code blocker} ushlab turgan xodim qatorini (FOR SHARE) kutishga tushguncha kutadi. */
+    private void awaitShareLockWait(long blocker, Future<?> task) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         while (System.nanoTime() < deadline) {
             if (task.isDone()) {
                 throw new AssertionError("tugma qulfni kutmay tugadi");
             }
             if (jdbc.sql("""
-                    SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-                    WHERE NOT l.granted AND a.query LIKE '%FROM employee WHERE id = %FOR SHARE%'""").query(Long.class).single() > 0) {
+                    SELECT count(*) FROM pg_stat_activity a
+                    WHERE a.pid <> pg_backend_pid() AND a.state = 'active' AND a.wait_event_type = 'Lock'
+                      AND a.query LIKE 'SELECT status FROM employee WHERE id = %FOR SHARE'
+                      AND :blocker = ANY (pg_blocking_pids(a.pid))""").param("blocker", (int) blocker).query(Long.class).single() > 0) {
                 return;
             }
             Thread.sleep(20);
@@ -390,7 +395,7 @@ class TelegramApprovalIT {
     /** Har yuborish — oʻz tugmasi: qayta yuborilgan buyurtmada faqat oxirgi xabar tugmasi ishlaydi. */
     @Test
     void buttonBelongsToItsSubmission() throws Exception {
-        java.util.concurrent.atomic.AtomicLong messageIds = new java.util.concurrent.atomic.AtomicLong(100);
+        AtomicLong messageIds = new AtomicLong(100);
         when(bot.enabled()).thenReturn(true);
         when(bot.send(anyLong(), any(), any())).thenAnswer(i -> Optional.of(messageIds.incrementAndGet()));
         Place p = place();

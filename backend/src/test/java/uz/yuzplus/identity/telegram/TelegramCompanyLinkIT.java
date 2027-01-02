@@ -326,6 +326,40 @@ class TelegramCompanyLinkIT {
         }
     }
 
+    /** Parallel: bitta xodimga ikki yangi kod — ikkinchisi birinchisini kutadi va almashtiradi; faqat oxirgi kod amal qiladi. */
+    @Test
+    void concurrentNewCodesLeaveSingleCode() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        long emp = employee("tgp");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch made = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<String> first = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
+                String c = approvals.newCode(emp).code();
+                made.countDown();
+                await(release);
+                return c;
+            })));
+            assertThat(made.await(30, TimeUnit.SECONDS)).isTrue();
+            AtomicLong secondPid = new AtomicLong();
+            Future<String> second = pool.submit(() -> TenantContext.callAs(Tenant.DEFAULT, () -> tx.execute(st -> {
+                secondPid.set(backendPid());
+                return approvals.newCode(emp).code();
+            })));
+            awaitLockWait(secondPid, second);
+            release.countDown();
+            String old = first.get(30, TimeUnit.SECONDS);
+            String last = second.get(30, TimeUnit.SECONDS);
+            assertThat(last).isNotEqualTo(old);
+            assertThat(jdbc.sql("SELECT code FROM telegram_link_code WHERE employee_id = :e").param("e", emp).query(String.class).list())
+                    .containsExactly(last);
+        } finally {
+            release(pool);
+            drop(emp);
+        }
+    }
+
     /** Blokdan chiqarish: bloklangan paytda qolib ketgan bogʻlanish va kodlar ham oʻchiriladi — qayta bogʻlash kerak. */
     @Test
     void unblockDropsStaleTelegramLink() {
