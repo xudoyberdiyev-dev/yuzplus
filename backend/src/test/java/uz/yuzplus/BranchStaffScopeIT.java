@@ -77,7 +77,8 @@ class BranchStaffScopeIT {
         long scoped = employee(role, other, "ACTIVE");
         long blocked = employee(role, other, "BLOCKED");
         long plain = employee(roleOwn("marking.scan"), other, "ACTIVE");
-        mvc.perform(get("/api/marking/markers").param("branchId", String.valueOf(a)).cookie(director))
+        Cookie keeper = login("WAREHOUSE_MANAGER", a); // navbatsiz berish (orders.outOfQueue) — ombor mudirida
+        mvc.perform(get("/api/marking/markers").param("branchId", String.valueOf(a)).cookie(keeper))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(hasItem((int) scoped)))
                 .andExpect(jsonPath("$[*].id").value(not(hasItem((int) blocked))))
