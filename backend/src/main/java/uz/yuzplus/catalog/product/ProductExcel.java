@@ -400,7 +400,12 @@ class ProductExcel {
                 throw YuzplusException.badRequest("import.badHeader");
             }
             List<Map<String, String>> rows = new ArrayList<>();
-            for (int i = header.getRowNum() + 1; i <= sheet.getLastRowNum(); i++) {
+            // Tsikl chegaralangan: MAX+1 qatordan keyingisi oʻqilmaydi (A1048576 dagi bitta katak 1 mln qator tsikliga aylanmasin)
+            int last = Math.min(sheet.getLastRowNum(), header.getRowNum() + MAX_IMPORT_ROWS + 1);
+            if (last < sheet.getLastRowNum() && valuesAfter(sheet, last, columns.keySet(), fmt)) {
+                throw YuzplusException.badRequest("import.tooManyRows", MAX_IMPORT_ROWS);
+            }
+            for (int i = header.getRowNum() + 1; i <= last; i++) {
                 Row row = sheet.getRow(i);
                 Map<String, String> values = new HashMap<>();
                 if (row != null) {
@@ -429,6 +434,25 @@ class ProductExcel {
             }
             throw YuzplusException.badRequest("import.unreadable");
         }
+    }
+
+    /**
+     * Chegaradan keyingi qatorlarda qiymat bormi — faqat faylda haqiqatda bor qatorlar koʻriladi (soni fayl hajmi bilan cheklangan),
+     * boʻsh raqamlar boʻyicha yurilmaydi. Oxiridagi boʻsh (formatlangan) qatorlar xato emas.
+     */
+    private static boolean valuesAfter(Sheet sheet, int last, Set<Integer> columns, DataFormatter fmt) {
+        for (Row row : sheet) {
+            if (row.getRowNum() <= last) {
+                continue;
+            }
+            for (int col : columns) {
+                Cell c = row.getCell(col);
+                if (c != null && !cellText(c, fmt).isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Raqamli kataklar (kod, shtrix-kod) «4.78E12», foiz (QQS 12%) «0.12» bo'lib qolmasin — {@link ExcelText#cell}. */

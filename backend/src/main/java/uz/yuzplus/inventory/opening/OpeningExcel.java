@@ -260,7 +260,7 @@ class OpeningExcel {
     }
 
     /** Sarlavha bo'yicha ustunlar; sana kataklari {@link LocalDate}, qolganlari matn. Oxiridagi bo'sh qatorlar tashlanadi. */
-    private static List<Map<String, Object>> read(InputStream in) {
+    static List<Map<String, Object>> read(InputStream in) {
         try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             Sheet sheet = wb.getSheetAt(0);
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
@@ -277,7 +277,12 @@ class OpeningExcel {
                 throw YuzplusException.badRequest("opening.importBadHeader");
             }
             List<Map<String, Object>> rows = new ArrayList<>();
-            for (int i = header.getRowNum() + 1; i <= sheet.getLastRowNum(); i++) {
+            // Tsikl chegaralangan: MAX+1 qatordan keyingisi oʻqilmaydi (A1048576 dagi bitta katak 1 mln qator tsikliga aylanmasin)
+            int last = Math.min(sheet.getLastRowNum(), header.getRowNum() + OpeningModels.MAX_LINES + 1);
+            if (last < sheet.getLastRowNum() && valuesAfter(sheet, last, columns.keySet(), fmt)) {
+                throw YuzplusException.badRequest("import.tooManyRows", OpeningModels.MAX_LINES);
+            }
+            for (int i = header.getRowNum() + 1; i <= last; i++) {
                 Row row = sheet.getRow(i);
                 Map<String, Object> values = new HashMap<>();
                 if (row != null) {
@@ -297,6 +302,9 @@ class OpeningExcel {
             while (!rows.isEmpty() && rows.getLast().isEmpty()) {
                 rows.removeLast();
             }
+            if (rows.size() > OpeningModels.MAX_LINES) {
+                throw YuzplusException.badRequest("import.tooManyRows", OpeningModels.MAX_LINES);
+            }
             return rows;
         } catch (IOException | RuntimeException e) {
             if (e instanceof YuzplusException me) {
@@ -304,6 +312,29 @@ class OpeningExcel {
             }
             throw YuzplusException.badRequest("import.unreadable");
         }
+    }
+
+    /**
+     * Chegaradan keyingi qatorlarda qiymat bormi — faqat faylda haqiqatda bor qatorlar koʻriladi (soni fayl hajmi bilan cheklangan),
+     * boʻsh raqamlar boʻyicha yurilmaydi. Oxiridagi boʻsh (formatlangan) qatorlar xato emas.
+     */
+    private static boolean valuesAfter(Sheet sheet, int last, java.util.Set<Integer> columns, DataFormatter fmt) {
+        for (Row row : sheet) {
+            if (row.getRowNum() <= last) {
+                continue;
+            }
+            for (int col : columns) {
+                Cell c = row.getCell(col);
+                if (c == null) {
+                    continue;
+                }
+                Object v = cellValue(c, fmt);
+                if (v != null && !v.toString().isBlank()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static Object cellValue(Cell c, DataFormatter fmt) {

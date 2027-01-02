@@ -454,8 +454,14 @@ class TripController {
         TripPayments.Receipt r = stopPayments.receipt(actor(), onlineId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(r.contentType()))
+                .cacheControl(org.springframework.http.CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "sandbox; default-src 'none'")
+                .header("Content-Disposition", "inline; filename=\"chek-" + onlineId + "." + switch (r.contentType()) {
+                    case "image/png" -> "png";
+                    case "image/webp" -> "webp";
+                    default -> "jpg";
+                } + "\"")
                 .body(r.data());
     }
 
