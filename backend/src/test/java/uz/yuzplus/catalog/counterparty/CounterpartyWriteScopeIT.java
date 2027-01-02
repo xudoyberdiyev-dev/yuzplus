@@ -326,4 +326,52 @@ class CounterpartyWriteScopeIT {
                 .andExpect(jsonPath("$.rows[0].messages[0].key").value("cTinTaken"))
                 .andExpect(jsonPath("$.rows[0].messages[0].params.n").value(nameOf(cIn)));
     }
+
+    private static String card(String tin, String name) {
+        return "{\"tin\":\"" + tin + "\",\"name\":\"" + name + "\",\"customer\":true,\"supplier\":false}";
+    }
+
+    @Test
+    void tinConflictMessageRespectsZoneScope() throws Exception {
+        long b = branch();
+        long ownZone = newZone(b);
+        long otherZone = newZone(b);
+        long cOut = counterparty(true, false);
+        zone(cOut, b, otherZone);
+        long cIn = counterparty(true, false);
+        zone(cIn, b, ownZone);
+        long cIn2 = counterparty(true, false);
+        zone(cIn2, b, ownZone);
+        long boss = employee("DIRECTOR", b, false);
+        Session op = loginAs(bareRole("T_WS_ZONE_TIN", "clients.zoneOnly", "clients.view", "clients.create"), b);
+        own(ownZone, op.id(), boss);
+        String hiddenName = nameOf(cOut);
+        String ownTin = tinOf(cIn);
+        String ownName = nameOf(cIn);
+
+        // Koʻrinmaydigan karta STIR’i — yangi karta: 409, nom yoʻq
+        mvc.perform(json(post("/api/counterparties"), op.cookie(), card(tinOf(cOut), "Yangi karta")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("counterparty.tinTakenHidden"))
+                .andExpect(content().string(not(containsString(hiddenName))));
+        assertThat(jdbc.sql("SELECT count(*) FROM counterparty WHERE name = 'Yangi karta'").query(Integer.class).single()).isZero();
+
+        // Oʻz kartasini koʻrinmaydigan karta STIR’iga oʻzgartirish: 409, nom yoʻq, karta oʻzgarmaydi
+        mvc.perform(json(put("/api/counterparties/" + cIn), op.cookie(), card(tinOf(cOut), ownName)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("counterparty.tinTakenHidden"))
+                .andExpect(content().string(not(containsString(hiddenName))));
+        assertThat(tinOf(cIn)).isEqualTo(ownTin);
+
+        // Koʻrinadigan karta STIR’i — avvalgidek, nomi bilan
+        mvc.perform(json(post("/api/counterparties"), op.cookie(), card(tinOf(cIn2), "Yangi karta")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("counterparty.tinTaken"))
+                .andExpect(content().string(containsString(nameOf(cIn2))));
+        mvc.perform(json(put("/api/counterparties/" + cIn), op.cookie(), card(tinOf(cIn2), ownName)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("counterparty.tinTaken"))
+                .andExpect(content().string(containsString(nameOf(cIn2))));
+        assertThat(tinOf(cIn)).isEqualTo(ownTin);
+    }
 }
