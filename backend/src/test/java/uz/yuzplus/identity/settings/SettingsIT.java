@@ -262,6 +262,55 @@ class SettingsIT {
                 .andExpect(jsonPath("$.print.signers[*].branchId", not(hasItem((int) other))));
     }
 
+    /** Filial kartasi bilan bir xil qoida: «barcha filiallar» (belgi yoki rol doirasi) xodimi boshqa filialda ham imzolovchi; saqlangani rad etilmaydi. */
+    @Test
+    void allBranchEmployeesCanSignInAnyBranch() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        long home = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();
+        long branch = jdbc.sql("""
+                INSERT INTO branch (company_id, code, name, legal_name, tin)
+                SELECT company_id, :c, 'Filial ' || :c, 'MChJ', :t FROM branch WHERE id = :home RETURNING id""")
+                .param("c", "Y" + UniqueCodes.letters(3))
+                .param("t", String.valueOf(UniqueCodes.nextLong(600_000_000L, 600_000_000L + 99_999_999L)))
+                .param("home", home)
+                .query(Long.class)
+                .single();
+        long byRole = signer("DIRECTOR", home, false);
+        long byFlag = signer("ACCOUNTANT", home, true);
+        long foreign = signer("ACCOUNTANT", home, false);
+        String row = "$.print.signers[?(@.branchId == " + branch + ")]";
+
+        mvc.perform(get("/api/settings").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(row + ".headOptions[*].id", hasItem((int) byRole)))
+                .andExpect(jsonPath(row + ".accountantOptions[*].id", hasItem((int) byFlag)))
+                .andExpect(jsonPath(row + ".headOptions[*].id", not(hasItem((int) foreign))));
+        putSigners(director, branch, byRole, byFlag)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(row + ".headId").value((int) byRole))
+                .andExpect(jsonPath(row + ".accountantId").value((int) byFlag));
+        putSigners(director, branch, byRole, foreign)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("settings.signerInvalid"));
+        // saqlangan rahbar keyin bloklandi: uni oʻzgartirmay bosh hisobchini almashtirish mumkin, yangidan tanlash — yoʻq
+        jdbc.sql("UPDATE employee SET status = 'BLOCKED' WHERE id = :id").param("id", byRole).update();
+        putSigners(director, branch, byRole, null).andExpect(status().isOk());
+        putSigners(director, branch, null, byRole).andExpect(status().isBadRequest());
+    }
+
+    private long signer(String role, long branch, boolean allBranches) {
+        return jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password, branch_id, all_branches)
+                SELECT :l, 'Imzo ' || :r, id, 'x', false, :b, :all FROM role WHERE code = :r RETURNING id""")
+                .param("l", "sg" + UniqueCodes.hex(8)).param("r", role).param("b", branch).param("all", allBranches)
+                .query(Long.class).single();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions putSigners(Cookie as, long branch, Long head, Long accountant) throws Exception {
+        return mvc.perform(put("/api/settings/print/signers/" + branch).with(csrf()).cookie(as).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"headId\":" + head + ",\"accountantId\":" + accountant + "}"));
+    }
+
     /** Q12-5 «Hozirgi taʼsir»: oxirgi 30 kun hisoblagichlari (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi). */
     @Test
     void effectsCountLast30Days() throws Exception {

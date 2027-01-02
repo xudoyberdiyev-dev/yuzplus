@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -170,11 +171,11 @@ class SettingsController {
                 .query((rs, i) -> new Cfg(rs.getBoolean(1), rs.getString(2)))
                 .optional()
                 .orElse(new Cfg(true, "PRICE"));
-        record Emp(long id, String name, String role, Long branchId) {}
+        record Emp(long id, String name, String role, Long branchId, boolean all) {}
         List<Emp> emps = jdbc.sql("""
-                SELECT e.id, e.full_name, r.code, e.branch_id FROM employee e JOIN role r ON r.id = e.role_id
+                SELECT e.id, e.full_name, r.code, e.branch_id, (e.all_branches OR r.scope = 'all') FROM employee e JOIN role r ON r.id = e.role_id
                 WHERE e.status = 'ACTIVE' ORDER BY e.full_name""")
-                .query((rs, i) -> new Emp(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getObject(4, Long.class)))
+                .query((rs, i) -> new Emp(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getObject(4, Long.class), rs.getBoolean(5)))
                 .list();
         record Br(long id, String name, Long head, Long acc) {}
         List<Br> branches = jdbc.sql("""
@@ -189,11 +190,11 @@ class SettingsController {
                 continue;
             }
             List<SignerOption> heads = emps.stream()
-                    .filter(e -> e.branchId() == null || e.branchId() == b.id())
+                    .filter(e -> e.all() || e.branchId() == null || e.branchId() == b.id())
                     .map(e -> new SignerOption(e.id(), e.name()))
                     .toList();
             List<SignerOption> accs = emps.stream()
-                    .filter(e -> e.branchId() == null || e.branchId() == b.id())
+                    .filter(e -> e.all() || e.branchId() == null || e.branchId() == b.id())
                     .map(e -> new SignerOption(e.id(), e.name()))
                     .toList();
             String autoHead = emps.stream().filter(e -> "BRANCH_MANAGER".equals(e.role()) && e.branchId() != null && e.branchId() == b.id())
@@ -382,13 +383,18 @@ class SettingsController {
         if (actor.current().map(x -> !x.canAccessBranch(branchId)).orElse(true)) {
             throw YuzplusException.forbidden("auth.forbidden");
         }
-        checkSigner(r.headId(), branchId);
-        checkSigner(r.accountantId(), branchId);
         // BG1 F1: yagona manba — filial kartasi (branch.director_employee_id / accountant_employee_id)
         record Old(Long head, Long acc) {}
         Old old = jdbc.sql("SELECT director_employee_id, accountant_employee_id FROM branch WHERE id = :b FOR UPDATE").param("b", branchId)
                 .query((rs, i) -> new Old(rs.getObject(1, Long.class), rs.getObject(2, Long.class)))
                 .single();
+        // Oʻzgarmagan qiymat tekshirilmaydi: sahifa ikkala imzolovchini birga yuboradi
+        if (!Objects.equals(r.headId(), old.head())) {
+            checkSigner(r.headId(), branchId);
+        }
+        if (!Objects.equals(r.accountantId(), old.acc())) {
+            checkSigner(r.accountantId(), branchId);
+        }
         jdbc.sql("UPDATE branch SET director_employee_id = :h, accountant_employee_id = :a WHERE id = :b")
                 .param("b", branchId).param("h", r.headId()).param("a", r.accountantId()).update();
         Map<String, Object> before = new HashMap<>();
@@ -407,8 +413,8 @@ class SettingsController {
             return;
         }
         int ok = jdbc.sql("""
-                SELECT count(*) FROM employee e
-                WHERE e.id = :id AND e.status = 'ACTIVE' AND (e.branch_id IS NULL OR e.branch_id = :b OR e.all_branches)""")
+                SELECT count(*) FROM employee e JOIN role r ON r.id = e.role_id
+                WHERE e.id = :id AND e.status = 'ACTIVE' AND (e.branch_id IS NULL OR e.branch_id = :b OR e.all_branches OR r.scope = 'all')""")
                 .param("id", id).param("b", branchId).query(Integer.class).single();
         if (ok == 0) {
             throw YuzplusException.badRequest("settings.signerInvalid");
