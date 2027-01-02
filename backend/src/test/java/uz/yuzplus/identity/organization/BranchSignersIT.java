@@ -126,6 +126,31 @@ class BranchSignersIT {
     }
 
     @Test
+    void blockedSignerDoesNotPreventChangingTheOther() throws Exception {
+        Cookie dir = loginAs("DIRECTOR");
+        long branch = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();
+        long head = employee("WAREHOUSE_MANAGER", "Bloklangan Rahbar", branch);
+        long acc = employee("PICKER", "Yangi Hisobchi", branch);
+        String url = "/api/branches/" + branch + "/signers";
+        try {
+            jdbc.sql("UPDATE branch SET director_employee_id = :e, accountant_employee_id = NULL WHERE id = :b")
+                    .param("e", head).param("b", branch).update();
+            jdbc.sql("UPDATE employee SET status = 'BLOCKED' WHERE id = :e").param("e", head).update();
+            mvc.perform(put(url).with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"directorEmployeeId\":" + head + ",\"accountantEmployeeId\":" + acc + "}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.accountantEmployeeId").value((int) acc));
+            // bloklangan xodimni yangidan (boshqa oʻringa) tanlab boʻlmaydi
+            mvc.perform(put(url).with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"directorEmployeeId\":" + head + ",\"accountantEmployeeId\":" + head + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("settings.signerInvalid"));
+        } finally {
+            jdbc.sql("UPDATE branch SET director_employee_id = NULL, accountant_employee_id = NULL WHERE id = :b").param("b", branch).update();
+        }
+    }
+
+    @Test
     void operatorCannotChangeSigners() throws Exception {
         Cookie op = loginAs("OPERATOR");
         long branch = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();

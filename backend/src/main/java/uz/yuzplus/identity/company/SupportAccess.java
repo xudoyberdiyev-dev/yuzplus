@@ -348,9 +348,9 @@ public class SupportAccess {
         Optional<Tenant> company;
         try {
             company = TenantContext.callPlatform(() -> ownTx.execute(st -> directory.activeById(d.companyId())));
-        } catch (YuzplusException unknown) {
+        } catch (RuntimeException unknown) {
             // seans yopilgan va platforma auditida bor — chiqish / almashtirish kompaniyalar roʻyxati xatosi bilan yiqilmasin
-            log.error("Yordam seansi {} yopilishi kompaniya auditiga yozilmadi: kompaniyalar roʻyxati nomaʼlum", sessionId);
+            log.error("Yordam seansi {} yopilishi kompaniya auditiga yozilmadi: kompaniyalar roʻyxati nomaʼlum", sessionId, unknown);
             return;
         }
         if (company != null) {
